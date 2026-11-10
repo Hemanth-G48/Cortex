@@ -96,12 +96,10 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                 summary["files_seen"] += 1
                 seen.add(rel)
                 try:
-                    with open(full, "rb") as fh:
-                        data = fh.read()
+                    stat = os.stat(full)
                 except OSError as exc:
-                    logger.warning("Cannot read %s: %s", full, exc)
+                    logger.warning("Cannot stat %s: %s", full, exc)
                     continue
-                digest = KbService.content_hash(data)
 
                 doc = (
                     db.query(KbDocument)
@@ -112,6 +110,36 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                     )
                     .first()
                 )
+
+                # Fast path: an already-ingested file whose stat (mtime_ns +
+                # size) is unchanged is skipped WITHOUT reading + hashing its
+                # bytes. The watcher re-polls every KB_WATCH_POLL_INTERVAL
+                # seconds; hashing the whole vault on every pass burns tens
+                # of MB/s of disk I/O and churns SQLite for no benefit. Docs
+                # with no hash yet (never ingested) or without recorded stamps
+                # always take the slow path below.
+                if (
+                    doc is not None
+                    and doc.content_hash is not None
+                    and doc.file_mtime_ns is not None
+                    and doc.file_mtime_ns == stat.st_mtime_ns
+                    and doc.file_size == stat.st_size
+                ):
+                    summary["unchanged"] += 1
+                    if doc.status == "deleted":
+                        # File reappeared with identical content (stat match).
+                        doc.status = "unchanged"
+                        doc.updated_at = utcnow()
+                        db.add(doc)
+                    continue
+
+                try:
+                    with open(full, "rb") as fh:
+                        data = fh.read()
+                except OSError as exc:
+                    logger.warning("Cannot read %s: %s", full, exc)
+                    continue
+                digest = KbService.content_hash(data)
 
                 if doc is None:
                     # A known-duplicate path whose canonical still carries this
@@ -173,6 +201,8 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                                 canonical.status = "unchanged"
                             canonical.path_rel = rel
                             canonical.file_path = full
+                            canonical.file_mtime_ns = stat.st_mtime_ns
+                            canonical.file_size = stat.st_size
                             canonical.updated_at = utcnow()
                             db.add(canonical)
                             summary["moved"] += 1
@@ -190,6 +220,8 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                         title=os.path.splitext(fname)[0],
                         doc_type=ext,
                         content_hash=digest,
+                        file_mtime_ns=stat.st_mtime_ns,
+                        file_size=stat.st_size,
                         status="new",
                     )
                     if ext == "md":
@@ -219,6 +251,8 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                     else:
                         summary["changed"] += 1
                         doc.content_hash = digest
+                        doc.file_mtime_ns = stat.st_mtime_ns
+                        doc.file_size = stat.st_size
                         doc.status = "changed"
                         doc.updated_at = utcnow()
                         db.add(doc)
@@ -226,11 +260,16 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                         duplicate_map.pop(rel, None)
                 else:
                     summary["unchanged"] += 1
+                    # Stat differed but the content hash is identical (a touch
+                    # or rewrite with the same bytes) — refresh the stamps so
+                    # the next scan takes the fast path again.
+                    doc.file_mtime_ns = stat.st_mtime_ns
+                    doc.file_size = stat.st_size
                     if doc.status == "deleted":
                         # File reappeared with identical content.
                         doc.status = "unchanged"
                         doc.updated_at = utcnow()
-                        db.add(doc)
+                    db.add(doc)
                     # failed stays failed (retried by an explicit reindex).
 
     # Files that vanished → status=deleted (phrase 25). For a subfolder scan

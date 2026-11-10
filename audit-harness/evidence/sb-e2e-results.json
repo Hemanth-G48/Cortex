@@ -1,0 +1,157 @@
+[
+  {
+    "check": "fixture created (6 files)",
+    "ok": true,
+    "detail": "['empty.md', 'nested/deep-notes.md', 'react-hooks.md', 'skip.xyz', 'sql-joins.md', 'state-management.md']"
+  },
+  {
+    "check": "source created",
+    "ok": true,
+    "detail": "201"
+  },
+  {
+    "check": "scan #1 completes (job done)",
+    "ok": true,
+    "detail": "68"
+  },
+  {
+    "check": "files_seen = 5 (skip.xyz ignored)",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 4, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 0, 'duplicates_found': 1, 'ingested': 4}"
+  },
+  {
+    "check": "files added = 4 + 1 same-content duplicate deduped",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 4, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 0, 'duplicates_found': 1, 'ingested': 4}"
+  },
+  {
+    "check": "docs created for all extractable non-duplicate files",
+    "ok": true,
+    "detail": "['nested/deep-notes.md', 'react-hooks.md', 'sql-joins.md', 'state-management.md']"
+  },
+  {
+    "check": "react-hooks: status unchanged after ingest (parsed)",
+    "ok": true,
+    "detail": "unchanged"
+  },
+  {
+    "check": "react-hooks: chunks created",
+    "ok": true,
+    "detail": "1"
+  },
+  {
+    "check": "react-hooks: frontmatter parsed",
+    "ok": true,
+    "detail": "{'title': 'React Hooks'}"
+  },
+  {
+    "check": "nested folder file ingested",
+    "ok": true,
+    "detail": "['nested/deep-notes.md', 'react-hooks.md', 'sql-joins.md', 'state-management.md']"
+  },
+  {
+    "check": "empty file deduped against identical content (no separate doc)",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 4, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 0, 'duplicates_found': 1, 'ingested': 4}"
+  },
+  {
+    "check": "chunks endpoint returns chunk rows",
+    "ok": true,
+    "detail": "1"
+  },
+  {
+    "check": "embeddings persisted (stats embedding_count increased)",
+    "ok": false,
+    "detail": "delta=0"
+  },
+  {
+    "check": "keyword search finds sql-joins.md content",
+    "ok": true,
+    "detail": "['sql-joins']"
+  },
+  {
+    "check": "semantic search retrieves sql-joins.md",
+    "ok": true,
+    "detail": "mode=hybrid found=True"
+  },
+  {
+    "check": "graph contains fixture doc nodes",
+    "ok": true,
+    "detail": "nodes=10 trunc=False"
+  },
+  {
+    "check": "graph has wikilink edge between the two notes",
+    "ok": true,
+    "detail": "edges=2 trunc=False"
+  },
+  {
+    "check": "source-scoped graph is complete (not swamped by the concept catalog)",
+    "ok": true,
+    "detail": "nodes=10 total_nodes=10"
+  },
+  {
+    "check": "re-scan: nothing added/changed",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 0, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 5, 'duplicates_found': 0, 'ingested': 0}"
+  },
+  {
+    "check": "re-scan: files unchanged = 5",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 0, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 5, 'duplicates_found': 0, 'ingested': 0}"
+  },
+  {
+    "check": "re-scan: no duplicate docs",
+    "ok": true,
+    "detail": "4"
+  },
+  {
+    "check": "modified file detected as changed",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 0, 'changed': 1, 'moved': 0, 'removed': 0, 'unchanged': 4, 'duplicates_found': 0, 'ingested': 1}"
+  },
+  {
+    "check": "updated content is searchable after re-index",
+    "ok": true,
+    "detail": "['sql-joins']"
+  },
+  {
+    "check": "duplicate copy deduped (added=0, duplicates_found>=1)",
+    "ok": true,
+    "detail": "{'files_seen': 6, 'added': 0, 'changed': 0, 'moved': 0, 'removed': 0, 'unchanged': 5, 'duplicates_found': 1, 'ingested': 0}"
+  },
+  {
+    "check": "still only 4 canonical docs (dedupe held)",
+    "ok": true,
+    "detail": "4"
+  },
+  {
+    "check": "removed file detected",
+    "ok": true,
+    "detail": "{'files_seen': 5, 'added': 0, 'changed': 0, 'moved': 0, 'removed': 1, 'unchanged': 5, 'duplicates_found': 0, 'ingested': 0}"
+  },
+  {
+    "check": "deleted file: record retained with status=deleted (no hard delete)",
+    "ok": true,
+    "detail": "deleted"
+  },
+  {
+    "check": "originals not modified by ingestion (only our deliberate edits changed)",
+    "ok": true,
+    "detail": "set()"
+  },
+  {
+    "check": "fixture source deleted via API",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "check": "source deletion removed/cleaned its documents",
+    "ok": true,
+    "detail": "left=0"
+  },
+  {
+    "check": "fixture folder removed from disk",
+    "ok": true,
+    "detail": ""
+  }
+]

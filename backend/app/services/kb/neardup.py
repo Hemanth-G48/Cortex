@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 import numpy as np
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -338,14 +339,33 @@ def scan_duplicates(
     return results
 
 
+def count_duplicates(db: Session, user_id: int) -> int:
+    """Exact number of DUPLICATE_OF edges for *user_id* (cheap COUNT)."""
+    return (
+        db.query(func.count(KbEdge.id))
+        .filter(
+            KbEdge.user_id == user_id,
+            KbEdge.relation == "DUPLICATE_OF",
+            KbEdge.source_document_id != KbEdge.target_document_id,
+        )
+        .scalar()
+        or 0
+    )
+
+
 def list_duplicates(
-    db: Session, user_id: int, method: Optional[str] = None
+    db: Session, user_id: int, method: Optional[str] = None, limit: int = 500
 ) -> list[dict]:
-    """Return all ``DUPLICATE_OF`` edges for *user_id* as KbDuplicateItem dicts.
+    """Return ``DUPLICATE_OF`` edges for *user_id* as KbDuplicateItem dicts.
 
     ``document_id`` is the source (duplicate), ``duplicate_of_id`` is the
     target (canonical), ``similarity`` is the edge weight, ``method`` is
     always ``"embedding"`` for the current implementation.
+
+    *limit* caps the ORM rows materialized — a large vault can carry
+    hundreds of thousands of duplicate edges (a full materialisation took
+    tens of seconds per call for a UI that renders the first ten). Use
+    ``count_duplicates`` for the exact total.
     """
     _ = method  # reserved for future minhash filtering
     edges = (
@@ -355,6 +375,7 @@ def list_duplicates(
             KbEdge.relation == "DUPLICATE_OF",
             KbEdge.source_document_id != KbEdge.target_document_id,
         )
+        .limit(limit)
         .all()
     )
     return [

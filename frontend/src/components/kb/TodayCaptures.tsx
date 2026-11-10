@@ -56,6 +56,10 @@ export const TodayCaptures = () => {
   };
 
   useEffect(() => {
+    // StrictMode (dev) remount gotcha: the cleanup below sets this ref false,
+    // so it must be reset on (re)mount or the async load discards its result
+    // and the widget silently renders nothing (dashboard audit fix).
+    mountedRef.current = true;
     load();
     const tick = setInterval(load, 60_000);
     return () => { mountedRef.current = false; window.clearInterval(tick); };

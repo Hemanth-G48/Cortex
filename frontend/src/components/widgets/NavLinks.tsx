@@ -93,7 +93,6 @@ const studentGroups: NavGroup[] = [
       { to: '/archive-habits', label: 'Archive Habits', icon: '🗃️' },
       { to: '/goals-setting', label: 'Goals Setting', icon: '🎯' },
       { to: '/habit-logs', label: 'Habit Logs', icon: '📜' },
-      { to: '/grid-design', label: 'Grid Design', icon: '▦' },
       { to: '/vault-database', label: 'Database', icon: '🗄️' },
     ],
   },

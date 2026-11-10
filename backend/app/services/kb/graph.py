@@ -599,16 +599,24 @@ def build_graph(
     if concept is not None:
         concept_q = concept_q.filter(KbConcept.canonical_name.ilike(f"%{concept}%"))
 
-    # When scoping to specific documents, restrict concepts to those they
-    # actually mention so unrelated vault concepts never pollute the graph.
+    # Scope concept candidates to the documents of interest: a filtered graph
+    # (source / tag / doc_ids) should show the filtered docs' own concepts,
+    # not the entire user concept catalog — otherwise a handful of docs drown
+    # under thousands of unrelated concepts and the node limit truncates the
+    # graph before the filtered docs' neighbours ever appear.
+    scope_ids: set[int] | None = None
     if doc_ids is not None:
         all_docs = [d for d in all_docs if d.id in doc_ids]
+        scope_ids = set(doc_ids)
+    elif source is not None or tag is not None:
+        scope_ids = {d.id for d in all_docs}
+    if scope_ids is not None:
         mentioned = {
             r[0]
             for r in db.query(KbEdge.target_concept_id)
             .filter(
                 KbEdge.user_id == user_id,
-                KbEdge.source_document_id.in_(doc_ids),
+                KbEdge.source_document_id.in_(scope_ids),
                 KbEdge.relation == "MENTIONS",
                 KbEdge.target_type == "concept",
                 KbEdge.target_concept_id.isnot(None),

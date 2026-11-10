@@ -3,9 +3,18 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
 
+# Pool sizing: a single page load fires ~10-15 parallel API calls and the
+# background KB watcher holds one connection during its scan pass, so the
+# default pool (5 + 10 overflow) can exhaust under that burst — every waiting
+# request then fails after the 30 s checkout timeout and the whole app stalls.
+# WAL mode serves many concurrent readers happily, so a larger pool is safe.
+# pool_timeout caps how long a request may wait for a slot (fail fast).
 engine = create_engine(
     settings.DATABASE_URL,
     connect_args={"check_same_thread": False, "timeout": 30},
+    pool_size=15,
+    max_overflow=20,
+    pool_timeout=10,
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -152,8 +161,15 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("ref_ids_json", "TEXT"),
         ("summary_json", "TEXT"),
     ],
+    # NOTE: exactly one entry per table — a duplicated dict key silently
+    # drops the earlier list (Python keeps the last value), so every
+    # kb_documents column must live in this single entry.
     "kb_documents": [
         ("file_path", "VARCHAR(1000)"),
+        # Scan perf: file-stat fast path (mtime_ns + size) so unchanged files
+        # are skipped without re-reading + hashing their bytes.
+        ("file_mtime_ns", "BIGINT"),
+        ("file_size", "BIGINT"),
         # Phase 2 (Idea 13 metadata + Idea 20 dirty flags)
         ("author", "VARCHAR(300)"),
         ("source_url", "VARCHAR(1000)"),
@@ -162,9 +178,22 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("embedding_dirty", "BOOLEAN DEFAULT 1"),
         ("graph_dirty", "BOOLEAN DEFAULT 1"),
         ("tags_dirty", "BOOLEAN DEFAULT 1"),
+        # Phase 4 (Idea 39, phrase 84): cached note-quality score + detail.
+        ("quality_score", "INTEGER"),
+        ("quality_detail", "TEXT"),
+        # Phase 9 (Idea 86): summary_dirty — set on content-hash change,
+        # consumed by the nightly summary job.
+        ("summary_dirty", "BOOLEAN DEFAULT 0"),
     ],
+    # NOTE: one entry per table (see the kb_documents note above).
     "kb_sources": [
         ("duplicate_map_json", "TEXT"),
+        # Phase 9 (Idea 89): external-repo sync adapters.
+        ("sync_type", "VARCHAR(20) DEFAULT 'none'"),
+        ("sync_cursor_json", "TEXT"),
+        # "local" adapter: external Obsidian vault dir mirrored into this
+        # source's knowledge root (Copy Recent Notes).
+        ("sync_source_path", "VARCHAR(500)"),
     ],
     "kb_edges": [
         # Phase 2 (Idea 16 provenance + polymorphic target)
@@ -173,11 +202,6 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("target_concept_id", "INTEGER"),
         # Phase 9 (Idea 83) pending-edge review queue status.
         ("status", "VARCHAR(20) DEFAULT 'active'"),
-    ],
-    # Phase 4 (Idea 39, phrase 84): cached note-quality score + detail.
-    "kb_documents": [
-        ("quality_score", "INTEGER"),
-        ("quality_detail", "TEXT"),
     ],
     # Phase 5 (Idea 43, phrase 21): detected term on units.
     "curriculum_units": [
@@ -192,20 +216,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("mastery_score", "FLOAT DEFAULT 0.0"),
         ("mastery_classification", "VARCHAR(10) DEFAULT 'unknown'"),
     ],
-    # Phase 9 (Automation, Ideas 81–90)
-    # Idea 86: summary_dirty — set on content-hash change, consumed by the
-    # nightly summary job.
-    "kb_documents": [
-        ("summary_dirty", "BOOLEAN DEFAULT 0"),
-    ],
-    # Idea 89: external-repo sync adapters.
-    "kb_sources": [
-        ("sync_type", "VARCHAR(20) DEFAULT 'none'"),
-        ("sync_cursor_json", "TEXT"),
-        # "local" adapter: external Obsidian vault dir mirrored into this
-        # source's knowledge root (Copy Recent Notes).
-        ("sync_source_path", "VARCHAR(500)"),
-    ],
+    # Phase 9 (Automation, Ideas 81–90): summary staleness + sync adapters
+    # are declared in the merged kb_documents / kb_sources entries above.
+    # Phase 10 (Idea 98) + FSRS columns follow.
     # Phase 9 (Idea 85, phrase 44): auto-vs-manual flashcard candidates.
     "kb_flashcard_candidates": [
         ("source", "VARCHAR(10) DEFAULT 'manual'"),
@@ -265,6 +278,11 @@ def migrate_schema() -> None:
         # ``index=True`` and older table rebuilds dropped it, so ensure the
         # index exists on every startup. SQLite: IF NOT EXISTS is idempotent.
         _ensure_kb_edges_concept_index(conn)
+        # Scan-path lookup index — the folder scanner resolves
+        # (source_id, path_rel) once per file per scan; without the index that
+        # walks the whole user document set every time (multi-GB page reads
+        # per scan cycle). IF NOT EXISTS keeps this idempotent on every boot.
+        _ensure_kb_documents_source_path_index(conn)
 
 
 def _relax_quizzes_unit_id(conn) -> None:
@@ -396,6 +414,34 @@ def _ensure_kb_edges_concept_index(conn) -> None:
         return  # table does not exist yet
     conn.execute(
         text("CREATE INDEX IF NOT EXISTS ix_kb_edges_target_concept_id ON kb_edges (target_concept_id)")
+    )
+
+
+def _ensure_kb_documents_source_path_index(conn) -> None:
+    """Idempotently create the ``kb_documents(source_id, path_rel)`` index.
+
+    The folder scanner resolves one document per (source_id, path_rel) for
+    every file on every scan pass; without the index SQLite walks the user's
+    entire document set per file, which costs multi-GB of page reads per scan
+    cycle on a large vault.
+
+    Skips gracefully when the table lacks the base columns (minimal/legacy
+    tables — the column-migration test stubs are ``id``-only).
+    """
+    try:
+        cols = {
+            row[1]
+            for row in conn.execute(text("PRAGMA table_info(kb_documents)")).fetchall()
+        }
+    except Exception:
+        return  # table does not exist yet
+    if not {"source_id", "path_rel"}.issubset(cols):
+        return  # legacy/minimal table without the base columns — nothing to index
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_kb_documents_source_path "
+            "ON kb_documents (source_id, path_rel)"
+        )
     )
 
 

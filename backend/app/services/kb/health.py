@@ -13,6 +13,8 @@ Pure, testable signal functions over ``kb_documents`` / ``kb_edges``:
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -210,7 +212,53 @@ def coverage_gaps(db: Session, user_id: int) -> list[dict[str, Any]]:
     return [{"topic": "untagged", "covered": tagged, "coverage": coverage}]
 
 
-def compute_health(db: Session, user_id: int) -> dict[str, Any]:
+# Health computation scans every document and the full edge set — it is NOT
+# cheap on a large vault (seconds of CPU + page reads), and the sidebar polls
+# it on every page load and every 60 s for its badge. Cache per (engine,
+# user) with a short TTL, single-flight so a burst of concurrent callers
+# serves one computation instead of a dozen, and honour ``refresh=true``
+# for an explicit recompute.
+_HEALTH_CACHE_TTL_SECONDS = 300.0
+_health_cache: dict[tuple[int, int], tuple[float, dict[str, Any]]] = {}
+_health_inflight: set[tuple[int, int]] = set()
+_health_cache_lock = threading.Lock()
+
+
+def clear_health_cache() -> None:
+    """Drop cached health results (tests / explicit invalidation)."""
+    with _health_cache_lock:
+        _health_cache.clear()
+        _health_inflight.clear()
+
+
+def compute_health(db: Session, user_id: int, refresh: bool = False) -> dict[str, Any]:
+    """Aggregate all signals into a 0–100 weighted score (phrase 67).
+
+    Served from a short-lived cache (see ``_HEALTH_CACHE_TTL_SECONDS``)
+    unless *refresh* is true. While a recomputation is already in flight,
+    concurrent callers with a cached value get the previous score instead of
+    queueing another full scan (stale-while-revalidate).
+    """
+    key = (id(db.get_bind()), user_id)
+    if not refresh:
+        with _health_cache_lock:
+            entry = _health_cache.get(key)
+            if entry is not None:
+                fresh = time.monotonic() - entry[0] < _HEALTH_CACHE_TTL_SECONDS
+                if fresh or key in _health_inflight:
+                    return entry[1]
+            _health_inflight.add(key)
+    try:
+        result = _compute_health_uncached(db, user_id)
+        with _health_cache_lock:
+            _health_cache[key] = (time.monotonic(), result)
+        return result
+    finally:
+        with _health_cache_lock:
+            _health_inflight.discard(key)
+
+
+def _compute_health_uncached(db: Session, user_id: int) -> dict[str, Any]:
     """Aggregate all signals into a 0–100 weighted score (phrase 67)."""
     orphans = detect_orphans(db, user_id)
     dead_links = detect_dead_links(db, user_id)

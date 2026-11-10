@@ -101,6 +101,9 @@ export const KnowledgeBase = () => {
   // Phase 2: stats + panels
   const [stats, setStats] = useState<KbStats | null>(null);
   const [duplicates, setDuplicates] = useState<KbDuplicateItem[]>([]);
+  // Exact duplicate count from the API's `total` (the item list is capped by
+  // the backend — the header must not imply the list length is the total).
+  const [duplicatesTotal, setDuplicatesTotal] = useState(0);
   const [tagSuggestions, setTagSuggestions] = useState<KbTagSuggestion[]>([]);
   const [appliedTags, setAppliedTags] = useState<KbTagSuggestion[]>([]);
   const [newTagName, setNewTagName] = useState('');
@@ -162,8 +165,10 @@ export const KnowledgeBase = () => {
     try {
       const res = await endpoints.kb.duplicates.list();
       setDuplicates(res.items);
+      setDuplicatesTotal(res.total ?? res.items.length);
     } catch {
       setDuplicates([]);
+      setDuplicatesTotal(0);
     }
   }, []);
 
@@ -978,7 +983,7 @@ export const KnowledgeBase = () => {
 
       {/* ── Phase 2 duplicates review queue ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '1.25rem 0 0.5rem' }}>
-        <h3 style={{ fontSize: '0.95rem', margin: 0 }}>♻️ Near-duplicates ({duplicates.length})</h3>
+        <h3 style={{ fontSize: '0.95rem', margin: 0 }}>♻️ Near-duplicates ({duplicatesTotal})</h3>
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy === 'dup-scan'} onClick={() => void scanDuplicates()}>
           {busy === 'dup-scan' ? 'Scanning…' : '▶ Scan now'}
         </button>

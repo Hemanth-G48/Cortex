@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Header } from '../components/layout/Header';
-import { endpoints, kbRelatedApi, moodApi } from '../services/api';
+import { endpoints, moodApi } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
@@ -18,7 +18,6 @@ const moodEmoji: Record<string, string> = {
 
 export const Journal = () => {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
-  const [entryLinks, setEntryLinks] = useState<Record<number, { id: number; title: string; relation: string | null }[]>>({});
   const [showForm, setShowForm] = useState(false);
   const [content, setContent] = useState('');
   const [mood, setMood] = useState('happy');
@@ -35,19 +34,13 @@ export const Journal = () => {
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
+    // NOTE: the old "related KB notes per entry" fetch was removed — it passed
+    // journal-entry ids to /api/kb/documents/:id/related, which can never
+    // match (JournalEntry has no KB-document reference; ids collide only by
+    // accident), so every call 404'd silently. Real cross-linking needs a
+    // JournalEntry → KbDocument relationship first (documented as a gap).
     endpoints.journal.list()
-      .then((entries) => {
-        setEntries(entries);
-        // Defect #42 fix: cross-link each journal entry to KB notes that mention it.
-        const links: Record<number, { id: number; title: string; relation: string | null }[]> = {};
-        Promise.all(
-          entries.map((e) =>
-            kbRelatedApi.forDocument(e.id)
-              .then((r) => { links[e.id] = r.related; })
-              .catch(() => {})
-          )
-        ).then(() => setEntryLinks(links));
-      })
+      .then(setEntries)
       // Defect #19 fix: surface load failures.
       .catch(() => setError('Could not load journal entries — is the backend running?'))
       .finally(() => setLoading(false));
@@ -184,16 +177,6 @@ export const Journal = () => {
               <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
                 {e.tags.split(',').map((t, i) => (
                   <span key={i} className="badge badge-info" style={{ fontSize: '0.7rem' }}>{t.trim()}</span>
-                ))}
-              </div>
-            )}
-            {/* Defect #42 fix: related KB notes linked to this journal entry. */}
-            {entryLinks[e.id]?.length && (
-              <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-                {entryLinks[e.id].map((l) => (
-                  <span key={l.id} className="badge badge-info" style={{ fontSize: '0.7rem' }}>
-                    {l.title}
-                  </span>
                 ))}
               </div>
             )}

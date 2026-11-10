@@ -13,6 +13,7 @@ from app.services.kb import KbService
 from app.services.kb.neardup import (
     archive_document,
     candidate_pairs,
+    count_duplicates,
     list_duplicates,
     merge_documents,
     scan_duplicates,
@@ -178,6 +179,11 @@ class TestScanDuplicates:
         assert items[0]["similarity"] == 1.0
         assert items[0]["method"] == "embedding"
         assert items[0]["document_id"] != items[0]["duplicate_of_id"]
+
+        # The limit caps the materialized rows; count_duplicates reports the
+        # exact total regardless (the UI renders only the first ten).
+        assert len(list_duplicates(db_session, user.id, limit=1)) == 1
+        assert count_duplicates(db_session, user.id) == len(items)
 
     def test_merge_documents_reassigns_chunks(self, client, db_session):
         token = _signup(client)

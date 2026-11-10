@@ -16,10 +16,14 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
   const [priority, setPriority] = useState('Medium');
   const [subject, setSubject] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Audit fix: a failed create used to be swallowed — clicking Save with the
+  // backend down did nothing at all. Surface the failure instead.
+  const [error, setError] = useState('');
 
   const handleCreate = async () => {
     if (!title.trim() || submitting) return;
     setSubmitting(true);
+    setError('');
     try {
       await endpoints.tasks.create({
         title: title.trim(),
@@ -33,7 +37,9 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
       setSubject('');
       setShowForm(false);
       onRefresh();
-    } catch { /* ignore */ }
+    } catch {
+      setError('Could not save the task — is the backend running?');
+    }
     setSubmitting(false);
   };
 
@@ -74,7 +80,7 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
           <input
             placeholder="Task title…"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => { setTitle(e.target.value); if (error) setError(''); }}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
           />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -97,6 +103,11 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
               Save
             </button>
           </div>
+          {error && (
+            <div className="task-add-error" role="alert" style={{ fontSize: '0.72rem', color: 'var(--danger)', marginTop: '0.35rem' }}>
+              ⚠ {error}
+            </div>
+          )}
         </div>
       )}
 
@@ -163,7 +174,7 @@ const TaskRow = ({ task, onToggle, onRefresh }: TaskRowProps) => (
       </span>
     )}
     <button
-      onClick={(e) => { e.preventDefault(); if (confirmDelete('this task')) endpoints.tasks.delete(task.id).then(onRefresh); }}
+      onClick={(e) => { e.preventDefault(); if (confirmDelete('this task')) endpoints.tasks.delete(task.id).then(onRefresh).catch(() => onRefresh()); }}
       style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem', opacity: 0.6 }}
       title="Delete"
     >✕</button>

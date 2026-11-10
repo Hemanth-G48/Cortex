@@ -1,0 +1,370 @@
+{
+ "textLen": 2460,
+ "scrollHeight": 2817,
+ "viewport": 900,
+ "elementCount": 5,
+ "interactive": [
+  {
+   "tag": "button",
+   "text": "🔔",
+   "cls": "btn btn-ghost"
+  },
+  {
+   "tag": "textarea",
+   "text": "Dump your thoughts here…",
+   "cls": "form-input"
+  },
+  {
+   "tag": "button",
+   "text": "↻ Refresh",
+   "cls": "btn btn-ghost btn-sm"
+  },
+  {
+   "tag": "a",
+   "text": "Enroll",
+   "cls": "btn btn-primary btn-sm",
+   "href": "/complete-profile"
+  },
+  {
+   "tag": "a",
+   "text": "Complete profile",
+   "cls": "btn btn-primary",
+   "href": "/complete-profile"
+  }
+ ],
+ "headings": [
+  "Dashboard",
+  "AI Insights",
+  "Courses",
+  "Recent Tasks",
+  "Overview",
+  "Quick Tasks",
+  "Reminders",
+  "This Week",
+  "My Curriculum"
+ ],
+ "cards": 13,
+ "sections": [
+  "header",
+  "stat-grid",
+  "page-section",
+  "page-section",
+  "page-section",
+  "page-section",
+  "page-section",
+  "page-section",
+  "page-section",
+  "dashboard-grid-2col",
+  "page-section",
+  "page-section"
+ ],
+ "theme": "student-os",
+ "apiCalls": [
+  {
+   "m": "GET",
+   "u": "/api/courses/",
+   "t": 1792250872742
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250872743
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/auto-subjects/preview?sample_size=100",
+   "t": 1792250872743
+  },
+  {
+   "m": "GET",
+   "u": "/api/profile",
+   "t": 1792250872743
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250872771
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250872771
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/2/stats",
+   "t": 1792250872771
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/3/stats",
+   "t": 1792250872771
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/4/stats",
+   "t": 1792250872772
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250872944
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250872944
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/2/stats",
+   "t": 1792250872944
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/3/stats",
+   "t": 1792250872944
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/4/stats",
+   "t": 1792250872944
+  },
+  {
+   "m": "GET",
+   "u": "/api/notifications",
+   "t": 1792250873290
+  },
+  {
+   "m": "GET",
+   "u": "/api/notifications/unread-count",
+   "t": 1792250873291
+  },
+  {
+   "m": "GET",
+   "u": "/api/braindumps",
+   "t": 1792250873292
+  },
+  {
+   "m": "GET",
+   "u": "/api/dailyschedule/stats?date=2026-10-17",
+   "t": 1792250873292
+  },
+  {
+   "m": "POST",
+   "u": "/api/ai/insights",
+   "t": 1792250873293
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/recommend/next?limit=1",
+   "t": 1792250873293
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/daily-notes/today",
+   "t": 1792250873294
+  },
+  {
+   "m": "GET",
+   "u": "/api/daily-logs",
+   "t": 1792250873294
+  },
+  {
+   "m": "GET",
+   "u": "/api/journal-entries",
+   "t": 1792250873294
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250873294
+  },
+  {
+   "m": "GET",
+   "u": "/api/reminders",
+   "t": 1792250873295
+  },
+  {
+   "m": "GET",
+   "u": "/api/calendar/events",
+   "t": 1792250873295
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250873295
+  },
+  {
+   "m": "GET",
+   "u": "/api/courses/",
+   "t": 1792250873296
+  },
+  {
+   "m": "GET",
+   "u": "/api/tasks",
+   "t": 1792250873296
+  },
+  {
+   "m": "GET",
+   "u": "/api/assignments",
+   "t": 1792250873296
+  },
+  {
+   "m": "GET",
+   "u": "/api/exams",
+   "t": 1792250873296
+  },
+  {
+   "m": "GET",
+   "u": "/api/goals",
+   "t": 1792250873297
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/today",
+   "t": 1792250873298
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/graph",
+   "t": 1792250873299
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/stats",
+   "t": 1792250873299
+  },
+  {
+   "m": "GET",
+   "u": "/api/notifications",
+   "t": 1792250873299
+  },
+  {
+   "m": "GET",
+   "u": "/api/notifications/unread-count",
+   "t": 1792250873299
+  },
+  {
+   "m": "GET",
+   "u": "/api/braindumps",
+   "t": 1792250873301
+  },
+  {
+   "m": "GET",
+   "u": "/api/dailyschedule/stats?date=2026-10-17",
+   "t": 1792250873301
+  },
+  {
+   "m": "POST",
+   "u": "/api/ai/insights",
+   "t": 1792250873302
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/recommend/next?limit=1",
+   "t": 1792250873302
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/daily-notes/today",
+   "t": 1792250873302
+  },
+  {
+   "m": "GET",
+   "u": "/api/daily-logs",
+   "t": 1792250873302
+  },
+  {
+   "m": "GET",
+   "u": "/api/journal-entries",
+   "t": 1792250873304
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250873304
+  },
+  {
+   "m": "GET",
+   "u": "/api/reminders",
+   "t": 1792250873306
+  },
+  {
+   "m": "GET",
+   "u": "/api/calendar/events",
+   "t": 1792250873306
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250873306
+  },
+  {
+   "m": "GET",
+   "u": "/api/courses/",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/tasks",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/assignments",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/exams",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/goals",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/today",
+   "t": 1792250873307
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/graph",
+   "t": 1792250873308
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/stats",
+   "t": 1792250873308
+  },
+  {
+   "m": "GET",
+   "u": "/api/braindumps/",
+   "t": 1792250873309
+  },
+  {
+   "m": "OPTIONS",
+   "u": "/api/braindumps/",
+   "t": 1792250873309
+  },
+  {
+   "m": "GET",
+   "u": "/api/braindumps/",
+   "t": 1792250873481
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/stats",
+   "t": 1792250873602
+  }
+ ],
+ "diag": {
+  "console": [],
+  "pageErrors": [],
+  "failed": [],
+  "bad": []
+ }
+}

@@ -31,3 +31,14 @@ class KbChunk(Base):
     )
 
     document = relationship("KbDocument", back_populates="chunks")
+    # Vector rows belong to their chunk: deleting a chunk (directly, or via a
+    # document/source cascade) must delete its embedding too. Orphaned
+    # embedding rows used to survive chunk deletion, and SQLite's row-id reuse
+    # then let a stale vector shadow a brand-new chunk (the embedder skipped
+    # the reused chunk id, so the new content was never vectorised).
+    embeddings = relationship(
+        "KbEmbedding",
+        back_populates="chunk",
+        cascade="all, delete-orphan",
+        passive_deletes=False,
+    )

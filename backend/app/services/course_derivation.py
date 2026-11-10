@@ -197,14 +197,75 @@ def _folder_index_frontmatter(
     return {}
 
 
-def _folder_metadata(db: Session, user_id: int, source_id: int | None, folder: str) -> dict[str, Any]:
+def _folder_index_docs(
+    db: Session, user_id: int, source_id: int | None
+) -> dict[str, dict[str, Any]]:
+    """Prefetch ``index.md`` / ``_index.md`` frontmatter for one source.
+
+    Returns ``{folder.casefold(): frontmatter}`` for every folder directly
+    containing an index document. One table pass per derivation run instead of
+    two leading-wildcard LIKE queries *per folder* (each of which re-scanned
+    the whole document table). ``index.md`` wins over ``_index.md``; the key
+    is the single path segment directly above the index file — the same
+    top-level folder key ``_folder_key`` produces.
+    """
+    if not source_id:
+        return {}
+    docs = (
+        db.query(KbDocument.path_rel, KbDocument.frontmatter_json)
+        .filter(
+            KbDocument.user_id == user_id,
+            KbDocument.source_id == source_id,
+            KbDocument.status != "deleted",
+            or_(
+                KbDocument.path_rel.ilike("%/index.md"),
+                KbDocument.path_rel.ilike("%/_index.md"),
+            ),
+        )
+        .all()
+    )
+    primary: dict[str, dict[str, Any]] = {}
+    secondary: dict[str, dict[str, Any]] = {}
+    for path_rel, frontmatter_json in docs:
+        if not path_rel or not frontmatter_json:
+            continue
+        parts = [p for p in path_rel.split("/") if p and p.strip() != "."]
+        if len(parts) < 2:
+            continue
+        fname = parts[-1].casefold()
+        if fname not in ("index.md", "_index.md"):
+            continue
+        try:
+            data = json.loads(frontmatter_json)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        bucket = primary if fname == "index.md" else secondary
+        bucket.setdefault(parts[-2].strip().casefold(), data)
+    for key, value in secondary.items():
+        primary.setdefault(key, value)
+    return primary
+
+
+def _folder_metadata(
+    db: Session,
+    user_id: int,
+    source_id: int | None,
+    folder: str,
+    index_map: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """The derived-subject metadata for a folder: description/status/color.
 
     ``status`` always returns one of the app's three canonical statuses (the
     default is ``In progress``); description/color are ``None`` when the
-    folder's index frontmatter does not provide them.
+    folder's index frontmatter does not provide them. Pass ``index_map`` (from
+    ``_folder_index_docs``) to avoid a per-folder query.
     """
-    meta = _folder_index_frontmatter(db, user_id, source_id, folder)
+    if index_map is not None:
+        meta = index_map.get(folder.strip("/").casefold(), {})
+    else:
+        meta = _folder_index_frontmatter(db, user_id, source_id, folder)
     status_value = next((meta.get(k) for k in _STATUS_KEYS if meta.get(k)), None)
     color_value = next((meta.get(k) for k in _COLOR_KEYS if meta.get(k)), None)
     return {
@@ -257,6 +318,8 @@ def _derive_courses_from_folders(db: Session, user_id: int) -> dict[str, Any]:
             valid_keys.add(key)
 
     created = updated = removed = 0
+    # One index-doc prefetch per source (instead of two LIKE scans per folder).
+    index_maps: dict[int | None, dict[str, dict[str, Any]]] = {}
     for (source_id, folder) in sorted(counts.keys()):
         title = _folder_title(folder)
         count = counts[(source_id, folder)]
@@ -290,7 +353,9 @@ def _derive_courses_from_folders(db: Session, user_id: int) -> dict[str, Any]:
         # Folder-level metadata (index.md frontmatter) overrides the derivation
         # defaults on every run, so editing the index file then resyncing
         # refreshes the subject's description/status/color.
-        meta = _folder_metadata(db, user_id, source_id, folder)
+        if source_id not in index_maps:
+            index_maps[source_id] = _folder_index_docs(db, user_id, source_id)
+        meta = _folder_metadata(db, user_id, source_id, folder, index_map=index_maps[source_id])
         existing = _course_for_folder(db, user_id, source_id, folder)
         if existing:
             existing.title = title

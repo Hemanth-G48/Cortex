@@ -27,7 +27,10 @@ export interface MoodAnalytics {
 }
 
 export const moodApi = {
-  analytics: (days = 30) => request<MoodAnalytics>(`/api/mood/analytics?days=${days}`),
+  // NOTE: paths here are relative to the client's `/api` base (see
+  // services/api/core.ts) — a leading `/api` would double the prefix
+  // (`/api/api/...`) and 404.
+  analytics: (days = 30) => request<MoodAnalytics>(`/mood/analytics?days=${days}`),
 }
 
 // ── Knowledge Base related documents (defect #42 fix) ────────────────────
@@ -49,6 +52,7 @@ export interface KbRelatedResponse {
 }
 
 export const kbRelatedApi = {
+  // Relative to the client's `/api` base — see the moodApi note above.
   forDocument: (documentId: number) =>
-    request<KbRelatedResponse>(`/api/kb/documents/${documentId}/related`),
+    request<KbRelatedResponse>(`/kb/documents/${documentId}/related`),
 }

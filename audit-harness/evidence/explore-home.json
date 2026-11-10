@@ -1,0 +1,292 @@
+{
+  "diag": {
+    "console": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "badResponses": []
+  },
+  "nav": [
+    {
+      "text": "📊 Dashboard",
+      "href": "/"
+    },
+    {
+      "text": "📅Today",
+      "href": "/today"
+    },
+    {
+      "text": "🗓️Weekly Review",
+      "href": "/weekly-review"
+    },
+    {
+      "text": "🗺️Learning Path Planner",
+      "href": "/learning-planner"
+    },
+    {
+      "text": "⚙️Workflows",
+      "href": "/workflows"
+    },
+    {
+      "text": "📚Courses",
+      "href": "/courses"
+    },
+    {
+      "text": "📝Assignments",
+      "href": "/assignments"
+    },
+    {
+      "text": "📋Exams",
+      "href": "/exams"
+    },
+    {
+      "text": "📊Grades",
+      "href": "/grades"
+    },
+    {
+      "text": "🃏Flashcards",
+      "href": "/flashcards"
+    },
+    {
+      "text": "🗓️Study Plans",
+      "href": "/study-plans"
+    },
+    {
+      "text": "🧠Quiz",
+      "href": "/quiz"
+    },
+    {
+      "text": "📥Import Syllabus",
+      "href": "/import"
+    },
+    {
+      "text": "📘Subjects",
+      "href": "/subjects"
+    },
+    {
+      "text": "📈Analytics",
+      "href": "/analytics"
+    },
+    {
+      "text": "📖Reading",
+      "href": "/reading"
+    },
+    {
+      "text": "🔍Book Gaps",
+      "href": "/book-gaps"
+    },
+    {
+      "text": "🧠Second Brain",
+      "href": "/knowledge-base"
+    },
+    {
+      "text": "🕸️Graph",
+      "href": "/knowledge-graph"
+    },
+    {
+      "text": "🔎Search",
+      "href": "/vault-search"
+    },
+    {
+      "text": "🩺Insights",
+      "href": "/kb-insights"
+    },
+    {
+      "text": "🕳️Gap Analysis",
+      "href": "/gap-analysis"
+    },
+    {
+      "text": "🧑‍🏫AI Tutor",
+      "href": "/tutor"
+    },
+    {
+      "text": "🎯Practice",
+      "href": "/practice"
+    },
+    {
+      "text": "📝Mock Exams",
+      "href": "/mocks"
+    },
+    {
+      "text": "🎤Interview Prep",
+      "href": "/interview"
+    },
+    {
+      "text": "🛠️Skills",
+      "href": "/skills"
+    },
+    {
+      "text": "🏆Note Quality",
+      "href": "/quality"
+    },
+    {
+      "text": "📥Review Queue",
+      "href": "/flashcard-review"
+    },
+    {
+      "text": "🗂️Browse Curriculum",
+      "href": "/browse"
+    },
+    {
+      "text": "✅Tasks",
+      "href": "/tasks"
+    },
+    {
+      "text": "📅Schedule",
+      "href": "/schedule"
+    },
+    {
+      "text": "🔄Habits",
+      "href": "/habits"
+    },
+    {
+      "text": "⏱️Pomodoro",
+      "href": "/pomodoro"
+    },
+    {
+      "text": "🎯Goals",
+      "href": "/goals"
+    },
+    {
+      "text": "💪Fitness Hub",
+      "href": "/fitness-hub"
+    },
+    {
+      "text": "🏋️Fitness",
+      "href": "/fitness"
+    },
+    {
+      "text": "📔Journal",
+      "href": "/journal"
+    },
+    {
+      "text": "🎯Life Areas",
+      "href": "/life-areas"
+    },
+    {
+      "text": "⚔️Quests",
+      "href": "/quests"
+    },
+    {
+      "text": "📁Projects",
+      "href": "/projects"
+    },
+    {
+      "text": "📓Notes",
+      "href": "/notes"
+    },
+    {
+      "text": "🏆Quest Centre",
+      "href": "/quest-centre"
+    },
+    {
+      "text": "🔥Habit Tracker",
+      "href": "/habit-tracker"
+    },
+    {
+      "text": "📊RPG Dashboard",
+      "href": "/rpg-dashboard"
+    },
+    {
+      "text": "👤Character",
+      "href": "/character"
+    },
+    {
+      "text": "🏆Leaderboard",
+      "href": "/leaderboard"
+    },
+    {
+      "text": "🎁Rewards",
+      "href": "/rewards"
+    },
+    {
+      "text": "🎯Missions",
+      "href": "/missions"
+    },
+    {
+      "text": "🗄️Vault Dashboard",
+      "href": "/vault"
+    },
+    {
+      "text": "📈Habit Report",
+      "href": "/habit-report"
+    },
+    {
+      "text": "🗃️Archive Habits",
+      "href": "/archive-habits"
+    },
+    {
+      "text": "🎯Goals Setting",
+      "href": "/goals-setting"
+    },
+    {
+      "text": "📜Habit Logs",
+      "href": "/habit-logs"
+    },
+    {
+      "text": "▦Grid Design",
+      "href": "/grid-design"
+    },
+    {
+      "text": "🗄️Database",
+      "href": "/vault-database"
+    },
+    {
+      "text": "🌱Life Planner Dashboard",
+      "href": "/life-planner"
+    },
+    {
+      "text": "⚙️Settings",
+      "href": "/settings"
+    },
+    {
+      "text": "🛠️Curriculum Admin",
+      "href": "/admin"
+    },
+    {
+      "text": "Enroll",
+      "href": "/complete-profile"
+    },
+    {
+      "text": "Complete profile",
+      "href": "/complete-profile"
+    }
+  ],
+  "fabs": [
+    {
+      "sel": ".ai-chat-fab",
+      "rect": {
+        "x": 1360,
+        "y": 760,
+        "w": 56,
+        "h": 56
+      },
+      "zIndex": "900",
+      "visible": true,
+      "text": "🤖",
+      "topElementAtCenter": "BUTTON.ai-chat-fab",
+      "isTopAtCenter": true
+    },
+    {
+      "sel": ".fab",
+      "rect": {
+        "x": 1364,
+        "y": 824,
+        "w": 52,
+        "h": 52
+      },
+      "zIndex": "900",
+      "visible": true,
+      "text": "+",
+      "topElementAtCenter": "SPAN.fab-icon",
+      "isTopAtCenter": true
+    },
+    {
+      "sel": ".quick-capture",
+      "missing": true
+    },
+    {
+      "sel": ".install-banner",
+      "missing": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{"id":"T0","name":"disposable task created (due today)","ok":true,"detail":"id=17","ts":"2026-10-17T15:47:43.423Z"}
+{"id":"T1","name":"dashboard structure (h2 sections)","ok":true,"detail":"[\"Today's priorities\",\"Today's schedule\",\"Deadlines\",\"Brain dump\",\"Reminders\"]","ts":"2026-10-17T15:47:51.311Z"}
+{"id":"T2","name":"welcome shows greeting + date","ok":true,"detail":"Dashboard 🔔 Alex Lv.5 · 2440 XP Good evening, Alex 👋 Saturday, October 17 ⏰ 8 tasks overdue 📌 1 due today 📝 45 assig","ts":"2026-10-17T15:47:51.312Z"}
+{"id":"T3","name":"summary chips render real counts","ok":true,"detail":"[\"⏰ 8 tasks overdue\",\"📌 1 due today\",\"📝 45 assignments past due\",\"due today\",\"148 days overdue\"]","ts":"2026-10-17T15:47:51.313Z"}
+{"id":"T4","name":"disposable task appears in priorities w/ link","ok":true,"detail":"{\"found\":true,\"linkHref\":\"/tasks\"}","ts":"2026-10-17T15:47:51.314Z"}
+{"id":"T5","name":"inline checkbox completes the task (persisted)","ok":true,"detail":"clicked=true status=Completed","ts":"2026-10-17T15:47:51.933Z"}
+{"id":"T6","name":"schedule shows time+activity rows + done count + link","ok":true,"detail":"\"Today's schedule Open day planner → 0 / 3 done 08:00-09:30 Data Structures Lecture School 10:00-11:30 Deep Work: Algorithms HW Study Time 13:00-14:00 \"","ts":"2026-10-17T15:47:51.935Z"}
+{"id":"T7","name":"deadlines honest empty state + past-due count matches API","ok":true,"detail":"api pastDue=45; \"Deadlines Assignments Exams No upcoming deadlines. ⚠ 45 assignments still open past due review\"","ts":"2026-10-17T15:47:51.941Z"}
+{"id":"T8","name":"brain dump renders with current vault content","ok":false,"detail":"matches=false","ts":"2026-10-17T15:47:51.956Z"}
+{"id":"T9","name":"enrollment card + reminders render","ok":true,"detail":"enr=true rem=\"Reminders ⏰ Team meeting at 09:00 5 months ago at 09:00 ⏰ Night out with friends\"","ts":"2026-10-17T15:47:51.958Z"}
+{"id":"T10","name":"both FABs still open/close","ok":true,"detail":"chat=true capture=true","ts":"2026-10-17T15:47:53.659Z"}
+{"id":"T11","name":"reload x2: no duplicated sections","ok":true,"detail":"{\"prio\":1,\"total\":5}","ts":"2026-10-17T15:47:59.043Z"}
+{"id":"T12","name":"reload x2: console/network clean","ok":true,"detail":"console=0 pageErrors=0 failed=0 bad=0","ts":"2026-10-17T15:47:59.044Z"}
+{"id":"T13","name":"mobile 390px: no horizontal overflow, sections intact","ok":false,"detail":"{\"overflowX\":82,\"hasPriorities\":true,\"hasFab\":true}","ts":"2026-10-17T15:48:03.698Z"}
+{"id":"T14","name":"/vault renders; Change Grid control gone; grid fixed at 3 cols","ok":true,"detail":"{\"hasVault\":true,\"hasGridCtl\":false,\"gridCols\":\"480px 480px 480px\"}","ts":"2026-10-17T15:48:08.519Z"}
+{"id":"T15","name":"/fitness-hub renders, stale Grid Design link gone","ok":true,"detail":"ok=true","ts":"2026-10-17T15:48:12.604Z"}
+{"id":"T16","name":"shared routes: clean console","ok":true,"detail":"pageErrors=0 bad=0 failed=0","ts":"2026-10-17T15:48:12.605Z"}
+{"id":"DIAG","console":[],"pageErrors":[],"failedRequests":[],"badResponses":[],"ts":"2026-10-17T15:48:12.605Z"}
+{"id":"T17","name":"cleanup: disposable task deleted","ok":true,"detail":"status 200","ts":"2026-10-17T15:48:12.611Z"}
+{"id":"T0","name":"disposable task created (due today)","ok":true,"detail":"id=17","ts":"2026-10-17T15:54:21.641Z"}
+{"id":"T1","name":"dashboard structure (h2 sections)","ok":true,"detail":"[\"Today's priorities\",\"Today's schedule\",\"Deadlines\",\"Brain dump\",\"Reminders\"]","ts":"2026-10-17T15:54:29.468Z"}
+{"id":"T2","name":"welcome shows greeting + date","ok":true,"detail":"Dashboard 🔔 Alex Lv.5 · 2440 XP Good evening, Alex 👋 Saturday, October 17 ⏰ 8 tasks overdue 📌 1 due today 📝 45 assig","ts":"2026-10-17T15:54:29.472Z"}
+{"id":"T3","name":"summary chips render real counts","ok":true,"detail":"[\"⏰ 8 tasks overdue\",\"📌 1 due today\",\"📝 45 assignments past due\",\"due today\",\"148 days overdue\"]","ts":"2026-10-17T15:54:29.475Z"}
+{"id":"T4","name":"disposable task appears in priorities w/ link","ok":true,"detail":"{\"found\":true,\"linkHref\":\"/tasks\"}","ts":"2026-10-17T15:54:29.478Z"}
+{"id":"T5","name":"inline checkbox completes the task (persisted)","ok":true,"detail":"clicked=true status=Completed","ts":"2026-10-17T15:54:30.092Z"}
+{"id":"T6","name":"schedule shows time+activity rows + done count + link","ok":true,"detail":"\"Today's schedule Open day planner → 0 / 3 done 08:00-09:30 Data Structures Lecture School 10:00-11:30 Deep Work: Algorithms HW Study Time 13:00-14:00 \"","ts":"2026-10-17T15:54:30.093Z"}
+{"id":"T7","name":"deadlines honest empty state + past-due count matches API","ok":true,"detail":"api pastDue=45; \"Deadlines Assignments Exams No upcoming deadlines. ⚠ 45 assignments still open past due review\"","ts":"2026-10-17T15:54:30.103Z"}
+{"id":"T8","name":"brain dump renders with current vault content","ok":true,"detail":"matches=true","ts":"2026-10-17T15:54:30.121Z"}
+{"id":"T9","name":"enrollment card + reminders render","ok":true,"detail":"enr=true rem=\"Reminders ⏰ Team meeting at 09:00 5 months ago at 09:00 ⏰ Night out with friends\"","ts":"2026-10-17T15:54:30.123Z"}
+{"id":"T10","name":"both FABs still open/close","ok":true,"detail":"chat=true capture=true","ts":"2026-10-17T15:54:31.808Z"}
+{"id":"T11","name":"reload x2: no duplicated sections","ok":true,"detail":"{\"prio\":1,\"total\":5}","ts":"2026-10-17T15:54:37.193Z"}
+{"id":"T12","name":"reload x2: console/network clean","ok":true,"detail":"console=0 pageErrors=0 failed=0 bad=0","ts":"2026-10-17T15:54:37.193Z"}
+{"id":"T13","name":"mobile 390px: no horizontal overflow, sections intact","ok":true,"detail":"{\"overflowX\":0,\"hasPriorities\":true,\"hasFab\":true}","ts":"2026-10-17T15:54:41.830Z"}
+{"id":"T14","name":"/vault renders; Change Grid control gone; grid fixed at 3 cols","ok":true,"detail":"{\"hasVault\":true,\"hasGridCtl\":false,\"gridCols\":\"480px 480px 480px\"}","ts":"2026-10-17T15:54:46.646Z"}
+{"id":"T15","name":"/fitness-hub renders, stale Grid Design link gone","ok":true,"detail":"ok=true","ts":"2026-10-17T15:54:50.734Z"}
+{"id":"T16","name":"shared routes: clean console","ok":true,"detail":"pageErrors=0 bad=0 failed=0","ts":"2026-10-17T15:54:50.735Z"}
+{"id":"DIAG","console":[],"pageErrors":[],"failedRequests":[],"badResponses":[],"ts":"2026-10-17T15:54:50.735Z"}
+{"id":"T17","name":"cleanup: disposable task deleted","ok":true,"detail":"status 200","ts":"2026-10-17T15:54:50.796Z"}

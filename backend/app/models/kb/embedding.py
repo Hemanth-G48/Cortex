@@ -31,7 +31,7 @@ class KbEmbedding(Base):
     vector = Column(Text, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
 
-    chunk = relationship("KbChunk")
+    chunk = relationship("KbChunk", back_populates="embeddings")
 
     __table_args__ = (
         Index("ix_kb_embeddings_user_chunk", "user_id", "chunk_id"),

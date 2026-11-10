@@ -1,0 +1,433 @@
+{
+ "textLen": 2426,
+ "scrollHeight": 2171,
+ "viewport": 900,
+ "elementCount": 28,
+ "interactive": [
+  {
+   "tag": "button",
+   "text": "+ Add New Task",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "+ Add New Project",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "+ Add New Habit",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "+ New Habit Goal",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "▦ Change Grid (3)",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "🗄 Database",
+   "cls": ""
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "cls": ""
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "cls": ""
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "cls": ""
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "‹",
+   "cls": "heatmap-carousel-arrow heatmap-carousel-prev"
+  },
+  {
+   "tag": "button",
+   "text": "Mark as complete",
+   "cls": "btn-complete"
+  },
+  {
+   "tag": "button",
+   "text": "Mark as complete",
+   "cls": "btn-complete"
+  },
+  {
+   "tag": "button",
+   "text": "Mark as complete",
+   "cls": "btn-complete"
+  },
+  {
+   "tag": "button",
+   "text": "Mark as complete",
+   "cls": "btn-complete"
+  },
+  {
+   "tag": "button",
+   "text": "›",
+   "cls": "heatmap-carousel-arrow heatmap-carousel-next"
+  },
+  {
+   "tag": "button",
+   "text": "+ ＋ New Task",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "Today",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "Unrelated Tasks",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "This Week's Progress",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "Inbox",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "Completed",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "✏️",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "View Tasks",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "✏️",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "View Tasks",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "✏️",
+   "cls": ""
+  },
+  {
+   "tag": "button",
+   "text": "View Tasks",
+   "cls": ""
+  }
+ ],
+ "headings": [],
+ "cards": 13,
+ "sections": [
+  "HEADER",
+  "DIV"
+ ],
+ "theme": "student-os",
+ "apiCalls": [
+  {
+   "m": "GET",
+   "u": "/src/services/api/core.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/types/index.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/profile.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/upload.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/kb.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/index.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/book.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/src/services/api/endpoints/task.ts",
+   "t": 1792250882555
+  },
+  {
+   "m": "GET",
+   "u": "/api/goals",
+   "t": 1792250882671
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/summary",
+   "t": 1792250882671
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/jobs",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/health",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/courses/",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/auto-subjects/preview?sample_size=100",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/profile",
+   "t": 1792250882672
+  },
+  {
+   "m": "GET",
+   "u": "/api/goals",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/summary",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/jobs",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/health",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/courses/",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/enrollment/summary",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/kb/auto-subjects/preview?sample_size=100",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/profile",
+   "t": 1792250882673
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250884074
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250884074
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/2/stats",
+   "t": 1792250884075
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/3/stats",
+   "t": 1792250884075
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/4/stats",
+   "t": 1792250884075
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250884935
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250884935
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/2/stats",
+   "t": 1792250884935
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/3/stats",
+   "t": 1792250884935
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/4/stats",
+   "t": 1792250884935
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/summary",
+   "t": 1792250885126
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits",
+   "t": 1792250885127
+  },
+  {
+   "m": "GET",
+   "u": "/api/tasks",
+   "t": 1792250885127
+  },
+  {
+   "m": "GET",
+   "u": "/api/projects",
+   "t": 1792250885127
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/calendar",
+   "t": 1792250885129
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/tasks?tab=today",
+   "t": 1792250885129
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/summary",
+   "t": 1792250885129
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits",
+   "t": 1792250885129
+  },
+  {
+   "m": "GET",
+   "u": "/api/tasks",
+   "t": 1792250885130
+  },
+  {
+   "m": "GET",
+   "u": "/api/projects",
+   "t": 1792250885130
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/calendar",
+   "t": 1792250885130
+  },
+  {
+   "m": "GET",
+   "u": "/api/vault/tasks?tab=today",
+   "t": 1792250885131
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250886889
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/heatmaps",
+   "t": 1792250886889
+  },
+  {
+   "m": "GET",
+   "u": "/api/projects/summaries",
+   "t": 1792250886889
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/1/stats",
+   "t": 1792250887096
+  },
+  {
+   "m": "GET",
+   "u": "/api/habits/heatmaps",
+   "t": 1792250887096
+  },
+  {
+   "m": "GET",
+   "u": "/api/projects/summaries",
+   "t": 1792250887097
+  }
+ ],
+ "diag": {
+  "console": [],
+  "pageErrors": [],
+  "failed": [],
+  "bad": []
+ }
+}

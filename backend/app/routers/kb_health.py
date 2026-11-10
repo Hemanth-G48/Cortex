@@ -21,10 +21,11 @@ def kb_health(
 ):
     """Aggregate knowledge-health signals into a 0–100 score (phrase 67).
 
-    ``refresh=true`` forces recomputation (no cache in this version — the
-    computation is cheap and per-user).
+    Cached per user for a short TTL (single-flight); ``refresh=true`` forces
+    a fresh computation. The full audit scans every document + edge, so the
+    write-path no longer pays for it on every poll.
     """
-    return health_svc.compute_health(db, current_user.id)
+    return health_svc.compute_health(db, current_user.id, refresh=refresh)
 
 
 @router.get("/gaps", response_model=dict)

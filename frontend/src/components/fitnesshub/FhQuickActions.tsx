@@ -20,7 +20,6 @@ const ACTIONS: Action[] = [
   { label: 'Add Expense', icon: '💸', kind: 'expense' },
   { label: 'Muscle Group', icon: '💪', kind: 'muscle-group' },
   { label: 'New Habit', icon: '🌱', kind: 'habit' },
-  { label: 'Habit Grid Design', icon: '▦', route: '/grid-design' },
   { label: 'Weight Goal', icon: '⚖️', kind: 'weight-goal' },
   { label: 'Membership', icon: '🏟️', route: '/fitness-hub' },
 ];

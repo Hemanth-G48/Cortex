@@ -1,0 +1,146 @@
+[
+  {
+    "route": "/knowledge-graph",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 153
+  },
+  {
+    "route": "/vault-search",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 172
+  },
+  {
+    "route": "/kb-insights",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 56
+  },
+  {
+    "route": "/gap-analysis",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 398
+  },
+  {
+    "route": "/tutor",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 315
+  },
+  {
+    "route": "/practice",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 313
+  },
+  {
+    "route": "/mocks",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 377
+  },
+  {
+    "route": "/interview",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 314
+  },
+  {
+    "route": "/skills",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 335
+  },
+  {
+    "route": "/flashcard-review",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 205
+  },
+  {
+    "route": "/leaderboard",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 150
+  },
+  {
+    "route": "/quality",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 215
+  },
+  {
+    "route": "/browse",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 12,
+    "textLen": 859
+  },
+  {
+    "route": "/subjects",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 352
+  },
+  {
+    "route": "/admin",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 407
+  },
+  {
+    "route": "/complete-profile",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 253
+  }
+]

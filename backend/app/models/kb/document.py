@@ -31,6 +31,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     Date,
@@ -57,6 +58,13 @@ class KbDocument(Base):
     # Absolute path of the underlying file (scanned docs under the source root;
     # uploads under settings.UPLOAD_DIR) — lets ingest re-extract on reindex.
     file_path = Column(String(1000), nullable=True)
+    # File-stat fast path: last seen file mtime (ns) + size. The folder
+    # watcher polls the source every KB_WATCH_POLL_INTERVAL seconds; when a
+    # file's stat matches these stamps the scanner skips it WITHOUT reading +
+    # SHA-256-hashing its bytes (a full re-read of a large vault on every
+    # poll is far too expensive). NULL until a scan has ingested the file.
+    file_mtime_ns = Column(BigInteger, nullable=True)
+    file_size = Column(BigInteger, nullable=True)
     title = Column(String(500), nullable=True)
     # pdf | md | txt | docx
     doc_type = Column(String(20), default="md")
@@ -107,6 +115,11 @@ class KbDocument(Base):
     # without a hash are unaffected.
     __table_args__ = (
         Index("ix_kb_documents_user_hash", "user_id", "content_hash", unique=True),
+        # Scan-path lookup: the folder scanner resolves (source_id, path_rel)
+        # once per file on every scan. Without this index SQLite walked the
+        # whole user document set per file (~4.5 GB of page reads per scan
+        # cycle on a 1.5 k-file vault) — index-backed lookups make it trivial.
+        Index("ix_kb_documents_source_path", "source_id", "path_rel"),
     )
 
     source = relationship("KbSource", back_populates="documents")

@@ -5,7 +5,6 @@ const LINKS: { to: string; label: string; icon: string }[] = [
   { to: '/fitness-hub#muscles', label: 'Muscle Groups', icon: '💪' },
   { to: '/fitness-hub#exercises', label: 'Exercises', icon: '🏋️' },
   { to: '/fitness-hub#split', label: 'Workout Plan', icon: '📅' },
-  { to: '/grid-design', label: 'Habit Grid Design', icon: '▦' },
   { to: '/fitness-hub#weight', label: 'Weight Goals', icon: '⚖️' },
   { to: '/fitness-hub#pr', label: 'PR Tracker', icon: '🏆' },
   { to: '/fitness-hub#expenses', label: 'Resources', icon: '📚' },

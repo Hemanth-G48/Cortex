@@ -61,6 +61,13 @@ def override_get_db():
 def db_session():
     """Create a clean database for each test."""
     Base.metadata.create_all(bind=engine)
+    # Health results are cached in the service keyed by (engine, user); the
+    # test engine is shared across the whole session and the seeded user id is
+    # reused, so clear the cache per test or one test's score leaks into the
+    # next.
+    from app.services.kb import health as _kb_health
+
+    _kb_health.clear_health_cache()
     session = TestingSessionLocal()
     seed_database(session)
     yield session

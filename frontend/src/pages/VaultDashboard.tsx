@@ -21,7 +21,6 @@ import {
 import { toIso, type LogEntry } from '../utils/vaultDates';
 import { today as fToday, unrelated as fUnrelated, thisWeek as fThisWeek, inbox as fInbox, completed as fCompleted } from '../utils/vaultFilters';
 import { endpoints, type Habit, type Task, type Project, type ProjectSummary, type VaultCalendar, type VaultSummary, type HabitStats } from '../services/api';
-import { getGridCols, setGridCols } from '../utils/vaultGrid';
 import { onHabitChange } from './HabitTracker';
 
 /** habitId -> heatmap days (LogEntry[]), loaded in parallel for Row 1. */
@@ -39,7 +38,6 @@ export const VaultDashboard = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
-  const [gridCols, setGridColsState] = useState(getGridCols()); // Change Grid (1/2/3/4)
   const [firstHabitStats, setFirstHabitStats] = useState<HabitStats | null>(null);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [drillProject, setDrillProject] = useState<Project | null>(null);
@@ -230,7 +228,6 @@ export const VaultDashboard = () => {
         minHeight: '100vh',
         background: 'var(--vault-bg-main)',
         color: 'var(--vault-text-primary)',
-        ['--vault-cols' as string]: gridCols,
       }}
     >
       <VaultHeader />
@@ -245,16 +242,6 @@ export const VaultDashboard = () => {
               <QuickActionLink label="Add New Project" onClick={() => navigate('/projects')} />
               <QuickActionLink label="Add New Habit" onClick={() => navigate('/habits')} />
               <QuickActionLink label="New Habit Goal" onClick={() => navigate('/goals')} />
-              <QuickActionLink
-                label={`Change Grid (${gridCols})`}
-                icon="▦"
-                onClick={() => {
-                  const next = (gridCols % 4) + 1;
-                  setGridColsState(next);
-                  setGridCols(next);
-                  toast(`Grid set to ${next} columns`, 'info');
-                }}
-              />
               <QuickActionLink label="Database" icon="🗄" onClick={() => navigate('/vault-database')} />
             </div>
           </div>

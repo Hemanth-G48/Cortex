@@ -5,9 +5,11 @@ status transitions via the API (scan job) and the scanner service directly.
 """
 from __future__ import annotations
 
+import os
+
 import pytest
 
-from app.models import KbDocument, User
+from app.models import KbDocument, KbSource, User
 from app.services.kb import KbService
 from app.services.kb.scanner import scan_source
 
@@ -336,6 +338,106 @@ class TestScannerService:
             .first()
         )
         assert b_doc is not None and b_doc.status == "new"
+
+
+class TestScannerStatFastPath:
+    """The watcher re-polls every KB_WATCH_POLL_INTERVAL seconds; a rescan of
+    stat-identical files must skip reading + hashing their bytes entirely."""
+
+    def test_rescan_skips_hashing_unchanged_files(self, client, tmp_path, db_session, monkeypatch):
+        token = _signup(client, "scan-fastpath", "scan-fastpath@test.com")
+        (tmp_path / "a.md").write_text("first version")
+        (tmp_path / "b.md").write_text("another note")
+        src = _make_source(client, token, tmp_path)
+        source = KbService.get_source(db_session, _uid(db_session, "scan-fastpath"), src["id"])
+
+        # First scan reads + hashes both files (no stamps recorded yet).
+        scan_source(db_session, source)
+
+        # Count content-hash computations from here on.
+        real_hash = KbService.content_hash
+        seen: list[int] = []
+        monkeypatch.setattr(
+            KbService,
+            "content_hash",
+            staticmethod(lambda data: (seen.append(1), real_hash(data))[1]),
+        )
+
+        # Stat-identical rescan → fast path, zero reads, zero hashes.
+        summary = scan_source(db_session, source)
+        assert summary["unchanged"] == 2 and summary["changed"] == 0
+        assert seen == []
+
+        # Touch (mtime moves, content identical) → exactly one re-read; the
+        # file is still 'unchanged' and the stamp is refreshed.
+        target = tmp_path / "a.md"
+        st = target.stat()
+        os.utime(target, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+        summary = scan_source(db_session, source)
+        assert summary["unchanged"] == 2 and summary["changed"] == 0
+        assert len(seen) == 1
+
+        # Fast path is active again for the touched file.
+        summary = scan_source(db_session, source)
+        assert summary["unchanged"] == 2
+        assert len(seen) == 1
+
+        # A real content change still takes the slow path and is detected.
+        target.write_text("second version with different bytes")
+        summary = scan_source(db_session, source)
+        assert summary["changed"] == 1
+        assert len(seen) == 2
+
+
+class TestWatcherDerivationSkip:
+    """``_poll_once`` must only re-derive courses/folders when the scan found
+    real changes — running the (expensive) derivation on every 30 s poll of an
+    unchanged vault burned GBs of page reads for no effect."""
+
+    def _source(self, client, db_session, uname):
+        _signup(client, uname, f"{uname}@test.com")
+        user = db_session.query(User).filter(User.username == uname).first()
+        src = KbSource(
+            user_id=user.id,
+            name="Vault",
+            source_type="vault_folder",
+            root_path="/tmp/watcher-skip-test",
+            enabled=True,
+        )
+        db_session.add(src)
+        db_session.commit()
+        return src
+
+    def test_derivation_skipped_when_nothing_changed(self, client, db_session, monkeypatch):
+        from app.services.kb import watcher
+
+        self._source(client, db_session, "watch-skip")
+
+        derive_calls = {"n": 0}
+        monkeypatch.setattr(
+            watcher,
+            "_maybe_derive_courses",
+            lambda db, uid: derive_calls.__setitem__("n", derive_calls["n"] + 1),
+        )
+
+        clean = {
+            "files_seen": 3, "added": 0, "changed": 0, "moved": 0,
+            "removed": 0, "unchanged": 3, "duplicates_found": 0, "ingested": 0,
+        }
+        monkeypatch.setattr(
+            "app.services.kb.scanner.scan_and_ingest",
+            lambda db, sid, subpath=None: dict(clean),
+        )
+        watcher._poll_once(lambda: db_session)
+        assert derive_calls["n"] == 0  # no changes → no derivation
+
+        changed = dict(clean, changed=1, unchanged=2)
+        monkeypatch.setattr(
+            "app.services.kb.scanner.scan_and_ingest",
+            lambda db, sid, subpath=None: dict(changed),
+        )
+        watcher._poll_once(lambda: db_session)
+        assert derive_calls["n"] == 1  # a real change → derivation runs
 
 
 def _uid(db_session, username: str) -> int:

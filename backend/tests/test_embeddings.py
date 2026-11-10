@@ -6,11 +6,14 @@ short-circuits every provider path (hermetic tests never hit the network).
 """
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app.config import settings
-from app.models import KbDocument, KbEmbedding, User
+from app.models import KbChunk, KbDocument, KbEmbedding, User
 from app.services import embeddings
+from app.services.kb.embedder import embed_document_chunks
 
 
 @pytest.fixture(scope="function")
@@ -19,6 +22,83 @@ def kb_user(db_session) -> User:
     db_session.add(user)
     db_session.flush()
     return user
+
+
+def _doc_with_chunk(db_session, user_id, content="new quantum teleportation content"):
+    doc = KbDocument(user_id=user_id, title="t", doc_type="md", status="unchanged")
+    db_session.add(doc)
+    db_session.flush()
+    chunk = KbChunk(user_id=user_id, document_id=doc.id, seq=0, content=content)
+    db_session.add(chunk)
+    db_session.flush()
+    db_session.commit()
+    return doc, chunk
+
+
+class TestStaleEmbeddingShadowing:
+    """A stale embedding row under a reused chunk id must not shadow new
+    content: the embedder re-embeds by content hash and updates in place, and
+    deleting the document cascades to its embeddings."""
+
+    def test_stale_row_for_reused_chunk_id_is_reembedded(self, db_session, kb_user):
+        doc, chunk = _doc_with_chunk(db_session, kb_user.id)
+        # Stale row: same chunk id, DIFFERENT content hash — exactly what a
+        # SQLite row-id reuse after a delete leaves behind.
+        db_session.add(
+            KbEmbedding(
+                user_id=kb_user.id,
+                chunk_id=chunk.id,
+                model="fastembed",
+                dim=settings.EMBEDDINGS_DIM,
+                content_hash="deadbeef" * 8,
+                vector=json.dumps([0.0] * settings.EMBEDDINGS_DIM),
+            )
+        )
+        doc.embedding_dirty = True
+        db_session.commit()
+
+        res = embed_document_chunks(db_session, kb_user.id, doc.id)
+        assert res["embedded"] == 1, res
+        assert res["skipped"] == 0, res
+        rows = db_session.query(KbEmbedding).filter(KbEmbedding.chunk_id == chunk.id).all()
+        assert len(rows) == 1  # updated in place — never two rows for one chunk
+        assert rows[0].content_hash == embeddings.embedding_hash(chunk.content)
+
+    def test_matching_hash_is_still_skipped(self, db_session, kb_user):
+        doc, chunk = _doc_with_chunk(db_session, kb_user.id)
+        db_session.add(
+            KbEmbedding(
+                user_id=kb_user.id,
+                chunk_id=chunk.id,
+                model="fastembed",
+                dim=settings.EMBEDDINGS_DIM,
+                content_hash=embeddings.embedding_hash(chunk.content),
+                vector=json.dumps([0.0] * settings.EMBEDDINGS_DIM),
+            )
+        )
+        doc.embedding_dirty = True
+        db_session.commit()
+        res = embed_document_chunks(db_session, kb_user.id, doc.id)
+        assert res["embedded"] == 0 and res["skipped"] == 1, res
+
+    def test_document_deletion_cascades_to_embeddings(self, db_session, kb_user):
+        doc, chunk = _doc_with_chunk(db_session, kb_user.id)
+        db_session.add(
+            KbEmbedding(
+                user_id=kb_user.id,
+                chunk_id=chunk.id,
+                model="fastembed",
+                dim=settings.EMBEDDINGS_DIM,
+                content_hash=embeddings.embedding_hash(chunk.content),
+                vector=json.dumps([0.0] * settings.EMBEDDINGS_DIM),
+            )
+        )
+        db_session.commit()
+        chunk_id = chunk.id
+        db_session.delete(doc)  # cascade → chunks → embeddings
+        db_session.commit()
+        assert db_session.query(KbEmbedding).filter(KbEmbedding.chunk_id == chunk_id).count() == 0
+        assert db_session.query(KbChunk).filter(KbChunk.id == chunk_id).count() == 0
 
 
 class TestLocalEmbed:

@@ -112,6 +112,11 @@ class TestToday:
         from datetime import timezone
         from app.services.kb import utcnow as _utcnow
         test_day = date(2026, 9, 13)  # deterministic day for the pomodoro we add
+        # The endpoint renders "today" — pin the day via its ?date= parameter
+        # so the assertion stays deterministic on any run date.
+        pinned = client.get(f"/api/kb/today?date={test_day.isoformat()}", headers=_auth(token))
+        assert pinned.status_code == 200, pinned.text
+        body = pinned.json()
         assert body["date"] == test_day.isoformat()
         assert body["day_name"] in (
             "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",

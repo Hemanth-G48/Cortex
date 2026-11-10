@@ -1,0 +1,182 @@
+[
+  {
+    "route": "/",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 13,
+    "textLen": 2445
+  },
+  {
+    "route": "/today",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 1022
+  },
+  {
+    "route": "/weekly-review",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 797
+  },
+  {
+    "route": "/learning-planner",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 1136
+  },
+  {
+    "route": "/workflows",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 736
+  },
+  {
+    "route": "/courses",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 520,
+    "textLen": 4032
+  },
+  {
+    "route": "/tasks",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 579
+  },
+  {
+    "route": "/schedule",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 2,
+    "textLen": 736
+  },
+  {
+    "route": "/assignments",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 4510
+  },
+  {
+    "route": "/exams",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 307
+  },
+  {
+    "route": "/grades",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 84,
+    "textLen": 6209
+  },
+  {
+    "route": "/flashcards",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 152
+  },
+  {
+    "route": "/study-plans",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 5,
+    "textLen": 419
+  },
+  {
+    "route": "/quiz",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 248
+  },
+  {
+    "route": "/import",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 0,
+    "textLen": 214
+  },
+  {
+    "route": "/analytics",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 1573
+  },
+  {
+    "route": "/settings",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 8,
+    "textLen": 2958
+  },
+  {
+    "route": "/goals",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 9,
+    "textLen": 632
+  },
+  {
+    "route": "/notes",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 1,
+    "textLen": 1271
+  },
+  {
+    "route": "/habits",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 19,
+    "textLen": 1800
+  }
+]

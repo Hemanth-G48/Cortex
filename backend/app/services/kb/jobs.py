@@ -83,6 +83,7 @@ def _run_inline(db: Session, job_id: int) -> None:
                 ids = json.loads(job.ref_ids_json or "[]")
                 job.total_items = len(ids)
                 failures = 0
+                batch_res: dict = {}
                 # Phase 1 — batch-embed every pending chunk across the job's
                 # documents in one pass so the local fastembed (GPU) model sees
                 # large batches instead of a 1-4 chunk call per document.
@@ -133,6 +134,15 @@ def _run_inline(db: Session, job_id: int) -> None:
                     include_neardup=True,
                     include_shared_concepts=True,
                 )
+                # The whole-user pass ran with an empty doc list, so report the
+                # real per-document work alongside it — otherwise the job
+                # summary shows ``documents: 0 / embedded: 0`` after a reindex
+                # that actually embedded and re-staged every requested doc.
+                summary["documents"] = len(ids)
+                summary["embedded"] = int(batch_res.get("embedded", 0) or 0)
+                summary["skipped"] = int(batch_res.get("skipped", 0) or 0)
+                if batch_res.get("batches"):
+                    summary["batches"] = batch_res.get("batches")
                 summary["failures"] = failures
                 _merge_summary(job, summary)
         elif job.ref_type == "source":

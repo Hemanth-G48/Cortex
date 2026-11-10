@@ -123,3 +123,29 @@ class TestDetectors:
         assert result["document_count"] == 2
         # Orphans + unindexed both fire → score must be < 100.
         assert result["score"] < 100.0
+
+    def test_compute_health_is_cached_until_refresh(self, db_session):
+        """The sidebar polls this endpoint — repeat calls must serve the cached
+        score; ``refresh=True`` recomputes."""
+        _doc(db_session, 1, status="unchanged", path="a.md")
+        db_session.commit()
+        first = h.compute_health(db_session, 1)
+        assert first["document_count"] == 1
+        calls = {"n": 0}
+        real = h._compute_health_uncached
+
+        def counting(db, user_id):
+            calls["n"] += 1
+            return real(db, user_id)
+
+        orig = h._compute_health_uncached
+        h._compute_health_uncached = counting
+        try:
+            cached = h.compute_health(db_session, 1)
+            assert calls["n"] == 0  # served from cache
+            assert cached == first
+            fresh = h.compute_health(db_session, 1, refresh=True)
+            assert calls["n"] == 1  # refresh bypasses the cache
+            assert fresh["document_count"] == 1
+        finally:
+            h._compute_health_uncached = orig

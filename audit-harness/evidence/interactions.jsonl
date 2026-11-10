@@ -1,0 +1,136 @@
+{"id":"T1a","name":"Ctrl+Shift+A opens quick capture","ok":true,"detail":"panel visible","ts":"2026-10-16T19:20:24.109Z"}
+{"id":"T1b","name":"title input auto-focus","ok":true,"detail":"true","ts":"2026-10-16T19:20:24.120Z"}
+{"id":"T1c","name":"submit disabled while title empty","ok":true,"detail":"true","ts":"2026-10-16T19:20:24.121Z"}
+{"id":"T1d","name":"shows ✓ SAVED! state","ok":true,"detail":"true","ts":"2026-10-16T19:20:24.970Z"}
+{"id":"T1e","name":"panel closes after save","ok":true,"detail":"true","ts":"2026-10-16T19:20:26.362Z"}
+{"id":"T1f","name":"assignment persisted (API)","ok":true,"detail":"id=56 due=2026-10-16 status=Not started","ts":"2026-10-16T19:20:26.382Z"}
+{"id":"T1g","name":"visible on /assignments after nav","ok":true,"detail":"true","ts":"2026-10-16T19:20:29.649Z"}
+{"id":"T1h","name":"cleanup: audit assignment deleted","ok":true,"detail":"status 200","ts":"2026-10-16T19:20:29.656Z"}
+{"id":"T2a","name":"failed save shows error message","ok":true,"detail":"\"⚠ Could not save — is the backend running?\"","ts":"2026-10-16T19:20:33.996Z"}
+{"id":"T2b","name":"panel stays open, input keeps text","ok":true,"detail":"{\"open\":true,\"text\":\"AUDIT-QC failure path (never saved)\"}","ts":"2026-10-16T19:20:33.997Z"}
+{"id":"T2c","name":"Escape closes panel from any focus","ok":false,"detail":"false","ts":"2026-10-16T19:20:34.301Z"}
+{"id":"T2d","name":"aborted save created no record","ok":true,"detail":"leaked=false","ts":"2026-10-16T19:20:35.240Z"}
+{"id":"T3a","name":"AI chat opens from FAB","ok":true,"detail":"true","ts":"2026-10-16T19:20:38.458Z"}
+{"id":"T3b","name":"message send resolves to reply or graceful error","ok":true,"detail":"reply: … looking? Help ➤ + 📱 Install Student Life OS Use it offline, right from your home screen. Install ✕","ts":"2026-10-16T19:20:41.010Z"}
+{"id":"T3c","name":"chat history persists across reload","ok":true,"detail":"true","ts":"2026-10-16T19:20:42.675Z"}
+{"id":"T3d","name":"close button closes chat","ok":true,"detail":"true","ts":"2026-10-16T19:20:43.426Z"}
+{"id":"T4a","name":"Ctrl+Shift+K opens palette","ok":true,"detail":"true","ts":"2026-10-16T19:20:47.634Z"}
+{"id":"T4b","name":"search \"react\" returns results","ok":true,"detail":"15 hit buttons","ts":"2026-10-16T19:20:49.260Z"}
+{"id":"T4c","name":"Enter opens the active hit","ok":true,"detail":"http://localhost:5173/ -> http://localhost:5173/vault-search?q=react&mode=hybrid","ts":"2026-10-16T19:20:50.466Z"}
+{"id":"T4d","name":"Escape closes palette","ok":true,"detail":"true","ts":"2026-10-16T19:20:51.086Z"}
+{"id":"T5a","name":"+ Add opens the task form","ok":true,"detail":"true","ts":"2026-10-16T19:20:54.515Z"}
+{"id":"T5b","name":"task appears in the list","ok":true,"detail":"true","ts":"2026-10-16T19:20:55.976Z"}
+{"id":"T5c","name":"task persisted with priority+subject","ok":true,"detail":"id=17 pr=High subj=audit status=Not started","ts":"2026-10-16T19:20:56.292Z"}
+{"id":"T5d","name":"search filter keeps the match","ok":true,"detail":"true","ts":"2026-10-16T19:20:56.927Z"}
+{"id":"T5e","name":"checkbox completes the task (persisted)","ok":true,"detail":"status=Completed","ts":"2026-10-16T19:21:01.242Z"}
+{"id":"T5f","name":"delete (with confirm) removes the task","ok":true,"detail":"stillPresent=false","ts":"2026-10-16T19:21:03.128Z"}
+{"id":"T6a","name":"theme switch applies to <html>","ok":true,"detail":"student-os -> rpg","ts":"2026-10-16T19:21:06.104Z"}
+{"id":"T6b","name":"theme persists across reload","ok":true,"detail":"rpg","ts":"2026-10-16T19:21:07.843Z"}
+{"id":"T6c","name":"original theme restored","ok":true,"detail":"student-os (was student-os)","ts":"2026-10-16T19:21:08.151Z"}
+{"id":"T7a","name":"browser back returns to /tasks","ok":false,"detail":"http://localhost:5173/tasks","ts":"2026-10-16T19:21:14.565Z"}
+{"id":"T7b","name":"browser forward reaches /courses","ok":true,"detail":"http://localhost:5173/courses","ts":"2026-10-16T19:21:16.071Z"}
+{"id":"T7c","name":"deep route survives a refresh","ok":false,"detail":"main text len 154","ts":"2026-10-16T19:21:22.051Z"}
+{"id":"T8","name":"console/network diagnostics","ok":true,"detail":"console=1 pageErrors=0 failedRequests=1 (expected aborts=1) badResponses=0","ts":"2026-10-16T19:21:22.051Z"}
+{"id":"DIAG","console":[{"type":"error","text":"Failed to load resource: net::ERR_FAILED","url":"http://localhost:5173/tasks"}],"pageErrors":[],"failedRequests":[{"url":"http://localhost:5173/api/assignments","error":"net::ERR_FAILED","page":"http://localhost:5173/tasks"}],"badResponses":[],"ts":"2026-10-16T19:21:22.051Z"}
+{"id":"T1a","name":"Ctrl+Shift+A opens quick capture","ok":true,"detail":"panel visible","ts":"2026-10-16T19:24:27.718Z"}
+{"id":"T1b","name":"title input auto-focus","ok":true,"detail":"true","ts":"2026-10-16T19:24:27.719Z"}
+{"id":"T1c","name":"submit disabled while title empty","ok":true,"detail":"true","ts":"2026-10-16T19:24:27.720Z"}
+{"id":"T1d","name":"shows ✓ SAVED! state","ok":true,"detail":"true","ts":"2026-10-16T19:24:28.574Z"}
+{"id":"T1e","name":"panel closes after save","ok":true,"detail":"true","ts":"2026-10-16T19:24:29.980Z"}
+{"id":"T1f","name":"assignment persisted (API)","ok":true,"detail":"id=56 due=2026-10-16 status=Not started","ts":"2026-10-16T19:24:30.173Z"}
+{"id":"T1g","name":"visible on /assignments after nav","ok":true,"detail":"true","ts":"2026-10-16T19:24:33.437Z"}
+{"id":"T1h","name":"cleanup: audit assignment deleted","ok":true,"detail":"status 200","ts":"2026-10-16T19:24:33.445Z"}
+{"id":"T2a","name":"failed save shows error message","ok":true,"detail":"\"⚠ Could not save — is the backend running?\"","ts":"2026-10-16T19:24:37.844Z"}
+{"id":"T2b","name":"panel stays open, input keeps text","ok":true,"detail":"{\"open\":true,\"text\":\"AUDIT-QC failure path (never saved)\"}","ts":"2026-10-16T19:24:37.846Z"}
+{"id":"T2c","name":"Escape closes panel from any focus","ok":true,"detail":"true","ts":"2026-10-16T19:24:38.185Z"}
+{"id":"T2d","name":"aborted save created no record","ok":true,"detail":"leaked=false","ts":"2026-10-16T19:24:38.194Z"}
+{"id":"T3a","name":"AI chat opens from FAB","ok":true,"detail":"true","ts":"2026-10-16T19:24:41.427Z"}
+{"id":"T3b","name":"message send resolves to reply or graceful error","ok":true,"detail":"reply: … looking? Help ➤ + 📱 Install Student Life OS Use it offline, right from your home screen. Install ✕","ts":"2026-10-16T19:24:43.978Z"}
+{"id":"T3c","name":"chat history persists across reload","ok":true,"detail":"true","ts":"2026-10-16T19:24:45.646Z"}
+{"id":"T3d","name":"close button closes chat","ok":true,"detail":"true","ts":"2026-10-16T19:24:46.404Z"}
+{"id":"T4a","name":"Ctrl+Shift+K opens palette","ok":true,"detail":"true","ts":"2026-10-16T19:24:50.624Z"}
+{"id":"T4b","name":"search \"react\" returns results","ok":true,"detail":"15 hit buttons","ts":"2026-10-16T19:24:52.249Z"}
+{"id":"T4c","name":"Enter opens the active hit","ok":true,"detail":"http://localhost:5173/ -> http://localhost:5173/vault-search?q=react&mode=hybrid","ts":"2026-10-16T19:24:53.470Z"}
+{"id":"T4d","name":"Escape closes palette","ok":true,"detail":"true","ts":"2026-10-16T19:24:54.085Z"}
+{"id":"T5a","name":"+ Add opens the task form","ok":true,"detail":"true","ts":"2026-10-16T19:24:57.515Z"}
+{"id":"T5b","name":"task appears in the list","ok":true,"detail":"true","ts":"2026-10-16T19:24:59.060Z"}
+{"id":"T5c","name":"task persisted with priority+subject","ok":true,"detail":"id=17 pr=High subj=audit status=Not started","ts":"2026-10-16T19:24:59.064Z"}
+{"id":"T5d","name":"search filter keeps the match","ok":true,"detail":"true","ts":"2026-10-16T19:24:59.688Z"}
+{"id":"T5e","name":"checkbox completes the task (persisted)","ok":false,"detail":"status=Not started","ts":"2026-10-16T19:25:04.404Z"}
+{"id":"T5f","name":"delete (with confirm) removes the task","ok":true,"detail":"stillPresent=false","ts":"2026-10-16T19:25:06.469Z"}
+{"id":"T6a","name":"theme switch applies to <html>","ok":true,"detail":"student-os -> rpg","ts":"2026-10-16T19:25:09.435Z"}
+{"id":"T6b","name":"theme persists across reload","ok":true,"detail":"rpg","ts":"2026-10-16T19:25:11.153Z"}
+{"id":"T6c","name":"original theme restored","ok":true,"detail":"student-os (was student-os)","ts":"2026-10-16T19:25:11.459Z"}
+{"id":"T7a","name":"browser back returns to /tasks","ok":true,"detail":"http://localhost:5173/tasks contentSettled=true","ts":"2026-10-16T19:25:17.276Z"}
+{"id":"T7b","name":"browser forward reaches /courses","ok":true,"detail":"http://localhost:5173/courses","ts":"2026-10-16T19:25:18.785Z"}
+{"id":"T7c","name":"deep route survives a refresh (graph loads after reload)","ok":true,"detail":"main text len 239, loading=false","ts":"2026-10-16T19:25:30.030Z"}
+{"id":"T8","name":"console/network diagnostics","ok":true,"detail":"console=1 pageErrors=0 failedRequests=1 (expected aborts=1) badResponses=0","ts":"2026-10-16T19:25:30.030Z"}
+{"id":"DIAG","console":[{"type":"error","text":"Failed to load resource: net::ERR_FAILED","url":"http://localhost:5173/tasks"}],"pageErrors":[],"failedRequests":[{"url":"http://localhost:5173/api/assignments","error":"net::ERR_FAILED","page":"http://localhost:5173/tasks"}],"badResponses":[],"ts":"2026-10-16T19:25:30.030Z"}
+{"id":"T1a","name":"Ctrl+Shift+A opens quick capture","ok":true,"detail":"panel visible","ts":"2026-10-16T19:26:48.144Z"}
+{"id":"T1b","name":"title input auto-focus","ok":true,"detail":"true","ts":"2026-10-16T19:26:48.146Z"}
+{"id":"T1c","name":"submit disabled while title empty","ok":true,"detail":"true","ts":"2026-10-16T19:26:48.147Z"}
+{"id":"T1d","name":"shows ✓ SAVED! state","ok":true,"detail":"true","ts":"2026-10-16T19:26:48.988Z"}
+{"id":"T1e","name":"panel closes after save","ok":true,"detail":"true","ts":"2026-10-16T19:26:50.393Z"}
+{"id":"T1f","name":"assignment persisted (API)","ok":true,"detail":"id=56 due=2026-10-16 status=Not started","ts":"2026-10-16T19:26:50.618Z"}
+{"id":"T1g","name":"visible on /assignments after nav","ok":true,"detail":"true","ts":"2026-10-16T19:26:53.883Z"}
+{"id":"T1h","name":"cleanup: audit assignment deleted","ok":true,"detail":"status 200","ts":"2026-10-16T19:26:53.894Z"}
+{"id":"T2a","name":"failed save shows error message","ok":true,"detail":"\"⚠ Could not save — is the backend running?\"","ts":"2026-10-16T19:26:58.302Z"}
+{"id":"T2b","name":"panel stays open, input keeps text","ok":true,"detail":"{\"open\":true,\"text\":\"AUDIT-QC failure path (never saved)\"}","ts":"2026-10-16T19:26:58.304Z"}
+{"id":"T2c","name":"Escape closes panel from any focus","ok":true,"detail":"true","ts":"2026-10-16T19:26:58.640Z"}
+{"id":"T2d","name":"aborted save created no record","ok":true,"detail":"leaked=false","ts":"2026-10-16T19:26:58.646Z"}
+{"id":"T3a","name":"AI chat opens from FAB","ok":true,"detail":"true","ts":"2026-10-16T19:27:01.856Z"}
+{"id":"T3b","name":"message send resolves to reply or graceful error","ok":true,"detail":"reply: … looking? Help ➤ + 📱 Install Student Life OS Use it offline, right from your home screen. Install ✕","ts":"2026-10-16T19:27:04.409Z"}
+{"id":"T3c","name":"chat history persists across reload","ok":true,"detail":"true","ts":"2026-10-16T19:27:06.075Z"}
+{"id":"T3d","name":"close button closes chat","ok":true,"detail":"true","ts":"2026-10-16T19:27:06.827Z"}
+{"id":"T4a","name":"Ctrl+Shift+K opens palette","ok":true,"detail":"true","ts":"2026-10-16T19:27:13.559Z"}
+{"id":"T4b","name":"search \"react\" returns results","ok":false,"detail":"0 hit buttons","ts":"2026-10-16T19:27:15.188Z"}
+{"id":"T4c","name":"Enter opens the active hit","ok":false,"detail":"http://localhost:5173/ -> http://localhost:5173/","ts":"2026-10-16T19:27:16.393Z"}
+{"id":"T4d","name":"Escape closes palette","ok":true,"detail":"true","ts":"2026-10-16T19:27:17.005Z"}
+{"id":"T5a","name":"+ Add opens the task form","ok":true,"detail":"true","ts":"2026-10-16T19:27:20.463Z"}
+{"id":"T5b","name":"task appears in the list","ok":true,"detail":"true","ts":"2026-10-16T19:27:21.751Z"}
+{"id":"T5c","name":"task persisted with priority+subject","ok":true,"detail":"id=17 pr=High subj=audit status=Not started","ts":"2026-10-16T19:27:21.833Z"}
+{"id":"T5d","name":"search filter keeps the match","ok":true,"detail":"true","ts":"2026-10-16T19:27:22.468Z"}
+{"id":"T5e","name":"checkbox completes the task (persisted)","ok":true,"detail":"clicked; status=Completed","ts":"2026-10-16T19:27:26.257Z"}
+{"id":"T5f","name":"delete (with confirm) removes the task","ok":true,"detail":"clicked; stillPresent=false","ts":"2026-10-16T19:27:27.588Z"}
+{"id":"T6a","name":"theme switch applies to <html>","ok":true,"detail":"student-os -> rpg","ts":"2026-10-16T19:27:30.594Z"}
+{"id":"T6b","name":"theme persists across reload","ok":true,"detail":"rpg","ts":"2026-10-16T19:27:32.267Z"}
+{"id":"T6c","name":"original theme restored","ok":true,"detail":"student-os (was student-os)","ts":"2026-10-16T19:27:32.572Z"}
+{"id":"T7a","name":"browser back returns to /tasks","ok":true,"detail":"http://localhost:5173/tasks contentSettled=true","ts":"2026-10-16T19:27:38.402Z"}
+{"id":"T7b","name":"browser forward reaches /courses","ok":true,"detail":"http://localhost:5173/courses","ts":"2026-10-16T19:27:39.911Z"}
+{"id":"T7c","name":"deep route survives a refresh (graph loads after reload)","ok":true,"detail":"main text len 239, loading=false","ts":"2026-10-16T19:27:51.269Z"}
+{"id":"T8","name":"console/network diagnostics","ok":true,"detail":"console=1 pageErrors=0 failedRequests=1 (expected aborts=1) badResponses=0","ts":"2026-10-16T19:27:51.269Z"}
+{"id":"DIAG","console":[{"type":"error","text":"Failed to load resource: net::ERR_FAILED","url":"http://localhost:5173/tasks"}],"pageErrors":[],"failedRequests":[{"url":"http://localhost:5173/api/assignments","error":"net::ERR_FAILED","page":"http://localhost:5173/tasks"}],"badResponses":[],"ts":"2026-10-16T19:27:51.269Z"}
+{"id":"T1a","name":"Ctrl+Shift+A opens quick capture","ok":true,"detail":"panel visible","ts":"2026-10-16T19:36:21.416Z"}
+{"id":"T1b","name":"title input auto-focus","ok":true,"detail":"true","ts":"2026-10-16T19:36:21.417Z"}
+{"id":"T1c","name":"submit disabled while title empty","ok":true,"detail":"true","ts":"2026-10-16T19:36:21.418Z"}
+{"id":"T1d","name":"shows ✓ SAVED! state","ok":true,"detail":"true","ts":"2026-10-16T19:36:22.246Z"}
+{"id":"T1e","name":"panel closes after save","ok":true,"detail":"true","ts":"2026-10-16T19:36:23.674Z"}
+{"id":"T1f","name":"assignment persisted (API)","ok":true,"detail":"id=56 due=2026-10-16 status=Not started","ts":"2026-10-16T19:36:23.733Z"}
+{"id":"T1g","name":"visible on /assignments after nav","ok":true,"detail":"true","ts":"2026-10-16T19:36:26.996Z"}
+{"id":"T1h","name":"cleanup: audit assignment deleted","ok":true,"detail":"status 200","ts":"2026-10-16T19:36:27.004Z"}
+{"id":"T2a","name":"failed save shows error message","ok":true,"detail":"\"⚠ Could not save — is the backend running?\"","ts":"2026-10-16T19:36:31.410Z"}
+{"id":"T2b","name":"panel stays open, input keeps text","ok":true,"detail":"{\"open\":true,\"text\":\"AUDIT-QC failure path (never saved)\"}","ts":"2026-10-16T19:36:31.412Z"}
+{"id":"T2c","name":"Escape closes panel from any focus","ok":true,"detail":"true","ts":"2026-10-16T19:36:31.756Z"}
+{"id":"T2d","name":"aborted save created no record","ok":true,"detail":"leaked=false","ts":"2026-10-16T19:36:31.765Z"}
+{"id":"T3a","name":"AI chat opens from FAB","ok":true,"detail":"true","ts":"2026-10-16T19:36:35.012Z"}
+{"id":"T3b","name":"message send resolves to reply or graceful error","ok":true,"detail":"reply: … looking? Help ➤ + 📱 Install Student Life OS Use it offline, right from your home screen. Install ✕","ts":"2026-10-16T19:36:37.572Z"}
+{"id":"T3c","name":"chat history persists across reload","ok":true,"detail":"true","ts":"2026-10-16T19:36:39.240Z"}
+{"id":"T3d","name":"close button closes chat","ok":true,"detail":"true","ts":"2026-10-16T19:36:40.004Z"}
+{"id":"T4a","name":"Ctrl+Shift+K opens palette","ok":true,"detail":"true","ts":"2026-10-16T19:36:43.649Z"}
+{"id":"T4b","name":"search \"react\" returns results","ok":true,"detail":"15 hit buttons","ts":"2026-10-16T19:36:47.185Z"}
+{"id":"T4c","name":"Enter opens the active hit","ok":true,"detail":"http://localhost:5173/ -> http://localhost:5173/vault-search?q=react&mode=hybrid","ts":"2026-10-16T19:36:48.408Z"}
+{"id":"T4d","name":"Escape closes palette","ok":true,"detail":"true","ts":"2026-10-16T19:36:49.024Z"}
+{"id":"T5a","name":"+ Add opens the task form","ok":true,"detail":"true","ts":"2026-10-16T19:36:52.452Z"}
+{"id":"T5b","name":"task appears in the list","ok":true,"detail":"true","ts":"2026-10-16T19:36:53.213Z"}
+{"id":"T5c","name":"task persisted with priority+subject","ok":true,"detail":"id=17 pr=High subj=audit status=Not started","ts":"2026-10-16T19:36:53.348Z"}
+{"id":"T5d","name":"search filter keeps the match","ok":true,"detail":"true","ts":"2026-10-16T19:36:53.972Z"}
+{"id":"T5e","name":"checkbox completes the task (persisted)","ok":true,"detail":"clicked; status=Completed","ts":"2026-10-16T19:36:57.865Z"}
+{"id":"T5f","name":"delete (with confirm) removes the task","ok":true,"detail":"clicked; stillPresent=false","ts":"2026-10-16T19:36:59.269Z"}
+{"id":"T6a","name":"theme switch applies to <html>","ok":true,"detail":"student-os -> rpg","ts":"2026-10-16T19:37:02.261Z"}
+{"id":"T6b","name":"theme persists across reload","ok":true,"detail":"rpg","ts":"2026-10-16T19:37:03.919Z"}
+{"id":"T6c","name":"original theme restored","ok":true,"detail":"student-os (was student-os)","ts":"2026-10-16T19:37:04.222Z"}
+{"id":"T7a","name":"browser back returns to /tasks","ok":true,"detail":"http://localhost:5173/tasks contentSettled=true","ts":"2026-10-16T19:37:10.005Z"}
+{"id":"T7b","name":"browser forward reaches /courses","ok":true,"detail":"http://localhost:5173/courses","ts":"2026-10-16T19:37:11.510Z"}
+{"id":"T7c","name":"deep route survives a refresh (graph loads after reload)","ok":true,"detail":"main text len 239, loading=false","ts":"2026-10-16T19:37:22.832Z"}
+{"id":"T8","name":"console/network diagnostics","ok":true,"detail":"console=1 pageErrors=0 failedRequests=1 (expected aborts=1) badResponses=0","ts":"2026-10-16T19:37:22.832Z"}
+{"id":"DIAG","console":[{"type":"error","text":"Failed to load resource: net::ERR_FAILED","url":"http://localhost:5173/tasks"}],"pageErrors":[],"failedRequests":[{"url":"http://localhost:5173/api/assignments","error":"net::ERR_FAILED","page":"http://localhost:5173/tasks"}],"badResponses":[],"ts":"2026-10-16T19:37:22.833Z"}

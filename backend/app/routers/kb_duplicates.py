@@ -11,6 +11,7 @@ from app.models import User
 from app.schemas.kb import KbDuplicateItem, KbMergeRequest
 from app.services.kb.neardup import (
     archive_document,
+    count_duplicates,
     list_duplicates,
     merge_documents,
     scan_duplicates,
@@ -31,8 +32,11 @@ def get_duplicates(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    items = list_duplicates(db, current_user.id)
-    return ScanResult(items=items, total=len(items), method="embedding")
+    # Bounded item list (the UI renders the first ten) + exact total — a full
+    # materialisation of every DUPLICATE_OF edge is prohibitively slow on a
+    # large vault.
+    items = list_duplicates(db, current_user.id, limit=200)
+    return ScanResult(items=items, total=count_duplicates(db, current_user.id), method="embedding")
 
 
 @router.post("/duplicates/scan", response_model=ScanResult)

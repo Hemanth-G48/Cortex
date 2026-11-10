@@ -346,7 +346,7 @@
   position: fixed;
   bottom: 5.5rem;
   right: 1.5rem;
-  z-index: 900;
+  z-index: 950;
   width: min(360px, calc(100vw - 2rem));
   background: var(--bg-card);
   border: 1px solid var(--border-light);

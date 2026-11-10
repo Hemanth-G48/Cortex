@@ -7,29 +7,25 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const PRIORITY_COLORS: Record<string, string> = {
-  high: 'var(--danger, #ff4d6a)',
-  medium: 'var(--warning, #ffd6a0)',
-  low: 'var(--success, #4dff91)',
-};
-
-const PRIORITY_STATUS: Record<string, string> = {
-  high: 'Not started',
-  medium: 'Not started',
-  low: 'Not started',
-};
+// Audit fix: the previous HIGH/MEDIUM/LOW row was decorative — the
+// Assignment model has no priority field, the selection was silently
+// discarded, and every choice mapped to the same hardcoded 'Not started'
+// status. It has been removed rather than pretending to configure something.
+// Priority remains where it is real: the Tasks list stores priority_tag.
 
 export const QuickCapture = ({ open, onOpenChange }: Props) => {
   const [title, setTitle] = useState('');
   const [courseId, setCourseId] = useState<number | ''>('');
   const [dueDate, setDueDate] = useState('');
-  const [priority, setPriority] = useState('medium');
   const [courses, setCourses] = useState<Course[]>([]);
   // Defect #53: assignment-name suggestions come from the real curriculum
   // (enrollment summary) + the vault's auto-detected subjects.
   const [subjects, setSubjects] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Audit fix: a failed save used to be swallowed (catch {} left the panel
+  // open with no feedback). Surface it instead.
+  const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -53,27 +49,43 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
     }
   }, [open]);
 
+  // Escape must close the panel wherever focus is. A panel-scoped handler is
+  // not enough: clicking Submit disables the button mid-save, focus falls to
+  // <body>, and the keydown never passes through the panel. Window-level,
+  // same pattern as the command palette.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onOpenChange(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onOpenChange]);
+
   const handleSubmit = async () => {
     if (!title.trim() || saving) return;
     setSaving(true);
+    setError('');
     try {
       await endpoints.assignments.create({
         title: title.trim(),
         ...(courseId === '' ? {} : { course_id: courseId }),
         due_date: dueDate || new Date().toISOString().slice(0, 10),
-        status: PRIORITY_STATUS[priority],
+        status: 'Not started',
       });
       setSaved(true);
       setTimeout(() => {
         setTitle('');
         setCourseId('');
         setDueDate('');
-        setPriority('medium');
         setSaved(false);
         setSaving(false);
         onOpenChange(false);
       }, 800);
     } catch {
+      // Audit fix: never fail silently — the panel stays open, the input
+      // keeps its text, and the error explains itself.
+      setError('Could not save — is the backend running?');
       setSaving(false);
     }
   };
@@ -109,7 +121,7 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
           <input
             ref={inputRef}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => { setTitle(e.target.value); if (error) setError(''); }}
             onKeyDown={handleKey}
             placeholder="Assignment name…"
             list="quick-capture-subjects"
@@ -133,18 +145,11 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
             <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
 
-          <div className="quick-capture-priorities">
-            {['high', 'medium', 'low'].map((p) => (
-              <button
-                key={p}
-                onClick={() => setPriority(p)}
-                className={priority === p ? 'active' : ''}
-                style={{ borderColor: priority === p ? PRIORITY_COLORS[p] : undefined, color: priority === p ? PRIORITY_COLORS[p] : undefined }}
-              >
-                {p.toUpperCase()}
-              </button>
-            ))}
-          </div>
+          {error && (
+            <div className="quick-capture-error" role="alert" style={{ fontSize: '0.72rem', color: 'var(--danger, #ff4d6a)' }}>
+              ⚠ {error}
+            </div>
+          )}
 
           <button className="quick-capture-submit" onClick={() => void handleSubmit()} disabled={!title.trim() || saving}>
             {saved ? '✓ SAVED!' : `+ ADD ASSIGNMENT${saving ? '…' : ''}`}

@@ -14,8 +14,16 @@ const REASON_LABELS: Record<string, string> = {
 /**
  * Phase 8 (Idea 75) — "what to study next": the single best cross-subject
  * action with an explainable reason breakdown, rendered as a dashboard card.
+ *
+ * ``hideWhenEmpty``: the dashboard-audit rework renders this card only when a
+ * recommendation actually exists (an empty "no recommendations yet" card on
+ * the dashboard is noise; the syllabus-import nudge lives in the nav).
  */
-export const NextUpCard = () => {
+interface NextUpCardProps {
+  hideWhenEmpty?: boolean;
+}
+
+export const NextUpCard = ({ hideWhenEmpty = false }: NextUpCardProps) => {
   const navigate = useNavigate();
   const [item, setItem] = useState<KbRecommendItem | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +39,10 @@ export const NextUpCard = () => {
   useEffect(() => {
     load();
   }, [load]);
+
+  if (hideWhenEmpty && (loading || !item)) {
+    return null;
+  }
 
   if (loading) {
     return (

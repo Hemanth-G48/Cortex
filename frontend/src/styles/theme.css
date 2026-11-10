@@ -133,6 +133,11 @@ a:hover { color: var(--accent-hover); }
 
 .main-content {
   flex: 1;
+  /* Flex items default to min-width:auto — wide inline content (long task
+     titles, header chips) then forces the whole column past the viewport on
+     small screens. min-width:0 lets the column shrink and its children
+     truncate/wrap instead (dashboard mobile audit). */
+  min-width: 0;
   margin-left: 240px;
   padding: 2rem;
   max-width: 1200px;
@@ -3559,4 +3564,52 @@ textarea:focus-visible,
 .bgp-deep-hint {
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+/* ── Dashboard v2 (dashboard audit) — compact rows, section heads, chips ── */
+.dash-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.15rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+.dash-row:last-child { border-bottom: none; }
+.dash-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+a.dash-row-title:hover { text-decoration: underline; }
+.dash-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.dash-sec-head h2 { margin-bottom: 0; }
+.dash-chip {
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Dashboard v2 on small screens: flex/grid items default to min-width:auto,
+   so long inline content (nowrap chips, header rows) pushes the whole column
+   past the viewport (measured 66px overflow at 390px). Let everything in the
+   dashboard subtree shrink; text truncates or wraps instead. */
+@media (max-width: 768px) {
+  .dash-page,
+  .dash-page * {
+    min-width: 0;
+  }
 }

@@ -56,25 +56,29 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
     skipped = 0
     total = len(chunks)
 
-    # Collect chunk IDs that already have embeddings for this user.
-    existing_chunk_ids: set[int] = set()
+    # Existing embedding rows for these chunks, keyed by chunk id. A chunk is
+    # skipped ONLY when its *current* content hash already has a row — a stale
+    # row left by a previous chunk that occupied the same row id (SQLite
+    # reuses row ids after deletes) must never shadow the new content.
+    existing_by_chunk: dict[int, KbEmbedding] = {}
     if chunks:
         chunk_ids = [c.id for c in chunks]
-        existing = (
-            db.query(KbEmbedding.chunk_id)
+        existing_by_chunk = {
+            row.chunk_id: row
+            for row in db.query(KbEmbedding)
             .filter(
                 KbEmbedding.user_id == user_id,
                 KbEmbedding.chunk_id.in_(chunk_ids),
             )
             .all()
-        )
-        existing_chunk_ids = {row.chunk_id for row in existing}
+        }
 
     texts_to_embed: list[str] = []
     chunk_indices: list[int] = []  # index into chunks list
 
     for idx, chunk in enumerate(chunks):
-        if chunk.id in existing_chunk_ids:
+        row = existing_by_chunk.get(chunk.id)
+        if row is not None and row.content_hash == embeddings.embedding_hash(chunk.content):
             skipped += 1
             continue
         texts_to_embed.append(chunk.content)
@@ -100,16 +104,18 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
     for i, vec in enumerate(vectors):
         chunk = chunks[chunk_indices[i]]
         h = embeddings.embedding_hash(chunk.content)
-        row = KbEmbedding(
-            user_id=user_id,
-            chunk_id=chunk.id,
-            model=model,
-            dim=dim,
-            content_hash=h,
-            vector=KbService.json_dumps(vec),
-            created_at=now,
-        )
-        db.add(row)
+        # Update-in-place when a stale row occupies this chunk id (content
+        # changed under a reused row id) — insert only when none exists, so a
+        # chunk never ends up with two embedding rows.
+        row = existing_by_chunk.get(chunk.id)
+        if row is None:
+            row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
+            db.add(row)
+        row.model = model
+        row.dim = dim
+        row.content_hash = h
+        row.vector = KbService.json_dumps(vec)
+        row.created_at = now
         embedded += 1
 
     doc.embedding_dirty = False
@@ -161,26 +167,30 @@ def embed_dirty_batch(
         .all()
     )
 
-    # Chunk IDs that already have an embedding row for this user.
-    existing_chunk_ids: set[int] = set()
+    # Existing embedding rows for these chunks, keyed by chunk id; a chunk is
+    # pending unless its CURRENT content hash already has a row (a stale row
+    # under a reused chunk id must not shadow new content — see
+    # embed_document_chunks).
+    existing_by_chunk: dict[int, KbEmbedding] = {}
     if chunks:
         chunk_ids = [c.id for c in chunks]
-        existing = (
-            db.query(KbEmbedding.chunk_id)
+        existing_by_chunk = {
+            row.chunk_id: row
+            for row in db.query(KbEmbedding)
             .filter(
                 KbEmbedding.user_id == user_id,
                 KbEmbedding.chunk_id.in_(chunk_ids),
             )
             .all()
-        )
-        existing_chunk_ids = {row.chunk_id for row in existing}
+        }
 
     # (chunk, text, hash) triples that still need a vector.
     pending: list[tuple[KbChunk, str, str]] = []
     for chunk in chunks:
-        if chunk.id in existing_chunk_ids:
-            continue
         h = embeddings.embedding_hash(chunk.content)
+        row = existing_by_chunk.get(chunk.id)
+        if row is not None and row.content_hash == h:
+            continue
         pending.append((chunk, chunk.content, h))
 
     embedded = 0
@@ -197,16 +207,17 @@ def embed_dirty_batch(
         )
         batches += 1
         for (chunk, _, h), vec in zip(batch, vectors):
-            row = KbEmbedding(
-                user_id=user_id,
-                chunk_id=chunk.id,
-                model=model,
-                dim=dim,
-                content_hash=h,
-                vector=KbService.json_dumps(vec),
-                created_at=now,
-            )
-            db.add(row)
+            # Update-in-place for stale rows under a reused chunk id (see
+            # embed_document_chunks) — never two rows for one chunk.
+            row = existing_by_chunk.get(chunk.id)
+            if row is None:
+                row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
+                db.add(row)
+            row.model = model
+            row.dim = dim
+            row.content_hash = h
+            row.vector = KbService.json_dumps(vec)
+            row.created_at = now
             embedded += 1
         # Commit less frequently for GPU workloads to reduce DB overhead.
         # Commit every 3 batches instead of every batch - this balances

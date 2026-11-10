@@ -1,0 +1,182 @@
+[
+  {
+    "route": "/pomodoro",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 300
+  },
+  {
+    "route": "/fitness",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 4,
+    "textLen": 346
+  },
+  {
+    "route": "/journal",
+    "crash": false,
+    "pe": 0,
+    "ce": 6,
+    "br": 6,
+    "cards": 3,
+    "textLen": 284
+  },
+  {
+    "route": "/quests",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 9,
+    "textLen": 1007
+  },
+  {
+    "route": "/projects",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 4,
+    "textLen": 376
+  },
+  {
+    "route": "/life-areas",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 5,
+    "textLen": 442
+  },
+  {
+    "route": "/character",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 4,
+    "textLen": 305
+  },
+  {
+    "route": "/rewards",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 8,
+    "textLen": 709
+  },
+  {
+    "route": "/missions",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 3,
+    "textLen": 462
+  },
+  {
+    "route": "/rpg-dashboard",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 19,
+    "textLen": 1244
+  },
+  {
+    "route": "/vault",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 13,
+    "textLen": 2418
+  },
+  {
+    "route": "/vault-database",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 6,
+    "textLen": 63
+  },
+  {
+    "route": "/habit-report",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 19,
+    "textLen": 890
+  },
+  {
+    "route": "/life-planner",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 20,
+    "textLen": 1896
+  },
+  {
+    "route": "/quest-centre",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 36,
+    "textLen": 3371
+  },
+  {
+    "route": "/habit-tracker",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 51,
+    "textLen": 3774
+  },
+  {
+    "route": "/fitness-hub",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 4,
+    "textLen": 229
+  },
+  {
+    "route": "/reading",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 7,
+    "textLen": 377
+  },
+  {
+    "route": "/book-gaps",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 6,
+    "textLen": 797
+  },
+  {
+    "route": "/knowledge-base",
+    "crash": false,
+    "pe": 0,
+    "ce": 0,
+    "br": 0,
+    "cards": 17,
+    "textLen": 2611
+  }
+]

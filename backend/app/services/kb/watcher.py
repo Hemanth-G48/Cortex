@@ -22,8 +22,10 @@ _auto_thread: threading.Thread | None = None
 _observer = None
 
 
-def _retry_locked(db, fn: Callable, attempts: int = 3, base_delay: float = 0.8) -> None:
+def _retry_locked(db, fn: Callable, attempts: int = 3, base_delay: float = 0.8):
     """Run ``fn`` retrying on SQLite ``database is locked``.
+
+    Returns ``fn``'s return value on success.
 
     The API server and the watcher both write to the same SQLite file; a long
     request transaction can briefly hold the write lock past the connect
@@ -39,8 +41,7 @@ def _retry_locked(db, fn: Callable, attempts: int = 3, base_delay: float = 0.8) 
     delay = base_delay
     for attempt in range(1, attempts + 1):
         try:
-            fn()
-            return
+            return fn()
         except OperationalError as exc:
             if "locked" not in str(exc).lower() or attempt == attempts:
                 raise
@@ -74,25 +75,42 @@ def _poll_once(session_factory: Callable) -> None:
 
     db = session_factory()
     try:
+        # Iterate plain column values, not ORM instances: a source deleted by
+        # the API between this query and the per-source work would leave the
+        # loaded instance stale, and merely reading ``source.root_path`` then
+        # raises ObjectDeletedError — aborting the whole poll cycle (one noisy
+        # traceback per cycle until the next query). A row tuple cannot go
+        # stale: a deleted source simply stops matching on the next poll.
         sources = (
-            db.query(KbSource).filter(KbSource.enabled == True).all()  # noqa: E712
+            db.query(KbSource.id, KbSource.root_path, KbSource.user_id)
+            .filter(KbSource.enabled == True)  # noqa: E712
+            .all()
         )
-        for source in sources:
-            if not source.root_path:
+        for sid, root_path, user_id in sources:
+            if not root_path:
                 continue
             try:
                 # Both writes share the SQLite file with the API server —
                 # retry each on a transient "database is locked" instead of
                 # logging a crash-loop traceback every poll.
-                _retry_locked(db, lambda: scan_and_ingest(db, source.id))
-                _retry_locked(db, lambda: _maybe_derive_courses(db, source.user_id))
+                summary = _retry_locked(db, lambda: scan_and_ingest(db, sid))
+                # Course/folder derivation is expensive (it re-reads document
+                # paths and folder index metadata across the whole vault) and
+                # is a pure function of the vault contents — only run it when
+                # the scan actually found new / changed / moved / removed
+                # files. Re-deriving on every 30 s poll of an unchanged vault
+                # burned GBs of page reads per hour for no effect.
+                if summary and any(
+                    summary.get(key)
+                    for key in ("added", "changed", "moved", "removed")
+                ):
+                    _retry_locked(db, lambda: _maybe_derive_courses(db, user_id))
             except Exception:  # noqa: BLE001 — one bad source must not kill the loop
                 # Roll back the failed transaction first: after a failed flush
-                # the session is in a pending-rollback state and the log line
-                # below (which reloads source.id) would re-raise
-                # PendingRollbackError instead of reporting the real cause.
+                # the session is in a pending-rollback state and reporting
+                # would re-raise PendingRollbackError instead of the cause.
                 db.rollback()
-                logger.exception("Watcher scan failed for source %s", source.id)
+                logger.exception("Watcher scan failed for source %s", sid)
     finally:
         db.close()
 

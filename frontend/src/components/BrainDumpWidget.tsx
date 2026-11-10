@@ -84,6 +84,12 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
   );
 
   useEffect(() => {
+    // StrictMode (dev) mounts → unmounts → remounts every component. The
+    // cleanup below flips this ref off, so it MUST be flipped back on here —
+    // otherwise the async load in the sibling effect resolves against a
+    // permanently-false guard and the saved dump never renders (dashboard
+    // audit: the widget showed an empty textarea while the API had content).
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);

@@ -45,7 +45,6 @@ const HabitReport = lazy(() => import('./pages/HabitReport').then((m) => ({ defa
 const ArchiveHabits = lazy(() => import('./pages/ArchiveHabits').then((m) => ({ default: m.ArchiveHabits })));
 const GoalsSetting = lazy(() => import('./pages/GoalsSetting').then((m) => ({ default: m.GoalsSetting })));
 const HabitLogs = lazy(() => import('./pages/HabitLogs').then((m) => ({ default: m.HabitLogs })));
-const GridDesign = lazy(() => import('./pages/GridDesign').then((m) => ({ default: m.GridDesign })));
 const LifePlannerDashboard = lazy(() => import('./pages/LifePlannerDashboard').then((m) => ({ default: m.LifePlannerDashboard })));
 const QuestCentreDashboard = lazy(() => import('./pages/QuestCentreDashboard').then((m) => ({ default: m.QuestCentreDashboard })));
 const GamifiedHabitTracker = lazy(() => import('./pages/GamifiedHabitTracker').then((m) => ({ default: m.GamifiedHabitTracker })));
@@ -184,7 +183,6 @@ function AppShell() {
               <Route path="/habits/archive" element={<ArchiveHabits />} />
               <Route path="/goals-setting" element={<GoalsSetting />} />
               <Route path="/habit-logs" element={<HabitLogs />} />
-              <Route path="/grid-design" element={<GridDesign />} />
               <Route path="/habit-report" element={<HabitReport />} />
               <Route path="/archive-habits" element={<ArchiveHabits />} />
               <Route path="/life-planner" element={<LifePlannerDashboard />} />

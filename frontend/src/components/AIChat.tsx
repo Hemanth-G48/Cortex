@@ -117,8 +117,13 @@ export const AIChat = () => {
         className="ai-chat-fab"
         style={{
           position: 'fixed',
+          // Side-by-side with the QuickCapture FAB (bottom 1.5rem, right
+          // 1.5rem) — both used to share the exact same corner slot, which
+          // left this button unclickable underneath the other one. Placed to
+          // the LEFT so the quick-capture popover (which opens directly above
+          // its button) never overlaps or clips it.
           bottom: '1.5rem',
-          right: '1.5rem',
+          right: '5.5rem',
           zIndex: 900,
           width: 56,
           height: 56,
@@ -150,7 +155,7 @@ export const AIChat = () => {
         position: 'fixed',
         bottom: '1.5rem',
         right: '1.5rem',
-        zIndex: 900,
+        zIndex: 950,
         width: 'min(380px, calc(100vw - 3rem))',
         height: 'min(520px, calc(100vh - 6rem))',
         background: 'var(--bg-card)',

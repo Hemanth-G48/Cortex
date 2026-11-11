@@ -68,6 +68,11 @@ def db_session():
     from app.services.kb import health as _kb_health
 
     _kb_health.clear_health_cache()
+    # The vector index is likewise cached per (engine, user): reset it so a
+    # matrix built from one test's embeddings is never served to the next.
+    from app.services.kb import vector_index as _kb_vector_index
+
+    _kb_vector_index.invalidate()
     session = TestingSessionLocal()
     seed_database(session)
     yield session

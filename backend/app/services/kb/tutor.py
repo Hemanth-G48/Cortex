@@ -27,6 +27,7 @@ from app.config import settings
 from app.models import KbConcept, Topic, TopicDependency, TutorMessage, TutorSession
 from app.services import ai_client
 from app.services.kb import KbService
+from app.services.kb import grounding
 from app.services.kb import memory as memory_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
@@ -85,7 +86,7 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
 def _search_once(db: Session, user_id: int, searcher: KbSearcher, q: str, limit: int) -> list[dict]:
     """One hybrid search pass; returns unified items (never raises)."""
     try:
-        result = searcher.search(q, mode="hybrid", limit=limit)
+        result = searcher.search(q, mode="hybrid", limit=limit, include_content=True)
         return result.get("items", [])[:limit]
     except Exception as exc:  # noqa: BLE001
         logger.warning("Tutor search pass failed: %s", exc)
@@ -93,16 +94,12 @@ def _search_once(db: Session, user_id: int, searcher: KbSearcher, q: str, limit:
 
 
 def context_blocks(items: list[dict]) -> str:
-    """Numbered context blocks with ``[source: path]`` markers (phrase 4)."""
-    blocks = []
-    for i, item in enumerate(items, start=1):
-        src = item.get("source_path") or f"doc {item.get('document_id')}"
-        heading = item.get("heading_path") or ""
-        text = item.get("snippet") or ""
-        if heading:
-            text = f"({heading}) {text}"
-        blocks.append(f"[{i}] [source: {src}] {text}")
-    return "\n\n".join(blocks)
+    """Numbered context blocks with ``[source: path]`` markers (phrase 4).
+
+    Built by the shared ``grounding`` module from the full chunk text, so the
+    model reads the retrieved passage rather than a 24-token highlight.
+    """
+    return grounding.build_context(items)
 
 
 def _sources_dict(items: list[dict]) -> list[dict]:
@@ -112,6 +109,7 @@ def _sources_dict(items: list[dict]) -> list[dict]:
             "document_id": item.get("document_id"),
             "title": item.get("title"),
             "source_path": item.get("source_path"),
+            "heading_path": item.get("heading_path"),
             "snippet": (item.get("snippet") or "")[:400],
             "score": item.get("score"),
         }
@@ -364,8 +362,10 @@ def _fallback_answer(message: str, items: list[dict]) -> str:
         )
     lines = ["Here's what your notes say:"]
     for i, item in enumerate(items[:3], start=1):
-        src = item.get("source_path") or f"doc {item.get('document_id')}"
-        snippet = (item.get("snippet") or "")[:300]
+        src = grounding.source_label(item)
+        # The passage itself as one plain line — not the search highlight,
+        # whose <mark> tags would show up raw in the chat.
+        snippet = grounding.preview(grounding.passage_text(item), 300)
         lines.append(f"{i}. [source: {src}] {snippet}")
     lines.append("(Deterministic answer — AI generation is disabled.)")
     return "\n".join(lines)

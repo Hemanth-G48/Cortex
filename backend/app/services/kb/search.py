@@ -13,18 +13,15 @@ Every retriever is user-scoped and returns the unified result shape
 
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass
 from typing import Any
 
-import numpy as np
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import KbChunk, KbDocument, KbEmbedding
-from app.services.kb import KbService
-from app.services.kb import fts
+from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
+from app.services.kb import fts, grounding, vector_index
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +44,8 @@ class SearchResult:
     char_start: int
     char_end: int
     sources: list[str] | None = None
+    # Full chunk text; only populated when the caller asks for it.
+    content: str | None = None
 
 
 def _get_embedding() -> Any:
@@ -54,6 +53,17 @@ def _get_embedding() -> Any:
     from app.services import embeddings
 
     return embeddings
+
+
+def _semantic_floor(embeddings: Any) -> float:
+    """Minimum cosine similarity for a semantic hit, for the active embedder.
+
+    Scores from the sentence model and from the hash fallback are on different
+    scales, so each has its own setting.
+    """
+    if embeddings.local_backend_marker() == embeddings.FASTEMBED_MODEL:
+        return float(getattr(settings, "KB_SEMANTIC_MIN_SCORE", 0.0) or 0.0)
+    return float(getattr(settings, "KB_SEMANTIC_MIN_SCORE_FALLBACK", 0.0) or 0.0)
 
 
 def semantic_search(
@@ -71,61 +81,32 @@ def semantic_search(
     embeddings — the caller falls back to keyword.
     """
     embeddings = _get_embedding()
-    # Same embedding chain as the stored rows (provider → fastembed → hash), so
-    # query vectors live in the same space. Never returns None.
+    # Embedded the same way as the stored rows (local chain: fastembed → hash)
+    # so the query lives in the same vector space. Never returns None.
     qvec = embeddings.query_embed(query)
 
-    rows = (
-        db.query(KbEmbedding)
-        .filter(KbEmbedding.user_id == user_id)
-        .order_by(KbEmbedding.chunk_id)
-        .all()
+    # Served from the cached in-process matrix (``vector_index``): the table
+    # is not re-read and JSON-decoded per query, and a row that fails to
+    # decode or has another model's dimension is skipped on its own instead
+    # of disabling semantic search or shifting every later row.
+    hits = vector_index.search(
+        db, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids
     )
-    if not rows:
-        return []
-
-    matrix = np.zeros((len(rows), len(qvec)), dtype=np.float32)
-    ids = []
-    chunk_ids = []
-    for i, row in enumerate(rows):
-        try:
-            vec = json.loads(row.vector)
-        except (ValueError, TypeError):
-            continue
-        if len(vec) != len(qvec):
-            # Dimension mismatch → refuse (phrase 18 / dimension fallback).
-            return []
-        matrix[i] = vec
-        ids.append(row.id)
-        chunk_ids.append(row.chunk_id)
-    if not ids:
-        return []
-
-    q = np.asarray(qvec, dtype=np.float32)
-    qnorm = np.linalg.norm(q)
-    if qnorm == 0:
-        return []
-    row_norms = np.linalg.norm(matrix, axis=1)
-    row_norms[row_norms == 0] = 1.0
-    sims = (matrix @ q) / (row_norms * qnorm)
-
-    order = np.argsort(sims)[::-1]
-    results: list[dict[str, Any]] = []
-    for idx in order:
-        cid = chunk_ids[idx]
-        if exclude_chunk_ids and cid in exclude_chunk_ids:
-            continue
-        results.append(
-            {
-                "chunk_id": cid,
-                "score": float(sims[idx]),
-                "mode": "semantic",
-                "sources": ["semantic"],
-            }
-        )
-        if len(results) >= limit:
-            break
-    return results
+    # Nearest-neighbour search always returns *something*, however unrelated.
+    # Without a floor, a question the vault cannot answer still gets "hits",
+    # and callers that rely on an empty result to say "not in your notes"
+    # never see one.
+    floor = _semantic_floor(embeddings)
+    return [
+        {
+            "chunk_id": chunk_id,
+            "score": score,
+            "mode": "semantic",
+            "sources": ["semantic"],
+        }
+        for chunk_id, score in hits
+        if score >= floor
+    ]
 
 
 def _min_max_normalize(items: list[dict[str, Any]]) -> None:
@@ -140,30 +121,102 @@ def _min_max_normalize(items: list[dict[str, Any]]) -> None:
         i["score"] = (s - lo) / span if span > 0 else 1.0
 
 
-def _resolve_chunks(db: Session, user_id: int, chunk_ids: list[int]) -> dict[int, dict[str, Any]]:
-    """Resolve chunk ids → unified row dicts in one query (phrase 14)."""
+@dataclass
+class SearchFilters:
+    """Optional metadata filters applied when hits are resolved.
+
+    All fields are optional and combine with AND. ``path_prefix`` matches a
+    folder inside the vault (``"cybersecurity"`` or ``"cs/algorithms"``), which
+    is how subjects map onto the vault layout.
+    """
+
+    doc_type: str | None = None
+    source_id: int | None = None
+    path_prefix: str | None = None
+    tag: str | None = None
+    document_ids: list[int] | None = None
+
+    def is_empty(self) -> bool:
+        return not (
+            self.doc_type
+            or self.source_id is not None
+            or self.path_prefix
+            or self.tag
+            or self.document_ids
+        )
+
+
+def _like_escape(text: str) -> str:
+    """Escape LIKE wildcards so a folder name is matched literally."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+_RESOLVE_BATCH = 500
+
+
+def _resolve_chunks(
+    db: Session,
+    user_id: int,
+    chunk_ids: list[int],
+    filters: SearchFilters | None = None,
+) -> dict[int, dict[str, Any]]:
+    """Resolve chunk ids → unified row dicts (phrase 14).
+
+    This is the one place hits become documents, so the rules every consumer
+    must share live here: documents whose file was deleted are dropped, and
+    metadata filters are applied. Each row carries the chunk ``content`` so
+    callers can ground an LLM on the passage itself.
+    """
     if not chunk_ids:
         return {}
-    rows = (
-        db.query(KbChunk, KbDocument)
-        .join(KbDocument, KbDocument.id == KbChunk.document_id)
-        .filter(KbChunk.id.in_(chunk_ids), KbChunk.user_id == user_id)
-        .all()
-    )
     out: dict[int, dict[str, Any]] = {}
-    for chunk, doc in rows:
-        out[chunk.id] = {
-            "chunk_id": chunk.id,
-            "document_id": doc.id,
-            "seq": chunk.seq,
-            "title": doc.title or doc.path_rel or f"doc {doc.id}",
-            "source_path": doc.path_rel,
-            "heading_path": chunk.heading_path,
-            "doc_type": doc.doc_type,
-            "doc_date": doc.doc_date.isoformat() if doc.doc_date else None,
-            "char_start": chunk.char_start,
-            "char_end": chunk.char_end,
-        }
+    for start in range(0, len(chunk_ids), _RESOLVE_BATCH):
+        batch = chunk_ids[start : start + _RESOLVE_BATCH]
+        query = (
+            db.query(KbChunk, KbDocument)
+            .join(KbDocument, KbDocument.id == KbChunk.document_id)
+            .filter(
+                KbChunk.id.in_(batch),
+                KbChunk.user_id == user_id,
+                KbDocument.status != "deleted",
+            )
+        )
+        if filters is not None and not filters.is_empty():
+            if filters.doc_type:
+                query = query.filter(KbDocument.doc_type == filters.doc_type.lower())
+            if filters.source_id is not None:
+                query = query.filter(KbDocument.source_id == filters.source_id)
+            if filters.path_prefix:
+                prefix = filters.path_prefix.strip("/")
+                query = query.filter(
+                    KbDocument.path_rel.like(f"{_like_escape(prefix)}/%", escape="\\")
+                )
+            if filters.document_ids:
+                query = query.filter(KbDocument.id.in_(filters.document_ids))
+            if filters.tag:
+                tagged = (
+                    db.query(KbDocumentTag.document_id)
+                    .join(KbTag, KbTag.id == KbDocumentTag.tag_id)
+                    .filter(
+                        KbDocumentTag.user_id == user_id,
+                        KbTag.name == filters.tag.strip().lstrip("#").lower(),
+                    )
+                )
+                query = query.filter(KbDocument.id.in_(tagged))
+        for chunk, doc in query.all():
+            out[chunk.id] = {
+                "chunk_id": chunk.id,
+                "document_id": doc.id,
+                "seq": chunk.seq,
+                "title": doc.title or doc.path_rel or f"doc {doc.id}",
+                "source_path": doc.path_rel,
+                "heading_path": chunk.heading_path,
+                "doc_type": doc.doc_type,
+                "doc_date": doc.doc_date.isoformat() if doc.doc_date else None,
+                "char_start": chunk.char_start,
+                "char_end": chunk.char_end,
+                "content": chunk.content or "",
+            }
     return out
 
 
@@ -243,8 +296,14 @@ class KbSearcher:
         mode: str | None = None,
         limit: int = 20,
         page: int = 1,
+        filters: SearchFilters | None = None,
+        include_content: bool = False,
     ) -> dict[str, Any]:
         """Run retrieval in the requested mode and resolve to unified results.
+
+        ``filters`` narrows results by document metadata. ``include_content``
+        adds each hit's full chunk text as ``content`` — pass it when the
+        results will ground an LLM; leave it off for result lists.
 
         Returns ``{items, total, page, page_size, mode, original_query,
         expanded_query}``.
@@ -253,12 +312,18 @@ class KbSearcher:
         if mode not in ("keyword", "semantic", "hybrid"):
             mode = "hybrid"
 
+        # Candidate pool: deep enough to fill the requested page, and deeper
+        # still when filters will discard most hits at resolve time.
+        pool = limit * (page + 3)
+        if filters is not None and not filters.is_empty():
+            pool = max(pool * 5, 200)
+
         kw_hits: list[dict[str, Any]] = []
         sem_hits: list[dict[str, Any]] = []
         if mode in ("keyword", "hybrid"):
-            kw_hits = self.keyword(query, limit=limit * 4)
+            kw_hits = self.keyword(query, limit=pool)
         if mode in ("semantic", "hybrid"):
-            sem_hits = self.semantic(query, limit=limit * 4)
+            sem_hits = self.semantic(query, limit=pool)
 
         if mode == "keyword":
             _min_max_normalize(kw_hits)
@@ -283,7 +348,7 @@ class KbSearcher:
             }
 
         resolved = _resolve_chunks(
-            self.db, self.user_id, [f["chunk_id"] for f in fused]
+            self.db, self.user_id, [f["chunk_id"] for f in fused], filters
         )
         items = []
         for f in fused:
@@ -296,7 +361,10 @@ class KbSearcher:
                     document_id=meta["document_id"],
                     seq=meta["seq"],
                     title=meta["title"],
-                    snippet=f.get("snippet", ""),
+                    # Semantic-only hits have no FTS highlight; show the start
+                    # of the passage instead of an empty preview.
+                    snippet=f.get("snippet") or grounding.preview(meta["content"]),
+                    content=meta["content"] if include_content else None,
                     score=round(f.get("score", 0.0), 6),
                     mode=mode,
                     source_path=meta["source_path"],
@@ -323,6 +391,13 @@ class KbSearcher:
 
     @staticmethod
     def _to_dict(r: SearchResult) -> dict[str, Any]:
+        out = KbSearcher._base_dict(r)
+        if r.content is not None:
+            out["content"] = r.content
+        return out
+
+    @staticmethod
+    def _base_dict(r: SearchResult) -> dict[str, Any]:
         return {
             "chunk_id": r.chunk_id,
             "document_id": r.document_id,
@@ -343,6 +418,7 @@ class KbSearcher:
 
 __all__ = [
     "KbSearcher",
+    "SearchFilters",
     "SearchResult",
     "semantic_search",
     "rrf_fuse",

@@ -88,6 +88,8 @@ class KbDocumentResponse(BaseModel):
     ocr_used: bool
     needs_ocr: bool
     status: str
+    # Why the last ingest failed; None after a successful ingest.
+    last_error: str | None = None
     doc_date: date | None
     # Phase 2 metadata fields (Idea 13)
     author: str | None = None
@@ -401,6 +403,12 @@ class KbSearchRequest(BaseModel):
     mode: str | None = "hybrid"  # keyword | semantic | hybrid
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=100)
+    # Optional metadata filters (all AND-combined; omit for an unfiltered search).
+    doc_type: str | None = Field(default=None, max_length=20)  # md | pdf | txt | docx
+    source_id: int | None = None
+    # Folder inside the vault, e.g. "cybersecurity" — how subjects map to paths.
+    folder: str | None = Field(default=None, max_length=500)
+    tag: str | None = Field(default=None, max_length=100)
 
 
 class KbSearchItem(BaseModel):

@@ -28,6 +28,7 @@ from app.schemas.kb import (
 from app.services.ingestion import MAX_EXTRACTED_CHARS
 from app.services.kb import KbService, utcnow
 from app.services.kb import jobs, braindump_draft
+from app.services.kb.embedder import embed_after_ingest
 from app.services.kb.pipeline import _parse_markdown_meta, ingest_document, re_chunk, snapshot_version
 from app.services.users import current_user
 
@@ -128,11 +129,7 @@ def delete_document(
     doc = KbService.get_document(db, current_user.id, document_id)
     if doc is None:
         raise HTTPException(404, "Document not found")
-    db.query(KbEdge).filter(
-        KbEdge.user_id == current_user.id,
-        or_(KbEdge.source_document_id == doc.id, KbEdge.target_document_id == doc.id),
-    ).delete(synchronize_session=False)
-    db.delete(doc)  # cascade → chunks + versions
+    KbService.delete_document(db, doc)  # row + edges; cascade → chunks + versions
     db.commit()
     return {"ok": True}
 
@@ -166,19 +163,20 @@ def upload_document(
         if source is None:
             raise HTTPException(404, "Source not found")
 
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    stored_name = f"{uuid.uuid4().hex}.{ext}"
-    target = os.path.join(settings.UPLOAD_DIR, stored_name)
-    with open(target, "wb") as out:
-        out.write(data)
-
-    # Content-hash dedupe before creating a row (Idea 8, phrases 72–74).
+    # Content-hash dedupe before anything is written (Idea 8, phrases 72–74).
+    # Checking first means a duplicate upload leaves no orphan file behind.
     digest = KbService.content_hash(data)
     canonical = KbService.find_canonical(db, current_user.id, digest)
     if canonical is not None:
         KbService.record_duplicate(db, current_user.id, canonical.id)
         db.commit()
         return KbUploadResult(deduped=True, duplicate_of_id=canonical.id)
+
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    stored_name = f"{uuid.uuid4().hex}.{ext}"
+    target = os.path.join(settings.UPLOAD_DIR, stored_name)
+    with open(target, "wb") as out:
+        out.write(data)
 
     doc = KbDocument(
         user_id=current_user.id,
@@ -194,7 +192,12 @@ def upload_document(
     db.commit()
     db.refresh(doc)
 
-    ingest_document(db, doc)  # extract + OCR + chunk inline (phrase 44/98)
+    result = ingest_document(db, doc)  # extract + OCR + chunk inline (phrase 44/98)
+    if result.get("status") == "ok":
+        # Embed straight away (local model, no network) so the upload is
+        # semantically searchable without a manual reindex.
+        embed_after_ingest(db, current_user.id, [doc.id])
+        db.refresh(doc)
     return KbUploadResult(document=_doc_response(db, doc), deduped=False)
 
 

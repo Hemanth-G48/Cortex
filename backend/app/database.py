@@ -170,6 +170,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # are skipped without re-reading + hashing their bytes.
         ("file_mtime_ns", "BIGINT"),
         ("file_size", "BIGINT"),
+        # Reason the last ingest failed (NULL on success). Additive and
+        # nullable: older code ignores it, so a rollback needs no migration.
+        ("last_error", "TEXT"),
         # Phase 2 (Idea 13 metadata + Idea 20 dirty flags)
         ("author", "VARCHAR(300)"),
         ("source_url", "VARCHAR(1000)"),

@@ -36,8 +36,13 @@ def get_executor() -> ThreadPoolExecutor:
 
 
 def sync_mode() -> bool:
-    """True when jobs should run inline (hermetic CI / tiny vaults)."""
-    return (not settings.AI_ENABLED) or ("pytest" in sys.modules)
+    """True when jobs should run inline: under pytest, or ``KB_JOBS_SYNC=true``.
+
+    Deliberately NOT tied to ``AI_ENABLED``. Turning the LLM off is the normal
+    local-only configuration; it must not make scans and reindexes run inside
+    the HTTP request or block startup while interrupted jobs are replayed.
+    """
+    return ("pytest" in sys.modules) or bool(getattr(settings, "KB_JOBS_SYNC", False))
 
 
 def _merge_summary(job: KbJob, summary: dict) -> None:

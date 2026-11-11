@@ -121,6 +121,8 @@ The ordering of the stages is *(inferred)*; `project.md` lists the capabilities 
 - **Search** runs fully offline on local embeddings.
 - **Maintenance** is a cross-cutting concern that inspects the other stages rather than a step in the main flow.
 
+For the Second Brain as implemented (rather than as `project.md` describes it), see [`docs/second-brain/`](./docs/second-brain/): an evidence-based audit, the target architecture, the roadmap and the decision records.
+
 ## 5. Feature Domains
 
 Each domain below is a slice through the whole stack: frontend pages, backend routers and services, and stored data.

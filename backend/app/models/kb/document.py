@@ -79,6 +79,9 @@ class KbDocument(Base):
     needs_ocr = Column(Boolean, default=False)
     # new | changed | unchanged | deleted | failed
     status = Column(String(20), default="new", index=True)
+    # Why the last ingest failed (NULL after a successful ingest). Shown in
+    # the UI so a failed document says what went wrong.
+    last_error = Column(Text, nullable=True)
     # Daily-note date detected from the filename (Idea 4, phrase 38).
     doc_date = Column(Date, nullable=True)
 

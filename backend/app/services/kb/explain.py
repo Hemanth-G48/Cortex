@@ -21,10 +21,11 @@ from sqlalchemy.orm import Session
 
 from app.models import KbConcept
 from app.services.ai_fallback import demo_explain
+from app.services.kb import grounding
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.memory import anchors
 from app.services.kb.preferences import get_preferences, preferences_prompt
-from app.services.kb.search import KbSearcher
+from app.services.kb.search import KbSearcher, SearchFilters
 from app.services.prompts import EXPLAIN_DEPTHS, explain_prompt, explain_prompt_personalized
 
 logger = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ def _build_context(items: list[dict]) -> tuple[str, list[tuple[int, str]], list[
     titles: list[tuple[int, str]] = []
     refs: list[dict] = []
     for i, item in enumerate(items, start=1):
-        snippet = (item.get("snippet") or item.get("title") or "")[:500]
+        snippet = grounding.passage_text(item) or item.get("title") or ""
         heading = item.get("heading_path") or ""
         parts.append(f"[{i}] ({heading}) {snippet}".strip())
         titles.append((i, item.get("title") or f"doc {item.get('document_id')}"))
@@ -148,7 +149,16 @@ def _expand_citations(citations: list[dict], refs: list[dict]) -> list[dict]:
 
 def _retrieve(db: Session, user_id: int, concept: str, document_ids: list[int] | None) -> tuple[str, list[tuple[int, str]], list[dict]]:
     searcher = KbSearcher(db, user_id)
-    result = searcher.search(concept, mode="hybrid", limit=MAX_GROUNDING_CHUNKS * 3)
+    # Scoping to documents is a search filter, not a post-filter: filtering the
+    # top hits afterwards could leave nothing even when the scoped documents
+    # do contain matches further down the ranking.
+    result = searcher.search(
+        concept,
+        mode="hybrid",
+        limit=MAX_GROUNDING_CHUNKS * 3,
+        filters=SearchFilters(document_ids=list(document_ids)) if document_ids else None,
+        include_content=True,
+    )
     items = result["items"]
     if document_ids:
         wanted = set(document_ids)

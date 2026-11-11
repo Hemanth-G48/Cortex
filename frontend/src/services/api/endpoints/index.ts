@@ -15,7 +15,7 @@ import type { GapAnalysisResponse, GapGoalInfo, GapHistoryResponse } from '../ty
 import type { CalendarSyncEvent, ClassroomAssignmentsResponse, ClassroomCoursesResponse, GmailMessage, GmailUnread, GoogleConnectResponse, GoogleStatus } from '../types/google'
 import type { CourseWeight, GPAResponse, Grade, GradeCalculateResult, NeededOnFinalResponse } from '../types/grade'
 import type { Habit, HabitCalendarDay, HabitHeatmap, HabitLog, HabitStats, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, PomodoroSession } from '../types/habit'
-import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbJob, KbLinksResponse, KbMastery, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
+import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbIntegrityReport, KbJob, KbLinksResponse, KbMastery, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
 import type { LearningPlanDetail, LearningPlanSummary, LearningReverifyReport, LearningSchedule, LearningTask, PortswiggerSessionStatus } from '../types/learning'
 import type { LifeArea } from '../types/life-area'
 import type { LifePlannerEvent, LifePlannerSummary } from '../types/life-planner'
@@ -682,12 +682,20 @@ export const endpoints = {
     },
     // ----- Phase 3: search & retrieval (Ideas 21-25, 29) -----
     search: {
-      run: (q: string, opts?: { mode?: KbSearchMode; page?: number; page_size?: number }) =>
+      run: (
+        q: string,
+        opts?: { mode?: KbSearchMode; page?: number; page_size?: number } & KbSearchFilters,
+      ) =>
         api.post<KbSearchResponse>('/kb/search', {
           query: q,
           mode: opts?.mode ?? 'hybrid',
           page: opts?.page ?? 1,
           page_size: opts?.page_size ?? 20,
+          // Filters are sent only when set, so an unfiltered request is unchanged.
+          ...(opts?.folder ? { folder: opts.folder } : {}),
+          ...(opts?.doc_type ? { doc_type: opts.doc_type } : {}),
+          ...(opts?.tag ? { tag: opts.tag } : {}),
+          ...(opts?.source_id !== undefined ? { source_id: opts.source_id } : {}),
         }),
       feedback: (d: { query: string; mode?: string; chunk_id?: number; clicked?: boolean; rating?: number }) =>
         api.post<{ ok: boolean; event_id: number }>('/kb/search/feedback', d),
@@ -696,6 +704,16 @@ export const endpoints = {
     },
     // ----- Phase 3: knowledge health & gaps (Ideas 27-28) -----
     health: () => api.get<KbHealth>('/kb/health'),
+    // Index integrity: does the index still match the notes it describes?
+    integrity: {
+      audit: () => api.get<KbIntegrityReport>('/kb/integrity'),
+      repair: (opts?: { dryRun?: boolean; rescanDuplicates?: boolean }) =>
+        api.post<KbIntegrityRepairResult>(
+          `/kb/integrity/repair?dry_run=${opts?.dryRun === false ? 'false' : 'true'}` +
+            `&rescan_duplicates=${opts?.rescanDuplicates ? 'true' : 'false'}`,
+          {},
+        ),
+    },
     gaps: {
       all: () => api.get<KbGapsResponse>('/kb/gaps'),
       concepts: (limit = 20) => api.get<{ items: KbConceptGap[] }>(`/kb/gaps/concepts?limit=${limit}`),

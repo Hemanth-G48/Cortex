@@ -112,7 +112,7 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
             row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
             db.add(row)
         row.model = model
-        row.dim = dim
+        row.dim = len(vec)  # the vector's real length, not the configured one
         row.content_hash = h
         row.vector = KbService.json_dumps(vec)
         row.created_at = now
@@ -214,7 +214,7 @@ def embed_dirty_batch(
                 row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
                 db.add(row)
             row.model = model
-            row.dim = dim
+            row.dim = len(vec)  # the vector's real length, not the configured one
             row.content_hash = h
             row.vector = KbService.json_dumps(vec)
             row.created_at = now
@@ -237,6 +237,30 @@ def embed_dirty_batch(
         "skipped": len(chunks) - len(pending),
         "batches": batches,
     }
+
+
+def embed_after_ingest(db: Session, user_id: int, doc_ids: list[int]) -> dict:
+    """The embedding stage of ingestion (decision record 0002).
+
+    Called by the scan and upload paths for the documents they just ingested,
+    so new and edited notes are semantically searchable without a manual
+    reindex. Uses the local model only — no network, no LLM budget.
+
+    Best-effort: a failure here never fails the ingest. The documents keep
+    ``embedding_dirty = True`` (keyword search still finds them) and the next
+    scan or reindex retries. Returns the ``embed_dirty_batch`` summary, with an
+    ``error`` key when the stage failed. ``KB_EMBED_ON_INGEST=false`` turns the
+    stage off.
+    """
+    empty = {"docs": 0, "chunks": 0, "embedded": 0, "skipped": 0, "batches": 0}
+    if not doc_ids or not KbService.bool_setting("KB_EMBED_ON_INGEST", True):
+        return empty
+    try:
+        return embed_dirty_batch(db, user_id, list(doc_ids))
+    except Exception as exc:  # noqa: BLE001 — ingestion must not fail on embedding
+        logger.exception("Embedding after ingest failed for %s documents", len(doc_ids))
+        db.rollback()
+        return {**empty, "error": str(exc)[:300]}
 
 
 def sync_index(db: Session, user_id: int) -> dict:

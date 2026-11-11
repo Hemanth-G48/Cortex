@@ -27,7 +27,8 @@ class _FakeSearcher:
     def __init__(self, items):
         self._items = items
 
-    def search(self, query, mode=None, limit=20, page=1):
+    def search(self, query, mode=None, limit=20, page=1, **_kwargs):
+        # Accepts (and ignores) KbSearcher's optional filters/include_content.
         return {"items": self._items[:limit]}
 
 

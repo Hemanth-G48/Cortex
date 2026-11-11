@@ -354,13 +354,14 @@ class TestScannerStatFastPath:
         # First scan reads + hashes both files (no stamps recorded yet).
         scan_source(db_session, source)
 
-        # Count content-hash computations from here on.
-        real_hash = KbService.content_hash
+        # Count file-hash computations from here on (the scanner hashes files
+        # in blocks through ``KbService.file_hash``).
+        real_hash = KbService.file_hash
         seen: list[int] = []
         monkeypatch.setattr(
             KbService,
-            "content_hash",
-            staticmethod(lambda data: (seen.append(1), real_hash(data))[1]),
+            "file_hash",
+            staticmethod(lambda path: (seen.append(1), real_hash(path))[1]),
         )
 
         # Stat-identical rescan → fast path, zero reads, zero hashes.
@@ -426,7 +427,7 @@ class TestWatcherDerivationSkip:
         }
         monkeypatch.setattr(
             "app.services.kb.scanner.scan_and_ingest",
-            lambda db, sid, subpath=None: dict(clean),
+            lambda db, sid, subpath=None, **_kw: dict(clean),
         )
         watcher._poll_once(lambda: db_session)
         assert derive_calls["n"] == 0  # no changes → no derivation
@@ -434,7 +435,7 @@ class TestWatcherDerivationSkip:
         changed = dict(clean, changed=1, unchanged=2)
         monkeypatch.setattr(
             "app.services.kb.scanner.scan_and_ingest",
-            lambda db, sid, subpath=None: dict(changed),
+            lambda db, sid, subpath=None, **_kw: dict(changed),
         )
         watcher._poll_once(lambda: db_session)
         assert derive_calls["n"] == 1  # a real change → derivation runs

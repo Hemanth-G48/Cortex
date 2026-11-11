@@ -42,6 +42,8 @@ vi.mock('../services/api', () => {
     endpoints: {
       login: vi.fn().mockResolvedValue({ user: null }),
       kb: {
+        // The page header reads the vault's document count.
+        stats: vi.fn().mockResolvedValue({ document_count: 2 }),
         search: {
           run: vi.fn().mockResolvedValue({
             items,
@@ -131,5 +133,29 @@ describe('VaultSearch page', () => {
     await waitFor(() =>
       expect(endpoints.kb.search.run).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ mode: 'semantic' })),
     );
+  });
+
+  it('sends folder and type filters, and omits them when cleared', async () => {
+    const { endpoints } = await import('../services/api');
+    const run = endpoints.kb.search.run as ReturnType<typeof vi.fn>;
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'firewall' } });
+    fireEvent.change(screen.getByLabelText('Folder'), { target: { value: 'security' } });
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'pdf' } });
+
+    await waitFor(() =>
+      expect(run).toHaveBeenCalledWith(
+        'firewall',
+        expect.objectContaining({ folder: 'security', doc_type: 'pdf' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => {
+      const lastOptions = run.mock.calls[run.mock.calls.length - 1][1];
+      expect(lastOptions).not.toHaveProperty('folder');
+      expect(lastOptions).not.toHaveProperty('doc_type');
+    });
   });
 });

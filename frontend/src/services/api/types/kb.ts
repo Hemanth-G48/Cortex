@@ -52,6 +52,8 @@ export interface KbDocument {
   ocr_used: boolean;
   needs_ocr: boolean;
   status: KbDocumentStatus;
+  /** Why the last ingest failed; null after a successful ingest. */
+  last_error?: string | null;
   doc_date: string | null;
   // Phase 2 metadata fields (Idea 13)
   author: string | null;
@@ -380,6 +382,44 @@ export interface KbSearchEventItem {
   clicked_id: number | null;
   rating: number | null;
   created_at: string | null;
+}
+
+/** Optional metadata filters for vault search (all AND-combined). */
+export interface KbSearchFilters {
+  /** Folder inside the vault, e.g. "cybersecurity". */
+  folder?: string;
+  doc_type?: string;
+  source_id?: number;
+  tag?: string;
+}
+
+export interface KbIntegrityCheck {
+  count: number;
+  documents?: number;
+  sample_document_ids?: number[];
+  models?: Record<string, number>;
+}
+
+/** Result of GET /api/kb/integrity — does the index match the notes? */
+export interface KbIntegrityReport {
+  ok: boolean;
+  issues: number;
+  totals: {
+    documents: number;
+    chunks: number;
+    embeddings: number;
+    edges: number;
+    index_vectors: number;
+    index_dim: number;
+  };
+  checks: Record<string, KbIntegrityCheck>;
+}
+
+export interface KbIntegrityRepairResult {
+  dry_run: boolean;
+  before: KbIntegrityReport;
+  actions: Record<string, number | null>;
+  after: KbIntegrityReport | null;
 }
 
 export interface KbHealth {

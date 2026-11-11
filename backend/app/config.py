@@ -80,6 +80,22 @@ class Settings(BaseSettings):
     # when vaults are scanned on demand.
     KB_WATCH_ENABLED: bool = True
     KB_WATCH_POLL_INTERVAL: int = 30
+    # Embed documents with the local model as part of ingestion, so new and
+    # edited notes are semantically searchable without a manual reindex.
+    KB_EMBED_ON_INGEST: bool = True
+    # Relevance floor for semantic search: hits with a cosine similarity below
+    # this are dropped, so a question the vault cannot answer returns nothing
+    # instead of its nearest unrelated notes. Tuned for the default local model
+    # (BAAI/bge-small-en-v1.5) on a 1,572-note vault: 48 on-topic queries
+    # scored 0.64–0.88 at rank 1, 12 off-topic queries 0.54–0.65. Re-tune if
+    # EMBEDDINGS_LOCAL_MODEL changes; 0 disables the floor.
+    KB_SEMANTIC_MIN_SCORE: float = 0.6
+    # Same floor for the deterministic hash fallback embedder, whose scores
+    # sit on a much lower scale (token overlap, not meaning).
+    KB_SEMANTIC_MIN_SCORE_FALLBACK: float = 0.05
+    # Run scan/ingest/reindex jobs inline in the caller instead of on the
+    # background executor. For debugging; tests force inline mode themselves.
+    KB_JOBS_SYNC: bool = False
     # Semantic chunking (Idea 7): target chunk size and overlap in characters.
     KB_CHUNK_SIZE: int = 1200
     KB_CHUNK_OVERLAP: int = 150

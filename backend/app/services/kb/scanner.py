@@ -134,12 +134,11 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                     continue
 
                 try:
-                    with open(full, "rb") as fh:
-                        data = fh.read()
+                    # Hashed in blocks: a large PDF never sits in memory whole.
+                    digest = KbService.file_hash(full)
                 except OSError as exc:
                     logger.warning("Cannot read %s: %s", full, exc)
                     continue
-                digest = KbService.content_hash(data)
 
                 if doc is None:
                     # A known-duplicate path whose canonical still carries this
@@ -168,7 +167,7 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                     if canonical is not None:
                         # Same-scan new doc at another path → a true duplicate
                         # (both files exist on disk): keep the stable dedupe path.
-                        if canonical.id in seen_hashes.values():
+                        if seen_hashes.get(digest) is canonical:
                             summary["duplicates_found"] += 1
                             KbService.record_duplicate(db, source.user_id, canonical.id)
                             duplicate_map[rel] = canonical.id
@@ -247,7 +246,9 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                         summary["removed"] += 1
                         KbService.record_duplicate(db, source.user_id, canonical.id)
                         duplicate_map[rel] = canonical.id
-                        db.delete(doc)  # ORM cascade → chunks + versions
+                        # Row + its graph edges (a bare db.delete left the
+                        # edges dangling); cascades take chunks + versions.
+                        KbService.delete_document(db, doc)
                     else:
                         summary["changed"] += 1
                         doc.content_hash = digest
@@ -428,12 +429,24 @@ def probe_root_path(db: Session, user_id: int, raw_path: str) -> dict:
     return result
 
 
-def scan_and_ingest(db: Session, source_id: int, subpath: str | None = None) -> dict:
-    """Scan a source (optionally one folder inside it), then run the ingest
-    pipeline on new/changed/failed docs.
+def scan_and_ingest(
+    db: Session,
+    source_id: int,
+    subpath: str | None = None,
+    retry_failed: bool = True,
+) -> dict:
+    """Scan a source (optionally one folder inside it), ingest what changed,
+    then embed what was ingested.
 
     Used by the job queue (Idea 10) and the watcher so a single "Scan now"
-    produces parsed, chunked documents.
+    produces parsed, chunked and semantically searchable documents.
+
+    ``retry_failed`` re-runs the pipeline on documents that failed earlier.
+    An explicit scan does that (the user asked for another attempt). The
+    watcher passes ``False``: it runs every few seconds, and re-extracting a
+    corrupt or scanned PDF on every pass forever is pure waste. A failed
+    document whose file changes is picked up either way, because the scan
+    marks it ``changed``.
     """
     source = db.query(KbSource).filter(KbSource.id == source_id).first()
     if source is None:
@@ -449,12 +462,15 @@ def scan_and_ingest(db: Session, source_id: int, subpath: str | None = None) -> 
     except Exception:  # noqa: BLE001 — never let FTS setup break a scan
         pass
     summary = scan_source(db, source, subpath=subpath)
+    pending_statuses = ["new", "changed"]
+    if retry_failed:
+        pending_statuses.append("failed")
     docs = (
         db.query(KbDocument)
         .filter(
             KbDocument.source_id == source.id,
             KbDocument.user_id == source.user_id,
-            KbDocument.status.in_(["new", "changed", "failed"]),
+            KbDocument.status.in_(pending_statuses),
         )
     )
     if subpath:
@@ -466,10 +482,40 @@ def scan_and_ingest(db: Session, source_id: int, subpath: str | None = None) -> 
             )
         )
     docs = docs.all()
-    ingested = 0
+    user_id = source.user_id
+    ingested_ids: list[int] = []
+    failed = 0
     for doc in docs:
+        doc_id = doc.id
         result = ingest_document(db, doc)
         if result.get("status") == "ok":
-            ingested += 1
-    summary["ingested"] = ingested
+            ingested_ids.append(doc_id)
+        else:
+            failed += 1
+    summary["ingested"] = len(ingested_ids)
+    summary["failed"] = failed
+
+    # Embedding stage (decision record 0002): local model, no network. Also
+    # sweeps up documents an earlier pass ingested but could not embed, so a
+    # transient embedding failure heals on the next scan.
+    from app.services.kb.embedder import embed_after_ingest
+
+    pending = (
+        db.query(KbDocument.id)
+        .filter(
+            KbDocument.source_id == source_id,
+            KbDocument.user_id == user_id,
+            KbDocument.embedding_dirty == True,  # noqa: E712
+            KbDocument.status == "unchanged",
+        )
+    )
+    if subpath:
+        pending = pending.filter(
+            KbDocument.path_rel.like(
+                f"{_like_escape(subpath.strip('/'))}/%", escape="\\"
+            )
+        )
+    embed_ids = sorted({row[0] for row in pending.all()} | set(ingested_ids))
+    embedded = embed_after_ingest(db, user_id, embed_ids)
+    summary["embedded"] = int(embedded.get("embedded", 0))
     return summary

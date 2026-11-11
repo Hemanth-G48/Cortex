@@ -23,7 +23,7 @@ from app.schemas.kb import (
 )
 from app.services.kb import KbService
 from app.services.kb import query as query_service
-from app.services.kb.search import KbSearcher
+from app.services.kb.search import KbSearcher, SearchFilters
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/kb", tags=["kb-search"])
@@ -43,8 +43,6 @@ def search(
     raw = (body.query or "").strip()
     if not raw:
         raise HTTPException(400, "query must not be empty")
-    if len(raw) < 1:
-        raise HTTPException(400, "query too short")
 
     # Query expansion pipeline (Idea 24) — kill-switchable.
     expanded = raw
@@ -53,11 +51,18 @@ def search(
 
     searcher = KbSearcher(db, current_user.id)
     mode = (body.mode or "hybrid").lower()
+    filters = SearchFilters(
+        doc_type=body.doc_type,
+        source_id=body.source_id,
+        path_prefix=body.folder,
+        tag=body.tag,
+    )
     result = searcher.search(
         expanded,
         mode=mode if mode != "graph_fused" else "hybrid",
         limit=body.page_size,
         page=body.page,
+        filters=None if filters.is_empty() else filters,
     )
     # Phase 10 (Idea 94, phrase 35): graph+vector fusion — expand the hybrid
     # hits via kb_edges neighbors and re-label the mode.
@@ -107,6 +112,10 @@ def search_get(
     mode: str | None = None,
     page: int = 1,
     page_size: int = 20,
+    doc_type: str | None = None,
+    source_id: int | None = None,
+    folder: str | None = None,
+    tag: str | None = None,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -114,7 +123,16 @@ def search_get(
     if not q or not q.strip():
         raise HTTPException(400, "query must not be empty")
     return search(
-        KbSearchRequest(query=q.strip(), mode=mode, page=page, page_size=page_size),
+        KbSearchRequest(
+            query=q.strip(),
+            mode=mode,
+            page=page,
+            page_size=page_size,
+            doc_type=doc_type,
+            source_id=source_id,
+            folder=folder,
+            tag=tag,
+        ),
         current_user=current_user,
         db=db,
     )

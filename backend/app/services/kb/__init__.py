@@ -10,6 +10,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -49,6 +50,37 @@ class KbService:
         return hashlib.sha256(data).hexdigest()
 
     @staticmethod
+    def file_hash(path: str, block_size: int = 1 << 20) -> str:
+        """SHA-256 of a file, read in blocks so large files never sit in memory.
+
+        Produces the same digest as ``content_hash(open(path, 'rb').read())``.
+        """
+        digest = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for block in iter(lambda: fh.read(block_size), b""):
+                digest.update(block)
+        return digest.hexdigest()
+
+    @staticmethod
+    def delete_document(db: Session, doc: KbDocument) -> None:
+        """Delete a document row and every graph edge that touches it.
+
+        The one delete path for documents. Chunks, vectors, versions and tag
+        links go with the row through ORM cascades; edges have no cascade and
+        SQLite does not enforce their foreign keys, so they are removed here.
+        Deleting a document any other way leaves dangling edges behind. Never
+        touches the file on disk. The caller commits.
+        """
+        db.query(KbEdge).filter(
+            KbEdge.user_id == doc.user_id,
+            or_(
+                KbEdge.source_document_id == doc.id,
+                KbEdge.target_document_id == doc.id,
+            ),
+        ).delete(synchronize_session=False)
+        db.delete(doc)
+
+    @staticmethod
     def get_duplicate_map(source: KbSource) -> dict[str, int]:
         """Load the source's persistent ``{path_rel: canonical_document_id}`` map."""
         data = KbService.json_loads(source.duplicate_map_json)
@@ -79,6 +111,10 @@ class KbService:
         The edge's source == target == canonical row; ``weight`` counts how many
         duplicate files were seen (Idea 8, phrase 73).
         """
+        # Sessions run with autoflush off, so an edge added earlier in this
+        # transaction is invisible to the lookup below unless flushed first.
+        # Without this, every call in a batch inserted a new self-loop row.
+        db.flush()
         edge = (
             db.query(KbEdge)
             .filter(

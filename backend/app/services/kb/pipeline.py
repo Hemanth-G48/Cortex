@@ -113,6 +113,14 @@ def re_chunk(db: Session, doc: KbDocument) -> int:
             KbEmbedding.user_id == doc.user_id,
         ).delete(synchronize_session=False)
     db.query(KbChunk).filter(KbChunk.document_id == doc.id).delete()
+    # The chunks (and their vectors) were just replaced, so everything derived
+    # from them is stale. Flag every downstream stage: the embedding stage runs
+    # right after ingest, the reindex job picks up tags and graph edges. Without
+    # this an edited note lost its vectors and was never selected to get new
+    # ones (the reindex coordinator selects on these flags).
+    doc.embedding_dirty = True
+    doc.graph_dirty = True
+    doc.tags_dirty = True
     outline = KbService.json_loads(doc.outline_json) or None
     if outline:
         outline = [
@@ -224,15 +232,25 @@ def _parse_markdown_meta(db: Session, doc: KbDocument, text: str) -> None:
 # Document ingest
 # ---------------------------------------------------------------------------
 
+def _fail(db: Session, doc: KbDocument, result: dict, reason: str) -> dict:
+    """Mark ``doc`` failed and record why, so the UI can say what went wrong."""
+    doc.status = "failed"
+    doc.last_error = reason[:500]
+    db.add(doc)
+    db.commit()
+    return {**result, "status": "failed", "error": doc.last_error}
+
+
 def ingest_document(db: Session, doc: KbDocument) -> dict:
-    """Run the per-document pipeline. Never raises for content errors."""
+    """Run the per-document pipeline. Never raises for content errors.
+
+    On failure the document is marked ``failed`` and the reason is stored in
+    ``last_error``; a later successful ingest clears it.
+    """
     result: dict = {"status": "ok", "chunks": 0}
     path = doc.file_path
     if not path or not os.path.isfile(path):
-        doc.status = "failed"
-        db.add(doc)
-        db.commit()
-        return {**result, "status": "failed", "error": "file missing on disk"}
+        return _fail(db, doc, result, "file missing on disk")
 
     try:
         # Snapshot the OLD content before overwriting (Idea 9, phrase 81).
@@ -261,16 +279,10 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
                                 text = f"{text}\n\n{ocr_text}" if text.strip() else ocr_text
                                 doc.ocr_used = True
                         except ocr.OcrUnavailableError:
-                            doc.status = "failed"
-                            db.add(doc)
-                            db.commit()
-                            return {**result, "status": "failed", "error": "OCR unavailable"}
+                            return _fail(db, doc, result, "OCR unavailable")
                     elif settings.KB_OCR_ENABLED:
                         # OCR expected but deps/binary missing — degrade (phrase 56).
-                        doc.status = "failed"
-                        db.add(doc)
-                        db.commit()
-                        return {**result, "status": "failed", "error": "OCR deps missing"}
+                        return _fail(db, doc, result, "OCR deps missing")
             else:
                 try:
                     text = extract(path, doc.doc_type)
@@ -279,10 +291,13 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
 
             text = (text or "").strip()
             if not text:
-                doc.status = "failed"
-                db.add(doc)
-                db.commit()
-                return {**result, "status": "failed", "error": "no extractable text"}
+                reason = "no extractable text"
+                if doc.doc_type == "pdf" and doc.needs_ocr:
+                    reason = (
+                        "no extractable text — this PDF looks scanned and OCR "
+                        "is not enabled (set KB_OCR_ENABLED=true)"
+                    )
+                return _fail(db, doc, result, reason)
 
             doc.extracted_text = text[:MAX_EXTRACTED_CHARS]
             doc.char_count = len(doc.extracted_text)
@@ -291,6 +306,7 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
 
         result["chunks"] = re_chunk(db, doc)
         doc.status = "unchanged"
+        doc.last_error = None
         doc.indexed_at = utcnow()
         db.add(doc)
         db.commit()
@@ -301,7 +317,6 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
         return result
     except Exception as exc:  # noqa: BLE001 — never crash the job
         logger.exception("Ingest failed for document %s", doc.id)
-        doc.status = "failed"
-        db.add(doc)
-        db.commit()
-        return {**result, "status": "failed", "error": str(exc)[:500]}
+        # The failed flush/commit left the session unusable until rolled back.
+        db.rollback()
+        return _fail(db, doc, result, f"{type(exc).__name__}: {exc}")

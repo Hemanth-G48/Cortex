@@ -4,6 +4,7 @@ Usage:
     python -m app.cli.kb reindex [--source <id>] [--user <id>]  # Phase 2 dirty-flag reindex
     python -m app.cli.kb backfill [--source <id>] [--user <id>]  # Phase 2 full reindex
     python -m app.cli.kb stats [--user <id>]                     # Phase 2 per-user stats
+    python -m app.cli.kb integrity [--repair] [--rescan-duplicates]  # audit / repair the index
     python -m app.cli.kb rebuild-fts          # rebuild the FTS5 index
     python -m app.cli.kb eval [--mode hybrid] # run retrieval evaluation
 
@@ -75,6 +76,50 @@ def cmd_stats(user_id: int | None) -> int:
         db.close()
 
 
+def cmd_integrity(user_id: int | None, repair: bool, rescan_duplicates: bool) -> int:
+    """Audit the index; with ``--repair`` fix what the audit finds.
+
+    Without ``--repair`` nothing is written. Exit code 0 means the index is
+    consistent (after repair, when requested), 1 means issues remain.
+    """
+    from app.services.kb import integrity
+
+    def show(report: dict) -> None:
+        totals = report["totals"]
+        print(
+            f"documents={totals['documents']} chunks={totals['chunks']} "
+            f"embeddings={totals['embeddings']} edges={totals['edges']} "
+            f"index_vectors={totals['index_vectors']} dim={totals['index_dim']}"
+        )
+        for name, check in report["checks"].items():
+            extra = f"  ({check['documents']} documents)" if "documents" in check else ""
+            flag = "ok  " if check["count"] == 0 else "FAIL"
+            print(f"  {flag} {name:<26} {check['count']}{extra}")
+
+    db = SessionLocal()
+    try:
+        uid = user_id or 1
+        if not repair:
+            report = integrity.audit(db, uid)
+            show(report)
+            print("index is consistent" if report["ok"] else
+                  f"{report['issues']} issues — rerun with --repair to fix")
+            return 0 if report["ok"] else 1
+        result = integrity.repair(
+            db, uid, dry_run=False, rescan_duplicates=rescan_duplicates
+        )
+        print("before:")
+        show(result["before"])
+        print("actions:")
+        for name, value in result["actions"].items():
+            print(f"  {name:<34} {value}")
+        print("after:")
+        show(result["after"])
+        return 0 if result["after"]["ok"] else 1
+    finally:
+        db.close()
+
+
 def rebuild_fts() -> int:
     """Rebuild the FTS5 index from kb_chunks (Idea 21, phrase 10)."""
     from app.services.kb import fts
@@ -125,6 +170,19 @@ def main(argv: list[str] | None = None) -> int:
     stats_p = sub.add_parser("stats", help="Print per-user Knowledge Core stats")
     stats_p.add_argument("--user-id", type=int, default=None, dest="user_id")
 
+    integrity_p = sub.add_parser(
+        "integrity", help="Audit the index (read-only); --repair to fix"
+    )
+    integrity_p.add_argument("--user-id", type=int, default=None, dest="user_id")
+    integrity_p.add_argument(
+        "--repair", action="store_true",
+        help="Re-embed stale documents and remove derived rows that point at nothing",
+    )
+    integrity_p.add_argument(
+        "--rescan-duplicates", action="store_true", dest="rescan_duplicates",
+        help="After repairing, recompute near-duplicate pairs from the repaired vectors",
+    )
+
     # ── Phase 3 ──
     sub.add_parser("rebuild-fts", help="Rebuild the FTS5 index")
 
@@ -134,12 +192,24 @@ def main(argv: list[str] | None = None) -> int:
     eval_p.add_argument("--user-id", type=int, default=None)
 
     args = parser.parse_args(argv)
+    # The app adds new columns at startup; the CLI can run against a database
+    # the app has not opened since an upgrade, so apply the same additive
+    # migrations first. Read-only commands leave the schema alone.
+    read_only = args.command == "stats" or (
+        args.command == "integrity" and not args.repair
+    )
+    if not read_only:
+        from app.database import migrate_schema
+
+        migrate_schema()
     if args.command == "reindex":
         return cmd_reindex(args.source, args.user_id)
     if args.command == "backfill":
         return cmd_backfill(args.source, args.user_id)
     if args.command == "stats":
         return cmd_stats(args.user_id)
+    if args.command == "integrity":
+        return cmd_integrity(args.user_id, args.repair, args.rescan_duplicates)
     if args.command == "rebuild-fts":
         return rebuild_fts()
     if args.command == "eval":

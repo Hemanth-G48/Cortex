@@ -961,6 +961,11 @@ export const KnowledgeBase = () => {
                   {d.doc_type.toUpperCase()} · {d.char_count.toLocaleString()} chars · {d.chunk_count} chunks
                   {d.path_rel ? ` · ${d.path_rel}` : ''}
                 </div>
+                {d.status === 'failed' && (
+                  <div role="status" style={{ fontSize: '0.72rem', color: '#ef4444' }}>
+                    Couldn’t index: {d.last_error ?? 'no reason recorded — press ⟳ to retry'}
+                  </div>
+                )}
                 {d.metadata?.wikilinks?.length ? (
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
                     🔗 {d.metadata.wikilinks.slice(0, 4).join(', ')}{d.metadata.wikilinks.length > 4 ? '…' : ''}

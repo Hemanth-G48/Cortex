@@ -194,15 +194,19 @@ class TestIncrementalSync:
         assert new_chunk_ids
         # Re-chunking replaced the old chunks (SQLite may reuse physical ids,
         # so the guarantee is about *embedding rows*: none may survive from
-        # the superseded content). Immediately after the change, before any
-        # re-embed, the document must have zero embeddings.
-        doc_emb = (
-            db_session.query(KbEmbedding)
-            .join(KbChunk, KbEmbedding.chunk_id == KbChunk.id)
+        # the superseded content). The scan re-embeds what it ingests, so
+        # immediately after the change every chunk has a vector and every
+        # vector was computed from that chunk's CURRENT text.
+        from app.services.embeddings import embedding_hash
+
+        pairs = (
+            db_session.query(KbChunk.content, KbEmbedding.content_hash)
+            .join(KbEmbedding, KbEmbedding.chunk_id == KbChunk.id)
             .filter(KbChunk.document_id == doc.id, KbEmbedding.user_id == uid)
-            .count()
+            .all()
         )
-        assert doc_emb == 0  # old embeddings removed with their chunks
+        assert len(pairs) == len(new_chunk_ids)  # no chunk left without a vector
+        assert all(embedding_hash(content) == h for content, h in pairs)
 
         _embed(db_session, uid, doc)
         live = (
@@ -681,6 +685,9 @@ class TestOneFailedEmbedding:
         (tmp_path / "good.md").write_text("# Good\nsolid content " * 20)
         (tmp_path / "bad.md").write_text("# Bad\nfragile content " * 20)
         src = _make_source(db_session, uid, tmp_path)
+        # Scans normally embed what they ingest; switch that off so the
+        # documents reach the explicit embed calls below still un-embedded.
+        monkeypatch.setattr(settings, "KB_EMBED_ON_INGEST", False)
         scan_and_ingest(db_session, src.id)
         good = _doc_by_path(db_session, src.id, "good.md")
         bad = _doc_by_path(db_session, src.id, "bad.md")

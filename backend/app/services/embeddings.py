@@ -282,14 +282,29 @@ def backend_embed(
     return vectors, model_marker
 
 
-def query_embed(text: str) -> list[float]:
-    """Embed a single search query through the active backend chain.
+def local_backend_marker() -> str:
+    """Which local embedder is active: ``FASTEMBED_MODEL`` or ``LOCAL_MODEL``.
 
-    Uses the same chain as document embeddings so query vectors live in the
-    same space as the stored rows (required for cosine retrieval). Never
-    returns None — the hash embedder guarantees a vector.
+    Cosine scores are only comparable within one embedder — the sentence model
+    scores related text around 0.7–0.9, the hash fallback far lower — so
+    anything that thresholds on a score needs to know which one produced it.
     """
-    vectors, _ = backend_embed([text], budget_check=False)
+    try:
+        return FASTEMBED_MODEL if fastembed_available() else LOCAL_MODEL
+    except RuntimeError:  # misconfigured dimension — the hash path is used
+        return LOCAL_MODEL
+
+
+def query_embed(text: str, force_local: bool = True) -> list[float]:
+    """Embed a single search query the same way documents are embedded.
+
+    The index is built with ``force_local=True`` (see ``kb/embedder.py``), so
+    queries default to the same local chain (fastembed → hash). Sending the
+    query through a provider while the documents were embedded locally would
+    put the two in different vector spaces and make cosine scores meaningless.
+    Never returns None — the hash embedder guarantees a vector.
+    """
+    vectors, _ = backend_embed([text], budget_check=False, force_local=force_local)
     return vectors[0]
 
 

@@ -23,6 +23,9 @@ export const VaultSearch = () => {
   const [query, setQuery] = useState(urlQuery);
   const [mode, setMode] = useState<KbSearchMode>(urlMode);
   const [page, setPage] = useState(1);
+  // Optional filters; both deep-linkable (?folder=…&type=…).
+  const [folder, setFolder] = useState(params.get('folder') ?? '');
+  const [docType, setDocType] = useState(params.get('type') ?? '');
 
   const [items, setItems] = useState<KbSearchItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -32,7 +35,7 @@ export const VaultSearch = () => {
 
   // Deep-linkable: ?q=...&mode=...&page=... (phrase 50)
   const runSearch = useCallback(
-    async (q: string, m: KbSearchMode, p: number) => {
+    async (q: string, m: KbSearchMode, p: number, f = '', t = '') => {
       const trimmed = q.trim();
       if (!trimmed) {
         setItems([]);
@@ -43,7 +46,13 @@ export const VaultSearch = () => {
       setLoading(true);
       setError(null);
       try {
-        const res = await endpoints.kb.search.run(trimmed, { mode: m, page: p, page_size: PAGE_SIZE });
+        const res = await endpoints.kb.search.run(trimmed, {
+          mode: m,
+          page: p,
+          page_size: PAGE_SIZE,
+          ...(f.trim() ? { folder: f.trim() } : {}),
+          ...(t ? { doc_type: t } : {}),
+        });
         setItems(res.items);
         setTotal(res.total);
         setExpandedQuery(res.expanded_query !== res.original_query ? res.expanded_query : '');
@@ -64,9 +73,11 @@ export const VaultSearch = () => {
     if (query.trim()) next.set('q', query.trim());
     next.set('mode', mode);
     if (page > 1) next.set('page', String(page));
+    if (folder.trim()) next.set('folder', folder.trim());
+    if (docType) next.set('type', docType);
     const qs = next.toString();
     setParams(qs ? `?${qs}` : '', { replace: true });
-  }, [query, mode, page, setParams]);
+  }, [query, mode, page, folder, docType, setParams]);
 
   // Debounced auto-search (reuse the MaterialSearch 300ms pattern) so typing
   // doesn't hammer the API; Enter/submit searches immediately via submit().
@@ -78,17 +89,17 @@ export const VaultSearch = () => {
       return;
     }
     const t = window.setTimeout(() => {
-      void runSearch(query, mode, page);
+      void runSearch(query, mode, page, folder, docType);
     }, 300);
     return () => window.clearTimeout(t);
-  }, [runSearch, query, mode, page]);
+  }, [runSearch, query, mode, page, folder, docType]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(total / PAGE_SIZE)), [total]);
 
   const submit = (e?: React.FormEvent) => {
     e?.preventDefault();
     setPage(1);
-    void runSearch(query, mode, 1);
+    void runSearch(query, mode, 1, folder, docType);
   };
 
   const openItem = (item: KbSearchItem) => {
@@ -119,6 +130,54 @@ export const VaultSearch = () => {
           {loading ? 'Searching…' : '🔎 Search'}
         </button>
       </form>
+
+      {/* ── Filters ── */}
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+        <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          Folder
+          <input
+            className="form-input"
+            style={{ width: 200, padding: '0.25rem 0.5rem', fontSize: '0.8rem' }}
+            placeholder="All folders"
+            value={folder}
+            onChange={(e) => {
+              setFolder(e.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          Type
+          <select
+            className="form-input"
+            style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem' }}
+            value={docType}
+            onChange={(e) => {
+              setDocType(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All types</option>
+            <option value="md">Markdown</option>
+            <option value="pdf">PDF</option>
+            <option value="docx">Word</option>
+            <option value="txt">Text</option>
+          </select>
+        </label>
+        {(folder || docType) && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              setFolder('');
+              setDocType('');
+              setPage(1);
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
 
       <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Mode:</span>

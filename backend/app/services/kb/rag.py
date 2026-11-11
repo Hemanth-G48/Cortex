@@ -29,10 +29,11 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.services import ai_client
 from app.services.kb import KbService
+from app.services.kb import grounding
 from app.services.kb import query as query_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.fusion import graph_expand
-from app.services.kb.search import KbSearcher, rrf_fuse
+from app.services.kb.search import KbSearcher
 
 logger = logging.getLogger(__name__)
 
@@ -79,17 +80,13 @@ def retrieve(
     if not _stage_enabled("retrieve"):
         return []
     try:
+        # One retrieval pass. ``KbSearcher.search`` already runs both legs and
+        # fuses them; ``include_content`` attaches the chunk text so generation
+        # is grounded on the passage, not the display snippet.
         searcher = KbSearcher(db, user_id)
-        kw = searcher.keyword(query, limit=limit * 4)
-        sem = searcher.semantic(query, limit=limit * 4)
-        from app.services.kb.search import _min_max_normalize
-
-        _min_max_normalize(kw)
-        _min_max_normalize(sem)
-        fused = rrf_fuse([kw, sem]) if mode != "keyword" else kw or []
-        if not fused:
-            fused = kw or sem
-        result = searcher.search(query, mode=mode, limit=limit * 4)
+        result = searcher.search(
+            query, mode=mode, limit=limit * 4, include_content=True
+        )
         items = result.get("items", [])[: limit * 4]
         if graph_fuse and _stage_enabled("rerank"):
             items = graph_expand(db, user_id, items, cap=settings.KB_GRAPH_EXPAND_CAP)
@@ -113,12 +110,16 @@ def rerank(db: Session, user_id: int, items: list[dict], query: str) -> list[dic
         return items
 
     def _overlap(item: dict) -> int:
-        text = f"{item.get('title', '')} {item.get('snippet', '')}".lower()
+        text = f"{item.get('title', '')} {grounding.passage_text(item)}".lower()
         return len(tokens & set(re.findall(r"[a-z0-9']+", text)))
 
     # LLM rerank is an optional enhancement; keep it budget-capped and safe.
     if ai_client.ai_available() and budget_allows(db, user_id):
-        ranked_ids = _llm_rerank(db, user_id, items, query)
+        try:
+            ranked_ids = _llm_rerank(db, user_id, items, query)
+        except Exception as exc:  # noqa: BLE001 — fall back to term overlap
+            logger.warning("LLM rerank failed: %s", exc)
+            ranked_ids = None
         if ranked_ids:
             by_id = {i.get("chunk_id"): i for i in items}
             ordered = [by_id[cid] for cid in ranked_ids if cid in by_id]
@@ -132,8 +133,9 @@ def _llm_rerank(db: Session, user_id: int, items: list[dict], query: str) -> lis
     if not budget_allows(db, user_id):
         return None
     lines = "\n".join(
-        f"{i.get('chunk_id')}: {item.get('title', '')} — {(item.get('snippet') or '')[:200]}"
-        for i, item in enumerate(items, start=1)
+        f"{item.get('chunk_id')}: {item.get('title', '')} — "
+        f"{grounding.passage_text(item, 200)}"
+        for item in items
     )
     prompt = (
         "Rank these vault excerpts by relevance to the query. Return ONLY a JSON "
@@ -152,31 +154,13 @@ def _llm_rerank(db: Session, user_id: int, items: list[dict], query: str) -> lis
 
 
 def verify_citations(answer: str, items: list[dict]) -> dict:
-    """Map answer claims to source chunk ids (chunk-id map, not free text)."""
-    if not items:
-        return {"citations": [], "missing": [], "cited_chunk_ids": []}
-    doc_to_chunk = {i.get("document_id"): i.get("chunk_id") for i in items if i.get("document_id")}
-    cited = {int(m.group(1)) for m in re.finditer(r"\[(\d+)\]", answer or "")}
-    mapped = []
-    for cid in cited:
-        chunk = next((i for i in items if i.get("chunk_id") == cid), None)
-        if chunk is None:
-            continue
-        mapped.append(
-            {
-                "chunk_id": cid,
-                "document_id": chunk.get("document_id"),
-                "title": chunk.get("title"),
-                "source_path": chunk.get("source_path"),
-            }
-        )
-    used_ids = {m["chunk_id"] for m in mapped}
-    missing = [i.get("chunk_id") for i in items if i.get("chunk_id") not in used_ids][:5]
-    return {
-        "citations": mapped,
-        "missing": missing,
-        "cited_chunk_ids": sorted(used_ids),
-    }
+    """Map the answer's ``[n]`` markers to the context blocks they cite.
+
+    ``n`` is the block number from ``_blocks`` (1-based position in
+    ``items``), not a chunk id — the previous implementation looked the
+    number up as a chunk id and so almost never matched.
+    """
+    return grounding.map_citations(answer, items)
 
 
 # --------------------------------------------------------------------------- #
@@ -196,7 +180,7 @@ def faithfulness(answer: str, items: list[dict]) -> float:
         return citation
     overlap = 0.0
     for item in items[:6]:
-        src_tokens = set(re.findall(r"[a-z0-9']+", (item.get("snippet") or "").lower()))
+        src_tokens = set(re.findall(r"[a-z0-9']+", grounding.passage_text(item).lower()))
         if src_tokens:
             jac = len(answer_tokens & src_tokens) / len(answer_tokens | src_tokens)
             overlap = max(overlap, jac)
@@ -263,22 +247,14 @@ def generate_grounded(
 
 
 def _blocks(items: list[dict]) -> str:
-    out = []
-    for i, item in enumerate(items, start=1):
-        src = item.get("source_path") or f"doc {item.get('document_id')}"
-        heading = item.get("heading_path") or ""
-        text = item.get("snippet") or ""
-        if heading:
-            text = f"({heading}) {text}"
-        out.append(f"[{i}] [source: {src}] {text}")
-    return "\n\n".join(out)
+    return grounding.build_context(items)
 
 
 def _fallback(query: str, items: list[dict]) -> str:
     lines = ["Here's what your notes say:"]
     for i, item in enumerate(items[:3], start=1):
-        src = item.get("source_path") or f"doc {item.get('document_id')}"
-        lines.append(f"{i}. [source: {src}] {(item.get('snippet') or '')[:300]}")
+        src = grounding.source_label(item)
+        lines.append(f"{i}. [source: {src}] {grounding.preview(grounding.passage_text(item), 300)}")
     lines.append("(Deterministic answer — AI generation is disabled.)")
     return "\n".join(lines)
 

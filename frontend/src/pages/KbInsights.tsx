@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import { IndexIntegrityCard } from '../components/kb/IndexIntegrityCard';
+import { EmbeddingSpacesCard } from '../components/kb/EmbeddingSpacesCard';
 import { endpoints } from '../services/api';
 import type {
   KbConceptGap,
@@ -158,6 +159,7 @@ export const KbInsights = () => {
       )}
 
       <IndexIntegrityCard />
+      <EmbeddingSpacesCard />
 
       {!health ? (
         <EmptyState icon="🩺" title="No health data" message="Ingest a few documents first — health is computed per user." />

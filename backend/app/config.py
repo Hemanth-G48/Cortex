@@ -83,6 +83,18 @@ class Settings(BaseSettings):
     # Embed documents with the local model as part of ingestion, so new and
     # edited notes are semantically searchable without a manual reindex.
     KB_EMBED_ON_INGEST: bool = True
+    # After a note is ingested or edited, refresh its tags, concepts and graph
+    # links in a background job without waiting for a manual reindex.
+    KB_AUTO_REFRESH: bool = True
+    # By default an automatic refresh derives only what a note states exactly:
+    # inline #tags, [[wikilinks]] and mentions of concepts that already exist.
+    # Turn this on to also propose tags and extract new concepts, as a manual
+    # reindex does. That uses the LLM when one is configured (within the daily
+    # budgets) and a TF-IDF guess otherwise.
+    KB_AUTO_REFRESH_LLM: bool = False
+    # An automatic refresh runs the whole-vault passes (shared concepts,
+    # near-duplicate scan) only when it covers at least this many documents.
+    KB_AUTO_REFRESH_GLOBAL_THRESHOLD: int = 25
     # Relevance floor for semantic search: hits with a cosine similarity below
     # this are dropped, so a question the vault cannot answer returns nothing
     # instead of its nearest unrelated notes. Tuned for the default local model
@@ -90,6 +102,10 @@ class Settings(BaseSettings):
     # scored 0.64–0.88 at rank 1, 12 off-topic queries 0.54–0.65. Re-tune if
     # EMBEDDINGS_LOCAL_MODEL changes; 0 disables the floor.
     KB_SEMANTIC_MIN_SCORE: float = 0.6
+    # The model that floor was measured on. Scores differ between models, so the
+    # floor is applied to this model only; after a migration to another model,
+    # semantic search has no floor until you measure one and set both settings.
+    KB_SEMANTIC_MIN_SCORE_MODEL: str = "BAAI/bge-small-en-v1.5"
     # Same floor for the deterministic hash fallback embedder, whose scores
     # sit on a much lower scale (token overlap, not meaning).
     KB_SEMANTIC_MIN_SCORE_FALLBACK: float = 0.05

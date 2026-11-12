@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbEdge, KbEmbedding, KbTag, KbConcept
 from app.services import embeddings
-from app.services.kb import KbService, utcnow
+from app.services.kb import KbService, embedding_space, utcnow
 from app.services.vector_store import get_store
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,10 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
     # skipped ONLY when its *current* content hash already has a row — a stale
     # row left by a previous chunk that occupied the same row id (SQLite
     # reuses row ids after deletes) must never shadow the new content.
+    # Vectors are written in, and reused from, the active embedding space only.
+    # Vectors of other spaces (a migration candidate, a retired model) are
+    # separate rows and are never read or overwritten here.
+    space_now = embedding_space.of_row(embedding_space.ensure_active(db, user_id))
     existing_by_chunk: dict[int, KbEmbedding] = {}
     if chunks:
         chunk_ids = [c.id for c in chunks]
@@ -69,6 +73,7 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
             .filter(
                 KbEmbedding.user_id == user_id,
                 KbEmbedding.chunk_id.in_(chunk_ids),
+                embedding_space.compatible(space_now),
             )
             .all()
         }
@@ -78,7 +83,11 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
 
     for idx, chunk in enumerate(chunks):
         row = existing_by_chunk.get(chunk.id)
-        if row is not None and row.content_hash == embeddings.embedding_hash(chunk.content):
+        if (
+            row is not None
+            and row.content_hash == embeddings.embedding_hash(chunk.content)
+            and embedding_space.is_compatible(row, space_now)
+        ):
             skipped += 1
             continue
         texts_to_embed.append(chunk.content)
@@ -90,13 +99,10 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
         db.commit()
         return {"embedded": 0, "skipped": skipped, "total": total}
 
-    # Route through the active backend chain (provider → fastembed → hash).
-    # Budget is enforced inside backend_embed for the provider leg only;
-    # fastembed/hash rows are marked budget-exempt.
-    # force_local=True skips the provider (omniroute) and goes directly to local embedding.
-    vectors, model = embeddings.backend_embed(
-        texts_to_embed, db=db, user_id=user_id, budget_check=True, force_local=True
-    )
+    # Embedded locally with the active space's model. Raises rather than
+    # falling back to another embedder, so a vector is never stored under a
+    # space it does not belong to; the document stays ``embedding_dirty``.
+    vectors = embedding_space.embed(space_now, texts_to_embed)
 
     dim = settings.EMBEDDINGS_DIM
     now = utcnow()
@@ -111,8 +117,8 @@ def embed_document_chunks(db: Session, user_id: int, doc_id: int) -> dict:
         if row is None:
             row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
             db.add(row)
-        row.model = model
-        row.dim = len(vec)  # the vector's real length, not the configured one
+        # Marker, real vector length and the space the vector belongs to.
+        embedding_space.stamp(row, space_now, vec)
         row.content_hash = h
         row.vector = KbService.json_dumps(vec)
         row.created_at = now
@@ -171,6 +177,10 @@ def embed_dirty_batch(
     # pending unless its CURRENT content hash already has a row (a stale row
     # under a reused chunk id must not shadow new content — see
     # embed_document_chunks).
+    # Vectors are written in, and reused from, the active embedding space only.
+    # Vectors of other spaces (a migration candidate, a retired model) are
+    # separate rows and are never read or overwritten here.
+    space_now = embedding_space.of_row(embedding_space.ensure_active(db, user_id))
     existing_by_chunk: dict[int, KbEmbedding] = {}
     if chunks:
         chunk_ids = [c.id for c in chunks]
@@ -180,6 +190,7 @@ def embed_dirty_batch(
             .filter(
                 KbEmbedding.user_id == user_id,
                 KbEmbedding.chunk_id.in_(chunk_ids),
+                embedding_space.compatible(space_now),
             )
             .all()
         }
@@ -189,7 +200,11 @@ def embed_dirty_batch(
     for chunk in chunks:
         h = embeddings.embedding_hash(chunk.content)
         row = existing_by_chunk.get(chunk.id)
-        if row is not None and row.content_hash == h:
+        if (
+            row is not None
+            and row.content_hash == h
+            and embedding_space.is_compatible(row, space_now)
+        ):
             continue
         pending.append((chunk, chunk.content, h))
 
@@ -202,9 +217,7 @@ def embed_dirty_batch(
         batch = pending[start : start + batch_size]
         texts = [content for _, content, _ in batch]
         # force_local=True skips the provider (omniroute) and goes directly to local embedding.
-        vectors, model = embeddings.backend_embed(
-            texts, db=db, user_id=user_id, budget_check=True, force_local=True
-        )
+        vectors = embedding_space.embed(space_now, texts)
         batches += 1
         for (chunk, _, h), vec in zip(batch, vectors):
             # Update-in-place for stale rows under a reused chunk id (see
@@ -213,8 +226,7 @@ def embed_dirty_batch(
             if row is None:
                 row = KbEmbedding(user_id=user_id, chunk_id=chunk.id)
                 db.add(row)
-            row.model = model
-            row.dim = len(vec)  # the vector's real length, not the configured one
+            embedding_space.stamp(row, space_now, vec)
             row.content_hash = h
             row.vector = KbService.json_dumps(vec)
             row.created_at = now
@@ -256,7 +268,13 @@ def embed_after_ingest(db: Session, user_id: int, doc_ids: list[int]) -> dict:
     if not doc_ids or not KbService.bool_setting("KB_EMBED_ON_INGEST", True):
         return empty
     try:
-        return embed_dirty_batch(db, user_id, list(doc_ids))
+        result = embed_dirty_batch(db, user_id, list(doc_ids))
+        # While a migration is building another space, keep it in step with
+        # what was just ingested (best-effort; validation is the real gate).
+        from app.services.kb import embedding_migration
+
+        embedding_migration.top_up_candidates(db, user_id, list(doc_ids))
+        return result
     except Exception as exc:  # noqa: BLE001 — ingestion must not fail on embedding
         logger.exception("Embedding after ingest failed for %s documents", len(doc_ids))
         db.rollback()
@@ -275,13 +293,15 @@ def sync_index(db: Session, user_id: int) -> dict:
     store = get_store()
     store.clear()
 
+    # The active embedding space only: one store never holds two models' vectors.
+    space = embedding_space.active(db, user_id)
     rows = (
         db.query(KbEmbedding)
-        .filter(KbEmbedding.user_id == user_id)
+        .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
         .all()
     )
 
-    dim = settings.EMBEDDINGS_DIM
+    dim = space.dim
     ids: list[str] = []
     vectors: list[list[float]] = []
 
@@ -315,13 +335,18 @@ def stats(db: Session, user_id: int) -> dict:
     """
     document_count = db.query(KbDocument).filter(KbDocument.user_id == user_id).count()
     chunk_count = db.query(KbChunk).filter(KbChunk.user_id == user_id).count()
-    embedding_count = db.query(KbEmbedding).filter(KbEmbedding.user_id == user_id).count()
+    # Counts cover the active embedding space; a migration candidate or a
+    # retired space would otherwise count every passage twice.
+    in_active = embedding_space.compatible(embedding_space.active(db, user_id))
+    embedding_count = (
+        db.query(KbEmbedding).filter(KbEmbedding.user_id == user_id, in_active).count()
+    )
 
     # Distinct documents that have at least one embedding.
     embedded_documents = (
         db.query(KbChunk.document_id)
         .join(KbEmbedding, KbChunk.id == KbEmbedding.chunk_id)
-        .filter(KbEmbedding.user_id == user_id)
+        .filter(KbEmbedding.user_id == user_id, in_active)
         .distinct()
         .count()
     )

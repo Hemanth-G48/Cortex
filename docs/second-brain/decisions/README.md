@@ -9,3 +9,5 @@ Each record states one decision, why it was made, and what it costs. Records are
 | [0003](./0003-explicit-index-integrity-audit-and-repair.md) | Index integrity is audited continuously and repaired only on explicit request | Accepted |
 | [0004](./0004-logical-boundaries-before-package-moves.md) | Establish module boundaries logically before moving any files | Accepted |
 | [0005](./0005-deleted-documents-are-retained-but-not-retrievable.md) | Deleted documents are retained but excluded from retrieval | Accepted |
+| [0006](./0006-automatic-refresh-derives-only-what-notes-state.md) | Automatic refresh after an edit derives only what the notes state; discovery stays explicit | Accepted |
+| [0007](./0007-vectors-record-their-embedding-space.md) | Vectors record their embedding space; another model's vectors are never compared | Accepted |

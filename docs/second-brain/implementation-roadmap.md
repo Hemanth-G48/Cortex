@@ -46,7 +46,7 @@ The first attempt on the live database exposed two defects that the run on the c
   - That one earlier failure, `test_kb_observability::test_report_aggregates`, is not fixed, only dormant. It compares the local date with UTC timestamps and fails when the two fall on different days (for example shortly after local midnight).
   - 65 of the new tests are in `tests/test_kb_integrity.py`. Three existing test files were updated to follow changed signatures or the embed-on-scan behaviour; no assertion was weakened.
 - **Frontend:** `tsc -b` clean. The three Second Brain test files pass (10 tests, one new for search filters). `src/test/vaultSearch.test.tsx` was failing before this work because its API mock lacked `kb.stats`; that is fixed.
-  - The whole frontend suite still has 21 failures in six files outside the Second Brain (analytics, browse, fitness hub, grades, habit tracker, today). They were not touched.
+  - The whole frontend suite still has 21 failures in seven files outside the Second Brain (analytics, browse, fitness hub, grades, habit tracker, today, unit). They were not touched.
 - **End to end:** the app was started against a repaired copy of the live database and the integrity, search (with a folder filter), off-topic search and tutor endpoints were exercised over HTTP. No browser testing was done.
 
 ## Frontend changes in this pass
@@ -58,13 +58,24 @@ The first attempt on the live database exposed two defects that the run on the c
 | Folder and type filters on vault search, deep-linkable | `pages/VaultSearch.tsx` |
 | Semantic results now have a preview (backend change) | — |
 
+## Phase 2 (2026-11-11)
+
+Plan: [phase-2-plan.md](./phase-2-plan.md). What was built and how it was verified: [phase-2-notes.md](./phase-2-notes.md).
+
+| Milestone | Status | Decision |
+|---|---|---|
+| M1 — Knowledge Base page split into hooks and components; jobs-only polling; URL filters; error, empty and loading states; keyboard access | Done | — |
+| M2 — Automatic refresh of tags and wikilink edges after an edit, deduplicated and resumable, with no model call by default | Done, with the limits listed in the notes | [0006](./decisions/0006-automatic-refresh-derives-only-what-notes-state.md) |
+| M3 — Vectors record provider, model and dimension; another model's vectors are never compared; explicit repair re-embeds them | First increment done; side-by-side reindex not started | [0007](./decisions/0007-vectors-record-their-embedding-space.md) |
+
 ## Not started
 
 | Priority | Item | Finding |
 |---|---|---|
-| High | Split `KnowledgeBase.tsx`; poll only the jobs endpoint while a job runs; review the page for duplicate controls and keyboard access | M9, Phase 6 |
-| High | Schedule the deferred reindex (tags, graph) automatically for dirty documents | C2 follow-up |
-| Medium | Record the embedding model name per vector; reindex on model change | M3 |
+| High | Build a new embedding index beside the old one, switch atomically, keep the old one for rollback | M3, decision 0007 |
+| Medium | A separate "discovery" flag, so notes refreshed automatically still get new concepts and tag suggestions on the next reindex | decision 0006 |
+| Medium | Record which feature wrote each rule tag, so tags removed from a note can be removed from the index | decision 0006 |
+| Medium | Page the document list beyond the first 100; review the drawer's child panels | Phase 2 M1 |
 | Medium | Flag truncated documents; raise `MAX_EXTRACTED_CHARS` deliberately | M5 |
 | Medium | Schema version and a migration tool before any non-additive change | M6 |
 | Medium | Stream uploads with a size limit | M7 |

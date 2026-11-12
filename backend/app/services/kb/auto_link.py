@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbEdge, KbEmbedding
+from app.services.kb import embedding_space
 from app.services.kb.automation import auto_job
 from app.services.kb.related import _decoded
 
@@ -138,10 +139,12 @@ def run(db: Session, user_id: int, limit: int | None = None) -> dict:
             KbEmbedding.user_id == user_id,
             KbChunk.user_id == user_id,
             KbChunk.document_id.in_(doc_ids_all),
+            # Vectors of different models are not comparable.
+            embedding_space.compatible(embedding_space.active(db, user_id)),
         )
         .all()
     )
-    dim = settings.EMBEDDINGS_DIM
+    dim = embedding_space.active(db, user_id).dim
     agg: dict[int, list[np.ndarray]] = {}
     for emb, doc_id in rows:
         vec = _decoded(emb.vector)

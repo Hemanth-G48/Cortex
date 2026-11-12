@@ -26,5 +26,8 @@ class KbJob(Base):
     # Last scan/ingest summary (files_seen, added, …, duplicates_found) so the
     # API can echo it back after a synchronous run.
     summary_json = Column(Text, nullable=True)
+    # Set on jobs that must not pile up (e.g. "auto-refresh"): while one with
+    # the same key is still queued, new work is merged into it.
+    dedup_key = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime, server_default=func.now())
     finished_at = Column(DateTime, nullable=True)

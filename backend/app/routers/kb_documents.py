@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import difflib
+import logging
 import os
 import uuid
 
@@ -27,7 +28,7 @@ from app.schemas.kb import (
 )
 from app.services.ingestion import MAX_EXTRACTED_CHARS
 from app.services.kb import KbService, utcnow
-from app.services.kb import jobs, braindump_draft
+from app.services.kb import jobs, braindump_draft, lifecycle
 from app.services.kb.embedder import embed_after_ingest
 from app.services.kb.pipeline import _parse_markdown_meta, ingest_document, re_chunk, snapshot_version
 from app.services.users import current_user
@@ -197,6 +198,14 @@ def upload_document(
         # Embed straight away (local model, no network) so the upload is
         # semantically searchable without a manual reindex.
         embed_after_ingest(db, current_user.id, [doc.id])
+        # Tags, concepts and graph links follow in a background job.
+        try:
+            lifecycle.schedule_refresh(db, current_user.id, [doc.id])
+        except Exception:  # noqa: BLE001 — the upload itself has succeeded
+            logging.getLogger(__name__).exception(
+                "Could not schedule the index refresh for document %s", doc.id
+            )
+            db.rollback()
         db.refresh(doc)
     return KbUploadResult(document=_doc_response(db, doc), deduped=False)
 

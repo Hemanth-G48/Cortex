@@ -10,6 +10,7 @@ from app.models.kb.concept import KbConcept
 from app.models.kb.version import KbVersion
 from app.models.kb.job import KbJob
 from app.models.kb.embedding import KbEmbedding
+from app.models.kb.embedding_space import KbEmbeddingSpace
 from app.models.kb.eval_run import KbEvalRun
 from app.models.kb.search_event import KbSearchEvent
 # Phase 4 (Note Intelligence & Content Generation)
@@ -81,6 +82,7 @@ __all__ = [
     "KbDocumentTag",
     "KbEdge",
     "KbEmbedding",
+    "KbEmbeddingSpace",
     "KbEvalRun",
     "KbFlashcardCandidate",
     "KbGenerationLog",

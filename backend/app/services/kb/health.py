@@ -30,7 +30,7 @@ from app.models import (
     KbEmbedding,
     KbTag,
 )
-from app.services.kb import utcnow
+from app.services.kb import embedding_space, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +145,12 @@ def detect_unindexed_files(db: Session, user_id: int) -> list[dict[str, Any]]:
     )
     embed_counts = dict(
         db.query(KbEmbedding.chunk_id, func.count(KbEmbedding.id))
-        .filter(KbEmbedding.user_id == user_id)
+        # The active embedding space only: a migration keeps a second vector
+        # per chunk, which must not look like a duplicate here.
+        .filter(
+            KbEmbedding.user_id == user_id,
+            embedding_space.compatible(embedding_space.active(db, user_id)),
+        )
         .group_by(KbEmbedding.chunk_id)
         .all()
     )

@@ -15,7 +15,7 @@ import type { GapAnalysisResponse, GapGoalInfo, GapHistoryResponse } from '../ty
 import type { CalendarSyncEvent, ClassroomAssignmentsResponse, ClassroomCoursesResponse, GmailMessage, GmailUnread, GoogleConnectResponse, GoogleStatus } from '../types/google'
 import type { CourseWeight, GPAResponse, Grade, GradeCalculateResult, NeededOnFinalResponse } from '../types/grade'
 import type { Habit, HabitCalendarDay, HabitHeatmap, HabitLog, HabitStats, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, PomodoroSession } from '../types/habit'
-import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbIntegrityReport, KbJob, KbLinksResponse, KbMastery, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
+import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbLinksResponse, KbMastery, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
 import type { LearningPlanDetail, LearningPlanSummary, LearningReverifyReport, LearningSchedule, LearningTask, PortswiggerSessionStatus } from '../types/learning'
 import type { LifeArea } from '../types/life-area'
 import type { LifePlannerEvent, LifePlannerSummary } from '../types/life-planner'
@@ -705,6 +705,24 @@ export const endpoints = {
     // ----- Phase 3: knowledge health & gaps (Ideas 27-28) -----
     health: () => api.get<KbHealth>('/kb/health'),
     // Index integrity: does the index still match the notes it describes?
+    // Phase 3: embedding spaces and migration between embedding models.
+    embeddingSpaces: {
+      list: () => api.get<KbEmbeddingSpacesOverview>('/kb/embedding-spaces'),
+      migrate: (d: { provider: string; model?: string; dim?: number }) =>
+        api.post<KbEmbeddingSpaceInfo>('/kb/embedding-spaces/migrate', d),
+      resume: (id: number) => api.post<KbEmbeddingSpaceInfo>(`/kb/embedding-spaces/${id}/resume`, {}),
+      cancel: (id: number) => api.post<KbEmbeddingSpaceInfo>(`/kb/embedding-spaces/${id}/cancel`, {}),
+      validate: (id: number) =>
+        api.post<KbEmbeddingSpaceValidation>(`/kb/embedding-spaces/${id}/validate`, {}),
+      activate: (id: number) => api.post<KbEmbeddingSpaceInfo>(`/kb/embedding-spaces/${id}/activate`, {}),
+      rollback: () => api.post<KbEmbeddingRollbackResult>('/kb/embedding-spaces/rollback', {}),
+      // Without `confirm` this is a dry run. To delete, pass the space's key.
+      purge: (id: number, confirm?: string) =>
+        api.post<KbEmbeddingSpacePurge>(
+          `/kb/embedding-spaces/${id}/purge`,
+          confirm === undefined ? {} : { confirm },
+        ),
+    },
     integrity: {
       audit: () => api.get<KbIntegrityReport>('/kb/integrity'),
       repair: (opts?: { dryRun?: boolean; rescanDuplicates?: boolean }) =>

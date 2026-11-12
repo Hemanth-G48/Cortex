@@ -25,7 +25,7 @@ from app.models import (
     KbVersion,
     User,
 )
-from app.services.kb import KbService
+from app.services.kb import KbService, embedding_space
 from app.services.embeddings import local_embed
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,8 @@ def _embeddings_by_document(
             KbEmbedding.user_id == user_id,
             KbChunk.user_id == user_id,
             KbDocument.user_id == user_id,
+            # Vectors of different models are not comparable.
+            embedding_space.compatible(embedding_space.active(db, user_id)),
         )
         .all()
     )
@@ -221,7 +223,7 @@ def candidate_pairs(
 
     if method == "embedding":
         threshold = settings.KB_NEARDUP_THRESHOLD
-        dim = settings.EMBEDDINGS_DIM
+        dim = embedding_space.active(db, user_id).dim
         by_doc = _embeddings_by_document(db, user_id)
         if len(by_doc) < 2:
             return []

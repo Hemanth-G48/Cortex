@@ -413,6 +413,97 @@ export interface KbIntegrityReport {
     index_dim: number;
   };
   checks: Record<string, KbIntegrityCheck>;
+  /** Which embedding model the index is built with (absent on older backends). */
+  embedding_space?: {
+    /** The space retrieval uses: `provider:model:dim`. */
+    active: string;
+    /** What the settings describe; in use only when it equals `active`. */
+    configured: string;
+    configured_differs: boolean;
+    /** Vectors of other registered spaces (migration candidates, retired). */
+    other_spaces: Record<string, number>;
+    provider: string;
+    model: string;
+    dim: number;
+    labelled: number;
+    legacy_unlabelled: number;
+    unknown_origin: number;
+    /** Vectors made by another model, by space. Not used by search. */
+    foreign: Record<string, number>;
+    foreign_count: number;
+  };
+}
+
+export type KbEmbeddingSpaceStatus = 'active' | 'building' | 'ready' | 'failed' | 'retired' | 'purged';
+
+export interface KbEmbeddingSpaceCheck {
+  ok: boolean;
+  [detail: string]: unknown;
+}
+
+/** Stored result of the last validation of a migration candidate. */
+export interface KbEmbeddingSpaceValidation {
+  ok: boolean;
+  space: string;
+  checked_at: string;
+  checks: Record<string, KbEmbeddingSpaceCheck>;
+}
+
+/** One embedding space: a model the vault's vectors were (or are being) built with. */
+export interface KbEmbeddingSpaceInfo {
+  id: number;
+  /** `provider:model:dim` */
+  space_key: string;
+  provider: string;
+  model: string;
+  dim: number;
+  status: KbEmbeddingSpaceStatus;
+  created_at: string | null;
+  activated_at: string | null;
+  retired_at: string | null;
+  purged_at: string | null;
+  vector_count: number;
+  document_count: number;
+  chunk_total: number;
+  /** Passages without a vector in this space; null for retired and purged spaces. */
+  missing_chunks: number | null;
+  last_error: string | null;
+  previous_space_id: number | null;
+  job: {
+    id: number;
+    status: string;
+    processed_items: number;
+    total_items: number;
+    error: string | null;
+  } | null;
+  validation: KbEmbeddingSpaceValidation | null;
+  validated_at: string | null;
+}
+
+export interface KbEmbeddingSpacesOverview {
+  active: string;
+  active_id: number | null;
+  configured: string;
+  configured_differs: boolean;
+  /** Key of the space `rollback` would return to, if any. */
+  rollback_to: string | null;
+  spaces: KbEmbeddingSpaceInfo[];
+}
+
+export interface KbEmbeddingSpacePurge {
+  dry_run: boolean;
+  space: string;
+  status: string;
+  vectors: number;
+  ends_rollback: boolean;
+  deleted?: number;
+}
+
+export interface KbEmbeddingRollbackResult {
+  active: string;
+  retired: string;
+  caught_up_passages: number;
+  documents_flagged_for_embedding: number;
 }
 
 export interface KbIntegrityRepairResult {

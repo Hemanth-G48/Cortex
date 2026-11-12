@@ -518,4 +518,18 @@ def scan_and_ingest(
     embed_ids = sorted({row[0] for row in pending.all()} | set(ingested_ids))
     embedded = embed_after_ingest(db, user_id, embed_ids)
     summary["embedded"] = int(embedded.get("embedded", 0))
+
+    # Tags, concepts and graph links for what this scan changed are refreshed
+    # by a background job (decision record 0006). Imported here because
+    # ``jobs`` imports this module. A scheduling failure must not fail the
+    # scan: the documents stay flagged and are picked up at the next startup.
+    try:
+        from app.services.kb import lifecycle
+
+        refresh_job = lifecycle.schedule_refresh(db, user_id, embed_ids)
+        if refresh_job is not None:
+            summary["refresh_job_id"] = refresh_job.id
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not schedule the index refresh after a scan")
+        db.rollback()
     return summary

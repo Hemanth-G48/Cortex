@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
@@ -26,6 +27,16 @@ from app.services.kb.scanner import scan_and_ingest
 logger = logging.getLogger(__name__)
 
 _executor: ThreadPoolExecutor | None = None
+
+# ``dedup_key`` of the reindex jobs that ``lifecycle.schedule_refresh`` queues
+# after a note is ingested or edited.
+AUTO_REFRESH_KEY = "auto-refresh"
+
+# Reindex jobs run one at a time. Two of them working on the same document at
+# once (a follow-up job for a note edited again while the first still runs)
+# could each insert the same tag or edge. Re-entrant because, in sync mode, a
+# job can run inline inside another job on the same thread.
+_reindex_lock = threading.RLock()
 
 
 def get_executor() -> ThreadPoolExecutor:
@@ -71,11 +82,18 @@ def _run_inline(db: Session, job_id: int) -> None:
     job.status = "running"
     db.add(job)
     db.commit()
+    holds_reindex_lock = False
     try:
         if job.job_type == "reindex":
             # Phase 2 (Idea 20, phrase 96): reindex runs the dirty-flag
             # coordinator instead of a plain Phase 1 ingest.
             from app.services.kb import reindex as reindex_service
+
+            _reindex_lock.acquire()
+            holds_reindex_lock = True
+            # Re-read after waiting: an automatic job's document list can be
+            # extended while it is still queued.
+            db.refresh(job)
 
             if job.ref_type == "source":
                 summary = reindex_service.reindex_documents(
@@ -89,13 +107,25 @@ def _run_inline(db: Session, job_id: int) -> None:
                 job.total_items = len(ids)
                 failures = 0
                 batch_res: dict = {}
+                # A job queued by ``lifecycle.schedule_refresh`` derives only
+                # what the notes state exactly (no model call, no guessed
+                # concepts) unless discovery is switched on, embeds only if
+                # ingestion is allowed to, and runs the whole-vault passes
+                # only when it covers enough documents.
+                automatic = job.dedup_key == AUTO_REFRESH_KEY
+                discover = bool(settings.KB_AUTO_REFRESH_LLM) if automatic else True
+                embed = bool(settings.KB_EMBED_ON_INGEST) if automatic else True
+                run_vault_passes = (not automatic) or len(ids) >= int(
+                    settings.KB_AUTO_REFRESH_GLOBAL_THRESHOLD
+                )
                 # Phase 1 — batch-embed every pending chunk across the job's
                 # documents in one pass so the local fastembed (GPU) model sees
                 # large batches instead of a 1-4 chunk call per document.
                 # This clears the embedding_dirty flags, so the per-doc loop
                 # below only does the LLM/CPU stages (tags, concepts, edges).
                 try:
-                    batch_res = reindex_service.embed_dirty_batch(db, job.user_id, ids)
+                    if embed:
+                        batch_res = reindex_service.embed_dirty_batch(db, job.user_id, ids)
                     logger.info(
                         "Job %s batch-embedded %s chunks across %s docs (%s batches)",
                         job.id,
@@ -122,7 +152,9 @@ def _run_inline(db: Session, job_id: int) -> None:
                         # scan, index sync) run once after the loop — running
                         # them per document would make a large vault job
                         # quadratically slow.
-                        stage = reindex_service.run_document_stages(db, doc)
+                        stage = reindex_service.run_document_stages(
+                            db, doc, discover=discover, embed=embed
+                        )
                         if not stage.get("ok"):
                             failures += 1
                     job.processed_items = i
@@ -132,13 +164,19 @@ def _run_inline(db: Session, job_id: int) -> None:
                 # ``reindex_documents`` with an empty id list runs no per-doc
                 # stages — only the shared-concept, near-dup and index-sync
                 # passes.
-                summary = reindex_service.reindex_documents(
-                    db,
-                    job.user_id,
-                    doc_ids=[],
-                    include_neardup=True,
-                    include_shared_concepts=True,
-                )
+                if run_vault_passes:
+                    summary = reindex_service.reindex_documents(
+                        db,
+                        job.user_id,
+                        doc_ids=[],
+                        include_neardup=True,
+                        include_shared_concepts=True,
+                    )
+                else:
+                    summary = {"vault_passes": "skipped"}
+                if automatic:
+                    summary["automatic"] = True
+                    summary["discovery"] = discover
                 # The whole-user pass ran with an empty doc list, so report the
                 # real per-document work alongside it — otherwise the job
                 # summary shows ``documents: 0 / embedded: 0`` after a reindex
@@ -150,6 +188,14 @@ def _run_inline(db: Session, job_id: int) -> None:
                     summary["batches"] = batch_res.get("batches")
                 summary["failures"] = failures
                 _merge_summary(job, summary)
+        elif job.job_type == "embed_migrate":
+            # Phase 3: build a second embedding space beside the active one.
+            # Idempotent, so a job interrupted by a restart simply runs again.
+            from app.services.kb import embedding_migration
+
+            summary = embedding_migration.run_job(db, job)
+            job = db.query(KbJob).filter(KbJob.id == job_id).first()
+            _merge_summary(job, summary)
         elif job.ref_type == "source":
             # A folder-scoped scan carries its relative subpath in
             # ``ref_ids_json`` (``["cybersecurity"]``); a whole-source scan
@@ -196,6 +242,9 @@ def _run_inline(db: Session, job_id: int) -> None:
         logger.exception("Job %s failed", job.id)
         job.status = "failed"
         job.error = str(exc)[:2000]
+    finally:
+        if holds_reindex_lock:
+            _reindex_lock.release()
     job.finished_at = utcnow()
     db.add(job)
     db.commit()

@@ -106,7 +106,11 @@ def add_edge(
     if existing:
         if overwrite:
             existing.weight = weight
-            existing.provenance = provenance
+            # A link the user made stays theirs: an automatic pass that finds
+            # the same link must not relabel it as machine-made, or a later
+            # cleanup of automatic edges would remove it.
+            if existing.provenance != "manual":
+                existing.provenance = provenance
             existing.target_type = target_type
             db.add(existing)
             db.flush()
@@ -172,7 +176,11 @@ def _resolve_document_by_path(
 
 
 def build_wikilink_edges(
-    db: Session, user_id: int, doc: KbDocument, backlinks: bool = True
+    db: Session,
+    user_id: int,
+    doc: KbDocument,
+    backlinks: bool = True,
+    prune: bool = False,
 ) -> list[KbEdge]:
     """Scan ``doc.extracted_text`` and frontmatter tags for wikilinks.
 
@@ -181,36 +189,24 @@ def build_wikilink_edges(
     Creates a ``WIKILINK`` edge (provenance ``rule``).  When
     ``backlinks=True`` (default) also creates the symmetric ``BACKLINK``
     edge target→source.
+
+    With ``prune=True`` the edges of links that are no longer in the note
+    are removed afterwards (see ``prune_wikilink_edges``).
     """
     if not doc.extracted_text:
+        # Nothing to read links from. Existing edges are left alone: an empty
+        # text is more likely a failed extraction than a note with no links.
         return []
 
-    links = parse_wikilinks(doc.extracted_text)
-
-    # Also scan frontmatter tags for wikilinks (tags can contain [[...]]).
-    frontmatter = KbService.json_loads(doc.frontmatter_json) or {}
-    for tag_val in frontmatter.get("tags", []):
-        if isinstance(tag_val, str):
-            links.extend(parse_wikilinks(tag_val))
-
+    target_ids = wikilink_targets(db, user_id, doc)
     edges: list[KbEdge] = []
-    seen: set[tuple[int, int, str]] = set()
 
-    for target_path in links:
-        target = _resolve_document_by_path(db, user_id, target_path)
-        if target is None or target.id == doc.id:
-            continue
-
-        key = (doc.id, target.id, "WIKILINK")
-        if key in seen:
-            continue
-        seen.add(key)
-
+    for target_id in target_ids:
         edge = add_edge(
             db,
             user_id,
             doc.id,
-            target_document_id=target.id,
+            target_document_id=target_id,
             relation="WIKILINK",
             weight=1.0,
             provenance="rule",
@@ -221,24 +217,126 @@ def build_wikilink_edges(
             edges.append(edge)
 
         if backlinks:
-            bkey = (target.id, doc.id, "BACKLINK")
-            if bkey not in seen:
-                seen.add(bkey)
-                bedge = add_edge(
-                    db,
-                    user_id,
-                    target.id,
-                    target_document_id=doc.id,
-                    relation="BACKLINK",
-                    weight=1.0,
-                    provenance="rule",
-                    target_type="document",
-                    overwrite=True,
-                )
-                if bedge is not None:
-                    edges.append(bedge)
+            bedge = add_edge(
+                db,
+                user_id,
+                target_id,
+                target_document_id=doc.id,
+                relation="BACKLINK",
+                weight=1.0,
+                provenance="rule",
+                target_type="document",
+                overwrite=True,
+            )
+            if bedge is not None:
+                edges.append(bedge)
+
+    # Last, once every current link has its edge: drop the edges of links that
+    # are no longer in the note.
+    if prune:
+        prune_wikilink_edges(db, user_id, doc, set(target_ids))
 
     return edges
+
+
+def _wikilink_index(db: Session, user_id: int) -> tuple[dict[str, int], dict[str, int]]:
+    """Lookup tables for resolving wikilink targets: normalised path → id and
+    lower-cased title → id (lowest id wins on a clash).
+
+    Built from three columns in one query, so resolving a note's links does
+    not load every document's text once per link.
+    """
+    by_path: dict[str, int] = {}
+    by_title: dict[str, int] = {}
+    rows = (
+        db.query(KbDocument.id, KbDocument.path_rel, KbDocument.title)
+        .filter(KbDocument.user_id == user_id)
+        .order_by(KbDocument.id.asc())
+        .all()
+    )
+    for doc_id, path_rel, title in rows:
+        if path_rel:
+            by_path.setdefault(_normalise_path(path_rel).lower(), doc_id)
+        if title:
+            by_title.setdefault(title.lower(), doc_id)
+    return by_path, by_title
+
+
+def wikilink_targets(db: Session, user_id: int, doc: KbDocument) -> list[int]:
+    """Ids of the documents ``doc`` links to with ``[[...]]``, each once, in
+    order of first appearance. Links to notes that do not exist are skipped.
+
+    A target is matched by normalised ``path_rel`` first, then by title; both
+    case-insensitively.
+    """
+    links = parse_wikilinks(doc.extracted_text or "")
+
+    # Also scan frontmatter tags for wikilinks (tags can contain [[...]]).
+    frontmatter = KbService.json_loads(doc.frontmatter_json) or {}
+    if isinstance(frontmatter, dict):
+        raw_tags = frontmatter.get("tags") or []
+        for tag_val in raw_tags if isinstance(raw_tags, list) else [raw_tags]:
+            if isinstance(tag_val, str):
+                links.extend(parse_wikilinks(tag_val))
+    if not links:
+        return []
+
+    by_path, by_title = _wikilink_index(db, user_id)
+    targets: list[int] = []
+    seen: set[int] = set()
+    for link in links:
+        normalised = _normalise_path(link).lower()
+        target_id = by_path.get(normalised) or by_title.get(normalised)
+        if target_id is None or target_id == doc.id or target_id in seen:
+            continue
+        seen.add(target_id)
+        targets.append(target_id)
+    return targets
+
+
+def prune_wikilink_edges(
+    db: Session, user_id: int, doc: KbDocument, keep: set[int]
+) -> int:
+    """Delete ``doc``'s wikilink edges to documents not in ``keep``, with the
+    matching backlink on the other side. Returns the number of edges deleted.
+
+    Only ``provenance="rule"`` edges are touched; they are written by
+    ``build_wikilink_edges`` alone. Edges the user made are never removed.
+    """
+    stale = (
+        db.query(KbEdge)
+        .filter(
+            KbEdge.user_id == user_id,
+            KbEdge.source_document_id == doc.id,
+            KbEdge.relation == "WIKILINK",
+            KbEdge.provenance == "rule",
+            KbEdge.target_document_id.is_not(None),
+        )
+        .all()
+    )
+    removed = 0
+    for edge in stale:
+        if edge.target_document_id in keep:
+            continue
+        backlinks = (
+            db.query(KbEdge)
+            .filter(
+                KbEdge.user_id == user_id,
+                KbEdge.source_document_id == edge.target_document_id,
+                KbEdge.target_document_id == doc.id,
+                KbEdge.relation == "BACKLINK",
+                KbEdge.provenance == "rule",
+            )
+            .all()
+        )
+        for backlink in backlinks:
+            db.delete(backlink)
+            removed += 1
+        db.delete(edge)
+        removed += 1
+    if removed:
+        db.flush()
+    return removed
 
 
 def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEdge]:

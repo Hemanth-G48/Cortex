@@ -155,11 +155,15 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("location", "VARCHAR(200)"),
     ],
     # Second Brain (Phase 1): columns added after the tables first shipped.
+    "kb_embeddings": [
+        ("space", "VARCHAR(200)"),
+    ],
     "kb_jobs": [
         ("ref_type", "VARCHAR(20)"),
         ("ref_id", "INTEGER"),
         ("ref_ids_json", "TEXT"),
         ("summary_json", "TEXT"),
+        ("dedup_key", "VARCHAR(64)"),
     ],
     # NOTE: exactly one entry per table — a duplicated dict key silently
     # drops the earlier list (Python keeps the last value), so every
@@ -286,6 +290,58 @@ def migrate_schema() -> None:
         # walks the whole user document set every time (multi-GB page reads
         # per scan cycle). IF NOT EXISTS keeps this idempotent on every boot.
         _ensure_kb_documents_source_path_index(conn)
+        # Phase 3 (safe embedding migration): a chunk may hold one vector per
+        # embedding space, and spaces are tracked in their own table.
+        _allow_one_vector_per_space(conn)
+        _ensure_kb_embedding_spaces_table(conn)
+
+
+def _allow_one_vector_per_space(conn) -> None:
+    """Replace "one vector per chunk" with "one vector per chunk per space".
+
+    The old rule was a separate unique index on ``kb_embeddings.chunk_id``, so
+    this swaps indexes and leaves the table and its rows untouched. Rows are
+    already unique per chunk, so the new unique index cannot fail on existing
+    data. Idempotent. SQLite-only.
+    """
+    if conn.dialect.name != "sqlite":
+        return
+    columns = {row[1] for row in conn.execute(text("PRAGMA table_info('kb_embeddings')"))}
+    if not {"chunk_id", "space"} <= columns:
+        # Table missing (create_all makes it) or a shape this migration does not
+        # know. Never fail startup over it; the unique index is not essential
+        # to reading vectors.
+        return
+    indexes = {
+        row[1]: bool(row[2])  # name -> unique
+        for row in conn.execute(text("PRAGMA index_list('kb_embeddings')"))
+    }
+    # Create the new guarantee before dropping the old one.
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_kb_embeddings_chunk_space "
+            "ON kb_embeddings (chunk_id, coalesce(space, ''))"
+        )
+    )
+    if indexes.get("ix_kb_embeddings_chunk_id"):
+        conn.execute(text("DROP INDEX ix_kb_embeddings_chunk_id"))
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_kb_embeddings_chunk_id "
+            "ON kb_embeddings (chunk_id)"
+        )
+    )
+
+
+def _ensure_kb_embedding_spaces_table(conn) -> None:
+    """Create ``kb_embedding_spaces`` when missing.
+
+    The app's startup ``create_all`` does this too; the CLI can run against a
+    database the app has not opened since the upgrade.
+    """
+    from app.models.kb.embedding_space import KbEmbeddingSpace
+
+    KbEmbeddingSpace.__table__.create(conn, checkfirst=True)
 
 
 def _relax_quizzes_unit_id(conn) -> None:

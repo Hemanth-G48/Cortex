@@ -70,7 +70,9 @@ class TestStaleEmbeddingShadowing:
             KbEmbedding(
                 user_id=kb_user.id,
                 chunk_id=chunk.id,
-                model="fastembed",
+                # The embedder configured for this run: a vector is reused only
+                # when the same model produced it (tests/test_kb_embedding_space.py).
+                model=embeddings.local_backend_marker(),
                 dim=settings.EMBEDDINGS_DIM,
                 content_hash=embeddings.embedding_hash(chunk.content),
                 vector=json.dumps([0.0] * settings.EMBEDDINGS_DIM),

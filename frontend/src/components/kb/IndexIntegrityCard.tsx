@@ -9,6 +9,8 @@ const CHECK_LABELS: Record<string, string> = {
   unembedded_chunks: 'Passages missing from semantic search',
   unusable_vectors: 'Search vectors that cannot be read',
   mixed_model_vectors: 'Search vectors made by a different embedding model',
+  foreign_space_vectors:
+    'Passages left out of semantic search because the embedding model changed',
   dangling_edges: 'Graph links pointing at notes that no longer exist',
   duplicate_self_loops: 'Repeated duplicate counters',
   suspect_duplicate_pairs: 'Duplicate pairs computed from wrong vectors',
@@ -96,6 +98,13 @@ export const IndexIntegrityCard = () => {
             {repaired ? 'Repaired. ' : ''}
             The index matches your notes: {report.totals.documents.toLocaleString()} notes,{' '}
             {report.totals.embeddings.toLocaleString()} passages searchable.
+          </p>
+        )}
+
+        {report?.embedding_space && (
+          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '0.4rem 0 0' }}>
+            Embedding model: {report.embedding_space.model} ({report.embedding_space.provider},{' '}
+            {report.embedding_space.dim} dimensions)
           </p>
         )}
 

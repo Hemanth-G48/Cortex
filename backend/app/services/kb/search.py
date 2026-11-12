@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
-from app.services.kb import fts, grounding, vector_index
+from app.services.kb import embedding_space, fts, grounding, vector_index
 
 logger = logging.getLogger(__name__)
 
@@ -55,15 +55,25 @@ def _get_embedding() -> Any:
     return embeddings
 
 
-def _semantic_floor(embeddings: Any) -> float:
-    """Minimum cosine similarity for a semantic hit, for the active embedder.
+def _semantic_floor(space: embedding_space.Space) -> float:
+    """Minimum cosine similarity for a semantic hit in ``space``.
 
-    Scores from the sentence model and from the hash fallback are on different
-    scales, so each has its own setting.
+    Similarity scores are not comparable between models: on the same questions
+    a paraphrased on-topic query tops out near 0.6 with BAAI/bge-small and near
+    0.3 with all-MiniLM-L6-v2. A floor measured on one model would silently
+    drop correct results from another, so each floor applies only to the model
+    it was calibrated for:
+
+    - the hash fallback has its own setting;
+    - ``KB_SEMANTIC_MIN_SCORE`` applies only to ``KB_SEMANTIC_MIN_SCORE_MODEL``;
+    - any other model has no floor until one is calibrated and configured, so
+      an unanswerable question returns its nearest passages instead of nothing.
     """
-    if embeddings.local_backend_marker() == embeddings.FASTEMBED_MODEL:
+    if space.provider == embedding_space.HASH_PROVIDER:
+        return float(getattr(settings, "KB_SEMANTIC_MIN_SCORE_FALLBACK", 0.0) or 0.0)
+    if space.model == getattr(settings, "KB_SEMANTIC_MIN_SCORE_MODEL", ""):
         return float(getattr(settings, "KB_SEMANTIC_MIN_SCORE", 0.0) or 0.0)
-    return float(getattr(settings, "KB_SEMANTIC_MIN_SCORE_FALLBACK", 0.0) or 0.0)
+    return 0.0
 
 
 def semantic_search(
@@ -83,20 +93,27 @@ def semantic_search(
     embeddings = _get_embedding()
     # Embedded the same way as the stored rows (local chain: fastembed → hash)
     # so the query lives in the same vector space. Never returns None.
-    qvec = embeddings.query_embed(query)
+    # ``space`` is read once and used for both the query vector and the index,
+    # so one search never straddles two models, even while a migration switches
+    # the active space.
+    try:
+        space, qvec = embedding_space.embed_query(db, user_id, query)
+    except embedding_space.EmbeddingUnavailable as exc:
+        logger.warning("Semantic search skipped: %s", exc)
+        return []
 
     # Served from the cached in-process matrix (``vector_index``): the table
     # is not re-read and JSON-decoded per query, and a row that fails to
     # decode or has another model's dimension is skipped on its own instead
     # of disabling semantic search or shifting every later row.
     hits = vector_index.search(
-        db, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids
+        db, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids, space=space
     )
     # Nearest-neighbour search always returns *something*, however unrelated.
     # Without a floor, a question the vault cannot answer still gets "hits",
     # and callers that rely on an empty result to say "not in your notes"
     # never see one.
-    floor = _semantic_floor(embeddings)
+    floor = _semantic_floor(space)
     return [
         {
             "chunk_id": chunk_id,

@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.models import KbChunk, KbConcept, KbDocument, KbEdge, KbEmbedding
 from app.services import embeddings
-from app.services.kb import vector_index
+from app.services.kb import embedding_space, vector_index
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,12 @@ def _stale_embeddings(db: Session, user_id: int) -> tuple[list[int], set[int]]:
             KbEmbedding.content_hash,
         )
         .join(KbChunk, KbChunk.id == KbEmbedding.chunk_id)
-        .filter(KbEmbedding.user_id == user_id)
+        # The active space. A migration candidate is checked by its own
+        # validation; a retired space is not kept up to date by design.
+        .filter(
+            KbEmbedding.user_id == user_id,
+            embedding_space.compatible(embedding_space.active(db, user_id)),
+        )
         .yield_per(1000)
     )
     stale_ids: list[int] = []
@@ -79,16 +84,13 @@ def _orphan_embeddings(db: Session, user_id: int) -> list[int]:
 
 
 def _unembedded_clean_documents(db: Session, user_id: int) -> tuple[int, set[int]]:
-    """I3 — chunks with no vector on documents not flagged for embedding."""
+    """I3 — chunks with no vector in the active space, on documents not
+    flagged for embedding. A vector in another space does not count."""
     rows = (
-        db.query(KbChunk.document_id, func.count(KbChunk.id))
+        embedding_space.chunks_missing_in(db, user_id, embedding_space.active(db, user_id))
         .join(KbDocument, KbDocument.id == KbChunk.document_id)
-        .outerjoin(KbEmbedding, KbEmbedding.chunk_id == KbChunk.id)
-        .filter(
-            KbChunk.user_id == user_id,
-            KbEmbedding.id.is_(None),
-            KbDocument.embedding_dirty.isnot(True),
-        )
+        .filter(KbDocument.embedding_dirty.isnot(True))
+        .with_entities(KbChunk.document_id, func.count(KbChunk.id))
         .group_by(KbChunk.document_id)
         .all()
     )
@@ -96,16 +98,13 @@ def _unembedded_clean_documents(db: Session, user_id: int) -> tuple[int, set[int
 
 
 def _flagged_unembedded_documents(db: Session, user_id: int) -> set[int]:
-    """Documents already flagged ``embedding_dirty`` that have a chunk with no vector."""
+    """Documents already flagged ``embedding_dirty`` that have a chunk with no
+    vector in the active space."""
     rows = (
-        db.query(KbChunk.document_id)
+        embedding_space.chunks_missing_in(db, user_id, embedding_space.active(db, user_id))
         .join(KbDocument, KbDocument.id == KbChunk.document_id)
-        .outerjoin(KbEmbedding, KbEmbedding.chunk_id == KbChunk.id)
-        .filter(
-            KbChunk.user_id == user_id,
-            KbEmbedding.id.is_(None),
-            KbDocument.embedding_dirty.is_(True),
-        )
+        .filter(KbDocument.embedding_dirty.is_(True))
+        .with_entities(KbChunk.document_id)
         .distinct()
         .all()
     )
@@ -205,7 +204,12 @@ def _minority_model_rows(db: Session, user_id: int) -> tuple[int, dict[str, int]
     """
     rows = (
         db.query(KbEmbedding.model, func.count(KbEmbedding.id))
-        .filter(KbEmbedding.user_id == user_id)
+        # Within the active space only. Other registered spaces hold another
+        # model's vectors on purpose, and no reader mixes them in.
+        .filter(
+            KbEmbedding.user_id == user_id,
+            embedding_space.compatible(embedding_space.active(db, user_id)),
+        )
         .group_by(KbEmbedding.model)
         .all()
     )
@@ -219,6 +223,9 @@ def _collect(db: Session, user_id: int) -> dict:
     stale_ids, stale_docs = _stale_embeddings(db, user_id)
     orphan_ids = _orphan_embeddings(db, user_id)
     missing_chunks, missing_docs = _unembedded_clean_documents(db, user_id)
+    # A chunk whose only vectors belong to another space counts as missing
+    # above, so its document is re-embedded into the active space. The other
+    # space's vectors are left as they are (Phase 3: never overwritten).
     invalid_docs = stale_docs | missing_docs
     self_loop_ids, self_loop_docs = _extra_self_loops(db, user_id)
     return {
@@ -238,6 +245,7 @@ def _collect(db: Session, user_id: int) -> dict:
 def _report(db: Session, user_id: int, found: dict) -> dict:
     index = vector_index.describe(db, user_id)
     mixed_count, by_model = _minority_model_rows(db, user_id)
+    space = embedding_space.summary(db, user_id)
     checks = {
         "stale_embeddings": {
             "count": len(found["stale_ids"]),
@@ -254,6 +262,15 @@ def _report(db: Session, user_id: int, found: dict) -> dict:
         # Reported, not repaired: fixing it means re-embedding the minority
         # rows with the current model (``backfill``), which is the user's call.
         "mixed_model_vectors": {"count": mixed_count, "models": by_model},
+        # Vectors that belong to no registered embedding space (a fallback
+        # embedder filled in, or the model was changed before spaces were
+        # tracked). No reader uses them. Repair registers their space as
+        # retired, so it can be inspected and purged explicitly; it does not
+        # delete or overwrite them.
+        "foreign_space_vectors": {
+            "count": space["foreign_count"],
+            "spaces": space["foreign"],
+        },
         "dangling_edges": {"count": len(found["dangling_ids"])},
         "duplicate_self_loops": {"count": len(found["self_loop_ids"])},
         "suspect_duplicate_pairs": {"count": len(found["suspect_pair_ids"])},
@@ -282,6 +299,7 @@ def _report(db: Session, user_id: int, found: dict) -> dict:
             "index_vectors": index["vectors"],
             "index_dim": index["dim"],
         },
+        "embedding_space": space,
         "checks": checks,
     }
 
@@ -352,6 +370,10 @@ def repair(
         "self_loops_collapsed": len(found["self_loop_ids"]),
         "suspect_duplicate_pairs_deleted": len(found["suspect_pair_ids"]),
         "duplicate_pairs_rescanned": None,
+        # Spaces whose vectors no registry row accounts for. They are
+        # registered as retired (nothing is deleted) so they can be purged
+        # explicitly with the embedding-space commands.
+        "unregistered_spaces_retired": len(before["embedding_space"]["foreign"]),
     }
     if dry_run:
         return {"dry_run": True, "before": before, "actions": actions, "after": None}
@@ -361,6 +383,8 @@ def repair(
         db.query(KbEmbedding).filter(
             KbEmbedding.user_id == user_id, KbEmbedding.id.in_(batch)
         ).delete(synchronize_session=False)
+
+    actions["unregistered_spaces_retired"] = embedding_space.retire_unregistered(db, user_id)
 
     # 2. Flag for re-embedding. The embedder overwrites a stale row in place
     #    (it compares the stored hash with the chunk's current text), so no

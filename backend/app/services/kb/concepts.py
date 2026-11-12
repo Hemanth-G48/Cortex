@@ -337,12 +337,15 @@ def link_mentions(db: Session, doc: KbDocument, concepts: list[KbConcept]) -> in
     return edges_written
 
 
-def extract_for_document(db: Session, doc: KbDocument) -> int:
+def extract_for_document(db: Session, doc: KbDocument, clear_flag: bool = True) -> int:
     """Orchestrate concept extraction for a single document (entry point).
 
     Extracts concepts, creates/reuses them, links MENTIONS edges, clears
     the document's graph_dirty flag, and commits. Returns the number of
     concepts processed.
+
+    Pass ``clear_flag=False`` when more graph work follows for the same
+    document, so the flag is cleared only once all of it has succeeded.
     """
     concepts = extract_concepts(db, doc)
     # Persist each concept so the returned rows carry real ids, then link
@@ -356,7 +359,8 @@ def extract_for_document(db: Session, doc: KbDocument) -> int:
                             aliases=KbService.json_loads(concept.aliases) or [])
         )
     link_mentions(db, doc, persisted)
-    doc.graph_dirty = False
-    db.add(doc)
+    if clear_flag:
+        doc.graph_dirty = False
+        db.add(doc)
     db.commit()
     return len(concepts)

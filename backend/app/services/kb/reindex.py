@@ -28,7 +28,7 @@ from app.services.kb.embedder import (
     embed_document_chunks,
     sync_index,
 )
-from app.services.kb.tagger import auto_tag_document
+from app.services.kb.tagger import auto_tag_document, seed_inline_tags
 from app.services.kb.concepts import extract_for_document
 
 logger = logging.getLogger(__name__)
@@ -92,35 +92,57 @@ def dirty_documents(
     )
 
 
-def run_document_stages(db: Session, doc: KbDocument) -> dict:
+def run_document_stages(
+    db: Session, doc: KbDocument, discover: bool = True, embed: bool = True
+) -> dict:
     """Run the dirty stages for a single document (phrase 95).
 
     Clears each flag only after its stage succeeds.  Never raises for
     content errors — a failing stage logs and leaves the flag set.
+
+    ``discover=False`` limits the tag and graph stages to what the note's
+    text states exactly: inline ``#tags``, ``[[wikilinks]]`` and mentions of
+    concepts that already exist. Proposing tags and extracting new concepts
+    (an LLM call, or a TF-IDF guess when no LLM is available) is skipped.
+    Automatic refreshes use this so that an edit never spends a model call
+    or adds guessed concepts on its own.
+
+    ``embed=False`` leaves the embedding stage alone.
     """
     user_id = doc.user_id
     summary: dict = {"document_id": doc.id, "title": doc.title or doc.path_rel or ""}
     changed = False
 
     try:
-        if doc.embedding_dirty:
+        if embed and doc.embedding_dirty:
             res = embed_document_chunks(db, user_id, doc.id)
             summary["embedded"] = res.get("embedded", 0)
             summary["skipped"] = res.get("skipped", 0)
             changed = True
 
         if doc.tags_dirty:
-            auto_tag_document(db, doc)
+            if discover:
+                auto_tag_document(db, doc)
+            else:
+                seed_inline_tags(db, doc)
+                doc.tags_dirty = False
+                db.add(doc)
+                db.commit()
             summary["tags"] = "ok"
             changed = True
 
         if doc.graph_dirty:
-            # Concepts + MENTIONS edges (extract_for_document clears graph_dirty).
-            count = extract_for_document(db, doc)
-            summary["concepts"] = count
-            # Wikilink/backlink edges (provenance=rule) + mentions from concepts.
-            graph.build_wikilink_edges(db, user_id, doc, backlinks=True)
+            if discover:
+                # Concepts + MENTIONS edges. The flag is cleared at the end of
+                # the whole graph stage, not here, so a failure below is retried.
+                count = extract_for_document(db, doc, clear_flag=False)
+                summary["concepts"] = count
+            # Wikilink/backlink edges (provenance=rule): current links are
+            # written first, then the edges of removed links are pruned.
+            graph.build_wikilink_edges(db, user_id, doc, backlinks=True, prune=True)
             graph.link_mentions_edges(db, user_id, doc)
+            doc.graph_dirty = False
+            db.add(doc)
             db.commit()
             changed = True
 

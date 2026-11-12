@@ -23,7 +23,6 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
@@ -31,6 +30,8 @@ from sqlalchemy import event, func
 from sqlalchemy.orm import Session
 
 from app.models import KbEmbedding
+from app.services.kb import embedding_space
+from app.services.kb.embedding_space import Space
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class _Index:
 
 
 _lock = threading.Lock()
-_cache: dict[tuple[int, int], _Index] = {}
+_cache: dict[tuple[int, int, str], _Index] = {}
 _generation = 0
 
 
@@ -67,23 +68,28 @@ for _event_name in ("after_insert", "after_update", "after_delete"):
     event.listen(KbEmbedding, _event_name, _bump_generation)
 
 
-def _signature(db: Session, user_id: int) -> tuple:
+def _signature(db: Session, user_id: int, space: Space) -> tuple:
     count, max_id, max_created = (
         db.query(
             func.count(KbEmbedding.id),
             func.max(KbEmbedding.id),
             func.max(KbEmbedding.created_at),
         )
-        .filter(KbEmbedding.user_id == user_id)
+        .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
         .one()
     )
-    return (int(count or 0), int(max_id or 0), str(max_created or ""))
+    return (int(count or 0), int(max_id or 0), str(max_created or ""), space.id)
 
 
-def _build(db: Session, user_id: int, signature: tuple, generation: int) -> _Index:
+def _build(
+    db: Session, user_id: int, space: Space, signature: tuple, generation: int
+) -> _Index:
     rows = (
         db.query(KbEmbedding.chunk_id, KbEmbedding.vector)
-        .filter(KbEmbedding.user_id == user_id)
+        # One index holds one embedding space. A query is embedded with that
+        # space's model, and a score against another model's vector is
+        # meaningless.
+        .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
         .order_by(KbEmbedding.chunk_id)
         .all()
     )
@@ -110,11 +116,20 @@ def _build(db: Session, user_id: int, signature: tuple, generation: int) -> _Ind
             skipped=skipped,
         )
 
-    # The index dimension is the most common vector length. Rows of any other
-    # length belong to a different model and cannot be compared; skip them.
-    dim = Counter(len(vec) for _, vec in decoded).most_common(1)[0][0]
+    # The index dimension is the space's. A row of any other length cannot
+    # belong to it, whatever its label says; skip it.
+    dim = space.dim
     kept = [(cid, vec) for cid, vec in decoded if len(vec) == dim]
     skipped += len(decoded) - len(kept)
+    if not kept:
+        return _Index(
+            signature=signature,
+            generation=generation,
+            chunk_ids=np.zeros(0, dtype=np.int64),
+            matrix=np.zeros((0, 0), dtype=np.float32),
+            dim=0,
+            skipped=skipped,
+        )
 
     matrix = np.asarray([vec for _, vec in kept], dtype=np.float32)
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
@@ -139,9 +154,12 @@ def _build(db: Session, user_id: int, signature: tuple, generation: int) -> _Ind
     )
 
 
-def _get(db: Session, user_id: int) -> _Index:
-    key = (id(db.get_bind()), user_id)
-    signature = _signature(db, user_id)
+def _get(db: Session, user_id: int, space: Space | None = None) -> _Index:
+    # One cached index per space: the active one for normal retrieval, and a
+    # candidate's while it is being validated. They never share a matrix.
+    space = space or embedding_space.active(db, user_id)
+    key = (id(db.get_bind()), user_id, space.id)
+    signature = _signature(db, user_id, space)
     with _lock:
         generation = _generation
         cached = _cache.get(key)
@@ -151,7 +169,7 @@ def _get(db: Session, user_id: int) -> _Index:
             and cached.generation == generation
         ):
             return cached
-    index = _build(db, user_id, signature, generation)
+    index = _build(db, user_id, space, signature, generation)
     with _lock:
         # Only keep the result if nothing was written while it was being built.
         if _generation == generation:
@@ -159,9 +177,10 @@ def _get(db: Session, user_id: int) -> _Index:
     return index
 
 
-def describe(db: Session, user_id: int) -> dict:
-    """Size, dimension and skipped-row count of the user's index."""
-    index = _get(db, user_id)
+def describe(db: Session, user_id: int, space: Space | None = None) -> dict:
+    """Size, dimension and skipped-row count of the user's index for ``space``
+    (default: the active space)."""
+    index = _get(db, user_id, space)
     return {
         "vectors": int(index.chunk_ids.shape[0]),
         "dim": index.dim,
@@ -175,13 +194,14 @@ def search(
     query_vector: list[float],
     limit: int = 20,
     exclude_chunk_ids: set[int] | None = None,
+    space: Space | None = None,
 ) -> list[tuple[int, float]]:
     """Top ``limit`` ``(chunk_id, cosine_similarity)`` pairs, best first.
 
     Returns ``[]`` when the user has no vectors or the query vector's length
     differs from the index dimension (a query from a different model).
     """
-    index = _get(db, user_id)
+    index = _get(db, user_id, space)
     n = int(index.chunk_ids.shape[0])
     if n == 0 or limit <= 0:
         return []

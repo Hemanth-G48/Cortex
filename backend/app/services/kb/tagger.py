@@ -528,6 +528,11 @@ def auto_tag_document(db: Session, doc: KbDocument) -> None:
     suggestions, clears ``doc.tags_dirty``, and commits.  The
     coordinator wires this into the ingest pipeline after the
     embedding hook.
+
+    This only ever adds tags. A tag removed from the note stays on the
+    document: rule tags are also written by subject detection, daily notes,
+    brain-dump drafts and triage with the same provenance, so there is no
+    safe way to tell which rule tags the note's text is responsible for.
     """
     seed_inline_tags(db, doc)
     suggestions = propose_tags(db, doc)

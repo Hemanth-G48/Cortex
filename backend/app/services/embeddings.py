@@ -205,6 +205,36 @@ def _get_fastembed():
     return _fastembed_model
 
 
+_fastembed_by_name: dict[str, object] = {}
+
+
+def fastembed_model(model_name: str):
+    """A fastembed model by name, loaded once and cached.
+
+    Embedding spaces name their model explicitly, so a migration can run a
+    second model beside the configured one. The configured model keeps its
+    shared, warmed-up instance. Raises when fastembed or the model cannot be
+    loaded; callers that address a specific model must not fall back to
+    another one.
+    """
+    if model_name == settings.EMBEDDINGS_LOCAL_MODEL:
+        return _get_fastembed()
+    model = _fastembed_by_name.get(model_name)
+    if model is None:
+        with _fastembed_lock:
+            model = _fastembed_by_name.get(model_name)
+            if model is None:
+                _preload_nvidia_libs()
+                from fastembed import TextEmbedding
+
+                model = TextEmbedding(
+                    model_name=model_name,
+                    providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                )
+                _fastembed_by_name[model_name] = model
+    return model
+
+
 def fastembed_dim() -> int:
     """Expected embedding dimension for the configured local model.
 

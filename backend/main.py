@@ -24,7 +24,7 @@ from app.routers import (
     kb_sources, kb_documents, kb_papers, kb_jobs,
     kb_stats, kb_metadata, kb_tags, kb_concepts,
     kb_graph, kb_related, kb_duplicates, kb_reindex,
-    kb_search, kb_health,
+    kb_search, kb_health, kb_embedding_spaces,
     global_search,
     kb_content, kb_daily_notes, kb_citations, kb_edges, kb_mindmap, kb_quality,
     kb_subjects,
@@ -71,9 +71,12 @@ async def lifespan(app: FastAPI):
         # phrase 95). Idempotent — safe on every boot; skipped under pytest so
         # tests never touch the app's SQLite file.
         if "pytest" not in sys.modules:
-            from app.services.kb import jobs
+            from app.services.kb import jobs, lifecycle
 
             jobs.resume_interrupted_jobs()
+            # Then queue a refresh for notes whose tags or graph links are
+            # still out of date and that no resumed job covers.
+            lifecycle.schedule_pending()
     finally:
         db.close()
     # Second Brain folder watcher (Idea 3, phrase 29) — never in tests.
@@ -177,6 +180,7 @@ app.include_router(kb_duplicates.router)
 app.include_router(kb_reindex.router)
 app.include_router(kb_search.router)
 app.include_router(kb_health.router)
+app.include_router(kb_embedding_spaces.router)
 app.include_router(global_search.router)
 app.include_router(kb_content.router)
 app.include_router(kb_daily_notes.router)

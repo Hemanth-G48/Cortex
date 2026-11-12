@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbEmbedding
 from app.services.kb import KbService
+from app.services.kb import embedding_space
 from app.services.kb import graph
 from app.services.kb import utcnow
 
@@ -57,11 +58,13 @@ def doc_avg_embedding(db: Session, user_id: int, doc_id: int) -> list[float] | N
         .filter(
             KbEmbedding.user_id == user_id,
             KbChunk.document_id == doc_id,
+            # Vectors of different models are not comparable.
+            embedding_space.compatible(embedding_space.active(db, user_id)),
         )
         .all()
     )
     vecs: list[list[float]] = []
-    dim = settings.EMBEDDINGS_DIM
+    dim = embedding_space.active(db, user_id).dim
     for row in rows:
         vec = _decoded(row.vector)
         if not vec:

@@ -125,8 +125,11 @@ class TestIngestionEmbeds:
         assert doc.embedding_dirty is False
 
     def test_edited_document_is_reembedded_and_flagged_for_reindex(
-        self, db_session, tmp_path
+        self, db_session, tmp_path, monkeypatch
     ):
+        # With automatic refresh on, the flags asserted below are cleared again
+        # by the refresh job (tests/test_kb_lifecycle.py). Off, they must stay.
+        monkeypatch.setattr(settings, "KB_AUTO_REFRESH", False)
         uid = _user(db_session).id
         src = _source(db_session, uid, _vault(tmp_path, {"bio.md": PHOTOSYNTHESIS}))
         scan_and_ingest(db_session, src.id)

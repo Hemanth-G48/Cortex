@@ -150,7 +150,7 @@ def upload_material(
     if _rejects_path_traversal(file.filename or ""):
         raise HTTPException(400, "Invalid file name")
 
-    data = file.file.read()
+    data = file.file.read(settings.max_upload_bytes + 1)  # one byte past the cap is enough to refuse
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(413, f"File too large (max {settings.MAX_UPLOAD_MB} MB)")
 

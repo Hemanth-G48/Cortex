@@ -1,9 +1,7 @@
 """Vector persistence tests (Second Brain Phase 2, Idea 12, phrase 19).
 
-Exercises the file-backed store across a simulated restart:
-embed → write → fresh store instance → load → same ids/vectors.
-Also covers idempotency of embed_document_chunks and the
-sync_index rebuild path.
+Embedding writes one row per chunk, re-running skips what is already
+embedded, and the Knowledge Core statistics count the result.
 """
 from __future__ import annotations
 
@@ -25,9 +23,7 @@ from app.models import (
 )
 from app.services import embeddings
 from app.services.kb import KbService
-from app.services.kb.embedder import embed_document_chunks, stats, sync_index
-from app.services.vector_store_file import FileVectorStore
-from app.services.vector_store import VectorStore, get_store
+from app.services.kb.embedder import embed_document_chunks, stats
 from app.config import settings
 
 USER_A = dict(name="VP A", username="vp-a", email="vp-a@test.com", role="student")
@@ -106,67 +102,6 @@ def _setup_user_doc(vp_session, tmp_dir: str) -> tuple[User, KbDocument]:
         chunks.append(chunk)
     vp_session.flush()
     return user, doc, chunks
-
-
-class TestFileVectorStorePersistence:
-    def test_save_and_load_survives_restart(self, vp_session, tmp_path):
-        """Write vectors via one store instance; a fresh instance loads them."""
-        # Use a temp dir so the store persists on disk.
-        store_dir = str(tmp_path / "kb_index")
-
-        store1 = FileVectorStore(directory=store_dir)
-        store1.add(["chunk:1", "chunk:2"], [[1.0, 0.0], [0.0, 1.0]])
-        assert len(store1) == 2
-
-        # Simulate restart: construct a fresh instance pointing at same dir.
-        store2 = FileVectorStore(directory=store_dir)
-        assert len(store2) == 2
-
-        results = store2.query([1.0, 0.0], k=2)
-        result_ids = [r["id"] for r in results]
-        assert "chunk:1" in result_ids
-        assert "chunk:2" in result_ids
-
-    def test_fresh_store_with_no_files_is_empty(self, tmp_path):
-        """A store with no existing files starts empty."""
-        store_dir = str(tmp_path / "empty_index")
-        store = FileVectorStore(directory=store_dir)
-        assert len(store) == 0
-        assert store.query([1.0, 0.0], k=1) == []
-
-    def test_corrupt_files_fallback_to_empty(self, tmp_path):
-        """Corrupt .npy or ids.json is ignored; store starts empty."""
-        store_dir = str(tmp_path / "corrupt_index")
-        os.makedirs(store_dir, exist_ok=True)
-        # Write a corrupt numpy file.
-        with open(os.path.join(store_dir, "vectors.npy"), "wb") as f:
-            f.write(b"not a numpy file")
-        with open(os.path.join(store_dir, "ids.json"), "w") as f:
-            f.write("not json")
-
-        store = FileVectorStore(directory=store_dir)
-        assert len(store) == 0
-
-    def test_add_replace_and_delete_persist(self, tmp_path):
-        """Add, replace, delete — all persisted across restarts."""
-        store_dir = str(tmp_path / "mutate_index")
-        store1 = FileVectorStore(directory=store_dir)
-        store1.add(["a", "b"], [[1.0, 0.0], [0.0, 1.0]])
-
-        store2 = FileVectorStore(directory=store_dir)
-        assert len(store2) == 2
-
-        # Replace 'a'.
-        store2.add(["a"], [[0.0, 1.0]])
-        store3 = FileVectorStore(directory=store_dir)
-        results = store3.query([0.0, 1.0], k=2)
-        assert results[0]["id"] == "a"
-
-        # Delete 'b'.
-        store3.delete(["b"])
-        store4 = FileVectorStore(directory=store_dir)
-        assert len(store4) == 1
-        assert store4.query([0.0, 1.0], k=1)[0]["id"] == "a"
 
 
 class TestEmbedDocumentChunks:
@@ -248,48 +183,6 @@ class TestEmbedDocumentChunks:
         assert result["total"] == 0
         assert result["embedded"] == 0
         assert result["skipped"] == 0
-
-
-class TestSyncIndex:
-    def test_sync_index_rebuilds_store(self, vp_session, tmp_path, monkeypatch):
-        """sync_index loads vectors from db into a file store."""
-        user, doc, chunks = _setup_user_doc(vp_session, str(tmp_path))
-        vp_session.commit()
-
-        embed_document_chunks(vp_session, user.id, doc.id)
-
-        store_dir = str(tmp_path / "sync_index")
-        fresh_store = FileVectorStore(directory=store_dir)
-
-        # Patch get_store so sync_index uses our file store.
-        monkeypatch.setattr(
-            "app.services.kb.embedder.get_store", lambda: fresh_store
-        )
-
-        result = sync_index(vp_session, user.id)
-        assert result["vectors"] == 3
-        assert result["dim"] == settings.EMBEDDINGS_DIM
-
-        # A fresh file store at the same dir should have the data.
-        verify_store = FileVectorStore(directory=store_dir)
-        assert len(verify_store) == 3
-
-    def test_sync_index_is_idempotent(self, vp_session, tmp_path, monkeypatch):
-        """Calling sync_index twice produces the same result."""
-        user, doc, chunks = _setup_user_doc(vp_session, str(tmp_path))
-        vp_session.commit()
-
-        embed_document_chunks(vp_session, user.id, doc.id)
-
-        store_dir = str(tmp_path / "sync_index")
-        fresh_store = FileVectorStore(directory=store_dir)
-        monkeypatch.setattr(
-            "app.services.kb.embedder.get_store", lambda: fresh_store
-        )
-
-        result1 = sync_index(vp_session, user.id)
-        result2 = sync_index(vp_session, user.id)
-        assert result1["vectors"] == result2["vectors"]
 
 
 class TestStats:

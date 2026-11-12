@@ -6,6 +6,7 @@ import type { KbIntegrityReport } from '../../services/api/types/kb';
 const CHECK_LABELS: Record<string, string> = {
   stale_embeddings: 'Search vectors that no longer match their note text',
   orphan_embeddings: 'Search vectors left over from removed text',
+  orphan_children: 'Tag links and citations left behind by deleted notes',
   unembedded_chunks: 'Passages missing from semantic search',
   unusable_vectors: 'Search vectors that cannot be read',
   mixed_model_vectors: 'Search vectors made by a different embedding model',

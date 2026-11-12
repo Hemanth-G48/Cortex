@@ -11,6 +11,7 @@ vi.mock('../services/api', () => {
   ];
   return {
     endpoints: {
+      kb: { mastery: vi.fn().mockResolvedValue(null) },
       login: vi.fn().mockResolvedValue({
         user: { id: 1, name: 'Alex', current_level: 5, total_xp: 2340, current_streak: 3, avatar: null, avatar_class: 'Wizard', created_at: '2026-01-01', current_weight: null, initial_weight: null, target_weight: null, membership_status: null, next_payment_date: null },
       }),

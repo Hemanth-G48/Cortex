@@ -79,7 +79,7 @@ def upload(
     if suffix not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, detail={"error": "File type not allowed"})
 
-    data = file.file.read()
+    data = file.file.read(settings.max_upload_bytes + 1)  # one byte past the cap is enough to refuse
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(413, detail={"error": "File too large"})
     if not data:

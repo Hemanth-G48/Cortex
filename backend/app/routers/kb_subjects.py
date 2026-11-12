@@ -119,7 +119,7 @@ async def import_syllabus_file(
     from fastapi.concurrency import run_in_threadpool
     from app.services.text_extractor import extract
 
-    data = await file.read()
+    data = await file.read(10 * 1024 * 1024 + 1)  # one byte past the cap is enough to refuse
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(413, "File too large (max 10 MB)")
     name = file.filename or "syllabus"

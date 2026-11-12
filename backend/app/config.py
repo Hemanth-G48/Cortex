@@ -60,11 +60,6 @@ class Settings(BaseSettings):
     # Env-overridable via BOOK_MAX_UPLOAD_MB.
     BOOK_MAX_UPLOAD_MB: int = 100
 
-    # ── Vector store (Zenith-Study-Planner G1; Second Brain Phase 2) ──
-    # "numpy" (default, in-memory) | "faiss" (optional faiss-cpu) |
-    # "file" (Phase 2, dev — file-backed numpy store under UPLOAD_DIR/kb_index) |
-    # "pgvector" (Phase 2, prod — import-guarded pgvector column in kb_embeddings).
-    VECTOR_STORE_BACKEND: str = "numpy"
 
     # ── SyllabusAI (G13 Phase 87): summary cost guard ──
     # Max non-cached summary generations per day (LLM cost guard). The

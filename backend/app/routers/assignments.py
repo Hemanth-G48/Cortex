@@ -121,7 +121,7 @@ def upload_assignment_attachment(
     if suffix not in {".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg"}:
         raise HTTPException(400, detail={"error": "File type not allowed"})
 
-    data = file.file.read()
+    data = file.file.read(settings.max_upload_bytes + 1)  # one byte past the cap is enough to refuse
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(413, detail={"error": "File too large"})
 

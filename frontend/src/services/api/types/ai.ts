@@ -52,7 +52,6 @@ export interface AIHealth {
     model: string | null;
     dim: number;
     batch_size: number;
-    backend: string;
   };
 }
 

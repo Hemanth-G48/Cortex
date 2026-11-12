@@ -5,12 +5,13 @@ payload, A/B prompt versioning, and the admin/teacher guard on the dashboard.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 
 from app.models import AiLog, PromptVersion
 from app.services.kb import ai_log as ai_log_service
+from app.services.kb import utcnow
 from app.services.security import decode_bearer_token
 
 
@@ -103,10 +104,35 @@ class TestWeeklyReport:
             latency_ms=150, faithfulness_score=0.2,
         )
         db_session.commit()
-        report = ai_log_service.weekly_report(db_session, uid, week_start=date.today())
+        report = ai_log_service.weekly_report(db_session, uid, week_start=utcnow().date())
         assert report["aggregate"]["total"] == 2
         assert report["aggregate"]["p95_latency_ms"] == 150
         assert report["top_failures"] == 1
+
+
+class TestWeekBoundaryIsUtc:
+    """Events are stamped by SQLite in UTC, so the report's week is a UTC week.
+    These tests fix the clock, so they do not depend on when they run."""
+
+    def test_monday_follows_the_utc_date(self, monkeypatch):
+        # Sunday 23:30 UTC. In a timezone ahead of UTC it is already Monday.
+        monkeypatch.setattr(ai_log_service, "utcnow", lambda: datetime(2026, 11, 15, 23, 30))
+
+        assert ai_log_service._monday() == date(2026, 11, 9)
+
+    def test_report_covers_exactly_the_utc_week(self, client, db_session, monkeypatch):
+        token = _signup(client)
+        uid = _uid(token)
+        for stamp in (datetime(2026, 11, 8, 23, 50), datetime(2026, 11, 9, 0, 10)):
+            db_session.add(AiLog(user_id=uid, feature="grading", created_at=stamp,
+                                 request="q", response="a", latency_ms=10))
+        db_session.commit()
+        monkeypatch.setattr(ai_log_service, "utcnow", lambda: datetime(2026, 11, 12, 12, 0))
+
+        report = ai_log_service.weekly_report(db_session, uid)
+
+        assert report["week_start"] == "2026-11-09"
+        assert report["aggregate"]["total"] == 1  # the Sunday-night event belongs to last week
 
 
 class TestPromptVersioning:

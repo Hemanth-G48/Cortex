@@ -387,15 +387,6 @@ class TestSideBySide:
 
         assert stats(db_session, uid)["embedding_count"] == _chunks(db_session, uid)
 
-    def test_the_legacy_vector_store_never_holds_two_models_vectors(self, db_session, vault):
-        uid, _, _ = vault
-        migration.start(db_session, uid, "hash", dim=256)
-        from app.services.kb.embedder import sync_index
-
-        result = sync_index(db_session, uid)
-
-        assert result == {"vectors": _chunks(db_session, uid), "dim": settings.EMBEDDINGS_DIM}
-
     def test_running_the_job_again_adds_nothing(self, db_session, vault):
         uid, _, _ = vault
         row = migration.start(db_session, uid, "hash", dim=256)

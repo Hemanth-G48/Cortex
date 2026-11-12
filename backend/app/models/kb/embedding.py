@@ -1,10 +1,8 @@
 """KbEmbedding model — persisted chunk embeddings (Phase 2, Idea 12).
 
 The persistent source of truth for the vector index. ``vector`` holds a
-JSON-encoded list of floats (portable across the numpy/file backends); a
-pgvector column is the prod migration path (import-guarded in the store
-backend, not here). Identical chunk text never re-embeds (Idea 11, phrase 7):
-``content_hash`` + the ``(user_id, chunk_id)`` uniqueness make the cache.
+JSON-encoded list of floats. Identical chunk text never re-embeds (Idea 11, phrase 7):
+``content_hash`` + the ``(chunk_id, space)`` uniqueness make the cache.
 """
 
 from __future__ import annotations
@@ -32,7 +30,7 @@ class KbEmbedding(Base):
     space = Column(String(200), nullable=True, index=True)
     # SHA-256 of the chunk content — the embedding cache key (Idea 11, phrase 7).
     content_hash = Column(String(64), nullable=True, index=True)
-    # JSON-encoded list[float] (numpy/file backends); pgvector swaps the type.
+    # JSON-encoded list[float].
     vector = Column(Text, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
 

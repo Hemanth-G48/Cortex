@@ -33,6 +33,7 @@ vi.mock('../services/api', () => {
         progress: vi.fn().mockResolvedValue({ year: 50, month: 40, week: 60, day: 25 }),
       },
       habits: {
+        logs: vi.fn().mockResolvedValue([]),
         good: vi.fn().mockResolvedValue([habit(1, 'Deep Work', 'good', 30, 20)]),
         bad: vi.fn().mockResolvedValue([habit(11, 'Smoking', 'bad', 30, 20)]),
         today: vi.fn().mockResolvedValue([]),

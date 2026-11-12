@@ -25,7 +25,7 @@ import logging
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, aliased
 
-from app.models import KbChunk, KbConcept, KbDocument, KbEdge, KbEmbedding
+from app.models import KbChunk, KbCitation, KbConcept, KbDocument, KbDocumentTag, KbEdge, KbEmbedding
 from app.services import embeddings
 from app.services.kb import embedding_space, vector_index
 
@@ -81,6 +81,31 @@ def _orphan_embeddings(db: Session, user_id: int) -> list[int]:
         .all()
     )
     return [r[0] for r in rows]
+
+
+# Rows that hang off a document and mean nothing without it. SQLite does not
+# enforce foreign keys here, and some deletes (bulk deletes that bypass the ORM
+# cascades) left these behind: 4,350 tag links and 7 citations on the live
+# database. A citation's document is optional, so only non-null ids count.
+_DOCUMENT_CHILDREN = (("document_tags", KbDocumentTag), ("kb_citations", KbCitation))
+
+
+def _orphan_children(db: Session, user_id: int) -> dict[str, list[int]]:
+    """I7 — ids of tag links and citations whose document no longer exists."""
+    found: dict[str, list[int]] = {}
+    for name, model in _DOCUMENT_CHILDREN:
+        document_exists = (
+            db.query(KbDocument.id).filter(KbDocument.id == model.document_id).exists()
+        )
+        found[name] = [
+            row[0]
+            for row in db.query(model.id).filter(
+                model.user_id == user_id,
+                model.document_id.is_not(None),
+                ~document_exists,
+            )
+        ]
+    return found
 
 
 def _unembedded_clean_documents(db: Session, user_id: int) -> tuple[int, set[int]]:
@@ -232,6 +257,7 @@ def _collect(db: Session, user_id: int) -> dict:
         "stale_ids": stale_ids,
         "stale_docs": stale_docs,
         "orphan_ids": orphan_ids,
+        "orphan_children": _orphan_children(db, user_id),
         "missing_chunks": missing_chunks,
         "missing_docs": missing_docs,
         "invalid_docs": invalid_docs,
@@ -253,6 +279,11 @@ def _report(db: Session, user_id: int, found: dict) -> dict:
             "sample_document_ids": sorted(found["stale_docs"])[:SAMPLE_SIZE],
         },
         "orphan_embeddings": {"count": len(found["orphan_ids"])},
+        # Derived rows: removing them loses nothing, the note they described is gone.
+        "orphan_children": {
+            "count": sum(len(ids) for ids in found["orphan_children"].values()),
+            "tables": {name: len(ids) for name, ids in found["orphan_children"].items()},
+        },
         "unembedded_chunks": {
             "count": found["missing_chunks"],
             "documents": len(found["missing_docs"]),
@@ -364,6 +395,7 @@ def repair(
     before = _report(db, user_id, found)
     actions = {
         "orphan_embeddings_deleted": len(found["orphan_ids"]),
+        "orphan_children_deleted": sum(len(ids) for ids in found["orphan_children"].values()),
         "documents_marked_for_embedding": len(found["invalid_docs"]),
         "chunks_reembedded": 0,
         "dangling_edges_deleted": len(found["dangling_ids"]),
@@ -383,6 +415,13 @@ def repair(
         db.query(KbEmbedding).filter(
             KbEmbedding.user_id == user_id, KbEmbedding.id.in_(batch)
         ).delete(synchronize_session=False)
+
+    # Tag links and citations of notes that no longer exist.
+    for name, model in _DOCUMENT_CHILDREN:
+        for batch in _batched(found["orphan_children"][name]):
+            db.query(model).filter(model.user_id == user_id, model.id.in_(batch)).delete(
+                synchronize_session=False
+            )
 
     actions["unregistered_spaces_retired"] = embedding_space.retire_unregistered(db, user_id)
 

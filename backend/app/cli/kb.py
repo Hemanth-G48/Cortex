@@ -207,7 +207,7 @@ def cmd_reindex(source_id: int | None, user_id: int | None) -> int:
             f"docs={summary['documents']} embedded={summary['embedded']} "
             f"tags={summary['tags']} concepts={summary['concepts']} "
             f"edges={summary['edges']} neardup={summary['neardup_pairs']} "
-            f"vectors={summary['synced_vectors']} dirty_left={summary['dirty_remaining']}"
+            f"dirty_left={summary['dirty_remaining']}"
         )
         return 0
     finally:
@@ -226,7 +226,7 @@ def cmd_backfill(source_id: int | None, user_id: int | None) -> int:
             f"backfill user={uid} source={source_id or 'all'}  "
             f"marked={summary['marked_dirty']} docs={summary['documents']} "
             f"embedded={summary['embedded']} neardup={summary['neardup_pairs']} "
-            f"vectors={summary['synced_vectors']} dirty_left={summary['dirty_remaining']}"
+            f"dirty_left={summary['dirty_remaining']}"
         )
         return 0
     finally:

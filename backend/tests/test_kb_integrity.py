@@ -696,6 +696,41 @@ class TestIntegrity:
         kb_cli.main(["integrity", "--repair"])
         assert calls == ["migrated"]
 
+    def test_tag_links_and_citations_of_deleted_notes_are_found_and_removed(
+        self, db_session, tmp_path
+    ):
+        from app.models import KbCitation, KbDocumentTag, KbTag
+
+        uid = _user(db_session).id
+        src = _source(db_session, uid, _vault(tmp_path, {"bio.md": PHOTOSYNTHESIS}))
+        scan_and_ingest(db_session, src.id)
+        bio = _doc(db_session, src.id, "bio.md")
+        tag = KbTag(user_id=uid, name="keep", kind="inline")
+        db_session.add(tag)
+        db_session.flush()
+        gone = 999_001  # a note that no longer exists
+        db_session.add_all([
+            KbDocumentTag(user_id=uid, document_id=bio.id, tag_id=tag.id, provenance="manual"),
+            KbDocumentTag(user_id=uid, document_id=gone, tag_id=tag.id, provenance="rule"),
+            KbCitation(user_id=uid, document_id=gone, cite_key="orphan"),
+            KbCitation(user_id=uid, document_id=None, cite_key="no-document-is-allowed"),
+            KbCitation(user_id=uid, document_id=bio.id, cite_key="live"),
+        ])
+        db_session.commit()
+
+        check = integrity.audit(db_session, uid)["checks"]["orphan_children"]
+        assert check == {"count": 2, "tables": {"document_tags": 1, "kb_citations": 1}}
+        dry = integrity.repair(db_session, uid)  # dry run
+        assert dry["actions"]["orphan_children_deleted"] == 2
+        assert db_session.query(KbCitation).count() == 3  # nothing deleted yet
+
+        result = integrity.repair(db_session, uid, dry_run=False)
+
+        assert result["after"]["ok"] is True
+        assert {c.cite_key for c in db_session.query(KbCitation)} == {"no-document-is-allowed", "live"}
+        links = db_session.query(KbDocumentTag).filter(KbDocumentTag.user_id == uid).all()
+        assert [(l.document_id, l.provenance) for l in links] == [(bio.id, "manual")]
+
     def test_endpoints(self, client, db_session, tmp_path):
         _vault(tmp_path, {"bio.md": PHOTOSYNTHESIS})
         created = client.post(

@@ -41,7 +41,6 @@ def ai_health() -> dict:
             "model": settings.EMBEDDINGS_MODEL if embeddings.embed_available() else None,
             "dim": settings.EMBEDDINGS_DIM,
             "batch_size": settings.EMBEDDINGS_BATCH_SIZE,
-            "backend": settings.VECTOR_STORE_BACKEND,
         },
         # QuestLog (Idea 95): AI response cache status (mirrors getAIStatus).
         "cache": ai_cache.cache_stats(),

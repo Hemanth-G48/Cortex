@@ -48,6 +48,8 @@ const { mockEndpoints } = vi.hoisted(() => {
   };
 
   const mockEndpoints = {
+    // Not under test: the quest board is optional on this page.
+    questCentre: { board: vi.fn().mockRejectedValue(new Error('not mocked')) },
     fitnessHub: {
       summary: vi.fn().mockResolvedValue(summary),
       exercises: vi.fn().mockResolvedValue([
@@ -64,7 +66,10 @@ const { mockEndpoints } = vi.hoisted(() => {
       deleteExpense: vi.fn().mockResolvedValue({ ok: true }),
       muscleGroupExercises: vi.fn().mockResolvedValue([]),
     },
-    fitness: { workouts: vi.fn().mockResolvedValue([]) },
+    fitness: {
+      workouts: vi.fn().mockResolvedValue([]),
+      weekActuals: vi.fn().mockResolvedValue({ week_start: '2026-07-27', days: [] }),
+    },
     habits: {
       setGoal: vi.fn().mockResolvedValue({}),
       logToday: vi.fn().mockResolvedValue({}),

@@ -5,12 +5,10 @@ index sync from the database, and per-user stats.
 
 Functions:
 - ``embed_document_chunks`` — embed a doc's chunks, writing KbEmbedding rows.
-- ``sync_index`` — rebuild the active store from kb_embeddings rows.
 - ``stats`` — per-user Knowledge Core statistics.
 """
 from __future__ import annotations
 
-import json
 import logging
 
 from sqlalchemy import func
@@ -20,7 +18,6 @@ from app.config import settings
 from app.models import KbChunk, KbDocument, KbEdge, KbEmbedding, KbTag, KbConcept
 from app.services import embeddings
 from app.services.kb import KbService, embedding_space, utcnow
-from app.services.vector_store import get_store
 
 logger = logging.getLogger(__name__)
 
@@ -279,53 +276,6 @@ def embed_after_ingest(db: Session, user_id: int, doc_ids: list[int]) -> dict:
         logger.exception("Embedding after ingest failed for %s documents", len(doc_ids))
         db.rollback()
         return {**empty, "error": str(exc)[:300]}
-
-
-def sync_index(db: Session, user_id: int) -> dict:
-    """Rebuild the active vector store from kb_embeddings rows for a user.
-
-    Idempotent — clears the store then re-adds every vector.
-    The file store is saved to disk so a fresh instance (post-restart)
-    picks up the same data (phrase 19).
-
-    Returns ``{"vectors": n, "dim": d}``.
-    """
-    store = get_store()
-    store.clear()
-
-    # The active embedding space only: one store never holds two models' vectors.
-    space = embedding_space.active(db, user_id)
-    rows = (
-        db.query(KbEmbedding)
-        .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
-        .all()
-    )
-
-    dim = space.dim
-    ids: list[str] = []
-    vectors: list[list[float]] = []
-
-    for row in rows:
-        vec = KbService.json_loads(row.vector)
-        if vec is None or not isinstance(vec, list):
-            continue
-        # Normalize dimension to match the configured dim.
-        vec = list(vec)
-        if len(vec) > dim:
-            vec = vec[:dim]
-        elif len(vec) < dim:
-            vec = vec + [0.0] * (dim - len(vec))
-        ids.append(f"chunk:{row.chunk_id}")
-        vectors.append(vec)
-
-    if ids:
-        store.add(ids, vectors)
-
-    # Persist if the store is file-backed (no-op for in-memory).
-    if hasattr(store, "save"):
-        store.save()
-
-    return {"vectors": len(ids), "dim": dim}
 
 
 def stats(db: Session, user_id: int) -> dict:

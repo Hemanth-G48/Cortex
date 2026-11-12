@@ -110,7 +110,7 @@ def upload_book_file(
     if suffix not in {".pdf"}:
         raise HTTPException(400, detail={"error": "Only PDF files are allowed"})
 
-    data = file.file.read()
+    data = file.file.read(settings.book_max_upload_bytes + 1)  # one byte past the cap is enough to refuse
     if len(data) > settings.book_max_upload_bytes:
         raise HTTPException(
             413,

@@ -5,6 +5,7 @@ import { Unit } from '../pages/Unit';
 
 vi.mock('../services/api', () => ({
   endpoints: {
+    kb: { stats: vi.fn().mockResolvedValue({ document_count: 1 }) },
     login: vi.fn().mockResolvedValue({
       user: { id: 1, name: 'Alex', current_level: 1, total_xp: 0, current_streak: 0, avatar: null, avatar_class: null, created_at: '2026-01-01', current_weight: null, initial_weight: null, target_weight: null, membership_status: null, next_payment_date: null },
     }),

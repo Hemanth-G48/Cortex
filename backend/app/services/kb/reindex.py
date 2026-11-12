@@ -26,7 +26,6 @@ from app.services.kb import graph
 from app.services.kb.embedder import (
     embed_dirty_batch,
     embed_document_chunks,
-    sync_index,
 )
 from app.services.kb.tagger import auto_tag_document, seed_inline_tags
 from app.services.kb.concepts import extract_for_document
@@ -166,7 +165,7 @@ def reindex_documents(
     """Process dirty documents in stage order (phrase 93-95).
 
     Returns a summary dict: ``{documents, embedded, skipped, tags, concepts,
-    edges, neardup_pairs, synced_vectors, dirty_remaining}``.
+    edges, neardup_pairs, dirty_remaining}``.
     """
     docs = dirty_documents(db, user_id, source_id=source_id)
     if doc_ids is not None:
@@ -181,7 +180,6 @@ def reindex_documents(
         "concepts": 0,
         "edges": 0,
         "neardup_pairs": 0,
-        "synced_vectors": 0,
         "dirty_remaining": 0,
         "source_id": source_id,
     }
@@ -216,13 +214,6 @@ def reindex_documents(
             summary["neardup_pairs"] = len(pairs)
         except Exception:  # noqa: BLE001
             logger.exception("Near-dup scan failed during reindex")
-
-    # Rebuild the in-memory/file index from kb_embeddings (phrase 15/18).
-    try:
-        synced = sync_index(db, user_id)
-        summary["synced_vectors"] = synced.get("vectors", 0)
-    except Exception:  # noqa: BLE001
-        logger.exception("Index sync failed during reindex")
 
     summary["dirty_remaining"] = len(
         dirty_documents(db, user_id, source_id=source_id)

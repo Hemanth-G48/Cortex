@@ -46,7 +46,7 @@ def restore_backup(
     Vault files are restored into their original source roots. The database
     snapshot is only applied when ``?replace_db=true`` (default safe).
     """
-    data = file.file.read()
+    data = file.file.read(200 * 1024 * 1024 + 1)  # one byte past the cap is enough to refuse
     if len(data) > 200 * 1024 * 1024:
         raise HTTPException(413, "Backup file too large (max 200 MB)")
     result = backup_service.restore_zip(

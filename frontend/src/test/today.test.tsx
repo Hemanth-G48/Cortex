@@ -12,7 +12,10 @@ vi.mock('../services/api', () => {
   const pomodoroMock = vi.fn();
   return {
     endpoints: {
+    characters: { get: vi.fn().mockResolvedValue({ level: 3, xp: 120 }) },
+    leaderboard: { list: vi.fn().mockResolvedValue(null) },
       kb: {
+      mastery: vi.fn().mockResolvedValue(null),
         today: { overview: overviewMock },
         sessions: { start: startMock, complete: completeMock, pomodoro: pomodoroMock },
       },

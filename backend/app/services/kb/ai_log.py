@@ -207,7 +207,9 @@ def weekly_report(db: Session, user_id: int, *, week_start: date | None = None) 
 
 
 def _monday(d: date | None = None) -> date:
-    d = d or date.today()
+    # UTC, like the stored timestamps: a local date near midnight would put the
+    # week's start after events that were logged inside it.
+    d = d or utcnow().date()
     return d - timedelta(days=d.weekday())
 
 

@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
@@ -16,6 +16,26 @@ engine = create_engine(
     max_overflow=20,
     pool_timeout=10,
 )
+
+
+def _enable_wal(dbapi_conn, _record) -> None:
+    """WAL lets readers run while the background jobs write. The pool above
+    assumes it; a fresh install would otherwise use the default journal and
+    requests would wait on each other. Stored in the file, so repeating it on
+    every connection is harmless.
+
+    shortcut: SQLite foreign keys stay off. Turning them on fails 16 existing
+    tests (deletes and inserts that violate constraints, e.g. delete course,
+    delete habit, delete quest). Fix those, then add "PRAGMA foreign_keys=ON".
+    """
+    cursor = dbapi_conn.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL")
+    cursor.close()
+
+
+if engine.dialect.name == "sqlite":
+    event.listen(engine, "connect", _enable_wal)
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

@@ -1,0 +1,42 @@
+DeepTutor code vendored into Cortex
+====================================
+
+Project:      DeepTutor (HKUDS)
+Repository:   https://github.com/HKUDS/DeepTutor
+Commit:       1961fbe
+Copyright:    2025 Data Intelligence Lab, The University of Hong Kong
+License:      Apache License 2.0 — full text in ./LICENSE (unmodified)
+
+Files copied (each carries an adaptation header):
+  deeptutor/services/calendar/models.py     -> app/services/deeptutor/calendar/models.py
+  deeptutor/services/calendar/recurrence.py -> app/services/deeptutor/calendar/recurrence.py
+  deeptutor/services/calendar/ics.py        -> app/services/deeptutor/calendar/ics.py
+  deeptutor/services/calendar/store.py      -> app/services/deeptutor/calendar/store.py
+
+Read for reference only (NOT copied, per task scope):
+  deeptutor/api/routers/calendar.py  (router shape informed the Cortex routes)
+  deeptutor/services/calendar/layers.py, the task-board / workspace /
+  sign-in code (deliberately excluded)
+
+What changed during adaptation:
+  * models.py: added ``google_id`` (nullable) and ``is_completed``
+    (default False) to EventInput / EventPatch / CalendarEvent /
+    Occurrence, so Cortex's Google-synced events and completion flag have
+    a home. Everything else is unchanged (one header comment added).
+  * store.py: dropped DeepTutor's per-account ``get_calendar_store()``
+    lookup (``get_account_path_service()``); the store now takes a plain
+    file path and ``get_calendar_store()`` reads
+    ``settings.CALENDAR_DB_PATH``. Added Cortex columns/table
+    (``google_id`` unique partial index, ``is_completed``,
+    ``source_table``/``source_id`` migration keys) and helper methods
+    (``get_event``, ``list_events``, ``find_by_google_id``,
+    ``find_by_source``, ``upsert_by_google_id``,
+    ``upsert_by_source``, ``set_completed``, ``delete_event``) built on
+    the copied core. No user/workspace scoping (Cortex is single-owner).
+  * ics.py: unchanged apart from the header comment (PRODID/UID host
+    still read DeepTutor; purely cosmetic export metadata).
+  * recurrence.py: unchanged apart from the header comment.
+  * New Cortex-written glue (not from DeepTutor):
+    app/services/deeptutor/calendar/adapter.py (legacy /api/events shape
+    over the generically-timed store) and
+    backend/scripts/migrate_events_to_calendar.py.

@@ -3,6 +3,13 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./student_os.db"
+    # DeepTutor-style calendar store (its own SQLite file; Cortex's single
+    # event store since the calendar-store repoint). Relative paths resolve
+    # against the backend working directory, like UPLOAD_DIR.
+    CALENDAR_DB_PATH: str = "./data/calendar.db"
+    # Zone legacy (date, time) event pairs are interpreted/returned in.
+    # Env-overridable via CALENDAR_TIMEZONE.
+    CALENDAR_TIMEZONE: str = "Asia/Kolkata"
     APP_NAME: str = "Student Life OS"
     VERSION: str = "0.1.0"
 

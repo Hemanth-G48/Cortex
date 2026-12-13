@@ -131,8 +131,8 @@ def test_gmail_messages_mock_fallback(client, unconfigured):
 
 
 def test_calendar_events_mock_fallback(client, unconfigured):
+    # bugfix-small behaviour (kept in this branch): disconnected Google
+    # returns an empty list instead of mock events.
     resp = client.get("/api/calendar/events")
     assert resp.status_code == 200
-    events = resp.json()
-    assert len(events) >= 3
-    assert all("title" in e for e in events)
+    assert resp.json() == []

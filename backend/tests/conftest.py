@@ -22,6 +22,7 @@ from pathlib import Path
 # location so tests never touch the real files.
 _TMPDIR = tempfile.mkdtemp(prefix="slos-test-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMPDIR}/test.db"
+os.environ["CALENDAR_DB_PATH"] = os.path.join(_TMPDIR, "calendar.db")
 os.environ["KB_RERANK_ENABLED"] = "false"  # no model download in tests
 os.environ.setdefault("UPLOAD_DIR", os.path.join(_TMPDIR, "uploads"))
 os.environ.setdefault("KB_WATCH_ENABLED", "false")
@@ -62,6 +63,14 @@ def override_get_db():
 def db_session():
     """Create a clean database for each test."""
     Base.metadata.create_all(bind=engine)
+    # The calendar store is a file, not a table: reset it alongside the
+    # SQLAlchemy schema so each test seeds into an empty store. The
+    # pinned test path comes from the CALENDAR_DB_PATH env var set above
+    # (settings already resolved it); re-read the env so a monkeypatched
+    # settings value in an earlier test cannot leak a different file in.
+    _cal = Path(os.environ.get("CALENDAR_DB_PATH", ""))
+    if str(_cal) and _cal.is_file():
+        _cal.unlink()
     # Health results are cached in the service keyed by (engine, user); the
     # test engine is shared across the whole session and the seeded user id is
     # reused, so clear the cache per test or one test's score leaks into the

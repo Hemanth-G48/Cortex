@@ -25,7 +25,9 @@ from app.models.reward import Reward
 from app.models.mission import Mission, MissionTask
 from app.models.schedule_event import ScheduleEvent
 from app.models.daily_log import DailyLog
-from app.models.event import Event
+# NOTE: the legacy `events` table model (app/models/event.py) is retired
+# in code — events live in the calendar store. The physical table stays
+# in student_os.db until the owner runs the migration with --retire.
 from app.models.flashcard import FlashcardDeck, Flashcard
 from app.models.study_plan import StudyPlan
 from app.models.google_oauth import GoogleToken
@@ -117,7 +119,6 @@ __all__ = [
     "CourseWeight",
     "Grade",
     "DailyLog",
-    "Event",
     "Exam",
     "FitnessGoal",
     "Flashcard",

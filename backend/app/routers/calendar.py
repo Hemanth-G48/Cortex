@@ -1,14 +1,24 @@
-"""Google Calendar sync (events → local Event table, idempotent by google_id)."""
+"""Google Calendar sync (events → calendar store, idempotent by google_id).
+
+Storage moved from the legacy ``events`` table to the DeepTutor-style
+calendar store (the single event store). Response shape is unchanged.
+
+Overlap note: the sibling ``bugfix-small`` worker (cortex-16) changed
+this router to return an empty list when Google is not connected
+(instead of mock events). That behaviour is kept here: disconnected →
+``[]`` and ``_mock_events`` is gone.
+"""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, time
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Event, User
 from app.services import google_oauth
+from app.services.deeptutor.calendar import adapter
+from app.services.deeptutor.calendar.store import get_calendar_store
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
 
@@ -26,10 +36,11 @@ def calendar_events(db: Session = Depends(get_db)) -> list[dict]:
     }
     data = google_oauth.authorized_get(CALENDAR_URL, db, params=params)
     if data is None:
-        return _mock_events()
+        # Not connected (bugfix-small behaviour, kept): no mock events.
+        return []
 
     formatted: list[dict] = []
-    user = db.query(User).first()
+    store = get_calendar_store()
     for ev in data.get("items", []):
         start = (ev.get("start") or {}).get("dateTime") or (ev.get("start") or {}).get("date")
         title = ev.get("summary", "No title")
@@ -41,34 +52,10 @@ def calendar_events(db: Session = Depends(get_db)) -> list[dict]:
             "location": ev.get("location"),
             "link": ev.get("htmlLink"),
         })
-        # Idempotent merge into the local Event table (date-based).
-        existing = db.query(Event).filter(Event.google_id == ev["id"]).first()
-        if existing or not start or not user:
+        # Idempotent merge into the calendar store, keyed by google_id
+        # (re-sync patches the existing row; never duplicates).
+        payload = adapter.google_event_to_input(ev)
+        if payload is None or not payload.google_id:
             continue
-        try:
-            d = datetime.fromisoformat(start.replace("Z", "+00:00"))
-        except ValueError:
-            try:
-                d = date.fromisoformat(start[:10])
-            except ValueError:
-                continue
-        db.add(Event(
-            user_id=user.id,
-            title=title,
-            date=d.date() if hasattr(d, "date") else d,
-            time=d.time() if hasattr(d, "time") else None,
-            location=ev.get("location"),
-            google_id=ev["id"],
-        ))
-    db.commit()
+        store.upsert_by_google_id(payload)
     return formatted
-
-
-def _mock_events() -> list[dict]:
-    now = datetime.now()
-    day = timedelta(days=1)
-    return [
-        {"id": "cal-1", "title": "Biology 101", "start": (now + 2 * day).isoformat(), "end": (now + 2 * day).isoformat(), "location": "Lab 201", "link": "https://calendar.google.com"},
-        {"id": "cal-2", "title": "Study: Chemistry", "start": (now + day).isoformat(), "end": (now + day).isoformat(), "location": None, "link": "https://calendar.google.com"},
-        {"id": "cal-3", "title": "Math Homework Due", "start": (now + 3 * day).isoformat(), "end": (now + 3 * day).isoformat(), "location": None, "link": "https://calendar.google.com"},
-    ]

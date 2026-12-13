@@ -5,8 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import (
-    DailyLog, Event, Goal, Habit, HabitLog, LifeArea, Reminder, Task,
+    DailyLog, Goal, Habit, HabitLog, LifeArea, Reminder, Task,
 )
+from app.services.deeptutor.calendar import adapter
+from app.services.deeptutor.calendar.store import get_calendar_store
 
 router = APIRouter(prefix="/api", tags=["life-planner"])
 
@@ -77,7 +79,9 @@ def quick_tasks(db: Session = Depends(get_db)):
 
     reminders = db.query(Reminder).filter(Reminder.is_completed == False).all()  # noqa: E712
     tasks = db.query(Task).filter(Task.status != "Completed").all()
-    events = db.query(Event).filter(Event.date == today).all()
+    # Today's events now live in the calendar store (single event store);
+    # same dict shape as before.
+    events = adapter.today_legacy_rows(get_calendar_store(), today)
 
     items = []
     for r in reminders:
@@ -100,12 +104,12 @@ def quick_tasks(db: Session = Depends(get_db)):
         })
     for e in events:
         items.append({
-            "id": e.id,
+            "id": e["id"],
             "type": "event",
-            "title": e.title,
-            "time": e.time.isoformat() if e.time else None,
-            "date": e.date.isoformat(),
-            "completed": e.is_completed,
+            "title": e["title"],
+            "time": e["time"],
+            "date": e["date"],
+            "completed": e["is_completed"],
         })
 
     def sort_key(item):

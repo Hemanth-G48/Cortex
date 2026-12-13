@@ -16,7 +16,6 @@ from app.models import (
     StudyPlan,
     DailyLog,
     DietPlan,
-    Event,
     Exam,
     Exercise,
     Expense,
@@ -400,7 +399,11 @@ def seed_grades(db: Session) -> None:
 
 def seed_life_planner_demo(db: Session) -> None:
     """Append-only Life Planner demo data: 7 daily logs and a few one-off events
-    with locations. Entries are keyed on date/title so re-seeding never duplicates."""
+    with locations. Entries are keyed on date/title so re-seeding never duplicates.
+
+    Events are seeded into the calendar store (the single event store);
+    the legacy ``events`` table is no longer written here.
+    """
     user = db.query(User).first()
     if not user:
         return
@@ -419,7 +422,13 @@ def seed_life_planner_demo(db: Session) -> None:
             status="active" if minutes > 0 else "inactive",
         ))
 
-    existing_event_titles = {e.title for e in db.query(Event).all()}
+    # Seed events into the calendar store (single event store), idempotent
+    # by title — same demo rows the legacy table used to hold.
+    from app.services.deeptutor.calendar import adapter as _cal_adapter
+    from app.services.deeptutor.calendar.store import get_calendar_store as _get_store
+
+    _store = _get_store()
+    existing_event_titles = {str(e["title"]) for e in _cal_adapter.legacy_rows(_store)}
     events = [
         ("Lunch with Sarah", today, time(13, 0), "Bistro 21"),
         ("Dentist appointment", today + timedelta(days=1), time(10, 0), "Sunrise Dental"),
@@ -430,12 +439,8 @@ def seed_life_planner_demo(db: Session) -> None:
     for title, edate, etime, location in events:
         if title in existing_event_titles:
             continue
-        db.add(Event(
-            user_id=user.id,
-            title=title,
-            date=edate,
-            time=etime,
-            location=location,
+        _store.create(_cal_adapter.legacy_to_input(
+            title=title, ev_date=edate, ev_time=etime, location=location,
             is_completed=False,
         ))
     db.commit()

@@ -28,13 +28,14 @@ from app.models import (
     Course,
     DailyScheduleItem,
     DayReview,
-    Event,
     Exam,
     PomodoroSession,
     ScheduleEvent,
     Task,
 )
 from app.services import ai_client
+from app.services.deeptutor.calendar.recurrence import parse_instant, zone
+from app.services.deeptutor.calendar.store import get_calendar_store
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.revision import due_reviews
 from app.services.schedule_catalog import parse_time_range
@@ -51,6 +52,19 @@ _PRIORITY_RANK = {"High": 0, "Medium": 1, "Low": 2}
 
 def _fmt(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _owner_tzid() -> str:
+    """The owner's IANA zone from settings (``CALENDAR_TIMEZONE``), else UTC.
+
+    The legacy ``Event`` rows carried local wall times; the calendar store
+    carries instants + ``tzid``. Day-plan busy time is wall-clock minutes on
+    ``day``, so occurrences are converted into the owner's zone.
+    """
+    from app.config import settings
+
+    tzid = getattr(settings, "CALENDAR_TIMEZONE", None)
+    return str(tzid) if tzid else "UTC"
 
 
 def _time_to_minutes(t: time) -> int:
@@ -297,13 +311,33 @@ def _busy_intervals(db: Session, user_id: int, day: date) -> list[tuple[int, int
         .all()
     ):
         busy.append((_time_to_minutes(ev.start_time), _time_to_minutes(ev.end_time)))
-    for ev in (
-        db.query(Event)
-        .filter(Event.user_id == user_id, Event.date == day, Event.time.isnot(None))
-        .all()
-    ):
-        start = _time_to_minutes(ev.time)
-        busy.append((start, start + 60))  # assume 60 minutes
+    # One-off calendar events (now in the DeepTutor calendar store; the
+    # calendar branch retired the legacy events table). Single-owner app:
+    # every timed occurrence on ``day`` counts, converted into the owner's
+    # zone. The window spans the day so multi-day spans clip in below.
+    # ``occurrences`` returns the wire shape: timed start/end are UTC
+    # strings (``Instance.start``), so parse them back to instants.
+    tzid = _owner_tzid()
+    local_tz = zone(tzid)
+    window_start = datetime.combine(day, time.min, tzinfo=local_tz)
+    window_end = window_start + timedelta(days=1)
+    try:
+        occurrences = get_calendar_store().occurrences(
+            window_start, window_end, tzid
+        )["occurrences"]
+    except Exception:
+        occurrences = []
+    for occ in occurrences:
+        if occ.all_day:
+            continue
+        start_dt = parse_instant(occ.start).astimezone(local_tz)
+        end_dt = parse_instant(occ.end).astimezone(local_tz)
+        start_day = datetime.combine(day, time.min)
+        end_bound = start_day + timedelta(days=1)
+        lo = max(start_dt.replace(tzinfo=None), start_day)
+        hi = min(end_dt.replace(tzinfo=None), end_bound)
+        if hi > lo:
+            busy.append((lo.hour * 60 + lo.minute, hi.hour * 60 + hi.minute))
     for item in (
         db.query(DailyScheduleItem)
         .filter(DailyScheduleItem.user_id == user_id, DailyScheduleItem.date == day)

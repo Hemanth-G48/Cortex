@@ -15,7 +15,6 @@ from app.models import (
     Assignment,
     Course,
     DailyScheduleItem,
-    Event,
     Exam,
     PomodoroSession,
     ScheduleEvent,
@@ -139,9 +138,24 @@ def test_plan_avoids_timetable_and_events(client, db_session, monkeypatch):
             end_time=time(9, 0),
         )
     )
-    # One-off event at 10:00 (assumed 60 minutes).
-    db_session.add(
-        Event(user_id=uid, title="DP Event", date=PLAN_DATE, time=time(10, 0))
+    # One-off calendar event at 10:00-11:00 local (in the calendar store;
+    # the legacy events table is retired — see the merge resolution in
+    # day_plan._busy_intervals).
+    from app.services.deeptutor.calendar.models import EventInput
+    from app.services.deeptutor.calendar.recurrence import zone as _zone
+    from app.services.deeptutor.calendar.store import get_calendar_store
+
+    _tz = _zone("Asia/Kolkata")
+    _start = datetime.combine(PLAN_DATE, time(10, 0), tzinfo=_tz)
+    _end = datetime.combine(PLAN_DATE, time(11, 0), tzinfo=_tz)
+    get_calendar_store().create(
+        EventInput(
+            title="DP Event",
+            all_day=False,
+            start=_start.astimezone(_tz).isoformat(),
+            end=_end.astimezone(_tz).isoformat(),
+            tzid="Asia/Kolkata",
+        )
     )
     db_session.flush()
 

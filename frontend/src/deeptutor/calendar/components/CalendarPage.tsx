@@ -2,12 +2,14 @@
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/components/CalendarPage.tsx @ 1961fbe
 // Modified for Cortex: removed PageHeader/PageBar chrome, workspace
-// scope, the task board (cards, task drag/drop, task blocks), workspace
-// layers (reviews/automations/footprints) and the notification
-// permission state; toolbar/search/views/popovers are upstream. Data
-// comes from the Cortex calendar-store routes (/api/calendar), not the
-// old /api/calendar/events Google-sync mock. Reminder firing
-// (CalendarRuntime) is step 4 and intentionally not wired here.
+// scope, the task board (cards), workspace layers
+// (reviews/automations/footprints) and the notification permission
+// state; toolbar/search/views/popovers are upstream. Data comes from
+// the Cortex calendar-store routes (/api/calendar), not the old
+// /api/calendar/events Google-sync mock. Cortex tasks dragged onto
+// the grid become task-linked blocks (step 4B, onTaskDrop); deadline
+// reminders (CalendarRuntime, app shell) check every 30s while a tab
+// is open.
 
 'use client'
 
@@ -55,6 +57,8 @@ import { AgendaView, SearchResults } from './AgendaView'
 import { DayList, EventDetails } from './ItemDetails'
 import { ItemChip } from './ItemChip'
 import { EventEditor, ScopeSelect } from './EventEditor'
+import { setTaskDragData, type DraggedTask } from '../taskDrag'
+import { endpoints } from '../../../services/api'
 import './calendar.css'
 
 type View = 'day' | 'week' | 'month' | 'agenda'
@@ -85,6 +89,9 @@ export default function CalendarPage() {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<api.SearchHit[] | null>(null)
   const [searching, setSearching] = useState(false)
+  // Step 4B: open tasks offered as draggable chips above the time grid.
+  const [openTasks, setOpenTasks] = useState<DraggedTask[]>([])
+  const [taskNotice, setTaskNotice] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const weekStart = weekStartsOn(i18n.language)
@@ -127,6 +134,25 @@ export default function CalendarPage() {
   useEffect(() => {
     browserStorage.writeRaw('local', 'cortex.calendar.preferences', JSON.stringify({ view }))
   }, [view])
+  // Step 4B: open tasks to drag onto the grid (best-effort; a backend
+  // hiccup just leaves the strip empty).
+  useEffect(() => {
+    let cancelled = false
+    endpoints.tasks
+      .list()
+      .then(tasks => {
+        if (cancelled) return
+        setOpenTasks(
+          (tasks ?? [])
+            .filter(task => task.status !== 'Completed')
+            .map(task => ({ id: task.id, title: task.title })),
+        )
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
   useEffect(() => {
     if (!query.trim()) {
       setHits(null)
@@ -276,6 +302,29 @@ export default function CalendarPage() {
       )
     }
   }
+  // Step 4B: a task dropped on the grid becomes one calendar event with
+  // task_id set (duration from the grid's default block length). Every
+  // drop creates a block — dropping the same task again makes a second
+  // block; the notice says so. Ticking the Today-plan block off still
+  // completes the task (Phase 0 rule, unchanged); the dragged block is
+  // the calendar-side link.
+  const createTaskBlock = (task: DraggedTask, slot: { start: Date; end: Date }) => {
+    void act(
+      () =>
+        api.createEvent({
+          title: task.title,
+          all_day: false,
+          start: slot.start.toISOString(),
+          end: slot.end.toISOString(),
+          tzid: browserTimeZone(),
+          task_id: String(task.id),
+        }),
+      () =>
+        setTaskNotice(
+          `Blocked “${task.title}”. Drag it again to make a second block — each drop creates one.`,
+        ),
+    )
+  }
   const shared = {
     items,
     now,
@@ -291,6 +340,7 @@ export default function CalendarPage() {
       : null,
     onCreate: create,
     onReschedule: move,
+    onTaskDrop: createTaskBlock,
   }
   const heading = formatDate(cursor, i18n.language, {
     year: 'numeric',
@@ -422,6 +472,14 @@ export default function CalendarPage() {
           <span>{error}</span>
         </div>
       )}
+      {/* Step 4C limit, stated in the UI: deadline reminders (09:00 on
+          the due date) only fire while a Cortex tab is open. */}
+      <div
+        role="note"
+        style={{ fontSize: '0.68rem', color: 'var(--text-muted)', padding: '0.15rem 0.6rem 0.35rem' }}
+      >
+        Deadline reminders fire at 09:00 on the due date — only while a Cortex tab is open.
+      </div>
       {undo && (
         <div role="status" className="dt-cal-alert">
           <span>{t('Event deleted')}</span>
@@ -483,7 +541,46 @@ export default function CalendarPage() {
           ) : view === 'agenda' ? (
             <AgendaView {...shared} from={first} days={30} />
           ) : (
-            <TimeGrid {...gridProps} days={days} />
+            <>
+              {/* Step 4B: drag an open task onto the grid to block time for
+                  it. Each drop creates one task-linked event; dropping the
+                  same task again makes a second block (no dedupe). */}
+              {openTasks.length > 0 && (
+                <div
+                  className="dt-cal-task-strip"
+                  style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', padding: '0.4rem 0.6rem', alignItems: 'center' }}
+                >
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    Drag a task onto the grid:
+                  </span>
+                  {openTasks.map(task => (
+                    <span
+                      key={task.id}
+                      draggable
+                      onDragStart={event => setTaskDragData(event.dataTransfer, task)}
+                      style={{
+                        fontSize: '0.72rem',
+                        padding: '0.2rem 0.55rem',
+                        borderRadius: 999,
+                        border: '1px solid var(--border)',
+                        background: 'var(--card-bg, transparent)',
+                        cursor: 'grab',
+                        userSelect: 'none',
+                      }}
+                      title="Drag onto the calendar grid to block time"
+                    >
+                      {task.title}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {taskNotice && (
+                <div role="status" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', padding: '0 0.6rem 0.3rem' }}>
+                  {taskNotice}
+                </div>
+              )}
+              <TimeGrid {...gridProps} days={days} />
+            </>
           )}
         </main>
       </div>

@@ -1,9 +1,11 @@
 // Copyright 2025 Data Intelligence Lab, The University of Hong Kong
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/components/TimeGrid.tsx @ 1961fbe
-// Modified for Cortex: dropped the task-drag (HTML5) drop targets and
-// footprint buttons; events-only; i18n stand-in. Interior event drag
-// (move/resize) and span-row gestures are unchanged.
+// Modified for Cortex: dropped the DeepTutor task-board drop targets
+// (step 3) and restored Cortex task drops in step 4: a task dragged
+// from the Tasks list onto a column creates a task-linked block via
+// onTaskDrop. Footprint buttons still omitted; i18n stand-in. Interior
+// event drag (move/resize) and span-row gestures are unchanged.
 
 'use client'
 
@@ -44,6 +46,12 @@ import {
 import { layoutDay, packLanes } from '../model/layout'
 import { anchorOf, type Anchor } from './AnchoredPopover'
 import { ItemChip, itemIcon, itemTitle } from './ItemChip'
+import {
+  readTaskDragData,
+  TASK_BLOCK_MINUTES,
+  TASK_DRAG_TYPE,
+  type DraggedTask,
+} from '../taskDrag'
 
 const HOUR = 48
 const SNAP = 15
@@ -79,6 +87,7 @@ export function TimeGrid({
   onOpenItem,
   onReschedule,
   onOpenDay,
+  onTaskDrop,
 }: {
   days: Date[]
   items: CalendarItem[]
@@ -90,6 +99,15 @@ export function TimeGrid({
   onOpenItem: (item: CalendarItem, anchor: Anchor) => void
   onReschedule: (item: EventItem, start: Date, end: Date) => void
   onOpenDay: (day: Date) => void
+  /**
+   * Cortex step 4B: a task dragged onto the grid. `slot` is the snapped
+   * drop position; the parent creates the task-linked event (no dedupe:
+   * every drop creates a block). Optional so other grids are unaffected.
+   */
+  onTaskDrop?: (
+    task: DraggedTask,
+    slot: { start: Date; end: Date; allDay: false },
+  ) => void
 }) {
   const { t, i18n } = useTranslation()
   const locale = i18n.language
@@ -463,6 +481,32 @@ export function TimeGrid({
     }
   }
 
+  /* Cortex step 4B: task drops (HTML5 drag from the Tasks list). A drop
+     on a day column snaps to the 15-minute slot under the pointer and
+     hands the parent a task + slot; the parent creates one
+     task-linked event per drop (no dedupe). Drops without a Cortex
+     task payload are ignored. */
+  const handleTaskDrop = (event: React.DragEvent<HTMLElement>, dayKey: DateKey) => {
+    if (!onTaskDrop) return
+    const task = readTaskDragData(event.dataTransfer)
+    if (!task) return
+    event.preventDefault()
+    const rect = event.currentTarget.getBoundingClientRect()
+    const minutes = minutesAt(event.clientY, rect)
+    const startMinutes = Math.round(minutes / SNAP) * SNAP
+    const start = atMinutes(fromDateKey(dayKey), startMinutes)
+    const end = new Date(start.getTime() + TASK_BLOCK_MINUTES * 60_000)
+    onTaskDrop(task, { start, end, allDay: false })
+  }
+  const handleTaskDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!onTaskDrop) return
+    // Accept only Cortex task drags so the column highlights for them.
+    if (event.dataTransfer.types.includes(TASK_DRAG_TYPE)) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+  }
+
   /* ---- Render ------------------------------------------------------------ */
 
   const gridColumns = {
@@ -562,7 +606,10 @@ export function TimeGrid({
                 data-cal-col={key}
                 className="dt-cal-column"
                 data-today={key === todayKey || undefined}
+                data-task-drop={onTaskDrop ? 'true' : undefined}
                 onPointerDown={event => startCreate(event, key)}
+                onDragOver={handleTaskDragOver}
+                onDrop={event => handleTaskDrop(event, key)}
               >
                 {placed.map(box => {
                   const top = (box.start / 60) * HOUR

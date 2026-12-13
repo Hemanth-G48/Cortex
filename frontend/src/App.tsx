@@ -11,6 +11,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { ShortcutModal } from './components/ShortcutModal';
 import { QuickCapture } from './components/QuickCapture';
 import { InstallBanner } from './components/InstallBanner';
+import { CalendarRuntime } from './deeptutor/calendar/reminders/CalendarRuntime';
 import { isChunkLoadError } from './utils/chunkErrors';
 
 // ── Route code-splitting ─────────────────────────────────────────────────────
@@ -224,6 +225,7 @@ function AppShell() {
       <QuickCapture open={captureOpen} onOpenChange={setCaptureOpen} />
       <ShortcutModal open={shortcutOpen} onClose={() => setShortcutOpen(false)} />
       <InstallBanner />
+      <CalendarRuntime />
     </div>
   );
 }

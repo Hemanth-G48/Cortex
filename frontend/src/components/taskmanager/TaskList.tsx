@@ -3,6 +3,7 @@ import { endpoints } from '../../services/api';
 import type { Task } from '../../services/api';
 import { relativeDate, getPriorityColor } from '../../utils/formatters';
 import { confirmDelete } from '../../utils/confirm';
+import { setTaskDragData } from '../../deeptutor/calendar/taskDrag';
 
 interface TaskListProps {
   tasks: Task[];
@@ -148,7 +149,13 @@ interface TaskRowProps {
 }
 
 const TaskRow = ({ task, onToggle, onRefresh }: TaskRowProps) => (
-  <label className="task-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 0', cursor: 'pointer' }}>
+  <label
+    className="task-row"
+    draggable={task.status !== 'Completed'}
+    onDragStart={event => setTaskDragData(event.dataTransfer, { id: task.id, title: task.title })}
+    title={task.status !== 'Completed' ? 'Drag onto the calendar grid to block time' : undefined}
+    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 0', cursor: 'pointer' }}
+  >
     <input
       type="checkbox"
       checked={task.status === 'Completed'}

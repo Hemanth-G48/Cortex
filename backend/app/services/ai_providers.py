@@ -57,10 +57,9 @@ DEFAULT_BASE_URLS = {
 # Curated model lists for providers without a public model-list endpoint.
 KNOWN_MODELS = {
     "anthropic": [
-        "claude-3-7-sonnet-20250219",
-        "claude-3-5-sonnet-20241022",
-        "claude-3-5-haiku-20241022",
-        "claude-3-haiku-20240307",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
     ],
     "google": [
         "gemini-2.5-pro",

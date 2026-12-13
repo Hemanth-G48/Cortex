@@ -46,8 +46,12 @@ export const api = {
  * Download a backend file as a browser download. The application is
  * single-user and tokenless, so no Authorization header is attached.
  */
-export async function downloadAsFile(url: string, filename: string): Promise<void> {
-  const res = await fetch(url);
+export async function downloadAsFile(
+  url: string,
+  filename: string,
+  method: 'GET' | 'POST' = 'GET',
+): Promise<void> {
+  const res = await fetch(url, { method });
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const blob = await res.blob();
   const a = document.createElement('a');

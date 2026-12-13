@@ -17,6 +17,7 @@
     "graphology-layout-force": "^0.2.4",
     "graphology-types": "^0.24.8",
     "jspdf": "^4.2.1",
+    "lucide-react": "^0.469.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",

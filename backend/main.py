@@ -16,7 +16,7 @@ from app.routers import (
     daily_logs, events, life_planner, eisenhower,
     quest_centre, habit_tracker,
     fitness_hub, ai, grades, flashcards, study_plans, analytics,
-    auth, auth_google, classroom, gmail, calendar,
+    auth, auth_google, classroom, gmail, calendar, calendar_store,
     uploads, curriculum, materials, summaries, quizzes,
     mood, sleep,
     books, braindumps, daily_schedule, notifications,
@@ -154,6 +154,7 @@ app.include_router(auth_google.router)
 app.include_router(classroom.router)
 app.include_router(gmail.router)
 app.include_router(calendar.router)
+app.include_router(calendar_store.router)
 app.include_router(uploads.router)
 app.include_router(curriculum.router)
 app.include_router(materials.router)

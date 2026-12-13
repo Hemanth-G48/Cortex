@@ -24,7 +24,7 @@ _ROUTER_MODULES = [
     "daily_quests", "weekly_reset", "quest_centre", "habit_tracker",
     "fitness_hub", "ai", "grades", "flashcards", "study_plans", "analytics",
     # Auth + integrations
-    "auth", "auth_google", "classroom", "gmail", "calendar", "uploads",
+    "auth", "auth_google", "classroom", "gmail", "calendar", "calendar_store", "uploads",
     # SyllabusAI
     "curriculum", "materials", "summaries", "quizzes",
     # Wellness

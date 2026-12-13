@@ -51,6 +51,7 @@ const studentGroups: NavGroup[] = [
     links: [
       { to: '/tasks', label: 'Tasks', icon: '✅' },
       { to: '/schedule', label: 'Schedule', icon: '📅' },
+      { to: '/calendar', label: 'Calendar', icon: '🗓️' },
       { to: '/habits', label: 'Habits', icon: '🔄' },
       { to: '/pomodoro', label: 'Pomodoro', icon: '⏱️' },
       { to: '/goals', label: 'Goals', icon: '🎯' },

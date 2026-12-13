@@ -1,0 +1,99 @@
+Cortex calendar screen — adapted from DeepTutor (HKUDS)
+
+Project: DeepTutor
+Repository: https://github.com/HKUDS/DeepTutor
+Upstream commit: 1961fbe
+Copyright: 2025 Data Intelligence Lab, The University of Hong Kong
+License: Apache License, Version 2.0 (see LICENSE in this directory,
+copied unchanged from the upstream repository root).
+
+The files below were copied from the DeepTutor web frontend and
+adapted for Cortex (a local single-owner app). Cortex's backend for
+this screen is the calendar store copied earlier in
+backend/app/services/deeptutor/calendar/ (its own NOTICE lives there).
+
+Source file -> Cortex file (all under frontend/src/deeptutor/calendar/)
+----------------------------------------------------------------------
+web/features/calendar/components/CalendarPage.tsx -> components/CalendarPage.tsx
+  Removed: PageHeader/PageBar chrome, workspace scope, the task board
+  (cards, task drag/drop, task blocks), workspace layers
+  (reviews/automations/footprints), notification-permission state.
+  Kept: toolbar, search, day/week/month/agenda views, popovers,
+  keyboard shortcuts. Data now comes from /api/calendar store routes.
+web/features/calendar/components/CalendarRail.tsx -> components/CalendarRail.tsx
+  Removed: task-board section, workspace layer toggles, notification
+  footer. Kept: MiniMonth, calendars list/CRUD, .ics export.
+web/features/calendar/components/EventEditor.tsx -> components/EventEditor.tsx
+  Kept whole; i18n stand-in; copied HeaderActionButton; scope select
+  gained an explicit aria-label.
+web/features/calendar/components/ItemDetails.tsx -> components/ItemDetails.tsx
+  Kept EventDetails + DayList. Removed TaskDetails, ReviewDetails,
+  AutomationDetails, FootprintDetails and next/link navigation.
+web/features/calendar/components/ItemChip.tsx -> components/ItemChip.tsx
+  Events only (task/review/automation icons removed).
+web/features/calendar/components/MonthView.tsx -> components/MonthView.tsx
+  Removed HTML5 task-drop targets and footprint markers.
+web/features/calendar/components/TimeGrid.tsx -> components/TimeGrid.tsx
+  Removed HTML5 task-drop targets and footprint buttons. Interior
+  event drag (move/resize) and span-row gestures unchanged.
+web/features/calendar/components/AgendaView.tsx -> components/AgendaView.tsx
+  Events only (task/review/automation/footprint rows removed).
+web/features/calendar/components/MiniMonth.tsx -> components/MiniMonth.tsx
+  Kept whole; i18n stand-in; copied Tooltip.
+web/features/calendar/components/AnchoredPopover.tsx -> components/AnchoredPopover.tsx
+  Kept whole (header only changed).
+web/features/calendar/components/gesture.ts -> components/gesture.ts
+  Kept whole (header only changed).
+web/features/calendar/components/calendar.css -> components/calendar.css
+  DeepTutor theme variables mapped to Cortex tokens, scoped to the
+  calendar; page-bar/page-header rules unused here; .dt-popover,
+  .dt-menu-item, .dt-cal-icon-action and .sr-only equivalents added
+  (upstream they live in the global layout CSS); tooltip-layer styles
+  added (upstream Tailwind arbitrary classes, Cortex has no Tailwind).
+web/features/calendar/model/dates.ts -> model/dates.ts (header only)
+web/features/calendar/model/describe.ts -> model/describe.ts (header only)
+web/features/calendar/model/layout.ts -> model/layout.ts (header only)
+web/features/calendar/model/recurrence.ts -> model/recurrence.ts (header only)
+web/features/calendar/model/draft.ts -> model/draft.ts
+  task_id/task_workspace_id carried verbatim (null for Cortex-created
+  events); the task board that sets them does not exist here.
+web/features/calendar/model/items.ts -> model/items.ts
+  Events only: tasks/reviews/automations/footprints removed from
+  buildItems and the item union.
+web/features/calendar/store/calendar-store.ts -> store/calendar-store.ts
+  Removed SSE /stream sync, workspace layers and task blocks; refresh
+  is focus/interval polling of the calendars list (revision-driven
+  refetch of occurrences unchanged).
+web/features/calendar/transport/api.ts -> transport/api.ts
+  Plain fetch to /api/calendar (no workspace scoping, no auth
+  redirect); /stream, /layers, /task-blocks dropped.
+web/features/calendar/transport/export.ts -> transport/export.ts
+  Plain fetch; the content-disposition helper inlined.
+web/shared/ui/Tooltip.tsx -> shared/Tooltip.tsx (relative imports)
+web/shared/ui/TooltipLayer.tsx -> shared/TooltipLayer.tsx (relative
+  imports; Tailwind classes replaced by .dt-tooltip-* classes)
+web/shared/ui/tooltip-position.ts -> shared/tooltip-position.ts (header only)
+web/shared/ui/useMenuPopover.ts -> shared/useMenuPopover.ts (header only)
+web/features/chat/components/HeaderActionButton.tsx -> shared/HeaderActionButton.tsx
+  Tailwind colour classes replaced by calendar stylesheet classes.
+web/lib/shortcuts.ts -> shared/shortcuts.ts
+  Only Shortcut/shortcutKeys kept (what the copied Tooltip stack uses).
+web/lib/content-disposition.ts -> inlined into transport/export.ts
+
+NOT copied:
+- web/features/calendar/components/CalendarRuntime.tsx (reminder
+  firing; step 4 wires it, deliberately not now).
+- web/features/calendar/components/task-drag.ts (task-board drag;
+  time-blocking by drag is step 4).
+
+Cortex-written (not from DeepTutor):
+- shared/useTranslation.ts — react-i18next stand-in: returns the
+  English key with {{name}} slots filled; locale fixed to 'en'.
+- shared/storage.ts — minimal localStorage readRaw/writeRaw for the
+  calendar view preference.
+
+Backend wire notes (not part of this copy):
+- backend/app/routers/calendar_store.py (Cortex-written) exposes the
+  store at /api/calendar/{calendars,events,search,undo,export.ics};
+  GET /api/calendar/events?start=&end=&tz= returns expanded
+  occurrences (the bare GET stays the Google-sync route).

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -26,7 +26,22 @@ CALENDAR_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 
 
 @router.get("/events")
-def calendar_events(db: Session = Depends(get_db)) -> list[dict]:
+def calendar_events(
+    request: Request, db: Session = Depends(get_db)
+) -> list[dict] | dict:
+    # The calendar screen's occurrence range query shares this path:
+    # ``GET /events?start=&end=&tz=`` returns expanded occurrences from
+    # the store (see routers/calendar_store.py); a bare GET keeps the
+    # Google-sync behaviour below.
+    params = request.query_params
+    if params.get("start") and params.get("end") and params.get("tz"):
+        from app.services.deeptutor.calendar.recurrence import parse_instant
+
+        return get_calendar_store().occurrences(
+            parse_instant(params["start"]),
+            parse_instant(params["end"]),
+            params["tz"],
+        )
     params = {
         "timeMin": datetime.now().isoformat() + "Z",
         "timeMax": (datetime.now() + timedelta(days=30)).isoformat() + "Z",

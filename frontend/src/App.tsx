@@ -24,6 +24,7 @@ const Courses = lazy(() => import('./pages/Courses').then((m) => ({ default: m.C
 const CourseDetail = lazy(() => import('./pages/CourseDetail').then((m) => ({ default: m.CourseDetail })));
 const Tasks = lazy(() => import('./pages/Tasks').then((m) => ({ default: m.Tasks })));
 const Schedule = lazy(() => import('./pages/Schedule').then((m) => ({ default: m.Schedule })));
+const CalendarScreen = lazy(() => import('./pages/CalendarScreen').then((m) => ({ default: m.CalendarScreen })));
 const Assignments = lazy(() => import('./pages/Assignments').then((m) => ({ default: m.Assignments })));
 const Exams = lazy(() => import('./pages/Exams').then((m) => ({ default: m.Exams })));
 const Goals = lazy(() => import('./pages/Goals').then((m) => ({ default: m.Goals })));
@@ -155,6 +156,7 @@ function AppShell() {
               <Route path="/courses/:courseId/domain/:domainId" element={<DomainDetail />} />
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/schedule" element={<Schedule />} />
+              <Route path="/calendar" element={<CalendarScreen />} />
               <Route path="/assignments" element={<Assignments />} />
               <Route path="/exams" element={<Exams />} />
               <Route path="/grades" element={<Grades />} />

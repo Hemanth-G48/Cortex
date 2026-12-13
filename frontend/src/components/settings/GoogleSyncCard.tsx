@@ -112,13 +112,24 @@ export default function GoogleSyncCard() {
           }
           break;
         }
-        case 'gmail':
-          setMessages(await endpoints.gmail.messages(5));
-          setUnread((await endpoints.gmail.unread()).count);
+        case 'gmail': {
+          const msgs = await endpoints.gmail.messages(5);
+          const count = (await endpoints.gmail.unread()).count;
+          setMessages(msgs);
+          setUnread(count);
+          if (!status?.connected) {
+            setError('Google is not connected — no mail to show. Connect Google to sync.');
+          }
           break;
-        case 'calendar':
-          setEvents(await endpoints.calendarSync.events());
+        }
+        case 'calendar': {
+          const evs = await endpoints.calendarSync.events();
+          setEvents(evs);
+          if (!status?.connected) {
+            setError('Google is not connected — no calendar events to show. Connect Google to sync.');
+          }
           break;
+        }
       }
     } catch (e) {
       setError((e as Error).message);

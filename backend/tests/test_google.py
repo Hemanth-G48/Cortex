@@ -116,23 +116,22 @@ def test_classroom_mock_never_persists_courses(client, unconfigured, db_session)
     assert db_session.query(Course).count() == before
 
 
-def test_gmail_unread_mock_fallback(client, unconfigured):
+def test_gmail_unread_empty_when_disconnected(client, unconfigured):
     resp = client.get("/api/gmail/unread")
     assert resp.status_code == 200
-    assert resp.json()["count"] == 3
+    assert resp.json()["count"] == 0
 
 
-def test_gmail_messages_mock_fallback(client, unconfigured):
+def test_gmail_messages_empty_when_disconnected(client, unconfigured):
     resp = client.get("/api/gmail/messages")
     assert resp.status_code == 200
-    messages = resp.json()
-    assert len(messages) >= 2
-    assert all("subject" in m for m in messages)
+    assert resp.json() == []
 
 
-def test_calendar_events_mock_fallback(client, unconfigured):
-    # bugfix-small behaviour (kept in this branch): disconnected Google
-    # returns an empty list instead of mock events.
+def test_calendar_events_empty_when_disconnected(client, unconfigured):
+    # bugfix-small behaviour: disconnected Google returns an empty list
+    # instead of mock events (calendar store writes are covered in
+    # test_calendar_store.py).
     resp = client.get("/api/calendar/events")
     assert resp.status_code == 200
     assert resp.json() == []

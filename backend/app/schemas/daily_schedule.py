@@ -35,6 +35,9 @@ class DailyScheduleItemUpdate(BaseModel):
 
 class DailyScheduleItemResponse(DailyScheduleItemBase):
     id: int
+    # Phase 0 daily loop: planner provenance (NULL = owner-created row).
+    source_type: Optional[str] = None
+    source_id: Optional[int] = None
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)

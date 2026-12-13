@@ -175,6 +175,13 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("event_type", "VARCHAR(50)"),
         ("location", "VARCHAR(200)"),
     ],
+    # Phase 0 daily loop: planner provenance on schedule blocks
+    # (NULL source_type = owner-created row).
+    "daily_schedule_items": [
+        ("source_type", "VARCHAR(20)"),
+        ("source_id", "INTEGER"),
+        ("source_prev_status", "VARCHAR(50)"),
+    ],
     # Second Brain (Phase 1): columns added after the tables first shipped.
     "kb_embeddings": [
         ("space", "VARCHAR(200)"),

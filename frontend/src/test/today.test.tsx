@@ -10,6 +10,9 @@ vi.mock('../services/api', () => {
   const startMock = vi.fn();
   const completeMock = vi.fn();
   const pomodoroMock = vi.fn();
+  const planMock = vi.fn();
+  const reviewMock = vi.fn();
+  const toggleMock = vi.fn();
   return {
     endpoints: {
     characters: { get: vi.fn().mockResolvedValue({ level: 3, xp: 120 }) },
@@ -20,8 +23,12 @@ vi.mock('../services/api', () => {
         sessions: { start: startMock, complete: completeMock, pomodoro: pomodoroMock },
       },
     },
+    dayApi: { plan: planMock, review: reviewMock },
+    dailyScheduleApi: { toggle: toggleMock },
   };
 });
+
+import { dayApi, dailyScheduleApi } from '../services/api';
 
 const overview: TodayOverview = {
   date: '2026-08-11',
@@ -40,11 +47,23 @@ const overview: TodayOverview = {
         reasons: { readiness: 1, weakness: 0.8, due_reviews: 0, concept_gaps: 0, exam_proximity: 0, subject_coverage: 0 },
       },
     ],
-    schedule: [],
+    schedule: [
+      {
+        id: 11,
+        time_range: '08:00-08:45',
+        activity: 'Write essay draft',
+        category: 'Study Time',
+        done: false,
+        source_type: 'task',
+        source_id: 5,
+      },
+    ],
     deadlines: [],
     captured_documents: [],
   },
   evening: { focus_minutes: 0, pomodoros: [], journal: [], daily: { date: '2026-08-11', documents: [], schedule: [], journal: [] } },
+  review: null,
+  carry_over: null,
   captured_today_count: 0,
 };
 
@@ -148,5 +167,91 @@ describe('Today (start-session flow)', () => {
     fireEvent.click(screen.getByTestId('start-session-7'));
     await waitFor(() => expect(screen.getByTestId('session-notice')).toHaveTextContent(/API 500: boom/));
     expect(screen.queryByTestId('launched-session')).not.toBeInTheDocument();
+  });
+});
+
+describe('Today (daily loop)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(endpoints.kb.today.overview).mockResolvedValue(overview);
+  });
+
+  it('plans the day and refreshes the overview', async () => {
+    vi.mocked(dayApi.plan).mockResolvedValue({
+      date: '2026-08-11',
+      ai_used: false,
+      scheduled: [
+        {
+          id: 11,
+          time_range: '08:00-08:45',
+          activity: 'Write essay draft',
+          category: 'Study Time',
+          done: false,
+          source_type: 'task',
+          source_id: 5,
+        },
+      ],
+      unscheduled: [],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('plan-day')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('plan-day'));
+    await waitFor(() => expect(dayApi.plan).toHaveBeenCalledWith('2026-08-11'));
+    expect(screen.getByText(/Planned 1 block/)).toBeInTheDocument();
+  });
+
+  it('ticks a schedule block through the toggle endpoint', async () => {
+    vi.mocked(dailyScheduleApi.toggle).mockResolvedValue({
+      id: 11,
+      date: '2026-08-11',
+      time_range: '08:00-08:45',
+      activity: 'Write essay draft',
+      category: 'Study Time',
+      cat_class: null,
+      location: null,
+      energy: 'Medium',
+      e_class: null,
+      notes: null,
+      done: true,
+      source_type: 'task',
+      source_id: 5,
+      created_at: '2026-08-11T08:00:00Z',
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('toggle-11')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Write essay draft/ }));
+    await waitFor(() => expect(dailyScheduleApi.toggle).toHaveBeenCalledWith(11));
+  });
+
+  it('reviews the day and shows carry-over', async () => {
+    const withReview: TodayOverview = {
+      ...overview,
+      carry_over: 'Finish the essay',
+      review: { date: '2026-08-11', summary: 'Done 1 of 2.', next_focus: 'Finish the essay', ai_used: false },
+    };
+    vi.mocked(endpoints.kb.today.overview).mockResolvedValue(withReview);
+    vi.mocked(dayApi.review).mockResolvedValue({
+      date: '2026-08-11',
+      summary: 'Done 1 of 2.',
+      next_focus: 'Finish the essay',
+      ai_used: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('carry-over')).toHaveTextContent(/Finish the essay/));
+    expect(screen.getByTestId('day-review')).toHaveTextContent(/Done 1 of 2/);
+
+    fireEvent.click(screen.getByTestId('review-day'));
+    await waitFor(() => expect(dayApi.review).toHaveBeenCalledWith('2026-08-11'));
+  });
+
+  it('shows an error when planning fails', async () => {
+    vi.mocked(dayApi.plan).mockRejectedValue(new Error('API 500: boom'));
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('plan-day')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId('plan-day'));
+    await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
   });
 });

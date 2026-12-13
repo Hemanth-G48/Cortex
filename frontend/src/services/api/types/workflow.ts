@@ -21,6 +21,25 @@ export interface TodayScheduleItem {
   activity: string;
   category: string;
   done: boolean;
+  // Phase 0 daily loop: planner provenance (null = owner-created block).
+  source_type: string | null;
+  source_id: number | null;
+}
+
+/** Phase 0 daily loop: one evening review row for a date. */
+export interface DayReview {
+  date: string;
+  summary: string;
+  next_focus: string;
+  ai_used: boolean;
+}
+
+/** Phase 0 daily loop: result of POST /day/plan. */
+export interface DayPlanResult {
+  date: string;
+  ai_used: boolean;
+  scheduled: TodayScheduleItem[];
+  unscheduled: { key: string; source_type: string; source_id: number; title: string; minutes: number }[];
 }
 
 export interface TodayDeadline {
@@ -70,6 +89,10 @@ export interface TodayOverview {
     journal: TodayJournal[];
     daily: KbDailyNotes;
   };
+  // Phase 0 daily loop: this day's review (or null) and yesterday's
+  // next_focus carried into today (or null).
+  review: DayReview | null;
+  carry_over: string | null;
   captured_today_count: number;
 }
 

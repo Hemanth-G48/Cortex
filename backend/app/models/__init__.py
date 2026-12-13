@@ -43,6 +43,7 @@ from app.models.book import Book
 from app.models.book_gap import BookGapAnalysis, BookGapItem, BookGapTopic, BookConceptState
 from app.models.braindump import BrainDump
 from app.models.daily_schedule_item import DailyScheduleItem
+from app.models.day_review import DayReview
 from app.models.notification import Notification
 from app.models.kb import (
     KbChunk,
@@ -163,6 +164,7 @@ __all__ = [
     "Book",
     "BrainDump",
     "DailyScheduleItem",
+    "DayReview",
     "Notification",
     "KbChunk",
     "KbCitation",

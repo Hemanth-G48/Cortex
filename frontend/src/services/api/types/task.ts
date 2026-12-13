@@ -107,6 +107,9 @@ export interface DailyScheduleItem {
   e_class: string | null;
   notes: string | null;
   done: boolean;
+  // Phase 0 daily loop: planner provenance (null = owner-created block).
+  source_type: string | null;
+  source_id: number | null;
   created_at: string;
 }
 

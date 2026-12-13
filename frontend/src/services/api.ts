@@ -30,8 +30,8 @@ export { endpoints } from './api/endpoints/index'
 // ----- Books + Book Gap Analyzer -----
 export { bookApi, bookGapApi } from './api/endpoints/book'
 
-// ----- Brain dumps / daily schedule / notifications -----
-export { brainDumpApi, dailyScheduleApi, notificationApi } from './api/endpoints/task'
+// ----- Brain dumps / daily schedule / day plan+review / notifications -----
+export { brainDumpApi, dailyScheduleApi, dayApi, notificationApi } from './api/endpoints/task'
 
 // ----- SyllabusAI API clients (aliases over `endpoints` for named imports) -----
 import { endpoints as _endpoints } from './api/endpoints/index'

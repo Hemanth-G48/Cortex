@@ -30,7 +30,7 @@ _ROUTER_MODULES = [
     # Wellness
     "mood", "sleep",
     # Vault + planner
-    "books", "braindumps", "daily_schedule", "notifications", "enrollment",
+    "books", "braindumps", "daily_schedule", "day", "notifications", "enrollment",
     "vault", "daily_logs", "events", "life_planner", "eisenhower",
     # Knowledge Base — Phase 1 (sources, documents, jobs)
     "kb_sources", "kb_documents", "kb_papers", "kb_jobs",

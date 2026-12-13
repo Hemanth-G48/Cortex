@@ -24,4 +24,11 @@ class DailyScheduleItem(Base):
     e_class = Column(String(50), nullable=True)
     notes = Column(Text, nullable=True)
     done = Column(Boolean, default=False)
+    # Phase 0 daily loop: planner provenance. NULL = owner-created row;
+    # set (task/assignment/exam/review) = created by the day planner.
+    source_type = Column(String(20), nullable=True)
+    source_id = Column(Integer, nullable=True)
+    # Task status captured when this block completes its task, so unticking
+    # restores it exactly instead of forcing "Not started".
+    source_prev_status = Column(String(50), nullable=True)
     created_at = Column(DateTime, server_default=func.now())

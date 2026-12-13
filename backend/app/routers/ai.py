@@ -7,8 +7,14 @@ Every feature endpoint:
 """
 from __future__ import annotations
 
+import json
+import logging
+import re
+from typing import Iterator
+
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -310,14 +316,48 @@ class InsightsRequest(BaseModel):
     force: bool = False
 
 
+class ChatHistoryTurn(BaseModel):
+    role: str
+    content: str
+
+
 class ChatRequest(BaseModel):
     message: str
+    # Last turns of the conversation, sent by the client (the server stays
+    # stateless — no login/session storage). Trimmed to the last 6 below.
+    history: list[ChatHistoryTurn] = Field(default_factory=list)
 
 
 class ChatResponse(BaseModel):
     message: str
     should_generate_plan: bool = False
     ai_used: bool = False
+
+
+logger = logging.getLogger(__name__)
+
+CHAT_HISTORY_LIMIT = 6
+
+
+def _trim_history(history) -> list[dict]:
+    """Last ``CHAT_HISTORY_LIMIT`` valid turns as ``{role, content}`` rows."""
+    turns: list[dict] = []
+    for turn in history or []:
+        if isinstance(turn, dict):
+            role, content = turn.get("role"), turn.get("content")
+        else:
+            role, content = getattr(turn, "role", None), getattr(turn, "content", None)
+        if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
+            continue
+        turns.append({"role": role, "content": content})
+    return turns[-CHAT_HISTORY_LIMIT:]
+
+
+def _sse(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+_WORD_SPLIT = re.compile(r"(\s+)")
 
 
 @router.post("/insights")
@@ -383,7 +423,9 @@ def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
 
     # 1) Try the AI provider.
     if ai_client.ai_available():
-        prompt = f"{context_prompt}\n\nStudent: {data.message}"
+        history = _trim_history(data.history)
+        history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
+        prompt = f"{context_prompt}\n{history_text}Student: {data.message}"
         text = ai_client.generate(prompt, max_tokens=600)
         if text:
             return ChatResponse(
@@ -403,6 +445,113 @@ def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
     }
     result = ai_fallback.local_chat_response(data.message, context)
     return ChatResponse(message=result["message"], should_generate_plan=wants_plan and len(pending) > 0)
+
+
+def _chat_events(data: ChatRequest, db: Session) -> Iterator[str]:
+    """Yield SSE frames for the streaming chat route.
+
+    Events: ``token`` (one text piece), ``done`` (full text +
+    should_generate_plan), ``error`` (message). DB context is gathered
+    eagerly by the caller so this generator owns only the provider loop —
+    closing it (client disconnect) closes the provider token iterator.
+    """
+    assignments = db.query(Assignment).all()
+    courses = db.query(Course).all()
+    user = db.query(User).first()
+
+    pending = [a for a in assignments if getattr(a, "status", None) != "Completed"]
+    upcoming = sorted(
+        (a for a in assignments if getattr(a, "due_date", None)),
+        key=lambda a: str(a.due_date),
+    )[:5]
+    course_titles = [c.title for c in courses if c.title]
+    subjects_text = ", ".join(course_titles[:5]) or "your courses"
+    course_names = {c.id: c.title for c in courses}
+    deadline_lines = "\n".join(
+        f'• {a.title} ({course_names.get(a.course_id, "Unknown")}) due {a.due_date}'
+        for a in upcoming
+    ) or "none"
+    context_prompt = (
+        "You are Shiori (栞), a warm and knowledgeable AI study companion for students. "
+        f"You have access to the student's current academic data:\n"
+        f"- Total assignments: {len(assignments)}\n"
+        f"- Pending assignments: {len(pending)}\n"
+        f"- Subjects: {subjects_text}\n"
+        f"- Upcoming deadlines: {deadline_lines}\n\n"
+        "Keep responses concise (2-4 sentences), encouraging, and actionable. "
+        "Use the student's actual data in your responses."
+    )
+    lower = (data.message or "").lower()
+    wants_plan = (
+        ("generate" in lower or "create" in lower)
+        and any(k in lower for k in ("study", "plan", "schedule"))
+    ) or ("plan" in lower and "study" in lower)
+    should_generate_plan = wants_plan and len(pending) > 0
+    history = _trim_history(data.history)
+
+    full_text = ""
+    if ai_client.ai_available():
+        token_iter = None
+        try:
+            token_iter = ai_client.generate_stream(
+                data.message, max_tokens=600, history=history
+            )
+            for token in token_iter:
+                if not token:
+                    continue
+                full_text += token
+                yield _sse("token", {"text": token})
+        except Exception as exc:  # noqa: BLE001 — surfaced as an SSE error event
+            logger.warning("AI chat stream failed: %s", exc)
+            yield _sse("error", {"message": str(exc) or "AI provider failed"})
+            return
+        finally:
+            # Client cancel closes this generator → close the provider
+            # iterator so its httpx stream is released, never left dangling.
+            close = getattr(token_iter, "close", None) if token_iter is not None else None
+            if close is not None:
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
+        if full_text.strip():
+            yield _sse("done", {
+                "message": full_text,
+                "should_generate_plan": should_generate_plan,
+                "ai_used": True,
+            })
+            return
+        # Provider offered no stream (e.g. Anthropic/Google) — fall through
+        # to the deterministic local reply, streamed word-by-word below.
+
+    context = {
+        "assignments": [
+            {"title": a.title, "due_date": str(a.due_date) if a.due_date else None, "course_id": a.course_id, "status": a.status}
+            for a in assignments
+        ],
+        "courses": [{"id": c.id, "title": c.title} for c in courses],
+        "user": {"current_level": user.current_level if user else None, "total_xp": user.total_xp if user else 0},
+    }
+    result = ai_fallback.local_chat_response(data.message, context)
+    full_text = result["message"]
+    for piece in _WORD_SPLIT.split(full_text):
+        if piece:
+            yield _sse("token", {"text": piece})
+    yield _sse("done", {
+        "message": full_text,
+        "should_generate_plan": should_generate_plan,
+        "ai_used": False,
+    })
+
+
+@router.post("/chat/stream")
+def ai_chat_stream(data: ChatRequest, db: Session = Depends(get_db)) -> StreamingResponse:
+    """Streaming twin of ``ai_chat`` — same context, SSE token events."""
+    return StreamingResponse(
+        _chat_events(data, db),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/grade-answer")

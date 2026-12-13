@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import difflib
+import io
 import logging
 import os
 import uuid
+import zipfile
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from pydantic import BaseModel
@@ -35,7 +37,21 @@ from app.services.users import current_user
 
 router = APIRouter(prefix="/api/kb", tags=["kb-documents"])
 
-ALLOWED_EXTENSIONS = {"pdf", "docx", "txt", "md"}
+ALLOWED_EXTENSIONS = {"pdf", "docx", "txt", "md", "pptx", "xlsx"}
+
+# ZIP-based Office formats: the unzipped size is capped so a small upload
+# cannot expand into an unbounded archive (zip bomb).
+_OFFICE_EXTENSIONS = {"docx", "pptx", "xlsx"}
+_MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
+
+
+def _unzip_size_exceeds(data: bytes) -> bool:
+    """True when the ZIP central directory claims >200 MB uncompressed."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            return sum(i.file_size for i in zf.infolist()) > _MAX_UNZIPPED_BYTES
+    except zipfile.BadZipFile:
+        return False  # extraction will fail later and mark the document failed
 
 
 def _allowed_extension(filename: str) -> str | None:
@@ -52,7 +68,7 @@ def _mime_sniff_rejects(ext: str, data: bytes) -> bool:
         return False
     if ext == "pdf" and not data.startswith(b"%PDF"):
         return True
-    if ext == "docx" and not data.startswith(b"PK"):
+    if ext in _OFFICE_EXTENSIONS and not data.startswith(b"PK"):
         return True
     if ext in ("txt", "md") and (
         data.startswith(b"\x89PNG") or data.startswith(b"%PDF") or data.startswith(b"PK")
@@ -157,6 +173,8 @@ def upload_document(
         raise HTTPException(413, f"File too large (max {settings.MAX_UPLOAD_MB} MB)")
     if _mime_sniff_rejects(ext, data):
         raise HTTPException(400, "File content does not match its extension")
+    if ext in _OFFICE_EXTENSIONS and _unzip_size_exceeds(data):
+        raise HTTPException(413, "File expands beyond the 200 MB unzipped limit")
 
     source = None
     if source_id is not None:

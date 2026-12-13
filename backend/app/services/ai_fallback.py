@@ -138,9 +138,14 @@ def demo_syllabus(text: str | None = None) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 def demo_grade_answer(question: str, expected: str, answer: str) -> dict:
-    """Deterministic grading fallback — case/whitespace-insensitive exact match."""
+    """Deterministic grading fallback — case/whitespace-insensitive exact match,
+    or a numeric answer equal under the DeepTutor number rules
+    (``app.services.deeptutor.grading.is_correct_answer``). Text is never
+    fuzzy-matched."""
+    from app.services.deeptutor.grading import is_correct_answer
+
     norm = lambda s: re.sub(r"\s+", " ", (s or "").strip().lower())
-    correct = norm(answer) == norm(expected)
+    correct = is_correct_answer(answer, expected, exact_match=norm(answer) == norm(expected))
     if correct:
         explanation = "Correct — your answer matches the expected answer."
     else:

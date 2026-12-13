@@ -177,6 +177,10 @@ def submit_attempt(
     score = 0
     total = 0
     per_topic: dict[int, dict] = {}
+    # Numbers are graded by value, not spelling ("1,250.00" == "1250");
+    # text answers still need the exact match below.
+    from app.services.deeptutor.grading import is_correct_answer
+
     for qid, selected in (answers or {}).items():
         qid = int(qid)
         q = questions.get(qid)
@@ -186,7 +190,11 @@ def submit_attempt(
         tid = q.get("topic_id")
         bucket = per_topic.setdefault(tid, {"correct": 0, "total": 0})
         bucket["total"] += 1
-        if str(selected).strip() == str(q.get("answer") or "").strip():
+        if is_correct_answer(
+            str(selected),
+            str(q.get("answer") or ""),
+            exact_match=str(selected).strip() == str(q.get("answer") or "").strip(),
+        ):
             score += 1
             bucket["correct"] += 1
 

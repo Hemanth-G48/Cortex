@@ -109,14 +109,14 @@ export function UploadModal({ busy, onClose, onUpload }: UploadModalProps) {
   const inputId = useId();
   return (
     <Modal title="Upload Document" onClose={onClose} locked={busy}>
-      <p style={intro}>PDF, DOCX, TXT or MD (max 10 MB). Duplicate content is auto-deduplicated.</p>
+      <p style={intro}>PDF, DOCX, PPTX, XLSX, TXT or MD (max 10 MB). Duplicate content is auto-deduplicated.</p>
       <label className="form-label" htmlFor={inputId}>
         File
       </label>
       <input
         id={inputId}
         type="file"
-        accept=".pdf,.docx,.txt,.md"
+        accept=".pdf,.docx,.pptx,.xlsx,.txt,.md"
         disabled={busy}
         style={{ marginBottom: '1.25rem', display: 'block' }}
         onChange={(e) => {

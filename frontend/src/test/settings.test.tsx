@@ -113,6 +113,20 @@ describe('Settings', () => {
     expect(screen.getByText(/Connect Google/)).toBeInTheDocument();
   });
 
+  it('syncing Gmail/Calendar while disconnected shows not-connected, no invented data', async () => {
+    render(<Settings />);
+    await waitFor(() => expect(screen.getByText('Google Sync')).toBeInTheDocument());
+    // Disconnected (mock returns empty lists / count 0): syncing must say
+    // "not connected" and must not invent messages/events.
+    fireEvent.click(screen.getByRole('button', { name: /Sync Gmail/i }));
+    await waitFor(() => expect(screen.getByText(/no mail to show/i)).toBeInTheDocument());
+    expect(screen.queryByText(/Dr\. Smith|Biology Lab Tomorrow|Prof\. Johnson/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Sync Calendar/i }));
+    await waitFor(() => expect(screen.getByText(/no calendar events to show/i)).toBeInTheDocument());
+    expect(screen.queryByText(/Biology 101|Study: Chemistry|Math Homework Due/)).not.toBeInTheDocument();
+  });
+
   it('offers a searchable model dropdown from the backend', async () => {
     render(<Settings />);
     await waitFor(() => expect(screen.getByLabelText(/Model override/)).toBeInTheDocument());

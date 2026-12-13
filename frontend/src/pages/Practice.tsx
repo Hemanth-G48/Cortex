@@ -178,6 +178,10 @@ export const Practice = () => {
    * has nothing on the topic.
    */
   const resolveVaultExpected = async (q: PracticeQuestionItem): Promise<string> => {
+    // Multiple choice: grade against the stored option. Grading an option
+    // letter/text against a vault snippet makes the offline (AI-off) grader
+    // — which compares expected === answer — always mark it wrong.
+    if (q.options && q.options.length > 0) return q.answer;
     try {
       const hits = await endpoints.kb.search.run(q.question, { mode: 'hybrid', page_size: 1 });
       const top = hits.items?.[0];

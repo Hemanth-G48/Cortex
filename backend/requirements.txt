@@ -47,4 +47,5 @@ onnxruntime-gpu @ https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packagin
 #    absent. Requires system binaries too: tesseract-ocr and poppler-utils.
 # pytesseract
 # pdf2image
-# Pillowmcp>=1.26,<2
+# Pillow
+mcp>=1.26,<2

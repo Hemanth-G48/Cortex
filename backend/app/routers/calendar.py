@@ -26,7 +26,7 @@ def calendar_events(db: Session = Depends(get_db)) -> list[dict]:
     }
     data = google_oauth.authorized_get(CALENDAR_URL, db, params=params)
     if data is None:
-        return _mock_events()
+        return []
 
     formatted: list[dict] = []
     user = db.query(User).first()
@@ -62,13 +62,3 @@ def calendar_events(db: Session = Depends(get_db)) -> list[dict]:
         ))
     db.commit()
     return formatted
-
-
-def _mock_events() -> list[dict]:
-    now = datetime.now()
-    day = timedelta(days=1)
-    return [
-        {"id": "cal-1", "title": "Biology 101", "start": (now + 2 * day).isoformat(), "end": (now + 2 * day).isoformat(), "location": "Lab 201", "link": "https://calendar.google.com"},
-        {"id": "cal-2", "title": "Study: Chemistry", "start": (now + day).isoformat(), "end": (now + day).isoformat(), "location": None, "link": "https://calendar.google.com"},
-        {"id": "cal-3", "title": "Math Homework Due", "start": (now + 3 * day).isoformat(), "end": (now + 3 * day).isoformat(), "location": None, "link": "https://calendar.google.com"},
-    ]

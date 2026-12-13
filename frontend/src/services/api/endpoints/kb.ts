@@ -8,7 +8,7 @@ import type { KbSearchResponse, KbGraphResponse, KbStats, QuizHistoryItem } from
 
 export const kbSearchApi = {
   query: (q: string, mode: 'keyword' | 'semantic' | 'hybrid' = 'hybrid', page = 1, pageSize = 20) =>
-    request<KbSearchResponse>('/api/kb/search', {
+    request<KbSearchResponse>('/kb/search', {
       method: 'POST',
       body: JSON.stringify({ query: q, mode, page, page_size: pageSize }),
     }),
@@ -28,9 +28,9 @@ export const kbGraphApi = {
     if (params?.relation) qs.set('relation', params.relation)
     if (params?.limit !== undefined) qs.set('limit', String(params.limit))
     const q = qs.toString()
-    return request<KbGraphResponse>(`/api/kb/graph${q ? `?${q}` : ''}`)
+    return request<KbGraphResponse>(`/kb/graph${q ? `?${q}` : ''}`)
   },
-  stats: () => request<KbStats>('/api/kb/stats'),
+  stats: () => request<KbStats>('/kb/stats'),
 }
 
 // ── Quiz history (defect #77 fix) ────────────────────────────────────────
@@ -55,7 +55,7 @@ export const quizzesHistoryApi = {
 
 export const kbCaptureXpApi = {
   award: (amount: number) =>
-    request<{ xp_awarded: number }>('/api/kb/capture-xp', {
+    request<{ xp_awarded: number }>('/kb/capture-xp', {
       method: 'POST',
       body: JSON.stringify({ amount }),
     }),

@@ -994,7 +994,7 @@ export const endpoints = {
       dismissAll: (limit = 200) => api.post<TriageBulkResult>(`/kb/triage/dismiss-all?limit=${limit}`),
     },
     backup: {
-      export: () => downloadAsFile(`${BASE}/kb/backup/export`, `vault-backup-${new Date().toISOString().slice(0, 10)}.zip`),
+      export: () => downloadAsFile(`${BASE}/kb/backup/export`, `vault-backup-${new Date().toISOString().slice(0, 10)}.zip`, 'POST'),
       restore: (file: File, replaceDb = false) => {
         const form = new FormData();
         form.append('file', file);

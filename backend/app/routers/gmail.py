@@ -16,7 +16,7 @@ GMAIL_LIST_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
 def gmail_unread(db: Session = Depends(get_db)) -> dict:
     data = google_oauth.authorized_get(GMAIL_LIST_URL, db, params={"maxResults": 1, "q": "is:unread"})
     if data is None:
-        return {"count": 3}  # mock fallback
+        return {"count": 0}
     return {"count": data.get("resultSizeEstimate", 0)}
 
 
@@ -28,7 +28,7 @@ def gmail_messages(limit: int = 10, db: Session = Depends(get_db)) -> list[dict]
         params={"maxResults": 20, "q": "from:teacher OR from:professor OR subject:classroom OR subject:assignment"},
     )
     if data is None:
-        return _mock_messages()
+        return []
 
     messages: list[dict] = []
     for m in (data.get("messages") or [])[:limit]:
@@ -48,11 +48,3 @@ def gmail_messages(limit: int = 10, db: Session = Depends(get_db)) -> list[dict]
             "snippet": detail.get("snippet", ""),
         })
     return messages
-
-
-def _mock_messages() -> list[dict]:
-    return [
-        {"id": "m1", "from": "Dr. Smith <drsmith@school.edu>", "subject": "Reminder: Biology Lab Tomorrow", "date": "2026-08-02", "snippet": "Just a reminder about the cell biology lab tomorrow at 2pm..."},
-        {"id": "m2", "from": "Google Classroom <noreply@classroom.google.com>", "subject": "New grade posted", "date": "2026-08-02", "snippet": "Your teacher has posted a grade..."},
-        {"id": "m3", "from": "Prof. Johnson <pjohnson@school.edu>", "subject": "Office Hours Change", "date": "2026-08-01", "snippet": "Office hours moved to Thursday this week..."},
-    ]

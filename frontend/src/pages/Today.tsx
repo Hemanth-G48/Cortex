@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
-import { endpoints, type MicroSession, type TodayOverview } from '../services/api';
+import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
 const styles = {
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', alignItems: 'start' },
@@ -29,6 +29,10 @@ export const Today = () => {
   const [startingId, setStartingId] = useState<number | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [dayNotice, setDayNotice] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -43,6 +47,52 @@ export const Today = () => {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  // ── Phase 0 daily loop: plan / tick / review ──
+  const planDay = async () => {
+    setPlanning(true);
+    setDayNotice(null);
+    try {
+      const res = await dayApi.plan(data?.date);
+      const skipped = res.unscheduled.length;
+      setDayNotice(
+        `Planned ${res.scheduled.length} block${res.scheduled.length === 1 ? '' : 's'}`
+        + `${res.ai_used ? ' with AI' : ''}`
+        + `${skipped ? ` · ${skipped} did not fit` : ''}.`,
+      );
+      await load();
+    } catch (e) {
+      setDayNotice(e instanceof Error ? e.message : 'Could not plan your day');
+    } finally {
+      setPlanning(false);
+    }
+  };
+
+  const reviewDay = async () => {
+    setReviewing(true);
+    setDayNotice(null);
+    try {
+      const res = await dayApi.review(data?.date);
+      setDayNotice(res.summary || 'Day reviewed.');
+      await load();
+    } catch (e) {
+      setDayNotice(e instanceof Error ? e.message : 'Could not review your day');
+    } finally {
+      setReviewing(false);
+    }
+  };
+
+  const toggleBlock = async (id: number) => {
+    setTogglingId(id);
+    try {
+      await dailyScheduleApi.toggle(id);
+      await load();
+    } catch (e) {
+      setDayNotice(e instanceof Error ? e.message : 'Could not update this block');
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const startSession = async (a: { topic_id: number; session_length_mins?: number }) => {
     setStartingId(a.topic_id);
@@ -128,6 +178,15 @@ export const Today = () => {
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🌅 Morning review</h3>
           <p style={styles.sub}>What's due & what to study first</p>
+
+          {data?.carry_over && (
+            <div
+              style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.6rem', padding: '0.4rem 0.6rem', borderRadius: 8, background: 'var(--info-muted)' }}
+              data-testid="carry-over"
+            >
+              🎯 Carried over: <strong>{data.carry_over}</strong>
+            </div>
+          )}
 
           <div style={styles.subBlock}>DUE REVIEWS ({morning?.reviews_due.length ?? 0})</div>
           {morning?.reviews_due.length === 0 ? (
@@ -222,11 +281,33 @@ export const Today = () => {
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🗓️ Schedule today</h3>
           <p style={styles.sub}>Your day blocks</p>
+          <div style={{ marginTop: '0.6rem', marginBottom: '0.4rem', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              data-testid="plan-day"
+              disabled={planning || loading}
+              onClick={() => void planDay()}
+            >
+              {planning ? 'Planning…' : 'Plan my day'}
+            </button>
+            {dayNotice && (
+              <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{dayNotice}</span>
+            )}
+          </div>
           {morning?.schedule.length === 0 ? (
-            <p style={styles.empty}>No schedule blocks for today. Add them on the Schedule page or materialize due reviews.</p>
+            <p style={styles.empty}>No schedule blocks for today. Press “Plan my day” or add them on the Schedule page.</p>
           ) : (
             morning?.schedule.map((s) => (
               <div key={s.id} style={styles.row}>
+                <input
+                  type="checkbox"
+                  checked={s.done}
+                  disabled={togglingId === s.id}
+                  aria-label={`Mark “${s.activity}” as ${s.done ? 'not done' : 'done'}`}
+                  data-testid={`toggle-${s.id}`}
+                  onChange={() => void toggleBlock(s.id)}
+                />
                 <span style={{ ...styles.chip, background: s.done ? 'var(--success-muted)' : 'var(--accent-muted)', color: s.done ? 'var(--success)' : 'var(--accent)' }}>
                   {s.time_range}
                 </span>
@@ -300,6 +381,31 @@ export const Today = () => {
               </div>
             ))
           )}
+
+          <div style={{ marginTop: '0.9rem' }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              data-testid="review-day"
+              disabled={reviewing || loading}
+              onClick={() => void reviewDay()}
+            >
+              {reviewing ? 'Reviewing…' : 'Review my day'}
+            </button>
+            {data?.review && (
+              <div
+                style={{ marginTop: '0.6rem', padding: '0.55rem 0.7rem', borderRadius: 10, background: 'var(--accent-muted)' }}
+                data-testid="day-review"
+              >
+                <div style={{ fontSize: '0.78rem' }}>{data.review.summary}</div>
+                {data.review.next_focus && (
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                    Next focus: {data.review.next_focus}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

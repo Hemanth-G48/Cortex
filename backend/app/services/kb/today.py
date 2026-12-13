@@ -21,6 +21,7 @@ from app.models import (
     Assignment,
     Course,
     DailyScheduleItem,
+    DayReview,
     Exam,
     JournalEntry,
     KbDocument,
@@ -144,10 +145,41 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
         .limit(5)
         .all()
     )
-    deadline_rows.sort(key=lambda r: (r.due_date or date.max, r.id))
+    # Exams carry their date in .date, not .due_date — sort on the unified
+    # deadline date so /api/kb/today never crashes with an upcoming exam.
+    def _deadline_date(row: Assignment | Exam | Task) -> date:
+        if isinstance(row, Exam):
+            return row.date or date.max
+        return row.due_date or date.max
+
+    deadline_rows.sort(key=lambda r: (_deadline_date(r), r.id))
     deadlines = [_deadline_dict(r) for r in deadline_rows[:8]]
 
     daily = get_today(db, user_id)
+
+    # ── Phase 0 daily loop: evening review + yesterday's carry-over ──
+    review_row = (
+        db.query(DayReview)
+        .filter(DayReview.user_id == user_id, DayReview.date == day)
+        .first()
+    )
+    review = (
+        {
+            "date": review_row.date.isoformat(),
+            "summary": review_row.summary or "",
+            "next_focus": review_row.next_focus or "",
+            "ai_used": bool(review_row.ai_used),
+        }
+        if review_row is not None
+        else None
+    )
+    carry_row = (
+        db.query(DayReview)
+        .filter(DayReview.user_id == user_id, DayReview.date < day)
+        .order_by(DayReview.date.desc())
+        .first()
+    )
+    carry_over = (carry_row.next_focus or None) if carry_row is not None else None
 
     return {
         "date": day.isoformat(),
@@ -162,6 +194,8 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
                     "activity": s.activity,
                     "category": s.category,
                     "done": s.done,
+                    "source_type": s.source_type,
+                    "source_id": s.source_id,
                 }
                 for s in schedule_items
             ],
@@ -202,5 +236,9 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
             # Daily-note aggregator: documents + schedule + journal for the day.
             "daily": daily,
         },
+        # Phase 0 daily loop: this day's review (or null) and the latest
+        # earlier review's next_focus carried into today (or null).
+        "review": review,
+        "carry_over": carry_over,
         "captured_today_count": len(captured_docs),
     }

@@ -19,7 +19,7 @@ from app.routers import (
     auth, auth_google, classroom, gmail, calendar, calendar_store,
     uploads, curriculum, materials, summaries, quizzes,
     mood, sleep,
-    books, braindumps, daily_schedule, notifications,
+    books, braindumps, daily_schedule, day, notifications,
     enrollment,
     kb_sources, kb_documents, kb_papers, kb_jobs,
     kb_stats, kb_metadata, kb_tags, kb_concepts,
@@ -165,6 +165,7 @@ app.include_router(sleep.router)
 app.include_router(books.router)
 app.include_router(braindumps.router)
 app.include_router(daily_schedule.router)
+app.include_router(day.router)
 app.include_router(notifications.router)
 app.include_router(enrollment.router)
 app.include_router(kb_sources.router)

@@ -2,6 +2,7 @@
 
 import { api } from '../core'
 import type { AppNotification, BrainDump, DailyCategory, DailyScheduleItem, DailyScheduleStats, EnergyLevel } from '../types/task'
+import type { DayPlanResult, DayReview } from '../types/workflow'
 
 export const brainDumpApi = {
   get: () => api.get<{ content: string | null; linked_document_id?: number | null }>('/braindumps'),
@@ -25,6 +26,14 @@ export const dailyScheduleApi = {
   remove: (id: number) => api.del<{ ok: boolean }>(`/dailyschedule/${id}`),
   toggle: (id: number) => api.post<DailyScheduleItem>(`/dailyschedule/${id}/toggle`),
   stats: (date: string) => api.get<DailyScheduleStats>(`/dailyschedule/stats?date=${date}`),
+};
+
+/** Phase 0 daily loop: plan a day / review a day (POST /api/day/...). */
+export const dayApi = {
+  plan: (date?: string) =>
+    api.post<DayPlanResult>(`/day/plan${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  review: (date?: string) =>
+    api.post<DayReview>(`/day/review${date ? `?date=${encodeURIComponent(date)}` : ''}`),
 };
 
 

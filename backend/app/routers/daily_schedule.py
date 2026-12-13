@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import DailyScheduleItem, User
+from app.models import DailyScheduleItem, Task, User
 from app.schemas.daily_schedule import (
     DailyScheduleItemCreate,
     DailyScheduleItemResponse,
@@ -151,6 +151,23 @@ def toggle_schedule(
 ):
     item = _get_item_or_404(db, item_id, current_user.id)
     item.done = not item.done
+    # Phase 0 daily loop: ticking a planner task block completes the task.
+    # The task's prior status is captured on the block so unticking restores
+    # it exactly (e.g. "In progress") instead of forcing "Not started".
+    # Assignment/exam study blocks never complete their source.
+    if item.source_type == "task" and item.source_id is not None:
+        task = (
+            db.query(Task)
+            .filter(Task.id == item.source_id, Task.user_id == current_user.id)
+            .first()
+        )
+        if task is not None:
+            if item.done:
+                item.source_prev_status = task.status
+                task.status = "Completed"
+            elif item.source_prev_status is not None:
+                task.status = item.source_prev_status
+                item.source_prev_status = None
     db.commit()
     db.refresh(item)
     return item

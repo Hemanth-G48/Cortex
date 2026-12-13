@@ -17,6 +17,7 @@ import logging
 import re
 from collections import defaultdict
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -584,6 +585,60 @@ def related_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
             }
         )
     return results
+
+
+def backlinks(
+    db: Session, user_id: int, doc_id: int, limit: int | None = None, offset: int = 0
+) -> tuple[list[dict], int]:
+    """Documents whose active edges point AT ``doc_id`` (incoming only), paged.
+
+    Returns ``(items, total)``. One row per source document (a WIKILINK and its
+    mirrored BACKLINK collapse); the shown relation is the source's strongest
+    edge (weight desc, then lowest edge id). Ordered by title then id so pages
+    are stable. Scanner-deleted sources are excluded.
+    """
+    best = (
+        db.query(
+            KbEdge.id.label("edge_id"),
+            func.row_number()
+            .over(
+                partition_by=KbEdge.source_document_id,
+                order_by=(KbEdge.weight.desc(), KbEdge.id),
+            )
+            .label("rn"),
+        )
+        .join(KbDocument, KbDocument.id == KbEdge.source_document_id)
+        .filter(
+            KbEdge.user_id == user_id,
+            KbEdge.target_document_id == doc_id,
+            KbEdge.status == "active",
+            KbEdge.source_document_id != doc_id,
+            KbDocument.user_id == user_id,
+            KbDocument.status != "deleted",
+        )
+        .subquery()
+    )
+    q = (
+        db.query(KbEdge, KbDocument)
+        .join(best, best.c.edge_id == KbEdge.id)
+        .join(KbDocument, KbDocument.id == KbEdge.source_document_id)
+        .filter(best.c.rn == 1)
+    )
+    total = q.count()
+    q = q.order_by(func.lower(func.coalesce(KbDocument.title, KbDocument.path_rel, "")), KbDocument.id)
+    if limit is not None:
+        q = q.limit(limit).offset(max(0, offset))
+    items = [
+        {
+            "id": src.id,
+            "title": src.title or src.path_rel or "",
+            "path": src.path_rel,
+            "relation": edge.relation,
+            "edge_id": edge.id,
+        }
+        for edge, src in q.all()
+    ]
+    return items, total
 
 
 def concepts_of(db: Session, user_id: int, doc_id: int) -> list[dict]:

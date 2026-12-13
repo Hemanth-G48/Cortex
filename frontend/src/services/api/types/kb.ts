@@ -349,6 +349,10 @@ export interface KbGraphResponse {
 export type KbSearchMode = 'keyword' | 'semantic' | 'hybrid';
 
 export interface KbSearchItem {
+  /** Fused score. When `reranked`, list order follows `rerank_score`, not this. */
+  fusion_score?: number | null;
+  rerank_score?: number | null;
+  reranked?: boolean;
   chunk_id: number;
   document_id: number;
   seq: number;
@@ -685,6 +689,26 @@ export interface KbLinksResponse {
   document_id: number;
   concepts: { concept_id: number; edge_id?: number; name: string; weight: number }[];
   related: { id: number; edge_id?: number; title: string; relation: string; weight: number }[];
+  /** Incoming links: notes that point AT this one. */
+  backlinks?: KbBacklink[];
+  /** All incoming links; `backlinks` holds only the first page. */
+  backlinks_total?: number;
+}
+
+export interface KbBacklink {
+  id: number;
+  edge_id: number;
+  title: string;
+  path: string | null;
+  relation: string;
+}
+
+export interface KbBacklinksPage {
+  document_id: number;
+  items: KbBacklink[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface GlobalSearchHit {

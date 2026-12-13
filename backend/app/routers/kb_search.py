@@ -21,9 +21,7 @@ from app.schemas.kb import (
     KbSearchResponse,
     KbSearchItem,
 )
-from app.services.kb import KbService
-from app.services.kb import query as query_service
-from app.services.kb.search import KbSearcher, SearchFilters
+from app.services.kb.search import SearchFilters, run_pipeline
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/kb", tags=["kb-search"])
@@ -44,12 +42,6 @@ def search(
     if not raw:
         raise HTTPException(400, "query must not be empty")
 
-    # Query expansion pipeline (Idea 24) — kill-switchable.
-    expanded = raw
-    if KbService.bool_setting("KB_QUERY_EXPANSION_ENABLED", True):
-        expanded = query_service.expand(db, current_user.id, raw)
-
-    searcher = KbSearcher(db, current_user.id)
     mode = (body.mode or "hybrid").lower()
     filters = SearchFilters(
         doc_type=body.doc_type,
@@ -57,27 +49,10 @@ def search(
         path_prefix=body.folder,
         tag=body.tag,
     )
-    result = searcher.search(
-        expanded,
-        mode=mode if mode != "graph_fused" else "hybrid",
-        limit=body.page_size,
-        page=body.page,
-        filters=None if filters.is_empty() else filters,
+    result = run_pipeline(
+        db, current_user.id, raw, mode=mode, limit=body.page_size, page=body.page, filters=filters
     )
-    # Phase 10 (Idea 94, phrase 35): graph+vector fusion — expand the hybrid
-    # hits via kb_edges neighbors and re-label the mode.
-    if mode == "graph_fused":
-        from app.services.kb.fusion import graph_expand
-
-        items = result.get("items", [])
-        fused = graph_expand(
-            db, current_user.id, items, cap=settings.KB_GRAPH_EXPAND_CAP
-        )
-        result["items"] = fused
-        result["total"] = len(fused)
-        result["mode"] = "graph_fused"
-    result["original_query"] = raw
-    result["expanded_query"] = expanded
+    expanded = result["expanded_query"]
 
     # Log the search event (best-effort; never fail the request).
     try:

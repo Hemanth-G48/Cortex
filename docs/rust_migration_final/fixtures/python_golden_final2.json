@@ -1,0 +1,1352 @@
+{
+ "generated_by": "docs/rust_migration_final/capture_final2.py",
+ "cases": [
+  {
+   "name": "assignment_list",
+   "method": "GET",
+   "path": "/api/assignments",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Linked Lists Review",
+     "description": null,
+     "course_id": 1,
+     "due_date": "2026-03-15",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 1
+    },
+    {
+     "title": "Sorting Algorithms",
+     "description": null,
+     "course_id": 1,
+     "due_date": "2026-04-10",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 2
+    },
+    {
+     "title": "Graph Theory Basics",
+     "description": null,
+     "course_id": 1,
+     "due_date": "2026-05-05",
+     "status": "In progress",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 3
+    },
+    {
+     "title": "Inheritance Diagrams",
+     "description": null,
+     "course_id": 2,
+     "due_date": "2026-03-20",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 4
+    },
+    {
+     "title": "Polymorphism Essay",
+     "description": null,
+     "course_id": 2,
+     "due_date": "2026-04-15",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 5
+    },
+    {
+     "title": "Design Patterns",
+     "description": null,
+     "course_id": 2,
+     "due_date": "2026-05-10",
+     "status": "Not started",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 6
+    },
+    {
+     "title": "Big O Notation",
+     "description": null,
+     "course_id": 3,
+     "due_date": "2026-04-01",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 7
+    },
+    {
+     "title": "Recursion Problems",
+     "description": null,
+     "course_id": 3,
+     "due_date": "2026-05-01",
+     "status": "In progress",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 8
+    },
+    {
+     "title": "Requirements Doc",
+     "description": null,
+     "course_id": 4,
+     "due_date": "2026-03-25",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 9
+    },
+    {
+     "title": "Sprint Planning",
+     "description": null,
+     "course_id": 4,
+     "due_date": "2026-04-20",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 10
+    },
+    {
+     "title": "Code Review Setup",
+     "description": null,
+     "course_id": 4,
+     "due_date": "2026-05-15",
+     "status": "Not started",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 11
+    },
+    {
+     "title": "Array vs Linked List",
+     "description": null,
+     "course_id": 5,
+     "due_date": "2026-04-05",
+     "status": "Not started",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 12
+    },
+    {
+     "title": "HW1",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-20",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": 60,
+     "file_url": null,
+     "id": 9301
+    },
+    {
+     "title": "HW2",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-22",
+     "status": "In progress",
+     "type": "Quiz",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 9302
+    }
+   ]
+  },
+  {
+   "name": "assignment_list_filter_course",
+   "method": "GET",
+   "path": "/api/assignments?course_id=9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "HW1",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-20",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": 60,
+     "file_url": null,
+     "id": 9301
+    },
+    {
+     "title": "HW2",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-22",
+     "status": "In progress",
+     "type": "Quiz",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 9302
+    }
+   ]
+  },
+  {
+   "name": "assignment_list_course",
+   "method": "GET",
+   "path": "/api/courses/9301/assignments",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "HW1",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-20",
+     "status": "Completed",
+     "type": "Homework",
+     "type_color": null,
+     "time_estimate": 60,
+     "file_url": null,
+     "id": 9301
+    },
+    {
+     "title": "HW2",
+     "description": null,
+     "course_id": 9301,
+     "due_date": "2026-12-22",
+     "status": "In progress",
+     "type": "Quiz",
+     "type_color": null,
+     "time_estimate": null,
+     "file_url": null,
+     "id": 9302
+    }
+   ]
+  },
+  {
+   "name": "assignment_create",
+   "method": "POST",
+   "path": "/api/assignments",
+   "request": {
+    "title": "NewHW",
+    "due_date": "2026-12-13",
+    "course_id": 9301,
+    "type": "Project",
+    "time_estimate": 90
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "NewHW",
+    "description": null,
+    "course_id": 9301,
+    "due_date": "2026-12-13",
+    "status": "Not started",
+    "type": "Project",
+    "type_color": null,
+    "time_estimate": 90,
+    "file_url": null,
+    "id": 9303
+   }
+  },
+  {
+   "name": "assignment_create_missing_fields",
+   "method": "POST",
+   "path": "/api/assignments",
+   "request": {
+    "title": "X"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "due_date"
+      ],
+      "msg": "Field required",
+      "input": {
+       "title": "X"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "assignment_put_full",
+   "method": "PUT",
+   "path": "/api/assignments/9302",
+   "request": {
+    "title": "HW2b",
+    "due_date": "2026-12-13",
+    "status": "Completed"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "HW2b",
+    "description": null,
+    "course_id": null,
+    "due_date": "2026-12-13",
+    "status": "Completed",
+    "type": "Homework",
+    "type_color": null,
+    "time_estimate": null,
+    "file_url": null,
+    "id": 9302
+   }
+  },
+  {
+   "name": "assignment_put_missing",
+   "method": "PUT",
+   "path": "/api/assignments/999999",
+   "request": {
+    "title": "X",
+    "due_date": "2026-12-13"
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Assignment not found"
+   }
+  },
+  {
+   "name": "assignment_status_valid",
+   "method": "POST",
+   "path": "/api/assignments/9302/status",
+   "request": {
+    "status": "In progress"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "HW2b",
+    "description": null,
+    "course_id": null,
+    "due_date": "2026-12-13",
+    "status": "In progress",
+    "type": "Homework",
+    "type_color": null,
+    "time_estimate": null,
+    "file_url": null,
+    "id": 9302
+   }
+  },
+  {
+   "name": "assignment_status_invalid",
+   "method": "POST",
+   "path": "/api/assignments/9302/status",
+   "request": {
+    "status": "Nope"
+   },
+   "python_status": 400,
+   "python_body": {
+    "detail": {
+     "error": "Invalid status"
+    }
+   }
+  },
+  {
+   "name": "assignment_complete",
+   "method": "POST",
+   "path": "/api/assignments/9302/complete",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "HW2b",
+    "description": null,
+    "course_id": null,
+    "due_date": "2026-12-13",
+    "status": "Completed",
+    "type": "Homework",
+    "type_color": null,
+    "time_estimate": null,
+    "file_url": null,
+    "id": 9302
+   }
+  },
+  {
+   "name": "assignment_delete",
+   "method": "DELETE",
+   "path": "/api/assignments/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "assignment_delete_missing",
+   "method": "DELETE",
+   "path": "/api/assignments/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Assignment not found"
+   }
+  },
+  {
+   "name": "assignment_analytics",
+   "method": "GET",
+   "path": "/api/assignments/analytics",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "per_course": [
+     {
+      "course_id": 1,
+      "course_title": "Computer Science",
+      "total": 3,
+      "done": 2,
+      "done_ratio": 0.67
+     },
+     {
+      "course_id": 2,
+      "course_title": "OOP",
+      "total": 3,
+      "done": 2,
+      "done_ratio": 0.67
+     },
+     {
+      "course_id": 4,
+      "course_title": "Software",
+      "total": 3,
+      "done": 2,
+      "done_ratio": 0.67
+     },
+     {
+      "course_id": 3,
+      "course_title": "Algorithms",
+      "total": 2,
+      "done": 1,
+      "done_ratio": 0.5
+     },
+     {
+      "course_id": 9301,
+      "course_title": "CS101",
+      "total": 2,
+      "done": 1,
+      "done_ratio": 0.5
+     },
+     {
+      "course_id": 5,
+      "course_title": "Data Structures",
+      "total": 1,
+      "done": 0,
+      "done_ratio": 0.0
+     }
+    ],
+    "overall": {
+     "total": 15,
+     "done": 9,
+     "completion_pct": 60.0
+    }
+   }
+  },
+  {
+   "name": "exam_list",
+   "method": "GET",
+   "path": "/api/exams",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "CS Midterm",
+     "course_id": 1,
+     "date": "2026-04-20",
+     "status": "Not started",
+     "id": 1
+    },
+    {
+     "title": "OOP Final",
+     "course_id": 2,
+     "date": "2026-05-10",
+     "status": "Not started",
+     "id": 2
+    },
+    {
+     "title": "Algorithms Test",
+     "course_id": 3,
+     "date": "2026-05-05",
+     "status": "Not started",
+     "id": 3
+    },
+    {
+     "title": "Software Exam",
+     "course_id": 4,
+     "date": "2026-04-25",
+     "status": "Not started",
+     "id": 4
+    },
+    {
+     "title": "Data Structures Quiz",
+     "course_id": 5,
+     "date": "2026-05-15",
+     "status": "Not started",
+     "id": 5
+    },
+    {
+     "title": "Midterm",
+     "course_id": 9301,
+     "date": "2026-12-25",
+     "status": "Not started",
+     "id": 9301
+    }
+   ]
+  },
+  {
+   "name": "exam_list_course",
+   "method": "GET",
+   "path": "/api/courses/9301/exams",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Midterm",
+     "course_id": 9301,
+     "date": "2026-12-25",
+     "status": "Not started",
+     "id": 9301
+    }
+   ]
+  },
+  {
+   "name": "exam_create",
+   "method": "POST",
+   "path": "/api/exams",
+   "request": {
+    "title": "Final",
+    "course_id": 9301,
+    "date": "2026-12-13"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Final",
+    "course_id": 9301,
+    "date": "2026-12-13",
+    "status": "Not started",
+    "id": 9302
+   }
+  },
+  {
+   "name": "exam_delete",
+   "method": "DELETE",
+   "path": "/api/exams/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "grade_list",
+   "method": "GET",
+   "path": "/api/grades",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "course_id": 1,
+     "assignment_id": null,
+     "title": "HW 1 \u2014 Linked Lists",
+     "points_earned": 48.0,
+     "points_possible": 50.0,
+     "category_id": 1,
+     "date": null,
+     "id": 1
+    },
+    {
+     "course_id": 1,
+     "assignment_id": null,
+     "title": "HW 2 \u2014 Sorting",
+     "points_earned": 44.0,
+     "points_possible": 50.0,
+     "category_id": 1,
+     "date": null,
+     "id": 2
+    },
+    {
+     "course_id": 1,
+     "assignment_id": null,
+     "title": "Quiz 1",
+     "points_earned": 18.0,
+     "points_possible": 20.0,
+     "category_id": 2,
+     "date": null,
+     "id": 3
+    },
+    {
+     "course_id": 1,
+     "assignment_id": null,
+     "title": "Midterm 1",
+     "points_earned": 138.0,
+     "points_possible": 150.0,
+     "category_id": 3,
+     "date": null,
+     "id": 4
+    },
+    {
+     "course_id": 2,
+     "assignment_id": null,
+     "title": "Array vs Linked List",
+     "points_earned": 95.0,
+     "points_possible": 100.0,
+     "category_id": null,
+     "date": null,
+     "id": 5
+    },
+    {
+     "course_id": 2,
+     "assignment_id": null,
+     "title": "Stacks & Queues",
+     "points_earned": 88.0,
+     "points_possible": 100.0,
+     "category_id": null,
+     "date": null,
+     "id": 6
+    },
+    {
+     "course_id": 9301,
+     "assignment_id": null,
+     "title": "A1",
+     "points_earned": 18.0,
+     "points_possible": 20.0,
+     "category_id": 9301,
+     "date": null,
+     "id": 9301
+    },
+    {
+     "course_id": 9301,
+     "assignment_id": null,
+     "title": "A2",
+     "points_earned": 9.0,
+     "points_possible": 10.0,
+     "category_id": null,
+     "date": null,
+     "id": 9302
+    }
+   ]
+  },
+  {
+   "name": "grade_create",
+   "method": "POST",
+   "path": "/api/grades",
+   "request": {
+    "course_id": 9301,
+    "title": "A3",
+    "points_earned": 7,
+    "points_possible": 10,
+    "category_id": 9302
+   },
+   "python_status": 200,
+   "python_body": {
+    "course_id": 9301,
+    "assignment_id": null,
+    "title": "A3",
+    "points_earned": 7.0,
+    "points_possible": 10.0,
+    "category_id": 9302,
+    "date": null,
+    "id": 9303
+   }
+  },
+  {
+   "name": "grade_put_full",
+   "method": "PUT",
+   "path": "/api/grades/9301",
+   "request": {
+    "course_id": 9301,
+    "title": "A1b",
+    "points_earned": 20,
+    "points_possible": 20
+   },
+   "python_status": 200,
+   "python_body": {
+    "course_id": 9301,
+    "assignment_id": null,
+    "title": "A1b",
+    "points_earned": 20.0,
+    "points_possible": 20.0,
+    "category_id": null,
+    "date": null,
+    "id": 9301
+   }
+  },
+  {
+   "name": "grade_delete_missing",
+   "method": "DELETE",
+   "path": "/api/grades/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Grade not found"
+   }
+  },
+  {
+   "name": "grade_list_course",
+   "method": "GET",
+   "path": "/api/grades/courses/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "course_id": 9301,
+     "assignment_id": null,
+     "title": "A1b",
+     "points_earned": 20.0,
+     "points_possible": 20.0,
+     "category_id": null,
+     "date": null,
+     "id": 9301
+    },
+    {
+     "course_id": 9301,
+     "assignment_id": null,
+     "title": "A2",
+     "points_earned": 9.0,
+     "points_possible": 10.0,
+     "category_id": null,
+     "date": null,
+     "id": 9302
+    },
+    {
+     "course_id": 9301,
+     "assignment_id": null,
+     "title": "A3",
+     "points_earned": 7.0,
+     "points_possible": 10.0,
+     "category_id": 9302,
+     "date": null,
+     "id": 9303
+    }
+   ]
+  },
+  {
+   "name": "grade_list_course_missing",
+   "method": "GET",
+   "path": "/api/grades/courses/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Course not found"
+   }
+  },
+  {
+   "name": "grade_calculate_weighted",
+   "method": "POST",
+   "path": "/api/grades/calculate",
+   "request": {
+    "course_id": 9301
+   },
+   "python_status": 200,
+   "python_body": {
+    "course_id": 9301,
+    "percentage": 80.7,
+    "letter_grade": "B-",
+    "is_weighted": true,
+    "total_earned": null,
+    "total_possible": null,
+    "grade_count": 3
+   }
+  },
+  {
+   "name": "grade_calculate_missing_course",
+   "method": "POST",
+   "path": "/api/grades/calculate",
+   "request": {
+    "course_id": 999999
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Course not found"
+   }
+  },
+  {
+   "name": "grade_gpa",
+   "method": "GET",
+   "path": "/api/grades/gpa",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "gpa": 3.3,
+    "courses": [
+     {
+      "course_id": 1,
+      "title": "Computer Science",
+      "credits": 3,
+      "percentage": 91.3,
+      "letter_grade": "A-",
+      "gpa": 3.7
+     },
+     {
+      "course_id": 2,
+      "title": "OOP",
+      "credits": 3,
+      "percentage": 91.5,
+      "letter_grade": "A-",
+      "gpa": 3.7
+     },
+     {
+      "course_id": 3,
+      "title": "Algorithms",
+      "credits": 3,
+      "percentage": null,
+      "letter_grade": null,
+      "gpa": null
+     },
+     {
+      "course_id": 4,
+      "title": "Software",
+      "credits": 3,
+      "percentage": null,
+      "letter_grade": null,
+      "gpa": null
+     },
+     {
+      "course_id": 5,
+      "title": "Data Structures",
+      "credits": 3,
+      "percentage": null,
+      "letter_grade": null,
+      "gpa": null
+     },
+     {
+      "course_id": 9301,
+      "title": "CS101",
+      "credits": 4,
+      "percentage": 80.7,
+      "letter_grade": "B-",
+      "gpa": 2.7
+     }
+    ]
+   }
+  },
+  {
+   "name": "grade_needed_on_final",
+   "method": "POST",
+   "path": "/api/grades/needed-on-final",
+   "request": {
+    "current_pct": 75,
+    "final_weight_pct": 30,
+    "desired_pct": 90
+   },
+   "python_status": 200,
+   "python_body": {
+    "needed_pct": 125.0
+   }
+  },
+  {
+   "name": "grade_needed_on_final_zero_weight",
+   "method": "POST",
+   "path": "/api/grades/needed-on-final",
+   "request": {
+    "current_pct": 75,
+    "final_weight_pct": 0,
+    "desired_pct": 90
+   },
+   "python_status": 200,
+   "python_body": {
+    "needed_pct": null
+   }
+  },
+  {
+   "name": "weight_list_course",
+   "method": "GET",
+   "path": "/api/grades/courses/9301/weights",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "course_id": 9301,
+     "name": "Homework",
+     "weight": 40.0,
+     "id": 9301
+    },
+    {
+     "course_id": 9301,
+     "name": "Exam",
+     "weight": 60.0,
+     "id": 9302
+    }
+   ]
+  },
+  {
+   "name": "weight_create",
+   "method": "POST",
+   "path": "/api/grades/weights",
+   "request": {
+    "course_id": 9301,
+    "name": "Labs",
+    "weight": 10
+   },
+   "python_status": 200,
+   "python_body": {
+    "course_id": 9301,
+    "name": "Labs",
+    "weight": 10.0,
+    "id": 9303
+   }
+  },
+  {
+   "name": "weight_put_partial",
+   "method": "PUT",
+   "path": "/api/grades/weights/9301",
+   "request": {
+    "weight": 45
+   },
+   "python_status": 200,
+   "python_body": {
+    "course_id": 9301,
+    "name": "Homework",
+    "weight": 45.0,
+    "id": 9301
+   }
+  },
+  {
+   "name": "weight_delete",
+   "method": "DELETE",
+   "path": "/api/grades/weights/9302",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "curr_institutions_active",
+   "method": "GET",
+   "path": "/api/curriculum/institutions",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "GLA University",
+     "short_name": "GLA",
+     "description": "Demo university",
+     "is_active": true,
+     "id": 1,
+     "created_at": "2026-12-13T14:34:32"
+    },
+    {
+     "name": "State U",
+     "short_name": "STU",
+     "description": "d",
+     "is_active": true,
+     "id": 9301,
+     "created_at": "2026-12-13T14:34:32"
+    }
+   ]
+  },
+  {
+   "name": "curr_institution_get",
+   "method": "GET",
+   "path": "/api/curriculum/institutions/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "State U",
+    "short_name": "STU",
+    "description": "d",
+    "is_active": true,
+    "id": 9301,
+    "created_at": "2026-12-13T14:34:32"
+   }
+  },
+  {
+   "name": "curr_institution_missing",
+   "method": "GET",
+   "path": "/api/curriculum/institutions/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Institution not found"
+   }
+  },
+  {
+   "name": "curr_institutions_admin_all",
+   "method": "GET",
+   "path": "/api/curriculum/institutions/admin/all",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "GLA University",
+     "short_name": "GLA",
+     "description": "Demo university",
+     "is_active": true,
+     "id": 1,
+     "created_at": "2026-12-13T14:34:32"
+    },
+    {
+     "name": "State U",
+     "short_name": "STU",
+     "description": "d",
+     "is_active": true,
+     "id": 9301,
+     "created_at": "2026-12-13T14:34:32"
+    }
+   ]
+  },
+  {
+   "name": "curr_institution_create",
+   "method": "POST",
+   "path": "/api/curriculum/institutions",
+   "request": {
+    "name": "Tech U",
+    "short_name": "TECHU",
+    "description": "d2",
+    "is_active": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Tech U",
+    "short_name": "TECHU",
+    "description": "d2",
+    "is_active": true,
+    "id": 9302,
+    "created_at": "2026-12-13T14:34:34"
+   }
+  },
+  {
+   "name": "curr_institution_toggle_status",
+   "method": "PATCH",
+   "path": "/api/curriculum/institutions/9301/status",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true,
+    "is_active": false
+   }
+  },
+  {
+   "name": "curr_programs_list",
+   "method": "GET",
+   "path": "/api/curriculum/institutions/9301/programs",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "BSc CS",
+     "code": "BCS",
+     "description": null,
+     "duration": 8,
+     "id": 9301,
+     "institution_id": 9301,
+     "is_active": true,
+     "created_at": "2026-12-13T14:34:32"
+    }
+   ]
+  },
+  {
+   "name": "curr_program_create",
+   "method": "POST",
+   "path": "/api/curriculum/institutions/9301/programs",
+   "request": {
+    "name": "MSc CS",
+    "code": "MSC",
+    "duration": 4
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "MSc CS",
+    "code": "MSC",
+    "description": null,
+    "duration": 4,
+    "id": 9302,
+    "institution_id": 9301,
+    "is_active": true,
+    "created_at": "2026-12-13T14:34:34"
+   }
+  },
+  {
+   "name": "curr_program_get",
+   "method": "GET",
+   "path": "/api/curriculum/programs/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "BSc CS",
+    "code": "BCS",
+    "description": null,
+    "duration": 8,
+    "id": 9301,
+    "institution_id": 9301,
+    "is_active": true,
+    "created_at": "2026-12-13T14:34:32"
+   }
+  },
+  {
+   "name": "curr_program_missing",
+   "method": "GET",
+   "path": "/api/curriculum/programs/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Program not found"
+   }
+  },
+  {
+   "name": "curr_subjects_list",
+   "method": "GET",
+   "path": "/api/curriculum/programs/9301/subjects",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Calculus",
+     "code": "M102",
+     "semester": null,
+     "semester_label": null,
+     "credits": 3,
+     "description": null,
+     "id": 9302,
+     "program_id": 9301,
+     "is_active": true,
+     "unit_count": 0,
+     "created_at": "2026-12-13T14:34:32"
+    },
+    {
+     "name": "Algebra",
+     "code": "M101",
+     "semester": 1,
+     "semester_label": "Fall 2026",
+     "credits": 4,
+     "description": null,
+     "id": 9301,
+     "program_id": 9301,
+     "is_active": true,
+     "unit_count": 2,
+     "created_at": "2026-12-13T14:34:32"
+    }
+   ]
+  },
+  {
+   "name": "curr_subject_create",
+   "method": "POST",
+   "path": "/api/curriculum/programs/9301/subjects",
+   "request": {
+    "name": "Physics",
+    "code": "P101",
+    "semester": 2
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Physics",
+    "code": "P101",
+    "semester": 2,
+    "semester_label": "Semester 2",
+    "credits": 3,
+    "description": null,
+    "id": 9303,
+    "program_id": 9301,
+    "is_active": true,
+    "unit_count": 0,
+    "created_at": "2026-12-13T14:34:34"
+   }
+  },
+  {
+   "name": "curr_subject_get_fallback_label",
+   "method": "GET",
+   "path": "/api/curriculum/subjects/9302",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Calculus",
+    "code": "M102",
+    "semester": null,
+    "semester_label": null,
+    "credits": 3,
+    "description": null,
+    "id": 9302,
+    "program_id": 9301,
+    "is_active": true,
+    "unit_count": 0,
+    "created_at": "2026-12-13T14:34:32"
+   }
+  },
+  {
+   "name": "curr_subject_get_stored_label",
+   "method": "GET",
+   "path": "/api/curriculum/subjects/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Algebra",
+    "code": "M101",
+    "semester": 1,
+    "semester_label": "Fall 2026",
+    "credits": 4,
+    "description": null,
+    "id": 9301,
+    "program_id": 9301,
+    "is_active": true,
+    "unit_count": 2,
+    "created_at": "2026-12-13T14:34:32"
+   }
+  },
+  {
+   "name": "curr_units_list",
+   "method": "GET",
+   "path": "/api/curriculum/subjects/9301/units",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "unit_number": 1,
+     "name": "Intro",
+     "description": null,
+     "id": 9301,
+     "subject_id": 9301,
+     "is_active": true,
+     "created_at": "2026-12-13T14:34:32"
+    },
+    {
+     "unit_number": 2,
+     "name": "Limits",
+     "description": null,
+     "id": 9302,
+     "subject_id": 9301,
+     "is_active": true,
+     "created_at": "2026-12-13T14:34:32"
+    }
+   ]
+  },
+  {
+   "name": "curr_unit_create",
+   "method": "POST",
+   "path": "/api/curriculum/subjects/9301/units",
+   "request": {
+    "unit_number": 3,
+    "name": "Derivatives"
+   },
+   "python_status": 200,
+   "python_body": {
+    "unit_number": 3,
+    "name": "Derivatives",
+    "description": null,
+    "id": 9303,
+    "subject_id": 9301,
+    "is_active": true,
+    "created_at": "2026-12-13T14:34:35"
+   }
+  },
+  {
+   "name": "curr_unit_get",
+   "method": "GET",
+   "path": "/api/curriculum/units/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "unit_number": 1,
+    "name": "Intro",
+    "description": null,
+    "id": 9301,
+    "subject_id": 9301,
+    "is_active": true,
+    "created_at": "2026-12-13T14:34:32"
+   }
+  },
+  {
+   "name": "curr_unit_missing",
+   "method": "GET",
+   "path": "/api/curriculum/units/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Unit not found"
+   }
+  },
+  {
+   "name": "enrollment_summary_enrolled",
+   "method": "GET",
+   "path": "/api/enrollment/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "institution_id": 9301,
+    "program_id": 9301,
+    "institution_name": "State U",
+    "program_name": "BSc CS",
+    "subjects": [
+     {
+      "id": 9302,
+      "name": "Calculus",
+      "code": "M102",
+      "semester": null,
+      "semester_label": null,
+      "credits": 3,
+      "unit_count": 0
+     },
+     {
+      "id": 9301,
+      "name": "Algebra",
+      "code": "M101",
+      "semester": 1,
+      "semester_label": "Fall 2026",
+      "credits": 4,
+      "unit_count": 3
+     },
+     {
+      "id": 9303,
+      "name": "Physics",
+      "code": "P101",
+      "semester": 2,
+      "semester_label": "Semester 2",
+      "credits": 3,
+      "unit_count": 0
+     }
+    ],
+    "units": [
+     {
+      "id": 9301,
+      "name": "Intro",
+      "unit_number": 1,
+      "subject_id": 9301
+     },
+     {
+      "id": 9302,
+      "name": "Limits",
+      "unit_number": 2,
+      "subject_id": 9301
+     },
+     {
+      "id": 9303,
+      "name": "Derivatives",
+      "unit_number": 3,
+      "subject_id": 9301
+     }
+    ],
+    "material_count": 0,
+    "quiz_attempts": 0,
+    "avg_quiz_percentage": null,
+    "uploaded_materials": 0
+   }
+  }
+ ],
+ "db_counts_end": {
+  "assignments": 15,
+  "exams": 7,
+  "grades": 9,
+  "course_weights": 7,
+  "institutions": 3,
+  "curriculum_units": 24
+ }
+}

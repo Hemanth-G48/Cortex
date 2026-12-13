@@ -7,6 +7,7 @@ import {
   type KbConnectSuggestion,
   type KbDiffResponse,
   type KbDocument,
+  type KbBacklink,
   type KbLinksResponse,
   type KbTagSuggestion,
   type KbVersion,
@@ -88,6 +89,10 @@ export function useKbDocumentDetail(
   const [appliedTags, setAppliedTags] = useState<KbTagSuggestion[]>([]);
   const [proposingTags, setProposingTags] = useState(false);
   const [links, setLinks] = useState<KbLinksResponse | null>(null);
+  // Explicit state so a failed request is never shown as "no backlinks".
+  const [linksStatus, setLinksStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [moreBacklinks, setMoreBacklinks] = useState<KbBacklink[]>([]);
+  const [moreBusy, setMoreBusy] = useState(false);
   const [citations, setCitations] = useState<KbCitation[]>([]);
   const [connectItems, setConnectItems] = useState<KbConnectSuggestion[]>([]);
   const [connectBusy, setConnectBusy] = useState(false);
@@ -104,6 +109,8 @@ export function useKbDocumentDetail(
     setLoading(true);
     setError(null);
     setDiff(null);
+    setLinksStatus('loading');
+    setMoreBacklinks([]);
     const emptyTags = { document_id: docId, tags: [] as KbTagSuggestion[], applied: [] as KbTagSuggestion[] };
     const [chunkResult, v, t, l, cite, connect] = await Promise.all([
       endpoints.kb.documents.chunks(docId).then(
@@ -126,6 +133,7 @@ export function useKbDocumentDetail(
     setTagSuggestions(t.tags ?? []);
     setAppliedTags(t.applied ?? []);
     setLinks(l);
+    setLinksStatus(l === null ? 'error' : 'ready');
     setCitations(cite.items ?? []);
     setConnectItems(connect.items ?? []);
     setLoading(false);
@@ -209,8 +217,37 @@ export function useKbDocumentDetail(
     ]);
     if (current.current !== docId) return;
     setLinks(l);
+    setLinksStatus(l === null ? 'error' : 'ready');
+    setMoreBacklinks([]);
     setCitations(cite.items ?? []);
   }, [docId]);
+
+  /** Retry only the links request (citations are unaffected). */
+  const retryLinks = useCallback(async () => {
+    setLinksStatus('loading');
+    const l = await attempt<KbLinksResponse | null>(() => endpoints.kb.documents.links(docId), null);
+    if (current.current !== docId) return;
+    if (l !== null) {
+      setLinks(l);
+      setMoreBacklinks([]);
+    }
+    setLinksStatus(l === null ? 'error' : 'ready');
+  }, [docId]);
+
+  /** Next page of backlinks for hub notes (the links response carries only the first). */
+  const loadMoreBacklinks = useCallback(async () => {
+    setMoreBusy(true);
+    try {
+      const offset = (links?.backlinks?.length ?? 0) + moreBacklinks.length;
+      const page = await endpoints.kb.documents.backlinks(docId, offset);
+      if (current.current !== docId) return;
+      setMoreBacklinks((prev) => [...prev, ...page.items.filter((b) => !prev.some((p) => p.id === b.id))]);
+    } catch (e) {
+      flash(`Could not load more backlinks: ${errorMessage(e)}`);
+    } finally {
+      setMoreBusy(false);
+    }
+  }, [docId, links, moreBacklinks.length, flash]);
 
   const confirmConnect = useCallback(
     async (targetId: number) => {
@@ -340,6 +377,11 @@ export function useKbDocumentDetail(
     rejectTag,
     createTag,
     links,
+    linksStatus,
+    retryLinks,
+    moreBacklinks,
+    moreBusy,
+    loadMoreBacklinks,
     citations,
     connectItems,
     connectBusy,

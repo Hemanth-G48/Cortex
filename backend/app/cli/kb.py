@@ -319,13 +319,34 @@ def rebuild_fts() -> int:
     return 0
 
 
-def run_eval(mode: str, user_id: int | None) -> int:
-    """Run retrieval evaluation over the golden sets (Idea 26, phrase 53)."""
-    from app.services.kb.eval_harness import DEFAULT_FIXTURE_DIR, run_eval
+def run_eval(mode: str, user_id: int | None, real: bool = False, rerank: str = "config",
+             compare: list[int] | None = None) -> int:
+    """Run retrieval evaluation over the golden sets (Idea 26, phrase 53).
+
+    ``--real`` runs the graded real-world set (modes ``all`` = the four
+    standard configurations); ``--compare A B`` diffs two persisted runs.
+    """
+    from app.services.kb.eval_harness import DEFAULT_FIXTURE_DIR, compare_runs, run_eval, run_graded_eval
 
     db = SessionLocal()
     try:
         uid = user_id or 1
+        if compare:
+            for k, (a, b, d) in compare_runs(db, *compare).items():
+                print(f"  {k:<16} {a:>9.3f} {b:>9.3f} {d:>+9.3f}")
+            return 0
+        if real:
+            configs = ([("keyword", False), ("semantic", False), ("hybrid", False), ("hybrid", True)]
+                       if mode == "all" else [(mode, {"on": True, "off": False}.get(rerank))])
+            for m, rr in configs:
+                out = run_graded_eval(db, uid, mode=m, rerank=rr)
+                x, c = out["metrics"], out["config"]
+                print(f"run {out['run_id']} {m:<8} rerank={c['rerank']['enabled']!s:<5} "
+                      f"R@5={x['recall@5']:.3f} R@10={x['recall@10']:.3f} P@5={x['precision@5']:.3f} "
+                      f"P@10={x['precision@10']:.3f} MRR={x['mrr']:.3f} NDCG@10={x['ndcg@10']:.3f} "
+                      f"p50={x['latency_ms_p50']:.0f}ms p95={x['latency_ms_p95']:.0f}ms "
+                      f"offtopic_returned={x['off_topic']['returned_any']}/{x['off_topic']['queries']}")
+            return 0
         runs = run_eval(db, uid, mode=mode)
         if not runs:
             print(f"No golden sets found under {DEFAULT_FIXTURE_DIR}")
@@ -405,8 +426,11 @@ def main(argv: list[str] | None = None) -> int:
 
     eval_p = sub.add_parser("eval", help="Run retrieval evaluation")
     eval_p.add_argument("--mode", default="hybrid",
-                        choices=["keyword", "semantic", "hybrid"])
+                        choices=["keyword", "semantic", "hybrid", "all"])
     eval_p.add_argument("--user-id", type=int, default=None)
+    eval_p.add_argument("--real", action="store_true", help="graded real-world golden set")
+    eval_p.add_argument("--rerank", choices=["config", "on", "off"], default="config")
+    eval_p.add_argument("--compare", type=int, nargs=2, metavar=("RUN_A", "RUN_B"))
 
     args = parser.parse_args(argv)
     # The app adds new columns at startup; the CLI can run against a database
@@ -443,7 +467,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rebuild-fts":
         return rebuild_fts()
     if args.command == "eval":
-        return run_eval(args.mode, args.user_id)
+        return run_eval(args.mode, args.user_id, args.real, args.rerank, args.compare)
     return 1
 
 

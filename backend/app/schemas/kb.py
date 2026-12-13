@@ -426,6 +426,11 @@ class KbSearchItem(BaseModel):
     char_start: int = 0
     char_end: int = 0
     sources: list[str] | None = None
+    # ``score`` is the fused score; when ``reranked`` the list order follows
+    # ``rerank_score`` instead, so ``score`` is not monotonic with rank.
+    fusion_score: float | None = None
+    rerank_score: float | None = None
+    reranked: bool = False
 
 
 class KbSearchResponse(BaseModel):

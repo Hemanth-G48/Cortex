@@ -157,6 +157,7 @@ export const KnowledgeBase = () => {
           onClose={close}
           onReindex={(id) => void library.reindexDocument(id)}
           onRemove={(id) => void removeDoc(id)}
+          onOpenById={openById}
           onDocumentChanged={onDocumentChanged}
         />
       )}

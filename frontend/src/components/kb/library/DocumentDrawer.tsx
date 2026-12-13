@@ -174,6 +174,7 @@ interface DocumentDrawerProps {
   onClose: () => void;
   onReindex: (id: number) => void;
   onRemove: (id: number) => void;
+  onOpenById: (id: number) => void;
   /** A change in the drawer that the documents list should pick up. */
   onDocumentChanged: () => void;
 }
@@ -182,7 +183,7 @@ interface DocumentDrawerProps {
  * Detail view of one document. Mount it with `key={doc.id}` so each document
  * starts from clean state.
  */
-export function DocumentDrawer({ doc, flash, onClose, onReindex, onRemove, onDocumentChanged }: DocumentDrawerProps) {
+export function DocumentDrawer({ doc, flash, onClose, onReindex, onRemove, onOpenById, onDocumentChanged }: DocumentDrawerProps) {
   const detail = useKbDocumentDetail(doc, flash, onDocumentChanged);
 
   return (
@@ -222,6 +223,12 @@ export function DocumentDrawer({ doc, flash, onClose, onReindex, onRemove, onDoc
         onSearch={detail.searchLinkTargets}
         onCreate={detail.createLink}
         onDeleteEdge={(id) => void detail.deleteEdge(id)}
+        onOpenDocument={onOpenById}
+        linksStatus={detail.linksStatus}
+        onRetryLinks={() => void detail.retryLinks()}
+        moreBacklinks={detail.moreBacklinks}
+        moreBusy={detail.moreBusy}
+        onLoadMoreBacklinks={() => void detail.loadMoreBacklinks()}
       />
       <CitationsPanel citations={detail.citations} onExport={() => void detail.exportBibtex()} />
 

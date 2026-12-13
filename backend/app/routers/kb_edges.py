@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -18,12 +18,14 @@ from app.services.kb import KbService
 from app.services.kb.graph import (
     RELATION_VOCAB,
     add_edge,
+    backlinks,
     concepts_of,
     related_docs,
 )
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/kb", tags=["kb-edges"])
+BACKLINKS_PAGE = 50
 
 # Single source of truth for the relation vocabulary lives in
 # ``app.services.kb.graph.RELATION_VOCAB`` (audit D6) — this alias keeps the
@@ -121,8 +123,26 @@ def document_links(
     doc = KbService.get_document(db, current_user.id, document_id)
     if doc is None:
         raise HTTPException(404, "Document not found")
+    first_page, total = backlinks(db, current_user.id, document_id, limit=BACKLINKS_PAGE)
     return {
         "document_id": document_id,
         "concepts": concepts_of(db, current_user.id, document_id),
         "related": related_docs(db, current_user.id, document_id),
+        "backlinks": first_page,  # first page only; hubs have hundreds (use /backlinks to page)
+        "backlinks_total": total,
     }
+
+
+@router.get("/documents/{document_id}/backlinks")
+def document_backlinks(
+    document_id: int,
+    limit: int = Query(BACKLINKS_PAGE, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Incoming links (notes that link TO this one), paged and title-ordered."""
+    if KbService.get_document(db, current_user.id, document_id) is None:
+        raise HTTPException(404, "Document not found")
+    items, total = backlinks(db, current_user.id, document_id, limit=limit, offset=offset)
+    return {"document_id": document_id, "items": items, "total": total, "limit": limit, "offset": offset}

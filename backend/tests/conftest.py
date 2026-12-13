@@ -22,6 +22,7 @@ from pathlib import Path
 # location so tests never touch the real files.
 _TMPDIR = tempfile.mkdtemp(prefix="slos-test-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMPDIR}/test.db"
+os.environ["KB_RERANK_ENABLED"] = "false"  # no model download in tests
 os.environ.setdefault("UPLOAD_DIR", os.path.join(_TMPDIR, "uploads"))
 os.environ.setdefault("KB_WATCH_ENABLED", "false")
 os.environ.setdefault("EMBEDDINGS_BACKEND", "hash")

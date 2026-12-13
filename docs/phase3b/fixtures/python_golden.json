@@ -1,0 +1,631 @@
+{
+ "generated_by": "docs/phase3b/capture_golden.py",
+ "db_counts_end": {
+  "tasks": 13,
+  "reminders": 7,
+  "courses": 6,
+  "projects": 4,
+  "project_tasks": 13
+ },
+ "cases": [
+  {
+   "name": "reminder_time_valid_hhmm",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": "09:00"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "t",
+    "time": "09:00:00",
+    "date": "2026-12-15",
+    "is_completed": false,
+    "id": 4
+   }
+  },
+  {
+   "name": "reminder_time_valid_full",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": "09:30:15"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "t",
+    "time": "09:30:15",
+    "date": "2026-12-15",
+    "is_completed": false,
+    "id": 5
+   }
+  },
+  {
+   "name": "reminder_time_invalid_9",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": "9:00:00"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "time_parsing",
+      "loc": [
+       "body",
+       "time"
+      ],
+      "msg": "Input should be in a valid time format, invalid character in hour",
+      "input": "9:00:00",
+      "ctx": {
+       "error": "invalid character in hour"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reminder_time_invalid_25",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": "25:00:00"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "time_parsing",
+      "loc": [
+       "body",
+       "time"
+      ],
+      "msg": "Input should be in a valid time format, hour value is outside expected range of 0-23",
+      "input": "25:00:00",
+      "ctx": {
+       "error": "hour value is outside expected range of 0-23"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reminder_time_missing",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "t",
+    "time": null,
+    "date": "2026-12-15",
+    "is_completed": false,
+    "id": 6
+   }
+  },
+  {
+   "name": "reminder_time_null",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": null
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "t",
+    "time": null,
+    "date": "2026-12-15",
+    "is_completed": false,
+    "id": 7
+   }
+  },
+  {
+   "name": "reminder_time_empty",
+   "method": "POST",
+   "path": "/api/reminders",
+   "request": {
+    "title": "t",
+    "date": "2026-12-15",
+    "time": ""
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "time_parsing",
+      "loc": [
+       "body",
+       "time"
+      ],
+      "msg": "Input should be in a valid time format, input is too short",
+      "input": "",
+      "ctx": {
+       "error": "input is too short"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reminder_put_time_invalid",
+   "method": "PUT",
+   "path": "/api/reminders/1",
+   "request": {
+    "time": "abc"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "time_parsing",
+      "loc": [
+       "body",
+       "time"
+      ],
+      "msg": "Input should be in a valid time format, input is too short",
+      "input": "abc",
+      "ctx": {
+       "error": "input is too short"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reminder_put_time_valid_short",
+   "method": "PUT",
+   "path": "/api/reminders/1",
+   "request": {
+    "time": "08:15"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Team meeting at 09:00",
+    "time": "08:15:00",
+    "date": "2026-05-20",
+    "is_completed": false,
+    "id": 1
+   }
+  },
+  {
+   "name": "course_put_empty_obj",
+   "method": "PUT",
+   "path": "/api/courses/9001",
+   "request": {},
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "title"
+      ],
+      "msg": "Field required",
+      "input": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "course_put_no_title",
+   "method": "PUT",
+   "path": "/api/courses/9001",
+   "request": {
+    "status": "Completed"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "title"
+      ],
+      "msg": "Field required",
+      "input": {
+       "status": "Completed"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "course_put_valid_title",
+   "method": "PUT",
+   "path": "/api/courses/9001",
+   "request": {
+    "title": "Renamed",
+    "status": "Completed"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Renamed",
+    "image_url": null,
+    "current_assignment": 99,
+    "total_assignments": 99,
+    "next_exam": null,
+    "total_exams": 0,
+    "status": "Completed",
+    "description": null,
+    "color": null,
+    "curriculum_subject_id": null,
+    "id": 9001,
+    "user_id": 1,
+    "progress_percentage": 0.0,
+    "source_type": "manual",
+    "kb_tag_id": null,
+    "kb_source_id": null,
+    "kb_folder_path": null,
+    "google_id": null,
+    "classroom_url": null,
+    "kb_document_count": 0
+   }
+  },
+  {
+   "name": "course_put_missing_id",
+   "method": "PUT",
+   "path": "/api/courses/999999",
+   "request": {
+    "title": "Renamed"
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Course not found"
+   }
+  },
+  {
+   "name": "course_put_empty_title",
+   "method": "PUT",
+   "path": "/api/courses/9001",
+   "request": {
+    "title": ""
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "",
+    "image_url": null,
+    "current_assignment": 99,
+    "total_assignments": 99,
+    "next_exam": null,
+    "total_exams": 0,
+    "status": "Completed",
+    "description": null,
+    "color": null,
+    "curriculum_subject_id": null,
+    "id": 9001,
+    "user_id": 1,
+    "progress_percentage": 0.0,
+    "source_type": "manual",
+    "kb_tag_id": null,
+    "kb_source_id": null,
+    "kb_folder_path": null,
+    "google_id": null,
+    "classroom_url": null,
+    "kb_document_count": 0
+   }
+  },
+  {
+   "name": "course_get_derived",
+   "method": "GET",
+   "path": "/api/courses/9001",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "",
+    "image_url": null,
+    "current_assignment": 1,
+    "total_assignments": 2,
+    "next_exam": null,
+    "total_exams": 0,
+    "status": "Completed",
+    "description": null,
+    "color": null,
+    "curriculum_subject_id": null,
+    "id": 9001,
+    "user_id": 1,
+    "progress_percentage": 50.0,
+    "source_type": "manual",
+    "kb_tag_id": null,
+    "kb_source_id": null,
+    "kb_folder_path": null,
+    "google_id": null,
+    "classroom_url": null,
+    "kb_document_count": 0
+   }
+  },
+  {
+   "name": "courses_sync_status",
+   "method": "GET",
+   "path": "/api/courses/sync-status",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "sources": 0,
+    "documents": 0,
+    "course_tags": 0,
+    "course_folders": 0,
+    "last_sync": null,
+    "google": {
+     "configured": false,
+     "connected": false,
+     "email": null
+    }
+   }
+  },
+  {
+   "name": "courses_resources_default",
+   "method": "GET",
+   "path": "/api/courses/resources",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": "lib",
+     "title": "Library Portal",
+     "type": "link",
+     "doc_type": "link",
+     "url": "#",
+     "description": "Access journals and books"
+    },
+    {
+     "id": "scholar",
+     "title": "Google Scholar",
+     "type": "link",
+     "doc_type": "link",
+     "url": "#",
+     "description": "Research papers & citations"
+    },
+    {
+     "id": "drive",
+     "title": "Course Drive",
+     "type": "link",
+     "doc_type": "link",
+     "url": "#",
+     "description": "Shared lecture materials"
+    },
+    {
+     "id": "github",
+     "title": "Code Repos",
+     "type": "code",
+     "doc_type": "code",
+     "url": "#",
+     "description": "Project templates & examples"
+    }
+   ]
+  },
+  {
+   "name": "courses_gaps_history_missing_course",
+   "method": "GET",
+   "path": "/api/courses/999999/gaps/history",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Course not found"
+   }
+  },
+  {
+   "name": "courses_gaps_history_empty",
+   "method": "GET",
+   "path": "/api/courses/9001/gaps/history",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "history": []
+   }
+  },
+  {
+   "name": "project_create",
+   "method": "POST",
+   "path": "/api/projects",
+   "request": {
+    "name": "P1",
+    "user_id": 1,
+    "status": "Not started"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "P1",
+    "description": null,
+    "status": "Not started",
+    "deadline": null,
+    "id": 4,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "project_create_missing_user",
+   "method": "POST",
+   "path": "/api/projects",
+   "request": {
+    "name": "P1"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "user_id"
+      ],
+      "msg": "Field required",
+      "input": {
+       "name": "P1"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "project_put_full_replace",
+   "method": "PUT",
+   "path": "/api/projects/9002",
+   "request": {
+    "name": "GP2",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "GP2",
+    "description": null,
+    "status": "Not started",
+    "deadline": null,
+    "id": 9002,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "project_put_missing_id",
+   "method": "PUT",
+   "path": "/api/projects/999999",
+   "request": {
+    "name": "X",
+    "user_id": 1
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Project not found"
+   }
+  },
+  {
+   "name": "project_list_tasks",
+   "method": "GET",
+   "path": "/api/projects/9002/tasks",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "project_id": 9002,
+     "title": "GT1",
+     "completed": true,
+     "id": 11
+    },
+    {
+     "project_id": 9002,
+     "title": "GT2",
+     "completed": false,
+     "id": 12
+    }
+   ]
+  },
+  {
+   "name": "project_task_create",
+   "method": "POST",
+   "path": "/api/project-tasks",
+   "request": {
+    "project_id": 9002,
+    "title": "NT"
+   },
+   "python_status": 200,
+   "python_body": {
+    "project_id": 9002,
+    "title": "NT",
+    "completed": false,
+    "id": 13
+   }
+  },
+  {
+   "name": "project_task_put_partial",
+   "method": "PUT",
+   "path": "/api/project-tasks/1",
+   "request": {
+    "completed": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "project_id": 1,
+    "title": "Design database schema",
+    "completed": true,
+    "id": 1
+   }
+  },
+  {
+   "name": "project_summary_completed",
+   "method": "GET",
+   "path": "/api/projects/9002/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total_tasks": 3,
+    "incomplete_tasks": 2,
+    "days_to_go": null,
+    "deadline_status": "No deadline"
+   }
+  },
+  {
+   "name": "project_summaries_batch",
+   "method": "GET",
+   "path": "/api/projects/summaries",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "1": {
+     "total_tasks": 2,
+     "incomplete_tasks": 1,
+     "days_to_go": 30,
+     "deadline_status": "30 Days to go"
+    },
+    "2": {
+     "total_tasks": 4,
+     "incomplete_tasks": 2,
+     "days_to_go": 7,
+     "deadline_status": "7 Days to go"
+    },
+    "3": {
+     "total_tasks": 4,
+     "incomplete_tasks": 0,
+     "days_to_go": -3,
+     "deadline_status": "Completed"
+    },
+    "4": {
+     "total_tasks": 0,
+     "incomplete_tasks": 0,
+     "days_to_go": null,
+     "deadline_status": "No deadline"
+    },
+    "9002": {
+     "total_tasks": 3,
+     "incomplete_tasks": 2,
+     "days_to_go": null,
+     "deadline_status": "No deadline"
+    }
+   }
+  },
+  {
+   "name": "project_delete_ok",
+   "method": "DELETE",
+   "path": "/api/projects/9002",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "project_delete_missing",
+   "method": "DELETE",
+   "path": "/api/projects/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Project not found"
+   }
+  }
+ ]
+}

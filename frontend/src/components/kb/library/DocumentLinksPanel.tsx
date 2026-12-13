@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { KbCitation, KbConnectSuggestion, KbLinksResponse } from '../../../services/api';
+import type { KbBacklink, KbCitation, KbConnectSuggestion, KbLinksResponse } from '../../../services/api';
 import type { KbLinkTarget } from '../../../hooks/kb/useKbDocumentDetail';
 
 const empty = { fontSize: '0.72rem', color: 'var(--text-secondary)' } as const;
@@ -65,10 +65,18 @@ interface LinksPanelProps {
   onSearch: (kind: KbLinkTarget['kind'], q: string) => Promise<KbLinkTarget[]>;
   onCreate: (target: KbLinkTarget) => Promise<boolean>;
   onDeleteEdge: (edgeId: number) => void;
+  onOpenDocument: (documentId: number) => void;
+  /** Request state of the links fetch; a failure is not an empty list. */
+  linksStatus: 'loading' | 'ready' | 'error';
+  onRetryLinks: () => void;
+  /** Backlinks beyond the first page, already fetched. */
+  moreBacklinks: KbBacklink[];
+  moreBusy: boolean;
+  onLoadMoreBacklinks: () => void;
 }
 
 /** Concepts and notes linked to the open note, with a picker to add more. */
-export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge }: LinksPanelProps) {
+export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge, onOpenDocument, linksStatus, onRetryLinks, moreBacklinks, moreBusy, onLoadMoreBacklinks }: LinksPanelProps) {
   const [kind, setKind] = useState<KbLinkTarget['kind']>('concept');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<KbLinkTarget[]>([]);
@@ -77,6 +85,8 @@ export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge }: Li
 
   const concepts = links?.concepts ?? [];
   const related = links?.related ?? [];
+  const backlinks = [...(links?.backlinks ?? []), ...moreBacklinks];
+  const backlinksTotal = links?.backlinks_total ?? backlinks.length;
 
   const lookup = async (nextKind: KbLinkTarget['kind'], q: string) => {
     const mine = ++seq.current;
@@ -169,6 +179,44 @@ export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge }: Li
             </div>
           ))}
         </div>
+      )}
+
+      <div style={subheading}>LINKED FROM{linksStatus === 'ready' ? ` (${backlinksTotal})` : ''}</div>
+      {linksStatus === 'loading' ? (
+        <p style={empty} role="status">Loading backlinks…</p>
+      ) : linksStatus === 'error' ? (
+        <p style={empty} role="alert">
+          Could not load links.{' '}
+          <button type="button" className="btn btn-sm btn-ghost" style={tinyButton} onClick={onRetryLinks}>
+            Retry
+          </button>
+        </p>
+      ) : backlinks.length === 0 ? (
+        <p style={empty}>No other notes link to this one.</p>
+      ) : (
+        <>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 0.5rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            {backlinks.map((b) => (
+              <li key={b.id} style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  style={{ ...tinyButton, fontSize: '0.72rem', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
+                  title={b.path ?? undefined}
+                  onClick={() => onOpenDocument(b.id)}
+                >
+                  {b.title || `#${b.id}`}
+                </button>
+                <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{b.relation}</span>
+              </li>
+            ))}
+          </ul>
+          {backlinks.length < backlinksTotal && (
+            <button type="button" className="btn btn-sm btn-ghost" disabled={moreBusy} onClick={onLoadMoreBacklinks}>
+              {moreBusy ? 'Loading…' : `Show more (${backlinksTotal - backlinks.length} left)`}
+            </button>
+          )}
+        </>
       )}
 
       <div style={{ marginTop: '0.5rem' }}>

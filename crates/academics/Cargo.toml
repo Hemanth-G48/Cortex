@@ -1,0 +1,20 @@
+[package]
+name = "cortex-academics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Courses and academics domain (migrated from routers/courses.py)"
+
+[dependencies]
+cortex-core = { path = "../core" }
+cortex-database = { path = "../database" }
+cortex-productivity = { path = "../productivity" }
+sqlx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+validator = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+
+[lints]
+workspace = true

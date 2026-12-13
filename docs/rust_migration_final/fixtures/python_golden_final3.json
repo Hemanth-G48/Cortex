@@ -1,0 +1,6845 @@
+{
+ "generated_from": "capture_final3.py (WB3)",
+ "cases": [
+  {
+   "name": "character_get",
+   "method": "GET",
+   "path": "/api/characters/1",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Alex",
+    "class_name": "Wizard",
+    "level": 3,
+    "xp": 1250,
+    "strength": 6,
+    "agility": 5,
+    "intelligence": 8,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 1,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:08"
+   }
+  },
+  {
+   "name": "character_get_missing",
+   "method": "GET",
+   "path": "/api/characters/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Character not found"
+   }
+  },
+  {
+   "name": "character_create",
+   "method": "POST",
+   "path": "/api/characters",
+   "request": {
+    "user_id": 1,
+    "name": "Alt"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Alt",
+    "class_name": "Wizard",
+    "level": 1,
+    "xp": 0,
+    "strength": 5,
+    "agility": 5,
+    "intelligence": 5,
+    "endurance": 5,
+    "current_quests": 0,
+    "id": 9302,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:09",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "character_create_defaults",
+   "method": "POST",
+   "path": "/api/characters",
+   "request": {
+    "user_id": 2,
+    "name": "Second",
+    "class_name": "Rogue",
+    "level": 1,
+    "xp": 250,
+    "strength": 9,
+    "agility": 9,
+    "intelligence": 3,
+    "endurance": 4,
+    "current_quests": 2
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Second",
+    "class_name": "Rogue",
+    "level": 1,
+    "xp": 250,
+    "strength": 9,
+    "agility": 9,
+    "intelligence": 3,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 9303,
+    "user_id": 2,
+    "created_at": "2026-12-13T17:29:09",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "character_create_missing_name",
+   "method": "POST",
+   "path": "/api/characters",
+   "request": {
+    "user_id": 1
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "name"
+      ],
+      "msg": "Field required",
+      "input": {
+       "user_id": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "character_put_partial",
+   "method": "PUT",
+   "path": "/api/characters/1",
+   "request": {
+    "xp": 1950
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Alex",
+    "class_name": "Wizard",
+    "level": 3,
+    "xp": 1950,
+    "strength": 6,
+    "agility": 5,
+    "intelligence": 8,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 1,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "character_put_missing",
+   "method": "PUT",
+   "path": "/api/characters/999999",
+   "request": {
+    "xp": 1
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Character not found"
+   }
+  },
+  {
+   "name": "character_add_xp",
+   "method": "POST",
+   "path": "/api/characters/1/xp",
+   "request": {
+    "amount": 200
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Alex",
+    "class_name": "Wizard",
+    "level": 3,
+    "xp": 2150,
+    "strength": 6,
+    "agility": 5,
+    "intelligence": 8,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 1,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "character_add_xp_negative",
+   "method": "POST",
+   "path": "/api/characters/1/xp",
+   "request": {
+    "amount": -5000
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Alex",
+    "class_name": "Wizard",
+    "level": 3,
+    "xp": -2850,
+    "strength": 6,
+    "agility": 5,
+    "intelligence": 8,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 1,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "character_stats",
+   "method": "GET",
+   "path": "/api/characters/1/stats",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Alex",
+    "class_name": "Wizard",
+    "level": 3,
+    "xp": -2850,
+    "strength": 6,
+    "agility": 5,
+    "intelligence": 8,
+    "endurance": 4,
+    "current_quests": 2,
+    "id": 1,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "daily_quests_get_or_seed",
+   "method": "GET",
+   "path": "/api/daily-quests",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Morning Review",
+     "description": "Review yesterday's progress",
+     "xp_reward": 30,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9303,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    },
+    {
+     "title": "Complete 3 Tasks",
+     "description": "Finish at least 3 tasks from your todo list",
+     "xp_reward": 50,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9304,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    },
+    {
+     "title": "30 Min Focus Session",
+     "description": "Complete one uninterrupted focus session",
+     "xp_reward": 40,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9305,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    }
+   ]
+  },
+  {
+   "name": "quest_list",
+   "method": "GET",
+   "path": "/api/quests",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Master Algorithms",
+     "description": "Complete all algorithms assignments with A grade",
+     "xp_reward": 200,
+     "status": "In progress",
+     "due_date": "2026-12-27",
+     "category": null,
+     "priority": "Medium",
+     "time_estimate": null,
+     "id": 1,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Fitness Challenge",
+     "description": "Work out 5 days a week for a month",
+     "xp_reward": 150,
+     "status": "In progress",
+     "due_date": null,
+     "category": null,
+     "priority": "Medium",
+     "time_estimate": null,
+     "id": 2,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Slay Dragon",
+     "description": "d",
+     "xp_reward": 150,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Main",
+     "priority": "High",
+     "time_estimate": 45,
+     "id": 9301,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Fetch Quest",
+     "description": null,
+     "xp_reward": 50,
+     "status": "Completed",
+     "due_date": null,
+     "category": "Side",
+     "priority": "Low",
+     "time_estimate": null,
+     "id": 9302,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-12T10:00:00"
+    },
+    {
+     "title": "Morning Review",
+     "description": "Review yesterday's progress",
+     "xp_reward": 30,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9303,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    },
+    {
+     "title": "Complete 3 Tasks",
+     "description": "Finish at least 3 tasks from your todo list",
+     "xp_reward": 50,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9304,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    },
+    {
+     "title": "30 Min Focus Session",
+     "description": "Complete one uninterrupted focus session",
+     "xp_reward": 40,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Daily",
+     "priority": "Medium",
+     "time_estimate": 30,
+     "id": 9305,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    }
+   ]
+  },
+  {
+   "name": "quest_list_filter",
+   "method": "GET",
+   "path": "/api/quests?status=Not%20started&priority=High",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Slay Dragon",
+     "description": "d",
+     "xp_reward": 150,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Main",
+     "priority": "High",
+     "time_estimate": 45,
+     "id": 9301,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "quest_create",
+   "method": "POST",
+   "path": "/api/quests",
+   "request": {
+    "user_id": 1,
+    "title": "NewQuest",
+    "xp_reward": 75,
+    "priority": "Medium"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "NewQuest",
+    "description": null,
+    "xp_reward": 75,
+    "status": "Not started",
+    "due_date": null,
+    "category": null,
+    "priority": "Medium",
+    "time_estimate": null,
+    "id": 9306,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:09",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "quest_create_defaults",
+   "method": "POST",
+   "path": "/api/quests",
+   "request": {
+    "user_id": 1,
+    "title": "Defaults"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Defaults",
+    "description": null,
+    "xp_reward": 50,
+    "status": "Not started",
+    "due_date": null,
+    "category": null,
+    "priority": "Medium",
+    "time_estimate": null,
+    "id": 9307,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:09",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "quest_create_missing_title",
+   "method": "POST",
+   "path": "/api/quests",
+   "request": {
+    "user_id": 1
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "title"
+      ],
+      "msg": "Field required",
+      "input": {
+       "user_id": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_put_full",
+   "method": "PUT",
+   "path": "/api/quests/9301",
+   "request": {
+    "user_id": 1,
+    "title": "Slay Dragon II",
+    "status": "In progress"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Slay Dragon II",
+    "description": null,
+    "xp_reward": 50,
+    "status": "In progress",
+    "due_date": null,
+    "category": null,
+    "priority": "Medium",
+    "time_estimate": null,
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "quest_put_missing_user",
+   "method": "PUT",
+   "path": "/api/quests/9301",
+   "request": {
+    "title": "X"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "user_id"
+      ],
+      "msg": "Field required",
+      "input": {
+       "title": "X"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_complete",
+   "method": "POST",
+   "path": "/api/quests/9301/complete",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "Slay Dragon II",
+    "description": null,
+    "xp_reward": 50,
+    "status": "Completed",
+    "due_date": null,
+    "category": null,
+    "priority": "Medium",
+    "time_estimate": null,
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "quest_complete_missing",
+   "method": "POST",
+   "path": "/api/quests/999999/complete",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Quest not found"
+   }
+  },
+  {
+   "name": "quest_tasks_list",
+   "method": "GET",
+   "path": "/api/quests/9301/tasks",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "quest_id": 9301,
+     "title": "Sharpen sword",
+     "completed": false,
+     "id": 9301
+    }
+   ]
+  },
+  {
+   "name": "quest_task_create",
+   "method": "POST",
+   "path": "/api/quest-tasks",
+   "request": {
+    "quest_id": 9301,
+    "title": "New subtask",
+    "completed": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "quest_id": 9301,
+    "title": "New subtask",
+    "completed": true,
+    "id": 9302
+   }
+  },
+  {
+   "name": "quest_task_put_full",
+   "method": "PUT",
+   "path": "/api/quest-tasks/9301",
+   "request": {
+    "quest_id": 9301,
+    "title": "Renamed subtask"
+   },
+   "python_status": 200,
+   "python_body": {
+    "quest_id": 9301,
+    "title": "Renamed subtask",
+    "completed": false,
+    "id": 9301
+   }
+  },
+  {
+   "name": "quest_task_delete",
+   "method": "DELETE",
+   "path": "/api/quest-tasks/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "quest_delete",
+   "method": "DELETE",
+   "path": "/api/quests/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "mission_list",
+   "method": "GET",
+   "path": "/api/missions",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Notion Templates",
+     "description": "Create and share productivity templates for the team",
+     "mission_type": "Productivity",
+     "priority": "High",
+     "status": "In Progress",
+     "due_date": null,
+     "xp_reward": 200,
+     "linked_quests": "1,2",
+     "id": 1,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Content Creation",
+     "description": "Produce weekly blog posts and social media content",
+     "mission_type": "Marketing",
+     "priority": "High",
+     "status": "Not Started",
+     "due_date": null,
+     "xp_reward": 300,
+     "linked_quests": "1,2",
+     "id": 2,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Campaign",
+     "description": "d",
+     "mission_type": "Story",
+     "priority": "High",
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "xp_reward": 300,
+     "linked_quests": "9301, 9302, abc, 999999",
+     "id": 9301,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "mission_create",
+   "method": "POST",
+   "path": "/api/missions",
+   "request": {
+    "user_id": 1,
+    "title": "NewMission"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "NewMission",
+    "description": null,
+    "mission_type": null,
+    "priority": "Medium",
+    "status": "Not started",
+    "due_date": null,
+    "xp_reward": 100,
+    "linked_quests": null,
+    "id": 9302,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:09",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "mission_put_partial",
+   "method": "PUT",
+   "path": "/api/missions/9301",
+   "request": {
+    "status": "In progress"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Campaign",
+    "description": "d",
+    "mission_type": "Story",
+    "priority": "High",
+    "status": "In progress",
+    "due_date": "2026-12-13",
+    "xp_reward": 300,
+    "linked_quests": "9301, 9302, abc, 999999",
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:09"
+   }
+  },
+  {
+   "name": "mission_put_missing",
+   "method": "PUT",
+   "path": "/api/missions/999999",
+   "request": {
+    "status": "X"
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Mission not found"
+   }
+  },
+  {
+   "name": "mission_complete",
+   "method": "POST",
+   "path": "/api/missions/9301/complete",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "Campaign",
+    "description": "d",
+    "mission_type": "Story",
+    "priority": "High",
+    "status": "Completed",
+    "due_date": "2026-12-13",
+    "xp_reward": 300,
+    "linked_quests": "9301, 9302, abc, 999999",
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "mission_linked",
+   "method": "GET",
+   "path": "/api/missions/9301/linked",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Slay Dragon",
+     "description": "d",
+     "xp_reward": 150,
+     "status": "Not started",
+     "due_date": "2026-12-13",
+     "category": "Main",
+     "priority": "High",
+     "time_estimate": 45,
+     "id": 9301,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:09",
+     "updated_at": "2026-12-13T17:29:09"
+    },
+    {
+     "title": "Fetch Quest",
+     "description": null,
+     "xp_reward": 50,
+     "status": "Completed",
+     "due_date": null,
+     "category": "Side",
+     "priority": "Low",
+     "time_estimate": null,
+     "id": 9302,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-12T10:00:00"
+    }
+   ]
+  },
+  {
+   "name": "mission_linked_missing",
+   "method": "GET",
+   "path": "/api/missions/999999/linked",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Mission not found"
+   }
+  },
+  {
+   "name": "mission_tasks_list",
+   "method": "GET",
+   "path": "/api/missions/9301/tasks",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "mission_id": 9301,
+     "title": "Step 1",
+     "completed": false,
+     "sort_order": 1,
+     "id": 9301,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "mission_task_create",
+   "method": "POST",
+   "path": "/api/missions/9301/tasks",
+   "request": {
+    "mission_id": 999999,
+    "title": "Path task",
+    "sort_order": 3
+   },
+   "python_status": 200,
+   "python_body": {
+    "mission_id": 9301,
+    "title": "Path task",
+    "completed": false,
+    "sort_order": 3,
+    "id": 9302,
+    "created_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "mission_task_put_partial",
+   "method": "PUT",
+   "path": "/api/mission-tasks/9301",
+   "request": {
+    "completed": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "mission_id": 9301,
+    "title": "Step 1",
+    "completed": true,
+    "sort_order": 1,
+    "id": 9301,
+    "created_at": "2026-12-13T17:29:08"
+   }
+  },
+  {
+   "name": "mission_task_delete",
+   "method": "DELETE",
+   "path": "/api/mission-tasks/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "mission_delete",
+   "method": "DELETE",
+   "path": "/api/missions/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "reward_list",
+   "method": "GET",
+   "path": "/api/rewards",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Take a walk",
+     "description": "Enjoy a relaxing walk in the park",
+     "xp_cost": 50,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 1,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Dinner outside",
+     "description": "Treat yourself to dinner at your favorite restaurant",
+     "xp_cost": 200,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 2,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Take a day off",
+     "description": "Give yourself a full day of rest",
+     "xp_cost": 500,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 3,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Buy a game",
+     "description": "Purchase that game you've been eyeing",
+     "xp_cost": 1000,
+     "image_url": null,
+     "category": "Entertainment",
+     "is_available": true,
+     "id": 4,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Go for a walk",
+     "description": "Take a relaxing walk outside",
+     "xp_cost": 30,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 5,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Watch movie",
+     "description": "Movie night at home",
+     "xp_cost": 50,
+     "image_url": null,
+     "category": "Entertainment",
+     "is_available": false,
+     "id": 6,
+     "user_id": 1,
+     "claimed_date": "2026-12-12T22:59:08.273925",
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Eat outside",
+     "description": "Treat yourself to a meal out",
+     "xp_cost": 60,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 7,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Day off",
+     "description": "A full guilt-free rest day",
+     "xp_cost": 80,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 8,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Cake",
+     "description": "d",
+     "xp_cost": 100,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 9301,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "ClaimedCheap",
+     "description": null,
+     "xp_cost": 10,
+     "image_url": null,
+     "category": null,
+     "is_available": false,
+     "id": 9302,
+     "user_id": 1,
+     "claimed_date": "2026-12-01T09:00:00",
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "reward_list_available",
+   "method": "GET",
+   "path": "/api/rewards?available=true",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Take a walk",
+     "description": "Enjoy a relaxing walk in the park",
+     "xp_cost": 50,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 1,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Dinner outside",
+     "description": "Treat yourself to dinner at your favorite restaurant",
+     "xp_cost": 200,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 2,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Take a day off",
+     "description": "Give yourself a full day of rest",
+     "xp_cost": 500,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 3,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Buy a game",
+     "description": "Purchase that game you've been eyeing",
+     "xp_cost": 1000,
+     "image_url": null,
+     "category": "Entertainment",
+     "is_available": true,
+     "id": 4,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Go for a walk",
+     "description": "Take a relaxing walk outside",
+     "xp_cost": 30,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 5,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Eat outside",
+     "description": "Treat yourself to a meal out",
+     "xp_cost": 60,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 7,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Day off",
+     "description": "A full guilt-free rest day",
+     "xp_cost": 80,
+     "image_url": null,
+     "category": "Lifestyle",
+     "is_available": true,
+     "id": 8,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "Cake",
+     "description": "d",
+     "xp_cost": 100,
+     "image_url": null,
+     "category": "Food",
+     "is_available": true,
+     "id": 9301,
+     "user_id": 1,
+     "claimed_date": null,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "reward_create",
+   "method": "POST",
+   "path": "/api/rewards",
+   "request": {
+    "user_id": 1,
+    "title": "Prize",
+    "xp_cost": 50
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Prize",
+    "description": null,
+    "xp_cost": 50,
+    "image_url": null,
+    "category": null,
+    "is_available": true,
+    "id": 9303,
+    "user_id": 1,
+    "claimed_date": null,
+    "created_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "reward_create_missing_cost",
+   "method": "POST",
+   "path": "/api/rewards",
+   "request": {
+    "user_id": 1,
+    "title": "NoCost"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "xp_cost"
+      ],
+      "msg": "Field required",
+      "input": {
+       "user_id": 1,
+       "title": "NoCost"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "reward_put_partial",
+   "method": "PUT",
+   "path": "/api/rewards/9301",
+   "request": {
+    "title": "Cake II"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Cake II",
+    "description": "d",
+    "xp_cost": 100,
+    "image_url": null,
+    "category": "Food",
+    "is_available": true,
+    "id": 9301,
+    "user_id": 1,
+    "claimed_date": null,
+    "created_at": "2026-12-13T17:29:08"
+   }
+  },
+  {
+   "name": "reward_claim_ok",
+   "method": "POST",
+   "path": "/api/rewards/9301/claim?user_id=1",
+   "request": null,
+   "python_status": 400,
+   "python_body": {
+    "detail": "Not enough XP. Need 100, have -2500"
+   }
+  },
+  {
+   "name": "reward_claim_missing_user",
+   "method": "POST",
+   "path": "/api/rewards/9301/claim",
+   "request": null,
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "query",
+       "user_id"
+      ],
+      "msg": "Field required",
+      "input": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "reward_claim_already",
+   "method": "POST",
+   "path": "/api/rewards/9302/claim?user_id=1",
+   "request": null,
+   "python_status": 400,
+   "python_body": {
+    "detail": "Reward already claimed"
+   }
+  },
+  {
+   "name": "reward_claim_no_char",
+   "method": "POST",
+   "path": "/api/rewards/9301/claim?user_id=999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Character not found"
+   }
+  },
+  {
+   "name": "reward_claimed_list",
+   "method": "GET",
+   "path": "/api/rewards/claimed",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Watch movie",
+     "description": "Movie night at home",
+     "xp_cost": 50,
+     "image_url": null,
+     "category": "Entertainment",
+     "is_available": false,
+     "id": 6,
+     "user_id": 1,
+     "claimed_date": "2026-12-12T22:59:08.273925",
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "title": "ClaimedCheap",
+     "description": null,
+     "xp_cost": 10,
+     "image_url": null,
+     "category": null,
+     "is_available": false,
+     "id": 9302,
+     "user_id": 1,
+     "claimed_date": "2026-12-01T09:00:00",
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "reward_delete",
+   "method": "DELETE",
+   "path": "/api/rewards/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "life_area_list",
+   "method": "GET",
+   "path": "/api/life-areas",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Work",
+     "satisfaction_score": 5,
+     "goal": "Professional projects and career growth",
+     "target_days": 30,
+     "status": "In progress",
+     "description": "Professional projects and career growth",
+     "image_url": null,
+     "progress_percent": 45.0,
+     "sort_order": 0,
+     "total_xp_earned": 27,
+     "id": 1,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "name": "Fitness",
+     "satisfaction_score": 5,
+     "goal": "Physical health and exercise goals",
+     "target_days": 30,
+     "status": "In progress",
+     "description": "Physical health and exercise goals",
+     "image_url": null,
+     "progress_percent": 30.0,
+     "sort_order": 1,
+     "total_xp_earned": 34,
+     "id": 2,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "name": "Self Development",
+     "satisfaction_score": 5,
+     "goal": "Learning, reading, and personal growth",
+     "target_days": 30,
+     "status": "In progress",
+     "description": "Learning, reading, and personal growth",
+     "image_url": null,
+     "progress_percent": 60.0,
+     "sort_order": 2,
+     "total_xp_earned": 42,
+     "id": 3,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "name": "Health",
+     "satisfaction_score": 5,
+     "goal": "Mental well-being, sleep, and nutrition",
+     "target_days": 30,
+     "status": "In progress",
+     "description": "Mental well-being, sleep, and nutrition",
+     "image_url": null,
+     "progress_percent": 70.0,
+     "sort_order": 3,
+     "total_xp_earned": 58,
+     "id": 4,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    },
+    {
+     "name": "Health",
+     "satisfaction_score": 7,
+     "goal": "Run 5k",
+     "target_days": 30,
+     "status": "In progress",
+     "description": "d",
+     "image_url": null,
+     "progress_percent": 40.0,
+     "sort_order": 2,
+     "total_xp_earned": 0,
+     "id": 9301,
+     "user_id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "updated_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "life_area_create",
+   "method": "POST",
+   "path": "/api/life-areas",
+   "request": {
+    "user_id": 1,
+    "name": "Study"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Study",
+    "satisfaction_score": 5,
+    "goal": null,
+    "target_days": null,
+    "status": "In progress",
+    "description": null,
+    "image_url": null,
+    "progress_percent": 0.0,
+    "sort_order": 0,
+    "total_xp_earned": 0,
+    "id": 9302,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:10",
+    "updated_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "life_area_put_partial",
+   "method": "PUT",
+   "path": "/api/life-areas/9301",
+   "request": {
+    "progress_percent": 55.5
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Health",
+    "satisfaction_score": 7,
+    "goal": "Run 5k",
+    "target_days": 30,
+    "status": "In progress",
+    "description": "d",
+    "image_url": null,
+    "progress_percent": 55.5,
+    "sort_order": 2,
+    "total_xp_earned": 0,
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "life_area_goals",
+   "method": "GET",
+   "path": "/api/life-areas/9301/goals",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Cook 5 healthy meals a week",
+     "quarter": "Q4",
+     "progress_percentage": 25.0,
+     "year": 2026,
+     "habit_id": 5,
+     "target_date": "2027-01-03",
+     "is_completed": false,
+     "subject_id": null,
+     "roadmap_id": null,
+     "id": 6
+    },
+    {
+     "title": "Health goal",
+     "quarter": "Q1",
+     "progress_percentage": 0.0,
+     "year": 2026,
+     "habit_id": null,
+     "target_date": null,
+     "is_completed": false,
+     "subject_id": null,
+     "roadmap_id": null,
+     "id": 9301
+    }
+   ]
+  },
+  {
+   "name": "life_area_complete",
+   "method": "POST",
+   "path": "/api/life-areas/9301/complete",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Health",
+    "satisfaction_score": 7,
+    "goal": "Run 5k",
+    "target_days": 30,
+    "status": "Completed",
+    "description": "d",
+    "image_url": null,
+    "progress_percent": 100.0,
+    "sort_order": 2,
+    "total_xp_earned": 0,
+    "id": 9301,
+    "user_id": 1,
+    "created_at": "2026-12-13T17:29:08",
+    "updated_at": "2026-12-13T17:29:10"
+   }
+  },
+  {
+   "name": "life_area_delete",
+   "method": "DELETE",
+   "path": "/api/life-areas/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "braindump_get_empty",
+   "method": "GET",
+   "path": "/api/braindumps/",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "content": null,
+    "linked_document_id": null
+   }
+  },
+  {
+   "name": "braindump_put",
+   "method": "PUT",
+   "path": "/api/braindumps/",
+   "request": {
+    "content": "hello dump"
+   },
+   "python_status": 200,
+   "python_body": {
+    "id": 1,
+    "user_id": 1,
+    "content": "hello dump",
+    "updated_at": "2026-12-13T17:29:11",
+    "linked_document_id": 1
+   }
+  },
+  {
+   "name": "braindump_put_empty",
+   "method": "PUT",
+   "path": "/api/braindumps/",
+   "request": {
+    "content": ""
+   },
+   "python_status": 200,
+   "python_body": {
+    "id": 1,
+    "user_id": 1,
+    "content": "",
+    "updated_at": "2026-12-13T17:29:11",
+    "linked_document_id": null
+   }
+  },
+  {
+   "name": "braindump_get_after",
+   "method": "GET",
+   "path": "/api/braindumps/",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "id": 1,
+    "user_id": 1,
+    "content": "",
+    "updated_at": "2026-12-13T17:29:11",
+    "linked_document_id": 1
+   }
+  },
+  {
+   "name": "study_plan_list",
+   "method": "GET",
+   "path": "/api/study-plans",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "subject": "Math",
+     "exam_date": "2027-01-15",
+     "id": 9301,
+     "weeks": [
+      {
+       "week": 1,
+       "topic": "Algebra",
+       "tasks": [
+        "t1"
+       ]
+      }
+     ],
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "subject": "Biology Final",
+     "exam_date": null,
+     "id": 1,
+     "weeks": [
+      {
+       "week": 1,
+       "topic": "Cell Biology & Organelles",
+       "tasks": [
+        "Read Ch 1-2",
+        "Make flashcards",
+        "Practice diagrams"
+       ]
+      },
+      {
+       "week": 2,
+       "topic": "Genetics & DNA",
+       "tasks": [
+        "Read Ch 3-4",
+        "Punnett square practice",
+        "Review lecture notes"
+       ]
+      },
+      {
+       "week": 3,
+       "topic": "Evolution & Ecology",
+       "tasks": [
+        "Read Ch 5-6",
+        "Watch videos",
+        "Past exam questions"
+       ]
+      },
+      {
+       "week": 4,
+       "topic": "Review & Practice Exams",
+       "tasks": [
+        "Full practice test",
+        "Review weak areas",
+        "Final revision"
+       ]
+      }
+     ],
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "study_plan_get",
+   "method": "GET",
+   "path": "/api/study-plans/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "subject": "Math",
+    "exam_date": "2027-01-15",
+    "id": 9301,
+    "weeks": [
+     {
+      "week": 1,
+      "topic": "Algebra",
+      "tasks": [
+       "t1"
+      ]
+     }
+    ],
+    "created_at": "2026-12-13T17:29:08"
+   }
+  },
+  {
+   "name": "study_plan_get_missing",
+   "method": "GET",
+   "path": "/api/study-plans/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Study plan not found"
+   }
+  },
+  {
+   "name": "study_plan_create",
+   "method": "POST",
+   "path": "/api/study-plans",
+   "request": {
+    "subject": "Physics",
+    "exam_date": "2027-02-01",
+    "weeks": [
+     {
+      "week": 1,
+      "topic": "Optics",
+      "tasks": [
+       "a"
+      ]
+     },
+     {
+      "week": 2,
+      "topic": "Waves"
+     }
+    ]
+   },
+   "python_status": 200,
+   "python_body": {
+    "subject": "Physics",
+    "exam_date": "2027-02-01",
+    "id": 9302,
+    "weeks": [
+     {
+      "week": 1,
+      "topic": "Optics",
+      "tasks": [
+       "a"
+      ]
+     },
+     {
+      "week": 2,
+      "topic": "Waves",
+      "tasks": []
+     }
+    ],
+    "created_at": "2026-12-13T17:29:11"
+   }
+  },
+  {
+   "name": "study_plan_create_missing_subject",
+   "method": "POST",
+   "path": "/api/study-plans",
+   "request": {},
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "subject"
+      ],
+      "msg": "Field required",
+      "input": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "study_plan_delete",
+   "method": "DELETE",
+   "path": "/api/study-plans/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "mood_create",
+   "method": "POST",
+   "path": "/api/mood",
+   "request": {
+    "mood": "Relaxed",
+    "energy": 4,
+    "note": "ok"
+   },
+   "python_status": 200,
+   "python_body": {
+    "id": 9304,
+    "mood": "relaxed",
+    "energy": 4,
+    "note": "ok",
+    "logged_at": "2026-12-13T17:29:11"
+   }
+  },
+  {
+   "name": "mood_create_invalid",
+   "method": "POST",
+   "path": "/api/mood",
+   "request": {
+    "mood": "angry"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "value_error",
+      "loc": [
+       "body",
+       "mood"
+      ],
+      "msg": "Value error, mood must be one of stressed, focused, relaxed",
+      "input": "angry",
+      "ctx": {
+       "error": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "mood_create_energy_high",
+   "method": "POST",
+   "path": "/api/mood",
+   "request": {
+    "mood": "focused",
+    "energy": 9
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "less_than_equal",
+      "loc": [
+       "body",
+       "energy"
+      ],
+      "msg": "Input should be less than or equal to 5",
+      "input": 9,
+      "ctx": {
+       "le": 5
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "mood_create_missing",
+   "method": "POST",
+   "path": "/api/mood",
+   "request": {},
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "missing",
+      "loc": [
+       "body",
+       "mood"
+      ],
+      "msg": "Field required",
+      "input": {}
+     }
+    ]
+   }
+  },
+  {
+   "name": "mood_list",
+   "method": "GET",
+   "path": "/api/mood",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 7,
+     "mood": "focused",
+     "energy": 3,
+     "note": "Prepared for the exam",
+     "logged_at": "2026-12-13T18:00:00"
+    },
+    {
+     "id": 9304,
+     "mood": "relaxed",
+     "energy": 4,
+     "note": "ok",
+     "logged_at": "2026-12-13T17:29:11"
+    },
+    {
+     "id": 9302,
+     "mood": "stressed",
+     "energy": 2,
+     "note": null,
+     "logged_at": "2026-12-13T10:00:00"
+    },
+    {
+     "id": 9301,
+     "mood": "focused",
+     "energy": 4,
+     "note": "n1",
+     "logged_at": "2026-12-13T09:00:00"
+    },
+    {
+     "id": 6,
+     "mood": "relaxed",
+     "energy": 4,
+     "note": "Weekend reset",
+     "logged_at": "2026-12-12T18:00:00"
+    },
+    {
+     "id": 9303,
+     "mood": "focused",
+     "energy": 5,
+     "note": null,
+     "logged_at": "2026-12-12T09:00:00"
+    },
+    {
+     "id": 5,
+     "mood": "focused",
+     "energy": 4,
+     "note": "Final revision sprint",
+     "logged_at": "2026-12-11T18:00:00"
+    },
+    {
+     "id": 4,
+     "mood": "relaxed",
+     "energy": 3,
+     "note": "Recovered after a walk",
+     "logged_at": "2026-12-10T18:00:00"
+    },
+    {
+     "id": 3,
+     "mood": "stressed",
+     "energy": 2,
+     "note": "Midterm pressure building",
+     "logged_at": "2026-12-09T18:00:00"
+    },
+    {
+     "id": 2,
+     "mood": "focused",
+     "energy": 5,
+     "note": "Great study flow",
+     "logged_at": "2026-12-08T18:00:00"
+    },
+    {
+     "id": 1,
+     "mood": "focused",
+     "energy": 4,
+     "note": "Deep work session on algorithms",
+     "logged_at": "2026-12-07T18:00:00"
+    }
+   ]
+  },
+  {
+   "name": "mood_list_range",
+   "method": "GET",
+   "path": "/api/mood?start=2026-01-01T00:00:00&end=2027-01-01T00:00:00&limit=5",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 7,
+     "mood": "focused",
+     "energy": 3,
+     "note": "Prepared for the exam",
+     "logged_at": "2026-12-13T18:00:00"
+    },
+    {
+     "id": 9304,
+     "mood": "relaxed",
+     "energy": 4,
+     "note": "ok",
+     "logged_at": "2026-12-13T17:29:11"
+    },
+    {
+     "id": 9302,
+     "mood": "stressed",
+     "energy": 2,
+     "note": null,
+     "logged_at": "2026-12-13T10:00:00"
+    },
+    {
+     "id": 9301,
+     "mood": "focused",
+     "energy": 4,
+     "note": "n1",
+     "logged_at": "2026-12-13T09:00:00"
+    },
+    {
+     "id": 6,
+     "mood": "relaxed",
+     "energy": 4,
+     "note": "Weekend reset",
+     "logged_at": "2026-12-12T18:00:00"
+    }
+   ]
+  },
+  {
+   "name": "mood_session_params",
+   "method": "GET",
+   "path": "/api/mood/session-params?mood=Stressed",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "mood": "stressed",
+    "focus_minutes": 20,
+    "break_type": "Gentle (stretch / breathing / walk)",
+    "difficulty": "Easy",
+    "description": "Short sprints with calming breaks and lighter material to reduce pressure."
+   }
+  },
+  {
+   "name": "mood_session_params_default",
+   "method": "GET",
+   "path": "/api/mood/session-params?mood=unknown",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "mood": "unknown",
+    "focus_minutes": 50,
+    "break_type": "Standard (5–10 min away from screen)",
+    "difficulty": "Challenging",
+    "description": "Long, deep focus blocks for the hardest topics while you're in the zone."
+   }
+  },
+  {
+   "name": "mood_analytics",
+   "method": "GET",
+   "path": "/api/mood/analytics",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total_entries": 11,
+    "avg_energy": 3.64,
+    "dominant_mood": "focused",
+    "distribution": [
+     {
+      "mood": "stressed",
+      "count": 2
+     },
+     {
+      "mood": "focused",
+      "count": 6
+     },
+     {
+      "mood": "relaxed",
+      "count": 3
+     }
+    ],
+    "daily_trend": [
+     {
+      "date": "2026-12-07",
+      "avg_energy": 4.0,
+      "mood": "focused"
+     },
+     {
+      "date": "2026-12-08",
+      "avg_energy": 5.0,
+      "mood": "focused"
+     },
+     {
+      "date": "2026-12-09",
+      "avg_energy": 2.0,
+      "mood": "stressed"
+     },
+     {
+      "date": "2026-12-10",
+      "avg_energy": 3.0,
+      "mood": "relaxed"
+     },
+     {
+      "date": "2026-12-11",
+      "avg_energy": 4.0,
+      "mood": "focused"
+     },
+     {
+      "date": "2026-12-12",
+      "avg_energy": 4.5,
+      "mood": "focused"
+     },
+     {
+      "date": "2026-12-13",
+      "avg_energy": 3.25,
+      "mood": "focused"
+     }
+    ]
+   }
+  },
+  {
+   "name": "mood_weekly",
+   "method": "GET",
+   "path": "/api/mood/weekly",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "days": [
+     {
+      "date": "2026-12-07",
+      "mood": "focused",
+      "energy": 4.0
+     },
+     {
+      "date": "2026-12-08",
+      "mood": "focused",
+      "energy": 5.0
+     },
+     {
+      "date": "2026-12-09",
+      "mood": "stressed",
+      "energy": 2.0
+     },
+     {
+      "date": "2026-12-10",
+      "mood": "relaxed",
+      "energy": 3.0
+     },
+     {
+      "date": "2026-12-11",
+      "mood": "focused",
+      "energy": 4.0
+     },
+     {
+      "date": "2026-12-12",
+      "mood": "relaxed",
+      "energy": 4.5
+     },
+     {
+      "date": "2026-12-13",
+      "mood": "focused",
+      "energy": 3.25
+     }
+    ]
+   }
+  },
+  {
+   "name": "mood_insights",
+   "method": "GET",
+   "path": "/api/mood/insights",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-07",
+     "mood": "focused",
+     "energy": 4.0,
+     "journal_snippet": null,
+     "daily_log_focus_minutes": 120
+    },
+    {
+     "date": "2026-12-08",
+     "mood": "focused",
+     "energy": 5.0,
+     "journal_snippet": null,
+     "daily_log_focus_minutes": 0
+    },
+    {
+     "date": "2026-12-09",
+     "mood": "stressed",
+     "energy": 2.0,
+     "journal_snippet": null,
+     "daily_log_focus_minutes": 45
+    },
+    {
+     "date": "2026-12-10",
+     "mood": "relaxed",
+     "energy": 3.0,
+     "journal_snippet": null,
+     "daily_log_focus_minutes": 90
+    },
+    {
+     "date": "2026-12-11",
+     "mood": "focused",
+     "energy": 4.0,
+     "journal_snippet": "Had a productive study session. Feeling confident about the upcoming exams.",
+     "daily_log_focus_minutes": 30
+    },
+    {
+     "date": "2026-12-12",
+     "mood": "relaxed",
+     "energy": 4.5,
+     "journal_snippet": "Need to focus more on Data Structures. The material is getting harder.",
+     "daily_log_focus_minutes": 60
+    },
+    {
+     "date": "2026-12-13",
+     "mood": "focused",
+     "energy": 3.25,
+     "journal_snippet": null,
+     "daily_log_focus_minutes": 45
+    }
+   ]
+  },
+  {
+   "name": "mood_delete",
+   "method": "DELETE",
+   "path": "/api/mood/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "mood_delete_missing",
+   "method": "DELETE",
+   "path": "/api/mood/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Mood entry not found"
+   }
+  },
+  {
+   "name": "sleep_create",
+   "method": "POST",
+   "path": "/api/sleep",
+   "request": {
+    "date": "2026-12-13",
+    "bedtime": "23:15",
+    "wake_time": "7:05",
+    "quality": 5
+   },
+   "python_status": 409,
+   "python_body": {
+    "detail": "A sleep log already exists for this date"
+   }
+  },
+  {
+   "name": "sleep_create_duplicate",
+   "method": "POST",
+   "path": "/api/sleep",
+   "request": {
+    "date": "2026-12-12",
+    "bedtime": "22:00",
+    "wake_time": "06:00"
+   },
+   "python_status": 409,
+   "python_body": {
+    "detail": "A sleep log already exists for this date"
+   }
+  },
+  {
+   "name": "sleep_create_bad_time",
+   "method": "POST",
+   "path": "/api/sleep",
+   "request": {
+    "date": "2026-12-13",
+    "bedtime": "25:00",
+    "wake_time": "07:00"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "value_error",
+      "loc": [
+       "body",
+       "bedtime"
+      ],
+      "msg": "Value error, time must be in HH:MM 24h format",
+      "input": "25:00",
+      "ctx": {
+       "error": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "sleep_list",
+   "method": "GET",
+   "path": "/api/sleep",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 7,
+     "date": "2026-12-13",
+     "bedtime": "23:00",
+     "wake_time": "07:00",
+     "quality": 5,
+     "notes": null
+    },
+    {
+     "id": 6,
+     "date": "2026-12-12",
+     "bedtime": "23:45",
+     "wake_time": "08:00",
+     "quality": 4,
+     "notes": null
+    },
+    {
+     "id": 9301,
+     "date": "2026-12-12",
+     "bedtime": "23:00",
+     "wake_time": "07:00",
+     "quality": 4,
+     "notes": null
+    },
+    {
+     "id": 5,
+     "date": "2026-12-11",
+     "bedtime": "23:15",
+     "wake_time": "07:15",
+     "quality": 4,
+     "notes": null
+    },
+    {
+     "id": 9302,
+     "date": "2026-12-11",
+     "bedtime": "23:30",
+     "wake_time": "06:30",
+     "quality": 3,
+     "notes": "late"
+    },
+    {
+     "id": 4,
+     "date": "2026-12-10",
+     "bedtime": "22:45",
+     "wake_time": "06:45",
+     "quality": 4,
+     "notes": null
+    },
+    {
+     "id": 3,
+     "date": "2026-12-09",
+     "bedtime": "00:30",
+     "wake_time": "06:30",
+     "quality": 2,
+     "notes": null
+    },
+    {
+     "id": 2,
+     "date": "2026-12-08",
+     "bedtime": "23:30",
+     "wake_time": "07:00",
+     "quality": 3,
+     "notes": null
+    },
+    {
+     "id": 1,
+     "date": "2026-12-07",
+     "bedtime": "23:00",
+     "wake_time": "07:00",
+     "quality": 4,
+     "notes": null
+    }
+   ]
+  },
+  {
+   "name": "sleep_put_partial",
+   "method": "PUT",
+   "path": "/api/sleep/9301",
+   "request": {
+    "quality": 2
+   },
+   "python_status": 200,
+   "python_body": {
+    "id": 9301,
+    "date": "2026-12-12",
+    "bedtime": "23:00",
+    "wake_time": "07:00",
+    "quality": 2,
+    "notes": null
+   }
+  },
+  {
+   "name": "sleep_delete",
+   "method": "DELETE",
+   "path": "/api/sleep/9302",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "sleep_analytics",
+   "method": "GET",
+   "path": "/api/sleep/analytics",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "nights_logged": 9,
+    "avg_hours": 7.64,
+    "consistency_hours": 0.68,
+    "deviation_hours": -0.36,
+    "nights_under_target": 3,
+    "target_hours": 8.0
+   }
+  },
+  {
+   "name": "sleep_recommendations",
+   "method": "GET",
+   "path": "/api/sleep/recommendations?wake_time=06:30",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "target_hours": 8.0,
+    "wake_time": "06:30",
+    "recommended_bedtime": "22:30",
+    "alert": null,
+    "tips": [
+     "Wind down by 22:00 — screens off, lights low.",
+     "Keep your wake-up time consistent even on weekends.",
+     "Avoid caffeine after mid-afternoon for deeper sleep."
+    ],
+    "schedule_hints": [
+     "You're averaging 0.4h less than your 8h target.",
+     "Shift evening study 30 minutes earlier to protect wind-down time."
+    ]
+   }
+  },
+  {
+   "name": "sleep_summary",
+   "method": "GET",
+   "path": "/api/sleep/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "target_hours": 8.0,
+    "last_night": {
+     "date": "2026-12-13",
+     "hours": 8.0,
+     "quality": 5
+    },
+    "week": [
+     {
+      "date": "2026-12-07",
+      "hours": 8.0,
+      "quality": 4
+     },
+     {
+      "date": "2026-12-08",
+      "hours": 7.5,
+      "quality": 3
+     },
+     {
+      "date": "2026-12-09",
+      "hours": 6.0,
+      "quality": 2
+     },
+     {
+      "date": "2026-12-10",
+      "hours": 8.0,
+      "quality": 4
+     },
+     {
+      "date": "2026-12-11",
+      "hours": 7.0,
+      "quality": 3
+     },
+     {
+      "date": "2026-12-12",
+      "hours": 8.0,
+      "quality": 2
+     },
+     {
+      "date": "2026-12-13",
+      "hours": 8.0,
+      "quality": 5
+     }
+    ],
+    "avg_hours": 7.64,
+    "nights_under_target": 3
+   }
+  },
+  {
+   "name": "flashcard_deck_list",
+   "method": "GET",
+   "path": "/api/flashcard-decks",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Integration Techniques",
+     "course_id": 1,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08",
+     "card_count": 5
+    },
+    {
+     "name": "Data Structures — Key Concepts",
+     "course_id": 2,
+     "id": 2,
+     "created_at": "2026-12-13T17:29:08",
+     "card_count": 4
+    },
+    {
+     "name": "Bio Deck",
+     "course_id": null,
+     "id": 9301,
+     "created_at": "2026-12-13T17:29:08",
+     "card_count": 2
+    }
+   ]
+  },
+  {
+   "name": "flashcard_deck_get",
+   "method": "GET",
+   "path": "/api/flashcard-decks/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Bio Deck",
+    "course_id": null,
+    "id": 9301,
+    "created_at": "2026-12-13T17:29:08",
+    "cards": [
+     {
+      "front": "Q1",
+      "back": "A1",
+      "difficulty": "basic",
+      "streak": 2,
+      "next_review": null,
+      "id": 9301,
+      "deck_id": 9301,
+      "created_at": "2026-12-13T17:29:08"
+     },
+     {
+      "front": "Q2",
+      "back": "A2",
+      "difficulty": "hard",
+      "streak": 0,
+      "next_review": "2026-12-14T17:29:08.320450",
+      "id": 9302,
+      "deck_id": 9301,
+      "created_at": "2026-12-13T17:29:08"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flashcard_deck_create",
+   "method": "POST",
+   "path": "/api/flashcard-decks",
+   "request": {
+    "name": "New Deck"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "New Deck",
+    "course_id": null,
+    "id": 9302,
+    "created_at": "2026-12-13T17:29:12",
+    "cards": []
+   }
+  },
+  {
+   "name": "flashcard_deck_put_partial",
+   "method": "PUT",
+   "path": "/api/flashcard-decks/9301",
+   "request": {
+    "name": "Bio Deck II"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Bio Deck II",
+    "course_id": null,
+    "id": 9301,
+    "created_at": "2026-12-13T17:29:08",
+    "cards": [
+     {
+      "front": "Q1",
+      "back": "A1",
+      "difficulty": "basic",
+      "streak": 2,
+      "next_review": null,
+      "id": 9301,
+      "deck_id": 9301,
+      "created_at": "2026-12-13T17:29:08"
+     },
+     {
+      "front": "Q2",
+      "back": "A2",
+      "difficulty": "hard",
+      "streak": 0,
+      "next_review": "2026-12-14T17:29:08.320450",
+      "id": 9302,
+      "deck_id": 9301,
+      "created_at": "2026-12-13T17:29:08"
+     }
+    ]
+   }
+  },
+  {
+   "name": "flashcard_cards_list",
+   "method": "GET",
+   "path": "/api/flashcard-decks/9301/cards",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "front": "Q1",
+     "back": "A1",
+     "difficulty": "basic",
+     "streak": 2,
+     "next_review": null,
+     "id": 9301,
+     "deck_id": 9301,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    {
+     "front": "Q2",
+     "back": "A2",
+     "difficulty": "hard",
+     "streak": 0,
+     "next_review": "2026-12-14T17:29:08.320450",
+     "id": 9302,
+     "deck_id": 9301,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   ]
+  },
+  {
+   "name": "flashcard_cards_missing_deck",
+   "method": "GET",
+   "path": "/api/flashcard-decks/999999/cards",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Deck not found"
+   }
+  },
+  {
+   "name": "flashcard_card_create",
+   "method": "POST",
+   "path": "/api/flashcard-decks/9301/cards",
+   "request": {
+    "front": "Q3",
+    "back": "A3",
+    "difficulty": "basic"
+   },
+   "python_status": 200,
+   "python_body": {
+    "front": "Q3",
+    "back": "A3",
+    "difficulty": "basic",
+    "streak": 0,
+    "next_review": null,
+    "id": 9303,
+    "deck_id": 9301,
+    "created_at": "2026-12-13T17:29:12"
+   }
+  },
+  {
+   "name": "flashcard_card_put_partial",
+   "method": "PUT",
+   "path": "/api/flashcard-decks/9301/cards/9301",
+   "request": {
+    "front": "Q1b"
+   },
+   "python_status": 200,
+   "python_body": {
+    "front": "Q1b",
+    "back": "A1",
+    "difficulty": "basic",
+    "streak": 2,
+    "next_review": null,
+    "id": 9301,
+    "deck_id": 9301,
+    "created_at": "2026-12-13T17:29:08"
+   }
+  },
+  {
+   "name": "flashcard_review_new_good",
+   "method": "POST",
+   "path": "/api/flashcard-decks/9301/cards/9301/review",
+   "request": {
+    "grade": 3
+   },
+   "python_status": 200,
+   "python_body": {
+    "ok": true,
+    "schedule": {
+     "card_id": 9301,
+     "next_review": "2026-12-15T17:29:12.397832",
+     "interval_days": 2,
+     "state": 2,
+     "stability": 2.3065,
+     "fsrs_difficulty": 2.1181,
+     "reps": 1,
+     "lapses": 0,
+     "streak": 3
+    }
+   }
+  },
+  {
+   "name": "flashcard_review_new_again",
+   "method": "POST",
+   "path": "/api/flashcard-decks/9301/cards/9301/review",
+   "request": {
+    "grade": 0
+   },
+   "python_status": 200,
+   "python_body": {
+    "ok": true,
+    "schedule": {
+     "card_id": 9301,
+     "next_review": "2026-12-15T17:29:12.430254",
+     "interval_days": 2,
+     "state": 2,
+     "stability": 2.1952,
+     "fsrs_difficulty": 7.3945,
+     "reps": 1,
+     "lapses": 1,
+     "streak": 0
+    }
+   }
+  },
+  {
+   "name": "flashcard_review_reviewed_easy",
+   "method": "POST",
+   "path": "/api/flashcard-decks/9301/cards/9302/review",
+   "request": {
+    "grade": 5
+   },
+   "python_status": 200,
+   "python_body": {
+    "ok": true,
+    "schedule": {
+     "card_id": 9302,
+     "next_review": "2027-11-23T17:29:12.462370",
+     "interval_days": 345,
+     "state": 2,
+     "stability": 344.9708,
+     "fsrs_difficulty": 3.3145,
+     "reps": 2,
+     "lapses": 0,
+     "streak": 1
+    }
+   }
+  },
+  {
+   "name": "flashcard_review_bad_grade",
+   "method": "POST",
+   "path": "/api/flashcard-decks/9301/cards/9301/review",
+   "request": {
+    "grade": 9
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "less_than_equal",
+      "loc": [
+       "body",
+       "grade"
+      ],
+      "msg": "Input should be less than or equal to 5",
+      "input": 9,
+      "ctx": {
+       "le": 5
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "flashcard_due",
+   "method": "GET",
+   "path": "/api/flashcard-decks/due",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "items": [
+     {
+      "id": 1,
+      "deck_id": 1,
+      "front": "What is the formula for Integration by Parts?",
+      "back": "∫u dv = uv − ∫v du. Remember LIATE for choosing u.",
+      "difficulty": "basic",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 3
+     },
+     {
+      "id": 2,
+      "deck_id": 1,
+      "front": "When do you use u-substitution?",
+      "back": "When the integrand contains a composite function f(g(x))·g'(x). Let u = g(x), du = g'(x)dx.",
+      "difficulty": "easy",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 2
+     },
+     {
+      "id": 3,
+      "deck_id": 1,
+      "front": "What substitution is used for √(a²−x²)?",
+      "back": "x = a·sin(θ). This converts the square root to a·cos(θ).",
+      "difficulty": "medium",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 0
+     },
+     {
+      "id": 4,
+      "deck_id": 1,
+      "front": "What does LIATE stand for?",
+      "back": "Logarithms → Inverse trig → Algebraic → Trig → Exponential. Choose u as whichever comes first.",
+      "difficulty": "basic",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 1
+     },
+     {
+      "id": 5,
+      "deck_id": 1,
+      "front": "∫ sin²(x) dx = ?",
+      "back": "Use the half-angle identity: sin²(x) = (1 − cos(2x))/2 → x/2 − sin(2x)/4 + C.",
+      "difficulty": "hard",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 0
+     },
+     {
+      "id": 6,
+      "deck_id": 2,
+      "front": "Time complexity of BST search (average case)?",
+      "back": "O(log n) average, O(n) worst case (degenerate tree).",
+      "difficulty": "easy",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 2
+     },
+     {
+      "id": 7,
+      "deck_id": 2,
+      "front": "What traversal gives a BST in sorted order?",
+      "back": "Inorder traversal (Left → Root → Right) always produces ascending sorted output.",
+      "difficulty": "basic",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 3
+     },
+     {
+      "id": 8,
+      "deck_id": 2,
+      "front": "Difference between BFS and DFS?",
+      "back": "BFS uses a queue (level by level, shortest path); DFS uses a stack/recursion (depth-first, cycle detection).",
+      "difficulty": "medium",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 1
+     },
+     {
+      "id": 9,
+      "deck_id": 2,
+      "front": "What is amortized O(1) for dynamic arrays?",
+      "back": "Appends are O(1) amortized because doubling the array rarely occurs; n operations cost O(n) total.",
+      "difficulty": "hard",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 0
+     },
+     {
+      "id": 9303,
+      "deck_id": 9301,
+      "front": "Q3",
+      "back": "A3",
+      "difficulty": "basic",
+      "next_review": null,
+      "interval_days": 0,
+      "streak": 0
+     }
+    ],
+    "count": 10
+   }
+  },
+  {
+   "name": "flashcard_due_counts",
+   "method": "GET",
+   "path": "/api/flashcard-decks/due-counts",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "counts": {
+     "1": 5,
+     "2": 4,
+     "9301": 1
+    }
+   }
+  },
+  {
+   "name": "flashcard_card_delete",
+   "method": "DELETE",
+   "path": "/api/flashcard-decks/9301/cards/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "flashcard_deck_delete",
+   "method": "DELETE",
+   "path": "/api/flashcard-decks/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "workout_list",
+   "method": "GET",
+   "path": "/api/workouts",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-13",
+     "type": "Running",
+     "duration_minutes": 30,
+     "calories": 250,
+     "notes": null,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-13",
+     "type": "Push",
+     "duration_minutes": 60,
+     "calories": 300,
+     "notes": null,
+     "id": 9301,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-12",
+     "type": "Cycling",
+     "duration_minutes": 45,
+     "calories": 350,
+     "notes": null,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-11",
+     "type": "Yoga",
+     "duration_minutes": 20,
+     "calories": 80,
+     "notes": null,
+     "id": 3,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "workout_create",
+   "method": "POST",
+   "path": "/api/workouts",
+   "request": {
+    "user_id": 1,
+    "date": "2026-12-13",
+    "type": "Legs",
+    "duration_minutes": 45,
+    "calories": 200
+   },
+   "python_status": 200,
+   "python_body": {
+    "date": "2026-12-13",
+    "type": "Legs",
+    "duration_minutes": 45,
+    "calories": 200,
+    "notes": null,
+    "id": 9302,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "workout_delete",
+   "method": "DELETE",
+   "path": "/api/workouts/9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "fitness_goal_list",
+   "method": "GET",
+   "path": "/api/fitness-goals",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Run 100km",
+     "target": 100.0,
+     "current": 45.0,
+     "unit": "km",
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Workout Days",
+     "target": 30.0,
+     "current": 12.0,
+     "unit": "days",
+     "id": 2,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "fitness_goal_create",
+   "method": "POST",
+   "path": "/api/fitness-goals",
+   "request": {
+    "user_id": 1,
+    "name": "Run 5k",
+    "target": 5.0,
+    "current": 1.5,
+    "unit": "km"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Run 5k",
+    "target": 5.0,
+    "current": 1.5,
+    "unit": "km",
+    "id": 3,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "fitness_goal_put_full",
+   "method": "PUT",
+   "path": "/api/fitness-goals/9301",
+   "request": {
+    "user_id": 1,
+    "name": "Run 10k",
+    "target": 10.0
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Fitness goal not found"
+   }
+  },
+  {
+   "name": "exercise_list",
+   "method": "GET",
+   "path": "/api/exercises",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Standing Calf Raise",
+     "muscle_group_id": 1,
+     "sets": 4,
+     "reps": 15,
+     "weight": 40.0,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Overhead Press",
+     "muscle_group_id": 2,
+     "sets": 4,
+     "reps": 8,
+     "weight": 40.0,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "name": "Lateral Raise",
+     "muscle_group_id": 2,
+     "sets": 3,
+     "reps": 12,
+     "weight": 8.0,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "name": "Bench Press",
+     "muscle_group_id": 3,
+     "sets": 4,
+     "reps": 8,
+     "weight": 60.0,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "name": "Incline Dumbbell Press",
+     "muscle_group_id": 3,
+     "sets": 3,
+     "reps": 10,
+     "weight": 20.0,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "name": "Push-Ups",
+     "muscle_group_id": 3,
+     "sets": 3,
+     "reps": 15,
+     "weight": 0.0,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "name": "Crunches",
+     "muscle_group_id": 4,
+     "sets": 3,
+     "reps": 20,
+     "weight": 0.0,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "name": "Plank",
+     "muscle_group_id": 4,
+     "sets": 3,
+     "reps": 1,
+     "weight": 0.0,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "name": "Deadlift",
+     "muscle_group_id": 5,
+     "sets": 4,
+     "reps": 6,
+     "weight": 80.0,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "name": "Lat Pulldown",
+     "muscle_group_id": 5,
+     "sets": 3,
+     "reps": 10,
+     "weight": 45.0,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "name": "Back Extension",
+     "muscle_group_id": 6,
+     "sets": 3,
+     "reps": 12,
+     "weight": 0.0,
+     "id": 11,
+     "user_id": 1
+    },
+    {
+     "name": "Tricep Pushdown",
+     "muscle_group_id": 7,
+     "sets": 3,
+     "reps": 12,
+     "weight": 15.0,
+     "id": 12,
+     "user_id": 1
+    },
+    {
+     "name": "Skull Crushers",
+     "muscle_group_id": 7,
+     "sets": 3,
+     "reps": 10,
+     "weight": 10.0,
+     "id": 13,
+     "user_id": 1
+    },
+    {
+     "name": "Hip Thrust",
+     "muscle_group_id": 8,
+     "sets": 4,
+     "reps": 10,
+     "weight": 60.0,
+     "id": 14,
+     "user_id": 1
+    },
+    {
+     "name": "Romanian Deadlift",
+     "muscle_group_id": 9,
+     "sets": 4,
+     "reps": 8,
+     "weight": 50.0,
+     "id": 15,
+     "user_id": 1
+    },
+    {
+     "name": "Leg Curl",
+     "muscle_group_id": 9,
+     "sets": 3,
+     "reps": 12,
+     "weight": 25.0,
+     "id": 16,
+     "user_id": 1
+    },
+    {
+     "name": "Squat",
+     "muscle_group_id": 10,
+     "sets": 4,
+     "reps": 8,
+     "weight": 60.0,
+     "id": 17,
+     "user_id": 1
+    },
+    {
+     "name": "Leg Press",
+     "muscle_group_id": 10,
+     "sets": 3,
+     "reps": 10,
+     "weight": 120.0,
+     "id": 18,
+     "user_id": 1
+    },
+    {
+     "name": "Barbell Curl",
+     "muscle_group_id": 11,
+     "sets": 3,
+     "reps": 10,
+     "weight": 20.0,
+     "id": 19,
+     "user_id": 1
+    },
+    {
+     "name": "Hammer Curl",
+     "muscle_group_id": 11,
+     "sets": 3,
+     "reps": 10,
+     "weight": 10.0,
+     "id": 20,
+     "user_id": 1
+    },
+    {
+     "name": "Wrist Curl",
+     "muscle_group_id": 12,
+     "sets": 3,
+     "reps": 15,
+     "weight": 10.0,
+     "id": 21,
+     "user_id": 1
+    },
+    {
+     "name": "Bench",
+     "muscle_group_id": 9301,
+     "sets": 4,
+     "reps": 8,
+     "weight": 60.0,
+     "id": 9301,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "exercise_list_filter",
+   "method": "GET",
+   "path": "/api/exercises?muscle_group_id=9301",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Bench",
+     "muscle_group_id": 9301,
+     "sets": 4,
+     "reps": 8,
+     "weight": 60.0,
+     "id": 9301,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "exercise_create",
+   "method": "POST",
+   "path": "/api/exercises",
+   "request": {
+    "name": "Squat",
+    "muscle_group_id": 9301
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Squat",
+    "muscle_group_id": 9301,
+    "sets": 3,
+    "reps": 10,
+    "weight": 0.0,
+    "id": 9302,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "exercise_put_full",
+   "method": "PUT",
+   "path": "/api/exercises/9301",
+   "request": {
+    "user_id": 1,
+    "name": "Bench Press",
+    "muscle_group_id": null,
+    "sets": 5,
+    "reps": 5,
+    "weight": 80.0
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Bench Press",
+    "muscle_group_id": null,
+    "sets": 5,
+    "reps": 5,
+    "weight": 80.0,
+    "id": 9301,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "muscle_group_list",
+   "method": "GET",
+   "path": "/api/muscle-groups",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Calves",
+     "body_part": "Lower",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ECalves%3C/text%3E%3C/svg%3E",
+     "sort_order": 0,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Shoulders",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EShoulders%3C/text%3E%3C/svg%3E",
+     "sort_order": 1,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "name": "Chest",
+     "body_part": "Upper",
+     "image_3d_url": null,
+     "sort_order": 1,
+     "id": 9301,
+     "user_id": 1
+    },
+    {
+     "name": "Chest",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EChest%3C/text%3E%3C/svg%3E",
+     "sort_order": 2,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "name": "Abs",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EAbs%3C/text%3E%3C/svg%3E",
+     "sort_order": 3,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "name": "Back",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EBack%3C/text%3E%3C/svg%3E",
+     "sort_order": 4,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "name": "Lower Back",
+     "body_part": "Lower",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ELower%20Back%3C/text%3E%3C/svg%3E",
+     "sort_order": 5,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "name": "Triceps",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ETriceps%3C/text%3E%3C/svg%3E",
+     "sort_order": 6,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "name": "Glutes",
+     "body_part": "Lower",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EGlutes%3C/text%3E%3C/svg%3E",
+     "sort_order": 7,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "name": "Hamstring",
+     "body_part": "Lower",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EHamstring%3C/text%3E%3C/svg%3E",
+     "sort_order": 8,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "name": "Quads",
+     "body_part": "Lower",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EQuads%3C/text%3E%3C/svg%3E",
+     "sort_order": 9,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "name": "Biceps",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EBiceps%3C/text%3E%3C/svg%3E",
+     "sort_order": 10,
+     "id": 11,
+     "user_id": 1
+    },
+    {
+     "name": "Forearms",
+     "body_part": "Upper",
+     "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EForearms%3C/text%3E%3C/svg%3E",
+     "sort_order": 11,
+     "id": 12,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "muscle_group_create",
+   "method": "POST",
+   "path": "/api/muscle-groups",
+   "request": {
+    "name": "Legs"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Legs",
+    "body_part": "Upper",
+    "image_3d_url": null,
+    "sort_order": 0,
+    "id": 9302,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "muscle_group_exercises",
+   "method": "GET",
+   "path": "/api/muscle-groups/9301/exercises",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Squat",
+     "muscle_group_id": 9301,
+     "sets": 3,
+     "reps": 10,
+     "weight": 0.0,
+     "id": 9302,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "muscle_group_exercises_missing",
+   "method": "GET",
+   "path": "/api/muscle-groups/999999/exercises",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Muscle group not found"
+   }
+  },
+  {
+   "name": "workout_split_list",
+   "method": "GET",
+   "path": "/api/workout-splits",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "day_of_week": 0,
+     "split_name": "PUSH",
+     "exercise_list": "[\"Bench Press\", \"Overhead Press\", \"Tricep Pushdown\", \"Lateral Raise\"]",
+     "week_number": 1,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 0,
+     "split_name": "PUSH",
+     "exercise_list": "[\"Bench\"]",
+     "week_number": 1,
+     "id": 9301,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 1,
+     "split_name": "PULL",
+     "exercise_list": "[\"Deadlift\", \"Lat Pulldown\", \"Barbell Curl\", \"Hammer Curl\"]",
+     "week_number": 1,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 1,
+     "split_name": "PULL",
+     "exercise_list": "not json",
+     "week_number": 1,
+     "id": 9302,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 2,
+     "split_name": "LEG",
+     "exercise_list": "[\"Squat\", \"Romanian Deadlift\", \"Leg Press\", \"Calf Raise\"]",
+     "week_number": 1,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 3,
+     "split_name": "PUSH",
+     "exercise_list": "[\"Incline Dumbbell Press\", \"Skull Crushers\", \"Front Raise\"]",
+     "week_number": 1,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 4,
+     "split_name": "PULL",
+     "exercise_list": "[\"Barbell Row\", \"Pull-Up\", \"Face Pull\", \"Wrist Curl\"]",
+     "week_number": 1,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 5,
+     "split_name": "LEG",
+     "exercise_list": "[\"Hip Thrust\", \"Leg Curl\", \"Bulgarian Split Squat\"]",
+     "week_number": 1,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 0,
+     "split_name": "PUSH",
+     "exercise_list": "[\"Bench Press\", \"Overhead Press\", \"Tricep Pushdown\", \"Lateral Raise\"]",
+     "week_number": 2,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 1,
+     "split_name": "PULL",
+     "exercise_list": "[\"Deadlift\", \"Lat Pulldown\", \"Barbell Curl\", \"Hammer Curl\"]",
+     "week_number": 2,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 2,
+     "split_name": "LEG",
+     "exercise_list": "[\"Squat\", \"Romanian Deadlift\", \"Leg Press\", \"Calf Raise\"]",
+     "week_number": 2,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 3,
+     "split_name": "PUSH",
+     "exercise_list": "[\"Incline Dumbbell Press\", \"Skull Crushers\", \"Front Raise\"]",
+     "week_number": 2,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 4,
+     "split_name": "PULL",
+     "exercise_list": "[\"Barbell Row\", \"Pull-Up\", \"Face Pull\", \"Wrist Curl\"]",
+     "week_number": 2,
+     "id": 11,
+     "user_id": 1
+    },
+    {
+     "day_of_week": 5,
+     "split_name": "LEG",
+     "exercise_list": "[\"Hip Thrust\", \"Leg Curl\", \"Bulgarian Split Squat\"]",
+     "week_number": 2,
+     "id": 12,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "workout_split_create",
+   "method": "POST",
+   "path": "/api/workout-splits",
+   "request": {
+    "day_of_week": 2,
+    "split_name": "LEGS",
+    "exercise_list": "[\"Squat\"]",
+    "week_number": 2
+   },
+   "python_status": 200,
+   "python_body": {
+    "day_of_week": 2,
+    "split_name": "LEGS",
+    "exercise_list": "[\"Squat\"]",
+    "week_number": 2,
+    "id": 9303,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "expense_list",
+   "method": "GET",
+   "path": "/api/expenses",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Whey",
+     "cost": 25.5,
+     "date": "2026-12-13",
+     "category": "Supplement",
+     "id": 9301,
+     "user_id": 1
+    },
+    {
+     "title": "Protein & Creatine",
+     "cost": 55.0,
+     "date": "2026-12-11",
+     "category": "Supplement",
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "title": "Multivitamin",
+     "cost": 12.0,
+     "date": "2026-12-11",
+     "category": "Supplement",
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "title": "Liver Salt",
+     "cost": 8.0,
+     "date": "2026-12-11",
+     "category": "Supplement",
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "title": "Equipments",
+     "cost": 150.0,
+     "date": "2026-12-11",
+     "category": "Equipment",
+     "id": 4,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "expense_summary",
+   "method": "GET",
+   "path": "/api/expenses/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total": 250.5,
+    "by_category": {
+     "Supplement": 100.5,
+     "Equipment": 150.0,
+     "Gym": 0.0
+    }
+   }
+  },
+  {
+   "name": "expense_create",
+   "method": "POST",
+   "path": "/api/expenses",
+   "request": {
+    "title": "Shoes",
+    "cost": 99.99,
+    "date": "2026-12-13",
+    "category": "Equipment"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Shoes",
+    "cost": 99.99,
+    "date": "2026-12-13",
+    "category": "Equipment",
+    "id": 9302,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "personal_record_list",
+   "method": "GET",
+   "path": "/api/personal-records",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "exercise_name": "Bench Press",
+     "current_weight": 60.0,
+     "target_weight": 100.0,
+     "unit": "kg",
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "exercise_name": "Overhead Press",
+     "current_weight": 40.0,
+     "target_weight": 70.0,
+     "unit": "kg",
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "exercise_name": "Bench",
+     "current_weight": 60.0,
+     "target_weight": 100.0,
+     "unit": "kg",
+     "id": 9301,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "personal_record_create",
+   "method": "POST",
+   "path": "/api/personal-records",
+   "request": {
+    "exercise_name": "Squat",
+    "current_weight": 80.0,
+    "target_weight": 120.0
+   },
+   "python_status": 200,
+   "python_body": {
+    "exercise_name": "Squat",
+    "current_weight": 80.0,
+    "target_weight": 120.0,
+    "unit": "kg",
+    "id": 9302,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "diet_plan_list",
+   "method": "GET",
+   "path": "/api/diet-plans",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Diet",
+     "is_active": true,
+     "sort_order": 0,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "title": "Bulking",
+     "is_active": false,
+     "sort_order": 1,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "title": "Cut",
+     "is_active": true,
+     "sort_order": 1,
+     "id": 9301,
+     "user_id": 1
+    },
+    {
+     "title": "Cutting",
+     "is_active": false,
+     "sort_order": 2,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "title": "Bulk",
+     "is_active": false,
+     "sort_order": 2,
+     "id": 9302,
+     "user_id": 1
+    },
+    {
+     "title": "Maintenance",
+     "is_active": false,
+     "sort_order": 3,
+     "id": 4,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "diet_plan_active",
+   "method": "GET",
+   "path": "/api/diet-plans/active",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "Diet",
+    "is_active": true,
+    "sort_order": 0,
+    "id": 1,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "diet_plan_create_active",
+   "method": "POST",
+   "path": "/api/diet-plans",
+   "request": {
+    "title": "NewActive",
+    "is_active": true,
+    "sort_order": 3
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "NewActive",
+    "is_active": true,
+    "sort_order": 3,
+    "id": 9303,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "weight_goal_get",
+   "method": "GET",
+   "path": "/api/users/1/weight-goal",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "initial": 80.0,
+    "current": 78.5,
+    "target": 75.0,
+    "percent": 30.0
+   }
+  },
+  {
+   "name": "weight_goal_get_missing",
+   "method": "GET",
+   "path": "/api/users/999999/weight-goal",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "User not found"
+   }
+  },
+  {
+   "name": "weight_goal_put",
+   "method": "PUT",
+   "path": "/api/users/1/weight-goal",
+   "request": {
+    "current_weight": 72.5
+   },
+   "python_status": 200,
+   "python_body": {
+    "initial": 80.0,
+    "current": 72.5,
+    "target": 75.0,
+    "percent": 100.0
+   }
+  },
+  {
+   "name": "membership_get",
+   "method": "GET",
+   "path": "/api/users/1/membership",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "membership_status": "Active",
+    "next_payment_date": "2027-01-27",
+    "days_to_payment": 45
+   }
+  },
+  {
+   "name": "fitness_week_actuals",
+   "method": "GET",
+   "path": "/api/fitness/week-actuals",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "week_start": "2026-12-07",
+    "days": [
+     {
+      "day": "Mon",
+      "day_of_week": 0,
+      "date": "2026-12-07",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Tue",
+      "day_of_week": 1,
+      "date": "2026-12-08",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Wed",
+      "day_of_week": 2,
+      "date": "2026-12-09",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Thu",
+      "day_of_week": 3,
+      "date": "2026-12-10",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Fri",
+      "day_of_week": 4,
+      "date": "2026-12-11",
+      "workouts": [
+       {
+        "id": 3,
+        "type": "Yoga",
+        "duration_minutes": 20,
+        "calories": 80
+       }
+      ],
+      "total_minutes": 20,
+      "logged": true,
+      "vault_mentions": false
+     },
+     {
+      "day": "Sat",
+      "day_of_week": 5,
+      "date": "2026-12-12",
+      "workouts": [
+       {
+        "id": 2,
+        "type": "Cycling",
+        "duration_minutes": 45,
+        "calories": 350
+       }
+      ],
+      "total_minutes": 45,
+      "logged": true,
+      "vault_mentions": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "fitness_week_actuals_param",
+   "method": "GET",
+   "path": "/api/fitness/week-actuals?week_start=2026-12-07",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "week_start": "2026-12-07",
+    "days": [
+     {
+      "day": "Mon",
+      "day_of_week": 0,
+      "date": "2026-12-07",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Tue",
+      "day_of_week": 1,
+      "date": "2026-12-08",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Wed",
+      "day_of_week": 2,
+      "date": "2026-12-09",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Thu",
+      "day_of_week": 3,
+      "date": "2026-12-10",
+      "workouts": [],
+      "total_minutes": 0,
+      "logged": false,
+      "vault_mentions": false
+     },
+     {
+      "day": "Fri",
+      "day_of_week": 4,
+      "date": "2026-12-11",
+      "workouts": [
+       {
+        "id": 3,
+        "type": "Yoga",
+        "duration_minutes": 20,
+        "calories": 80
+       }
+      ],
+      "total_minutes": 20,
+      "logged": true,
+      "vault_mentions": false
+     },
+     {
+      "day": "Sat",
+      "day_of_week": 5,
+      "date": "2026-12-12",
+      "workouts": [
+       {
+        "id": 2,
+        "type": "Cycling",
+        "duration_minutes": 45,
+        "calories": 350
+       }
+      ],
+      "total_minutes": 45,
+      "logged": true,
+      "vault_mentions": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "fitness_week_actuals_bad",
+   "method": "GET",
+   "path": "/api/fitness/week-actuals?week_start=not-a-date",
+   "request": null,
+   "python_status": 400,
+   "python_body": {
+    "detail": "week_start must be an ISO date (YYYY-MM-DD)"
+   }
+  },
+  {
+   "name": "fitness_hub_summary",
+   "method": "GET",
+   "path": "/api/fitness-hub/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "weight_goal": {
+     "initial": 80.0,
+     "current": 72.5,
+     "target": 75.0,
+     "percent": 100.0
+    },
+    "pr_tracker": [
+     {
+      "id": 1,
+      "exercise_name": "Bench Press",
+      "current_weight": 60.0,
+      "target_weight": 100.0,
+      "unit": "kg",
+      "percent": 60.0
+     },
+     {
+      "id": 2,
+      "exercise_name": "Overhead Press",
+      "current_weight": 40.0,
+      "target_weight": 70.0,
+      "unit": "kg",
+      "percent": 57.1
+     },
+     {
+      "id": 9301,
+      "exercise_name": "Bench",
+      "current_weight": 60.0,
+      "target_weight": 100.0,
+      "unit": "kg",
+      "percent": 60.0
+     },
+     {
+      "id": 9302,
+      "exercise_name": "Squat",
+      "current_weight": 80.0,
+      "target_weight": 120.0,
+      "unit": "kg",
+      "percent": 66.7
+     }
+    ],
+    "membership": {
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "days_to_payment": 45
+    },
+    "diet_plans": [
+     {
+      "id": 1,
+      "title": "Diet",
+      "is_active": false,
+      "sort_order": 0
+     },
+     {
+      "id": 2,
+      "title": "Bulking",
+      "is_active": false,
+      "sort_order": 1
+     },
+     {
+      "id": 9301,
+      "title": "Cut",
+      "is_active": false,
+      "sort_order": 1
+     },
+     {
+      "id": 3,
+      "title": "Cutting",
+      "is_active": false,
+      "sort_order": 2
+     },
+     {
+      "id": 9302,
+      "title": "Bulk",
+      "is_active": false,
+      "sort_order": 2
+     },
+     {
+      "id": 4,
+      "title": "Maintenance",
+      "is_active": false,
+      "sort_order": 3
+     },
+     {
+      "id": 9303,
+      "title": "NewActive",
+      "is_active": true,
+      "sort_order": 3
+     }
+    ],
+    "expenses_summary": {
+     "total": 350.49,
+     "by_category": {
+      "Supplement": 100.5,
+      "Equipment": 249.99,
+      "Gym": 0.0
+     }
+    },
+    "weekly_split": {
+     "1": [
+      {
+       "day": "Mon",
+       "day_of_week": 0,
+       "split_name": "PUSH",
+       "exercises": [
+        "Bench Press",
+        "Overhead Press",
+        "Tricep Pushdown",
+        "Lateral Raise"
+       ]
+      },
+      {
+       "day": "Tue",
+       "day_of_week": 1,
+       "split_name": "PULL",
+       "exercises": [
+        "Deadlift",
+        "Lat Pulldown",
+        "Barbell Curl",
+        "Hammer Curl"
+       ]
+      },
+      {
+       "day": "Wed",
+       "day_of_week": 2,
+       "split_name": "LEG",
+       "exercises": [
+        "Squat",
+        "Romanian Deadlift",
+        "Leg Press",
+        "Calf Raise"
+       ]
+      },
+      {
+       "day": "Thu",
+       "day_of_week": 3,
+       "split_name": "PUSH",
+       "exercises": [
+        "Incline Dumbbell Press",
+        "Skull Crushers",
+        "Front Raise"
+       ]
+      },
+      {
+       "day": "Fri",
+       "day_of_week": 4,
+       "split_name": "PULL",
+       "exercises": [
+        "Barbell Row",
+        "Pull-Up",
+        "Face Pull",
+        "Wrist Curl"
+       ]
+      },
+      {
+       "day": "Sat",
+       "day_of_week": 5,
+       "split_name": "LEG",
+       "exercises": [
+        "Hip Thrust",
+        "Leg Curl",
+        "Bulgarian Split Squat"
+       ]
+      }
+     ],
+     "2": [
+      {
+       "day": "Mon",
+       "day_of_week": 0,
+       "split_name": "PUSH",
+       "exercises": [
+        "Bench Press",
+        "Overhead Press",
+        "Tricep Pushdown",
+        "Lateral Raise"
+       ]
+      },
+      {
+       "day": "Tue",
+       "day_of_week": 1,
+       "split_name": "PULL",
+       "exercises": [
+        "Deadlift",
+        "Lat Pulldown",
+        "Barbell Curl",
+        "Hammer Curl"
+       ]
+      },
+      {
+       "day": "Wed",
+       "day_of_week": 2,
+       "split_name": "LEG",
+       "exercises": [
+        "Squat",
+        "Romanian Deadlift",
+        "Leg Press",
+        "Calf Raise"
+       ]
+      },
+      {
+       "day": "Thu",
+       "day_of_week": 3,
+       "split_name": "PUSH",
+       "exercises": [
+        "Incline Dumbbell Press",
+        "Skull Crushers",
+        "Front Raise"
+       ]
+      },
+      {
+       "day": "Fri",
+       "day_of_week": 4,
+       "split_name": "PULL",
+       "exercises": [
+        "Barbell Row",
+        "Pull-Up",
+        "Face Pull",
+        "Wrist Curl"
+       ]
+      },
+      {
+       "day": "Sat",
+       "day_of_week": 5,
+       "split_name": "LEG",
+       "exercises": [
+        "Hip Thrust",
+        "Leg Curl",
+        "Bulgarian Split Squat"
+       ]
+      }
+     ]
+    },
+    "muscle_groups": [
+     {
+      "id": 1,
+      "name": "Calves",
+      "body_part": "Lower",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ECalves%3C/text%3E%3C/svg%3E",
+      "exercise_count": 1
+     },
+     {
+      "id": 9302,
+      "name": "Legs",
+      "body_part": "Upper",
+      "image_3d_url": null,
+      "exercise_count": 0
+     },
+     {
+      "id": 2,
+      "name": "Shoulders",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EShoulders%3C/text%3E%3C/svg%3E",
+      "exercise_count": 2
+     },
+     {
+      "id": 9301,
+      "name": "Chest",
+      "body_part": "Upper",
+      "image_3d_url": null,
+      "exercise_count": 9302
+     },
+     {
+      "id": 3,
+      "name": "Chest",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EChest%3C/text%3E%3C/svg%3E",
+      "exercise_count": 4
+     },
+     {
+      "id": 4,
+      "name": "Abs",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EAbs%3C/text%3E%3C/svg%3E",
+      "exercise_count": 7
+     },
+     {
+      "id": 5,
+      "name": "Back",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EBack%3C/text%3E%3C/svg%3E",
+      "exercise_count": 9
+     },
+     {
+      "id": 6,
+      "name": "Lower Back",
+      "body_part": "Lower",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ELower%20Back%3C/text%3E%3C/svg%3E",
+      "exercise_count": 11
+     },
+     {
+      "id": 7,
+      "name": "Triceps",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3ETriceps%3C/text%3E%3C/svg%3E",
+      "exercise_count": 12
+     },
+     {
+      "id": 8,
+      "name": "Glutes",
+      "body_part": "Lower",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EGlutes%3C/text%3E%3C/svg%3E",
+      "exercise_count": 14
+     },
+     {
+      "id": 9,
+      "name": "Hamstring",
+      "body_part": "Lower",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EHamstring%3C/text%3E%3C/svg%3E",
+      "exercise_count": 15
+     },
+     {
+      "id": 10,
+      "name": "Quads",
+      "body_part": "Lower",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EQuads%3C/text%3E%3C/svg%3E",
+      "exercise_count": 17
+     },
+     {
+      "id": 11,
+      "name": "Biceps",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EBiceps%3C/text%3E%3C/svg%3E",
+      "exercise_count": 19
+     },
+     {
+      "id": 12,
+      "name": "Forearms",
+      "body_part": "Upper",
+      "image_3d_url": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2296%22%20height%3D%2296%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2212%22%20fill%3D%22%231c1e21%22/%3E%3Ctext%20x%3D%2248%22%20y%3D%2256%22%20text-anchor%3D%22middle%22%20font-size%3D%2226%22%20font-family%3D%22sans-serif%22%3E%F0%9F%92%AA%3C/text%3E%3Ctext%20x%3D%2248%22%20y%3D%2282%22%20text-anchor%3D%22middle%22%20font-size%3D%2211%22%20fill%3D%22%239aa0a6%22%20font-family%3D%22sans-serif%22%3EForearms%3C/text%3E%3C/svg%3E",
+      "exercise_count": 21
+     }
+    ],
+    "spec_habits": [
+     {
+      "id": 9301,
+      "name": "Workout",
+      "goal": "daily",
+      "days_completed": 2,
+      "percent": 4.1,
+      "heatmap_7x7": [
+       {
+        "date": "2026-10-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-31",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-02",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-03",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-07",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-08",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-12",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-13",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-14",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-15",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-16",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-17",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-18",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-19",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-20",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-21",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-22",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-23",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-24",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-25",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-02",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-03",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-07",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-08",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-12",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-13",
+        "completed": true,
+        "count": 1
+       }
+      ]
+     },
+     {
+      "id": 16,
+      "name": "3000 Kcal Diet",
+      "goal": "Hit 3000 kcal every day",
+      "days_completed": 12,
+      "percent": 24.5,
+      "heatmap_7x7": [
+       {
+        "date": "2026-10-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-31",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-02",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-03",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-07",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-08",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-12",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-13",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-14",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-15",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-16",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-17",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-18",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-19",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-20",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-21",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-22",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-23",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-24",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-25",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-30",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-01",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-02",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-05",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-06",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-07",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-08",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-10",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-11",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-12",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-13",
+        "completed": true,
+        "count": 1
+       }
+      ]
+     },
+     {
+      "id": 17,
+      "name": "Drink 4L water",
+      "goal": "Drink 4 liters of water every day",
+      "days_completed": 11,
+      "percent": 22.4,
+      "heatmap_7x7": [
+       {
+        "date": "2026-10-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-31",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-02",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-03",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-07",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-08",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-12",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-13",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-14",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-15",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-16",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-17",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-18",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-19",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-20",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-21",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-22",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-23",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-24",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-25",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-01",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-02",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-04",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-06",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-07",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-08",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-09",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-11",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-12",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-13",
+        "completed": true,
+        "count": 1
+       }
+      ]
+     },
+     {
+      "id": 18,
+      "name": "Take all supplements",
+      "goal": "Take protein, creatine, multivitamin daily",
+      "days_completed": 11,
+      "percent": 22.4,
+      "heatmap_7x7": [
+       {
+        "date": "2026-10-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-30",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-10-31",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-02",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-03",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-04",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-05",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-07",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-08",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-09",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-10",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-12",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-13",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-14",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-15",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-16",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-17",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-18",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-19",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-20",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-21",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-22",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-23",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-24",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-25",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-26",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-27",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-28",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-29",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-11-30",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-01",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-02",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-03",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-04",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-05",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-06",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-07",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-08",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-09",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-10",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-11",
+        "completed": false,
+        "count": 0
+       },
+       {
+        "date": "2026-12-12",
+        "completed": true,
+        "count": 1
+       },
+       {
+        "date": "2026-12-13",
+        "completed": true,
+        "count": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "analytics_summary",
+   "method": "GET",
+   "path": "/api/analytics/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total_focus_minutes": 170,
+    "weekly_focus_minutes": 170,
+    "completed_assignments": 7,
+    "total_assignments": 12,
+    "completion_rate": 58.3,
+    "gpa": 3.7,
+    "total_xp": -2110,
+    "level": 5,
+    "current_streak": 4
+   }
+  },
+  {
+   "name": "analytics_weekly",
+   "method": "GET",
+   "path": "/api/analytics/weekly-focus?weeks=2",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "week": "2026-11-30",
+     "label": "2026-11-30",
+     "minutes": 0
+    },
+    {
+     "week": "2026-12-07",
+     "label": "2026-12-07",
+     "minutes": 170
+    }
+   ]
+  },
+  {
+   "name": "analytics_heatmap",
+   "method": "GET",
+   "path": "/api/analytics/heatmap?weeks=1",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-07",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-08",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-09",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-10",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-11",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-12",
+     "minutes": 0
+    },
+    {
+     "date": "2026-12-13",
+     "minutes": 170
+    }
+   ]
+  },
+  {
+   "name": "leaderboard",
+   "method": "GET",
+   "path": "/api/leaderboard",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "items": [
+     {
+      "rank": 1,
+      "user_id": 1,
+      "name": "Alex",
+      "username": null,
+      "avatar_class": "Wizard",
+      "level": 3,
+      "current_streak": 4,
+      "total_xp": -2110,
+      "me": true
+     }
+    ],
+    "me": {
+     "user_id": 1,
+     "total_xp": -2110,
+     "rank": 1,
+     "percentile": 100.0,
+     "total_users": 1
+    }
+   }
+  },
+  {
+   "name": "leaderboard_limit_bad",
+   "method": "GET",
+   "path": "/api/leaderboard?limit=500",
+   "request": null,
+   "python_status": 422,
+   "python_body": {
+    "detail": [
+     {
+      "type": "less_than_equal",
+      "loc": [
+       "query",
+       "limit"
+      ],
+      "msg": "Input should be less than or equal to 100",
+      "input": "500",
+      "ctx": {
+       "le": 100
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "life_planner_summary",
+   "method": "GET",
+   "path": "/api/life-planner/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "current_streak": 14,
+    "longest_streak": 14,
+    "daily_log_today": {
+     "date": "2026-12-13",
+     "time_focused": 45,
+     "status": "active"
+    },
+    "tasks_due_today": 0,
+    "habits_active": 19,
+    "goals_active": 9,
+    "life_area_progress": [
+     {
+      "id": 1,
+      "name": "Work",
+      "progress_percent": 45.0
+     },
+     {
+      "id": 9302,
+      "name": "Study",
+      "progress_percent": 0.0
+     },
+     {
+      "id": 2,
+      "name": "Fitness",
+      "progress_percent": 30.0
+     },
+     {
+      "id": 3,
+      "name": "Self Development",
+      "progress_percent": 60.0
+     },
+     {
+      "id": 9301,
+      "name": "Health",
+      "progress_percent": 40.0
+     },
+     {
+      "id": 4,
+      "name": "Health",
+      "progress_percent": 70.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "quick_tasks",
+   "method": "GET",
+   "path": "/api/quick-tasks",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 1,
+     "type": "reminder",
+     "title": "Team meeting at 09:00",
+     "time": "09:00:00",
+     "date": "2026-05-20",
+     "completed": false
+    },
+    {
+     "id": 1,
+     "type": "event",
+     "title": "Lunch with Sarah",
+     "time": "13:00:00",
+     "date": "2026-12-13",
+     "completed": false
+    },
+    {
+     "id": 3,
+     "type": "reminder",
+     "title": "Study group",
+     "time": "14:00:00",
+     "date": "2026-05-21",
+     "completed": false
+    },
+    {
+     "id": 2,
+     "type": "reminder",
+     "title": "Night out with friends",
+     "time": "18:30:00",
+     "date": "2026-05-22",
+     "completed": false
+    },
+    {
+     "id": 1,
+     "type": "task",
+     "title": "Complete Algorithms homework",
+     "time": null,
+     "date": "2026-05-20",
+     "completed": false
+    },
+    {
+     "id": 2,
+     "type": "task",
+     "title": "Review OOP notes",
+     "time": null,
+     "date": "2026-05-18",
+     "completed": false
+    },
+    {
+     "id": 3,
+     "type": "task",
+     "title": "Prepare CS presentation",
+     "time": null,
+     "date": "2026-05-22",
+     "completed": false
+    },
+    {
+     "id": 4,
+     "type": "task",
+     "title": "Read Software chapter 5",
+     "time": null,
+     "date": "2026-05-19",
+     "completed": false
+    },
+    {
+     "id": 5,
+     "type": "task",
+     "title": "Practice Data Structures",
+     "time": null,
+     "date": "2026-05-25",
+     "completed": false
+    },
+    {
+     "id": 6,
+     "type": "task",
+     "title": "Submit OOP assignment",
+     "time": null,
+     "date": "2026-05-17",
+     "completed": false
+    },
+    {
+     "id": 7,
+     "type": "task",
+     "title": "Group study session",
+     "time": null,
+     "date": "2026-05-21",
+     "completed": false
+    },
+    {
+     "id": 9,
+     "type": "task",
+     "title": "Write API tests",
+     "time": null,
+     "date": "2026-12-18",
+     "completed": false
+    },
+    {
+     "id": 10,
+     "type": "task",
+     "title": "Polish dashboard UI",
+     "time": null,
+     "date": "2026-12-18",
+     "completed": false
+    },
+    {
+     "id": 11,
+     "type": "task",
+     "title": "Implement login page",
+     "time": null,
+     "date": "2026-12-18",
+     "completed": false
+    },
+    {
+     "id": 12,
+     "type": "task",
+     "title": "Organize desk",
+     "time": null,
+     "date": null,
+     "completed": false
+    },
+    {
+     "id": 13,
+     "type": "task",
+     "title": "Buy notebooks",
+     "time": null,
+     "date": null,
+     "completed": false
+    }
+   ]
+  },
+  {
+   "name": "quest_centre_status_window",
+   "method": "GET",
+   "path": "/api/quest-centre/status-window",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "character": {
+     "id": 1,
+     "name": "Alex",
+     "class_name": "Wizard",
+     "level": 3,
+     "xp": -2500,
+     "avatar_class": "Wizard",
+     "current_streak": 4
+    },
+    "xp_to_next": 500,
+    "today_tasks": [
+     {
+      "id": 9301,
+      "title": "Slay Dragon",
+      "status": "Not started",
+      "due_date": "2026-12-13",
+      "xp_reward": 150
+     },
+     {
+      "id": 9303,
+      "title": "Morning Review",
+      "status": "Not started",
+      "due_date": "2026-12-13",
+      "xp_reward": 30
+     },
+     {
+      "id": 9304,
+      "title": "Complete 3 Tasks",
+      "status": "Not started",
+      "due_date": "2026-12-13",
+      "xp_reward": 50
+     },
+     {
+      "id": 9305,
+      "title": "30 Min Focus Session",
+      "status": "Not started",
+      "due_date": "2026-12-13",
+      "xp_reward": 40
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_centre_progress",
+   "method": "GET",
+   "path": "/api/quest-centre/progress",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "year": 95,
+    "month": 39,
+    "week": 86,
+    "day": 96
+   }
+  },
+  {
+   "name": "quest_centre_priority_window",
+   "method": "GET",
+   "path": "/api/quest-centre/priority-window",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "High": [
+     {
+      "title": "Slay Dragon",
+      "time_estimate": 45,
+      "id": 9301,
+      "kind": "quest"
+     },
+     {
+      "title": "Complete Algorithms homework",
+      "time_estimate": null,
+      "id": 1,
+      "kind": "task"
+     },
+     {
+      "title": "Prepare CS presentation",
+      "time_estimate": null,
+      "id": 3,
+      "kind": "task"
+     },
+     {
+      "title": "Submit OOP assignment",
+      "time_estimate": null,
+      "id": 6,
+      "kind": "task"
+     }
+    ],
+    "Medium": [
+     {
+      "title": "Master Algorithms",
+      "time_estimate": null,
+      "id": 1,
+      "kind": "quest"
+     },
+     {
+      "title": "Fitness Challenge",
+      "time_estimate": null,
+      "id": 2,
+      "kind": "quest"
+     },
+     {
+      "title": "Morning Review",
+      "time_estimate": 30,
+      "id": 9303,
+      "kind": "quest"
+     },
+     {
+      "title": "Complete 3 Tasks",
+      "time_estimate": 30,
+      "id": 9304,
+      "kind": "quest"
+     },
+     {
+      "title": "30 Min Focus Session",
+      "time_estimate": 30,
+      "id": 9305,
+      "kind": "quest"
+     },
+     {
+      "title": "NewQuest",
+      "time_estimate": null,
+      "id": 9306,
+      "kind": "quest"
+     },
+     {
+      "title": "Defaults",
+      "time_estimate": null,
+      "id": 9307,
+      "kind": "quest"
+     },
+     {
+      "title": "Review OOP notes",
+      "time_estimate": null,
+      "id": 2,
+      "kind": "task"
+     },
+     {
+      "title": "Read Software chapter 5",
+      "time_estimate": null,
+      "id": 4,
+      "kind": "task"
+     },
+     {
+      "title": "Group study session",
+      "time_estimate": null,
+      "id": 7,
+      "kind": "task"
+     },
+     {
+      "title": "Write API tests",
+      "time_estimate": null,
+      "id": 9,
+      "kind": "task"
+     },
+     {
+      "title": "Polish dashboard UI",
+      "time_estimate": null,
+      "id": 10,
+      "kind": "task"
+     },
+     {
+      "title": "Implement login page",
+      "time_estimate": null,
+      "id": 11,
+      "kind": "task"
+     }
+    ],
+    "Low": [
+     {
+      "title": "Practice Data Structures",
+      "time_estimate": null,
+      "id": 5,
+      "kind": "task"
+     },
+     {
+      "title": "Organize desk",
+      "time_estimate": null,
+      "id": 12,
+      "kind": "task"
+     },
+     {
+      "title": "Buy notebooks",
+      "time_estimate": null,
+      "id": 13,
+      "kind": "task"
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_centre_quick_actions",
+   "method": "GET",
+   "path": "/api/quest-centre/quick-actions",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "actions": [
+     {
+      "label": "Add New Quest",
+      "kind": "quest",
+      "route": "/quests"
+     },
+     {
+      "label": "Add New Mission",
+      "kind": "mission",
+      "route": "/missions"
+     },
+     {
+      "label": "Add New Life Area",
+      "kind": "life_area",
+      "route": "/life-areas"
+     },
+     {
+      "label": "Add New Reward",
+      "kind": "reward",
+      "route": "/rewards"
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_centre_life_areas",
+   "method": "GET",
+   "path": "/api/quest-centre/life-areas",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 1,
+     "name": "Work",
+     "goal": "Professional projects and career growth",
+     "description": "Professional projects and career growth",
+     "image_url": null,
+     "progress_percent": 45.0,
+     "target_days": 30,
+     "status": "In progress",
+     "sort_order": 0,
+     "complete_in_days": 30
+    },
+    {
+     "id": 9302,
+     "name": "Study",
+     "goal": null,
+     "description": null,
+     "image_url": null,
+     "progress_percent": 0.0,
+     "target_days": null,
+     "status": "In progress",
+     "sort_order": 0,
+     "complete_in_days": null
+    },
+    {
+     "id": 2,
+     "name": "Fitness",
+     "goal": "Physical health and exercise goals",
+     "description": "Physical health and exercise goals",
+     "image_url": null,
+     "progress_percent": 30.0,
+     "target_days": 30,
+     "status": "In progress",
+     "sort_order": 1,
+     "complete_in_days": 30
+    },
+    {
+     "id": 3,
+     "name": "Self Development",
+     "goal": "Learning, reading, and personal growth",
+     "description": "Learning, reading, and personal growth",
+     "image_url": null,
+     "progress_percent": 60.0,
+     "target_days": 30,
+     "status": "In progress",
+     "sort_order": 2,
+     "complete_in_days": 30
+    },
+    {
+     "id": 9301,
+     "name": "Health",
+     "goal": "Run 5k",
+     "description": "d",
+     "image_url": null,
+     "progress_percent": 40.0,
+     "target_days": 30,
+     "status": "In progress",
+     "sort_order": 2,
+     "complete_in_days": 30
+    },
+    {
+     "id": 4,
+     "name": "Health",
+     "goal": "Mental well-being, sleep, and nutrition",
+     "description": "Mental well-being, sleep, and nutrition",
+     "image_url": null,
+     "progress_percent": 70.0,
+     "target_days": 30,
+     "status": "In progress",
+     "sort_order": 3,
+     "complete_in_days": 30
+    }
+   ]
+  },
+  {
+   "name": "quest_centre_calendar",
+   "method": "GET",
+   "path": "/api/quest-centre/calendar",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "quests_by_date": [
+     {
+      "date": "2026-12-13",
+      "quests": [
+       {
+        "id": 9301,
+        "title": "Slay Dragon",
+        "status": "Not started",
+        "priority": "High",
+        "category": "Main",
+        "xp_reward": 150
+       },
+       {
+        "id": 9303,
+        "title": "Morning Review",
+        "status": "Not started",
+        "priority": "Medium",
+        "category": "Daily",
+        "xp_reward": 30
+       },
+       {
+        "id": 9304,
+        "title": "Complete 3 Tasks",
+        "status": "Not started",
+        "priority": "Medium",
+        "category": "Daily",
+        "xp_reward": 50
+       },
+       {
+        "id": 9305,
+        "title": "30 Min Focus Session",
+        "status": "Not started",
+        "priority": "Medium",
+        "category": "Daily",
+        "xp_reward": 40
+       }
+      ]
+     },
+     {
+      "date": "2026-12-27",
+      "quests": [
+       {
+        "id": 1,
+        "title": "Master Algorithms",
+        "status": "In progress",
+        "priority": "Medium",
+        "category": null,
+        "xp_reward": 200
+       }
+      ]
+     }
+    ],
+    "schedule_events": [
+     {
+      "id": 1,
+      "title": "Morning Workout",
+      "day_of_week": 0,
+      "start_time": "07:00:00",
+      "end_time": "07:30:00",
+      "event_type": "health",
+      "reference_type": "fitness",
+      "reference_id": 1,
+      "color": null
+     },
+     {
+      "id": 2,
+      "title": "Team Standup",
+      "day_of_week": 0,
+      "start_time": "09:00:00",
+      "end_time": "09:15:00",
+      "event_type": "work",
+      "reference_type": "quest",
+      "reference_id": 1,
+      "color": null
+     },
+     {
+      "id": 3,
+      "title": "Deep Work Block",
+      "day_of_week": 0,
+      "start_time": "10:00:00",
+      "end_time": "12:00:00",
+      "event_type": "work",
+      "reference_type": "quest",
+      "reference_id": null,
+      "color": "#ff9800"
+     },
+     {
+      "id": 4,
+      "title": "Lunch Break",
+      "day_of_week": 0,
+      "start_time": "12:00:00",
+      "end_time": "13:00:00",
+      "event_type": "social",
+      "reference_type": null,
+      "reference_id": null,
+      "color": null
+     },
+     {
+      "id": 6,
+      "title": "Project Review",
+      "day_of_week": 1,
+      "start_time": "14:00:00",
+      "end_time": "15:00:00",
+      "event_type": "work",
+      "reference_type": "mission",
+      "reference_id": 1,
+      "color": null
+     },
+     {
+      "id": 5,
+      "title": "Gym Session",
+      "day_of_week": 1,
+      "start_time": "18:00:00",
+      "end_time": "19:00:00",
+      "event_type": "health",
+      "reference_type": "fitness",
+      "reference_id": null,
+      "color": "#4caf50"
+     },
+     {
+      "id": 7,
+      "title": "Reading Time",
+      "day_of_week": 2,
+      "start_time": "19:00:00",
+      "end_time": "20:00:00",
+      "event_type": "self",
+      "reference_type": null,
+      "reference_id": null,
+      "color": "#2196f3"
+     },
+     {
+      "id": 8,
+      "title": "Weekly Planning",
+      "day_of_week": 3,
+      "start_time": "10:00:00",
+      "end_time": "11:00:00",
+      "event_type": "work",
+      "reference_type": "quest",
+      "reference_id": null,
+      "color": "#ff9800"
+     },
+     {
+      "id": 9,
+      "title": "Course Study",
+      "day_of_week": 3,
+      "start_time": "14:00:00",
+      "end_time": "16:00:00",
+      "event_type": "class",
+      "reference_type": "mission",
+      "reference_id": null,
+      "color": "#4caf50"
+     },
+     {
+      "id": 10,
+      "title": "Journal Entry",
+      "day_of_week": 4,
+      "start_time": "21:00:00",
+      "end_time": "21:30:00",
+      "event_type": "self",
+      "reference_type": null,
+      "reference_id": null,
+      "color": null
+     },
+     {
+      "id": 11,
+      "title": "Movie Night",
+      "day_of_week": 5,
+      "start_time": "19:00:00",
+      "end_time": "21:00:00",
+      "event_type": "social",
+      "reference_type": null,
+      "reference_id": null,
+      "color": null
+     },
+     {
+      "id": 12,
+      "title": "Weekend Prep",
+      "day_of_week": 6,
+      "start_time": "10:00:00",
+      "end_time": "11:30:00",
+      "event_type": "work",
+      "reference_type": "quest",
+      "reference_id": null,
+      "color": "#ff9800"
+     }
+    ]
+   }
+  },
+  {
+   "name": "quest_centre_board",
+   "method": "GET",
+   "path": "/api/quest-centre/board",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "quests": {
+     "total": 9,
+     "by_status": {
+      "Completed": 1,
+      "In progress": 2,
+      "Not started": 6
+     },
+     "completed": 1,
+     "open": 8,
+     "done_statuses": "Completed, Done"
+    },
+    "missions": {
+     "total": 4,
+     "by_status": {
+      "In Progress": 1,
+      "Not Started": 1,
+      "Not started": 2
+     },
+     "completed": 0,
+     "open": 4,
+     "done_statuses": "Completed, Done"
+    },
+    "characters": {
+     "total_xp": -2500,
+     "level": 3
+    }
+   }
+  },
+  {
+   "name": "quest_centre_gamification",
+   "method": "GET",
+   "path": "/api/quest-centre/gamification",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "id": 1,
+    "name": "Alex",
+    "avatar_class": "Wizard",
+    "current_streak": 4,
+    "total_xp": -2110,
+    "current_level": 5
+   }
+  },
+  {
+   "name": "quest_centre_gamification_missing",
+   "method": "GET",
+   "path": "/api/quest-centre/gamification?user_id=999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "User not found"
+   }
+  },
+  {
+   "name": "vault_summary",
+   "method": "GET",
+   "path": "/api/vault/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "overdue_tasks": 7,
+    "overdue_last_week": 0,
+    "completed_today": 16,
+    "total_habits": 19,
+    "active_habits": 19,
+    "current_week_streaks": [
+     {
+      "habit": "Morning Exercise",
+      "streak": 5
+     },
+     {
+      "habit": "Read 20 pages",
+      "streak": 5
+     },
+     {
+      "habit": "Review Notes",
+      "streak": 0
+     },
+     {
+      "habit": "4 hr Deep Work",
+      "streak": 3
+     },
+     {
+      "habit": "Eat Healthy",
+      "streak": 3
+     },
+     {
+      "habit": "Reading",
+      "streak": 5
+     },
+     {
+      "habit": "Workout",
+      "streak": 7
+     },
+     {
+      "habit": "Deep Work",
+      "streak": 5
+     },
+     {
+      "habit": "Healthy Diet",
+      "streak": 4
+     },
+     {
+      "habit": "Good Sleep",
+      "streak": 5
+     },
+     {
+      "habit": "Smoking",
+      "streak": 5
+     },
+     {
+      "habit": "Alcohol",
+      "streak": 5
+     },
+     {
+      "habit": "Fast Food",
+      "streak": 6
+     },
+     {
+      "habit": "High Screen Time",
+      "streak": 5
+     },
+     {
+      "habit": "Bad Sleep",
+      "streak": 5
+     },
+     {
+      "habit": "3000 Kcal Diet",
+      "streak": 6
+     },
+     {
+      "habit": "Drink 4L water",
+      "streak": 6
+     },
+     {
+      "habit": "Take all supplements",
+      "streak": 6
+     },
+     {
+      "habit": "Workout",
+      "streak": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "vault_tasks_today",
+   "method": "GET",
+   "path": "/api/vault/tasks?tab=today",
+   "request": null,
+   "python_status": 200,
+   "python_body": []
+  },
+  {
+   "name": "vault_calendar",
+   "method": "GET",
+   "path": "/api/vault/calendar",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "start": "2026-12-07",
+    "end": "2026-12-13",
+    "days": [
+     {
+      "date": "2026-12-07",
+      "day_of_week": 0,
+      "label": "Mon",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 1,
+        "title": "Morning Workout",
+        "start_time": "07:00:00",
+        "end_time": "07:30:00",
+        "reference_type": "fitness",
+        "color": null
+       },
+       {
+        "id": 2,
+        "title": "Team Standup",
+        "start_time": "09:00:00",
+        "end_time": "09:15:00",
+        "reference_type": "quest",
+        "color": null
+       },
+       {
+        "id": 3,
+        "title": "Deep Work Block",
+        "start_time": "10:00:00",
+        "end_time": "12:00:00",
+        "reference_type": "quest",
+        "color": "#ff9800"
+       },
+       {
+        "id": 4,
+        "title": "Lunch Break",
+        "start_time": "12:00:00",
+        "end_time": "13:00:00",
+        "reference_type": null,
+        "color": null
+       }
+      ],
+      "deadlines": []
+     },
+     {
+      "date": "2026-12-08",
+      "day_of_week": 1,
+      "label": "Tue",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 5,
+        "title": "Gym Session",
+        "start_time": "18:00:00",
+        "end_time": "19:00:00",
+        "reference_type": "fitness",
+        "color": "#4caf50"
+       },
+       {
+        "id": 6,
+        "title": "Project Review",
+        "start_time": "14:00:00",
+        "end_time": "15:00:00",
+        "reference_type": "mission",
+        "color": null
+       }
+      ],
+      "deadlines": []
+     },
+     {
+      "date": "2026-12-09",
+      "day_of_week": 2,
+      "label": "Wed",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 7,
+        "title": "Reading Time",
+        "start_time": "19:00:00",
+        "end_time": "20:00:00",
+        "reference_type": null,
+        "color": "#2196f3"
+       }
+      ],
+      "deadlines": []
+     },
+     {
+      "date": "2026-12-10",
+      "day_of_week": 3,
+      "label": "Thu",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 8,
+        "title": "Weekly Planning",
+        "start_time": "10:00:00",
+        "end_time": "11:00:00",
+        "reference_type": "quest",
+        "color": "#ff9800"
+       },
+       {
+        "id": 9,
+        "title": "Course Study",
+        "start_time": "14:00:00",
+        "end_time": "16:00:00",
+        "reference_type": "mission",
+        "color": "#4caf50"
+       }
+      ],
+      "deadlines": [
+       {
+        "id": 3,
+        "name": "Study Guide Zine",
+        "status": "Completed"
+       }
+      ]
+     },
+     {
+      "date": "2026-12-11",
+      "day_of_week": 4,
+      "label": "Fri",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 10,
+        "title": "Journal Entry",
+        "start_time": "21:00:00",
+        "end_time": "21:30:00",
+        "reference_type": null,
+        "color": null
+       }
+      ],
+      "deadlines": []
+     },
+     {
+      "date": "2026-12-12",
+      "day_of_week": 5,
+      "label": "Sat",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 11,
+        "title": "Movie Night",
+        "start_time": "19:00:00",
+        "end_time": "21:00:00",
+        "reference_type": null,
+        "color": null
+       }
+      ],
+      "deadlines": []
+     },
+     {
+      "date": "2026-12-13",
+      "day_of_week": 6,
+      "label": "Sun",
+      "tasks": [],
+      "schedule": [
+       {
+        "id": 12,
+        "title": "Weekend Prep",
+        "start_time": "10:00:00",
+        "end_time": "11:30:00",
+        "reference_type": "quest",
+        "color": "#ff9800"
+       }
+      ],
+      "deadlines": []
+     }
+    ]
+   }
+  },
+  {
+   "name": "vault_database",
+   "method": "GET",
+   "path": "/api/vault/database",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "users": 1,
+    "habits": 19,
+    "tasks": 13,
+    "projects": 3,
+    "goals": 9,
+    "logs": 109
+   }
+  },
+  {
+   "name": "profile_get",
+   "method": "GET",
+   "path": "/api/profile",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Alex",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   }
+  },
+  {
+   "name": "profile_put",
+   "method": "PUT",
+   "path": "/api/profile",
+   "request": {
+    "name": "Owner Renamed",
+    "current_weight": null
+   },
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Owner Renamed",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   }
+  },
+  {
+   "name": "profile_prefs_get",
+   "method": "GET",
+   "path": "/api/profile/prefs",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "prefs": {}
+   }
+  },
+  {
+   "name": "profile_prefs_put",
+   "method": "PUT",
+   "path": "/api/profile/prefs",
+   "request": {
+    "ai_model": "x",
+    "theme": "dark"
+   },
+   "python_status": 200,
+   "python_body": {
+    "prefs": {
+     "ai_model": "x",
+     "theme": "dark"
+    }
+   }
+  },
+  {
+   "name": "profile_enrollment_ok",
+   "method": "PUT",
+   "path": "/api/profile/enrollment",
+   "request": {
+    "institution_id": 9301,
+    "program_id": 9301
+   },
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Owner Renamed",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "institution_id": 9301,
+     "program_id": 9301,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   }
+  },
+  {
+   "name": "profile_enrollment_bad_inst",
+   "method": "PUT",
+   "path": "/api/profile/enrollment",
+   "request": {
+    "institution_id": 999999,
+    "program_id": 9301
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Institution 999999 not found or not active"
+   }
+  },
+  {
+   "name": "profile_enrollment_bad_prog",
+   "method": "PUT",
+   "path": "/api/profile/enrollment",
+   "request": {
+    "institution_id": 9301,
+    "program_id": 999999
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Program 999999 not found, not active, or does not belong to institution 9301"
+   }
+  },
+  {
+   "name": "auth_me",
+   "method": "GET",
+   "path": "/api/auth/me",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Owner Renamed",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "institution_id": 9301,
+     "program_id": 9301,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   }
+  },
+  {
+   "name": "auth_logout",
+   "method": "POST",
+   "path": "/api/auth/logout",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "auth_login_empty",
+   "method": "POST",
+   "path": "/api/auth/login",
+   "request": {},
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Owner Renamed",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "institution_id": 9301,
+     "program_id": 9301,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    },
+    "token": "eyJ1c2VyX2lkIjoxLCJyb2xlIjoic3R1ZGVudCIsImV4cCI6MTc5NzE4NjU1NC45NjQxOTYyfQ.MX4Yz3LFZJwlCuXx9p8eavsu_5G411sfabkpqKudNik"
+   }
+  },
+  {
+   "name": "auth_login_bad_payload",
+   "method": "POST",
+   "path": "/api/auth/login",
+   "request": {
+    "identifier": "x"
+   },
+   "python_status": 422,
+   "python_body": {
+    "detail": "Invalid login payload"
+   }
+  },
+  {
+   "name": "auth_login_bad_creds",
+   "method": "POST",
+   "path": "/api/auth/login",
+   "request": {
+    "identifier": "nobody",
+    "password": "wrong"
+   },
+   "python_status": 401,
+   "python_body": {
+    "detail": "Invalid credentials"
+   }
+  },
+  {
+   "name": "auth_signup_teacher_no_secret",
+   "method": "POST",
+   "path": "/api/auth/signup",
+   "request": {
+    "name": "Teach",
+    "password": "pw123456",
+    "role": "teacher"
+   },
+   "python_status": 403,
+   "python_body": {
+    "detail": "Teacher secret required"
+   }
+  },
+  {
+   "name": "auth_signup_ok",
+   "method": "POST",
+   "path": "/api/auth/signup",
+   "request": {
+    "name": "Newbie",
+    "username": "newbie1",
+    "password": "pw123456"
+   },
+   "python_status": 201,
+   "python_body": {
+    "user": {
+     "name": "Newbie",
+     "avatar_class": "Wizard",
+     "current_level": 1,
+     "current_streak": 0,
+     "total_xp": 0,
+     "membership_status": "Active",
+     "username": "newbie1",
+     "role": "student",
+     "is_admin": false,
+     "id": 2,
+     "created_at": "2026-12-13T17:29:15"
+    },
+    "token": "eyJ1c2VyX2lkIjoyLCJyb2xlIjoic3R1ZGVudCIsImV4cCI6MTc5NzE4NjU1NS4yOTUyNTA3fQ.dkKMV9GAOi4X_NdL4iFg0GNsOOKJbQUxkSbEUe_kSPI"
+   }
+  },
+  {
+   "name": "auth_signup_duplicate",
+   "method": "POST",
+   "path": "/api/auth/signup",
+   "request": {
+    "name": "Dup",
+    "username": "newbie1",
+    "password": "pw123456"
+   },
+   "python_status": 409,
+   "python_body": {
+    "detail": "Username or email already registered"
+   }
+  },
+  {
+   "name": "auth_login_good",
+   "method": "POST",
+   "path": "/api/auth/login",
+   "request": {
+    "identifier": "newbie1",
+    "password": "pw123456"
+   },
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Newbie",
+     "avatar_class": "Wizard",
+     "current_level": 1,
+     "current_streak": 0,
+     "total_xp": 0,
+     "membership_status": "Active",
+     "username": "newbie1",
+     "role": "student",
+     "is_admin": false,
+     "id": 2,
+     "created_at": "2026-12-13T17:29:15"
+    },
+    "token": "eyJ1c2VyX2lkIjoyLCJyb2xlIjoic3R1ZGVudCIsImV4cCI6MTc5NzE4NjU1NS41NTM0NTg1fQ.3tlchlDefgD68803_S3gNUf0I82MK_u5vH418mkiJ7w"
+   }
+  },
+  {
+   "name": "auth_enrollment_ok",
+   "method": "PUT",
+   "path": "/api/auth/enrollment",
+   "request": {
+    "institution_id": 9301,
+    "program_id": 9301
+   },
+   "python_status": 200,
+   "python_body": {
+    "user": {
+     "name": "Owner Renamed",
+     "avatar_class": "Wizard",
+     "current_level": 5,
+     "current_streak": 4,
+     "total_xp": -2110,
+     "current_weight": 72.5,
+     "initial_weight": 80.0,
+     "target_weight": 75.0,
+     "membership_status": "Active",
+     "next_payment_date": "2027-01-27",
+     "role": "student",
+     "is_admin": true,
+     "institution_id": 9301,
+     "program_id": 9301,
+     "id": 1,
+     "created_at": "2026-12-13T17:29:08"
+    }
+   }
+  }
+ ]
+}

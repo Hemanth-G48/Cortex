@@ -1,0 +1,29 @@
+[package]
+name = "cortex-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Axum HTTP API binary for Cortex (primary backend entrypoint)"
+
+[dependencies]
+cortex-core = { path = "../core" }
+cortex-database = { path = "../database" }
+cortex-productivity = { path = "../productivity" }
+cortex-academics = { path = "../academics" }
+cortex-projects = { path = "../projects" }
+axum = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+sqlx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+validator = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+chrono = { workspace = true }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[lints]
+workspace = true

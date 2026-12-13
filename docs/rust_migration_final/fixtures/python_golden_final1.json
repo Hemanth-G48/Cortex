@@ -1,0 +1,6275 @@
+{
+ "generated_by": "docs/rust_migration_final/capture_final.py",
+ "cases": [
+  {
+   "name": "habit_list_default",
+   "method": "GET",
+   "path": "/api/habits",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Morning Exercise",
+     "description": "30 min workout",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 7,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Read 20 pages",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 5,
+     "longest_streak": 14,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "name": "Review Notes",
+     "description": "Review weekly notes",
+     "frequency": "weekly",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 6,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "name": "4 hr Deep Work",
+     "description": "Focused deep work sessions",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "name": "Eat Healthy",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "name": "Reading",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "name": "Workout",
+     "description": "Daily exercise session",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "red",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Complete a workout session every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "name": "Deep Work",
+     "description": "Focused, distraction-free work blocks",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "name": "Healthy Diet",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "name": "Good Sleep",
+     "description": "7-8 hours of quality sleep",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "name": "Smoking",
+     "description": "Caught smoking \u2014 that's a penalty!",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 11,
+     "user_id": 1
+    },
+    {
+     "name": "Alcohol",
+     "description": "Drank alcohol",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 12,
+     "user_id": 1
+    },
+    {
+     "name": "Fast Food",
+     "description": "Ate fast food",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 13,
+     "user_id": 1
+    },
+    {
+     "name": "High Screen Time",
+     "description": "Excessive screen time",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 14,
+     "user_id": 1
+    },
+    {
+     "name": "Bad Sleep",
+     "description": "Stayed up too late / poor sleep",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 15,
+     "user_id": 1
+    },
+    {
+     "name": "3000 Kcal Diet",
+     "description": "Hit 3000 kcal every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Hit 3000 kcal every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 16,
+     "user_id": 1
+    },
+    {
+     "name": "Drink 4L water",
+     "description": "Drink 4 liters of water every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Drink 4 liters of water every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 17,
+     "user_id": 1
+    },
+    {
+     "name": "Take all supplements",
+     "description": "Take protein, creatine, multivitamin daily",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Take protein, creatine, multivitamin daily",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 18,
+     "user_id": 1
+    },
+    {
+     "name": "Read",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 5,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9101,
+     "user_id": 1
+    },
+    {
+     "name": "Smoke",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 3,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9102,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "habit_list_archived",
+   "method": "GET",
+   "path": "/api/habits?include_archived=true",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Morning Exercise",
+     "description": "30 min workout",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 7,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Read 20 pages",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 5,
+     "longest_streak": 14,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "name": "Review Notes",
+     "description": "Review weekly notes",
+     "frequency": "weekly",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 6,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "name": "4 hr Deep Work",
+     "description": "Focused deep work sessions",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "name": "Eat Healthy",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "name": "Reading",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "name": "Workout",
+     "description": "Daily exercise session",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "red",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Complete a workout session every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "name": "Deep Work",
+     "description": "Focused, distraction-free work blocks",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "name": "Healthy Diet",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "name": "Good Sleep",
+     "description": "7-8 hours of quality sleep",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "name": "Smoking",
+     "description": "Caught smoking \u2014 that's a penalty!",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 11,
+     "user_id": 1
+    },
+    {
+     "name": "Alcohol",
+     "description": "Drank alcohol",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 12,
+     "user_id": 1
+    },
+    {
+     "name": "Fast Food",
+     "description": "Ate fast food",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 13,
+     "user_id": 1
+    },
+    {
+     "name": "High Screen Time",
+     "description": "Excessive screen time",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 14,
+     "user_id": 1
+    },
+    {
+     "name": "Bad Sleep",
+     "description": "Stayed up too late / poor sleep",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 2,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 15,
+     "user_id": 1
+    },
+    {
+     "name": "3000 Kcal Diet",
+     "description": "Hit 3000 kcal every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Hit 3000 kcal every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 16,
+     "user_id": 1
+    },
+    {
+     "name": "Drink 4L water",
+     "description": "Drink 4 liters of water every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Drink 4 liters of water every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 17,
+     "user_id": 1
+    },
+    {
+     "name": "Take all supplements",
+     "description": "Take protein, creatine, multivitamin daily",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Take protein, creatine, multivitamin daily",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 18,
+     "user_id": 1
+    },
+    {
+     "name": "Read",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 5,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9101,
+     "user_id": 1
+    },
+    {
+     "name": "Smoke",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 3,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9102,
+     "user_id": 1
+    },
+    {
+     "name": "Old",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": true,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9103,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "habit_list_good_alias",
+   "method": "GET",
+   "path": "/api/habits/good",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "name": "Morning Exercise",
+     "description": "30 min workout",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 7,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "name": "Read 20 pages",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 5,
+     "longest_streak": 14,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "name": "Review Notes",
+     "description": "Review weekly notes",
+     "frequency": "weekly",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 6,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "name": "4 hr Deep Work",
+     "description": "Focused deep work sessions",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "name": "Eat Healthy",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "name": "Reading",
+     "description": "Daily reading habit",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "name": "Workout",
+     "description": "Daily exercise session",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 3,
+     "longest_streak": 3,
+     "color_theme": "red",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Complete a workout session every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "name": "Deep Work",
+     "description": "Focused, distraction-free work blocks",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 8,
+     "user_id": 1
+    },
+    {
+     "name": "Healthy Diet",
+     "description": "Eat balanced, nutritious meals",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9,
+     "user_id": 1
+    },
+    {
+     "name": "Good Sleep",
+     "description": "7-8 hours of quality sleep",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 4,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 10,
+     "user_id": 1
+    },
+    {
+     "name": "3000 Kcal Diet",
+     "description": "Hit 3000 kcal every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "green",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Hit 3000 kcal every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 16,
+     "user_id": 1
+    },
+    {
+     "name": "Drink 4L water",
+     "description": "Drink 4 liters of water every day",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Drink 4 liters of water every day",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 17,
+     "user_id": 1
+    },
+    {
+     "name": "Take all supplements",
+     "description": "Take protein, creatine, multivitamin daily",
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 0,
+     "longest_streak": 0,
+     "color_theme": "orange",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": "Take protein, creatine, multivitamin daily",
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 18,
+     "user_id": 1
+    },
+    {
+     "name": "Read",
+     "description": null,
+     "frequency": "daily",
+     "target_count": 1,
+     "current_streak": 2,
+     "longest_streak": 5,
+     "color_theme": "blue",
+     "is_archived": false,
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "days_caught": 0,
+     "goal": null,
+     "heatmap_data": null,
+     "archived_reason": null,
+     "archived_document_id": null,
+     "id": 9101,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "habit_today",
+   "method": "GET",
+   "path": "/api/habits/today",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "id": 1,
+     "name": "Morning Exercise",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 3,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 0,
+     "status": "Completed"
+    },
+    {
+     "id": 2,
+     "name": "Read 20 pages",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 5,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 0,
+     "status": "Completed"
+    },
+    {
+     "id": 3,
+     "name": "Review Notes",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 2,
+     "days_caught": 0,
+     "log_today": false,
+     "xp_today": 0,
+     "status": null
+    },
+    {
+     "id": 4,
+     "name": "4 hr Deep Work",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 3,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 0,
+     "status": "Completed"
+    },
+    {
+     "id": 5,
+     "name": "Eat Healthy",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 3,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 0,
+     "status": "Completed"
+    },
+    {
+     "id": 6,
+     "name": "Reading",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 3,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 7,
+     "name": "Workout",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 3,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 8,
+     "name": "Deep Work",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 2,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 9,
+     "name": "Healthy Diet",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 2,
+     "days_caught": 0,
+     "log_today": false,
+     "xp_today": 0,
+     "status": null
+    },
+    {
+     "id": 10,
+     "name": "Good Sleep",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 2,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 11,
+     "name": "Smoking",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 2,
+     "log_today": true,
+     "xp_today": -20,
+     "status": "Shit I did it"
+    },
+    {
+     "id": 12,
+     "name": "Alcohol",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 2,
+     "log_today": false,
+     "xp_today": 0,
+     "status": null
+    },
+    {
+     "id": 13,
+     "name": "Fast Food",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 2,
+     "log_today": true,
+     "xp_today": -20,
+     "status": "Shit I did it"
+    },
+    {
+     "id": 14,
+     "name": "High Screen Time",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 2,
+     "log_today": true,
+     "xp_today": -20,
+     "status": "Shit I did it"
+    },
+    {
+     "id": 15,
+     "name": "Bad Sleep",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 2,
+     "log_today": true,
+     "xp_today": -20,
+     "status": "Shit I did it"
+    },
+    {
+     "id": 16,
+     "name": "3000 Kcal Diet",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 17,
+     "name": "Drink 4L water",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 18,
+     "name": "Take all supplements",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 9101,
+     "name": "Read",
+     "habit_type": "good",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 2,
+     "days_caught": 0,
+     "log_today": true,
+     "xp_today": 30,
+     "status": "Completed"
+    },
+    {
+     "id": 9102,
+     "name": "Smoke",
+     "habit_type": "bad",
+     "xp_reward": 30,
+     "xp_penalty": 20,
+     "image_url": null,
+     "current_streak": 0,
+     "days_caught": 3,
+     "log_today": false,
+     "xp_today": 0,
+     "status": null
+    }
+   ]
+  },
+  {
+   "name": "habit_heatmaps_batch",
+   "method": "GET",
+   "path": "/api/habits/heatmaps",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "1": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "2": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "3": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": false,
+       "count": 0
+      }
+     ]
+    },
+    "4": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "5": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "6": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "7": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-02",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-03",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-04",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "8": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "9": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": false,
+       "count": 0
+      }
+     ]
+    },
+    "10": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "11": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "12": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": false,
+       "count": 0
+      }
+     ]
+    },
+    "13": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "14": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "15": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "16": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-01",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-02",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-03",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-06",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "17": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-02",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-03",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-04",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "18": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-03",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-04",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-05",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-08",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-09",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-10",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": true,
+       "count": 1
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "9101": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": true,
+       "count": 1
+      }
+     ]
+    },
+    "9102": {
+     "month": "December 2026",
+     "days": [
+      {
+       "date": "2026-11-14",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-15",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-16",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-17",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-18",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-19",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-20",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-21",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-22",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-23",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-24",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-25",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-26",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-27",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-28",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-29",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-11-30",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-01",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-02",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-03",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-04",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-05",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-06",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-07",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-08",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-09",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-10",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-11",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-12",
+       "completed": false,
+       "count": 0
+      },
+      {
+       "date": "2026-12-13",
+       "completed": false,
+       "count": 0
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "habit_get",
+   "method": "GET",
+   "path": "/api/habits/9101",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Read",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 2,
+    "longest_streak": 5,
+    "color_theme": "blue",
+    "is_archived": false,
+    "habit_type": "good",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 0,
+    "goal": null,
+    "heatmap_data": null,
+    "archived_reason": null,
+    "archived_document_id": null,
+    "id": 9101,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_get_missing",
+   "method": "GET",
+   "path": "/api/habits/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Habit not found"
+   }
+  },
+  {
+   "name": "habit_create",
+   "method": "POST",
+   "path": "/api/habits",
+   "request": {
+    "name": "NewH",
+    "user_id": 1,
+    "habit_type": "good"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "NewH",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 0,
+    "longest_streak": 0,
+    "color_theme": "blue",
+    "is_archived": false,
+    "habit_type": "good",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 0,
+    "goal": null,
+    "heatmap_data": null,
+    "archived_reason": null,
+    "archived_document_id": null,
+    "id": 9104,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_put_full_replace",
+   "method": "PUT",
+   "path": "/api/habits/9101",
+   "request": {
+    "name": "Read2",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Read2",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 0,
+    "longest_streak": 0,
+    "color_theme": "blue",
+    "is_archived": false,
+    "habit_type": "good",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 0,
+    "goal": null,
+    "heatmap_data": null,
+    "archived_reason": null,
+    "archived_document_id": null,
+    "id": 9101,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_put_goal_only",
+   "method": "PUT",
+   "path": "/api/habits/9101/goal",
+   "request": {
+    "goal": "10 pages"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Read2",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 0,
+    "longest_streak": 0,
+    "color_theme": "blue",
+    "is_archived": false,
+    "habit_type": "good",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 0,
+    "goal": "10 pages",
+    "heatmap_data": null,
+    "archived_reason": null,
+    "archived_document_id": null,
+    "id": 9101,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_archive_reason",
+   "method": "POST",
+   "path": "/api/habits/9102/archive",
+   "request": {
+    "reason": "quit"
+   },
+   "python_status": 200,
+   "python_body": {
+    "name": "Smoke",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 0,
+    "longest_streak": 0,
+    "color_theme": "blue",
+    "is_archived": true,
+    "habit_type": "bad",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 3,
+    "goal": null,
+    "heatmap_data": null,
+    "archived_reason": "quit",
+    "archived_document_id": null,
+    "id": 9102,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_unarchive",
+   "method": "POST",
+   "path": "/api/habits/9102/unarchive",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "name": "Smoke",
+    "description": null,
+    "frequency": "daily",
+    "target_count": 1,
+    "current_streak": 0,
+    "longest_streak": 0,
+    "color_theme": "blue",
+    "is_archived": false,
+    "habit_type": "bad",
+    "xp_reward": 30,
+    "xp_penalty": 20,
+    "image_url": null,
+    "days_caught": 3,
+    "goal": null,
+    "heatmap_data": null,
+    "archived_reason": null,
+    "archived_document_id": null,
+    "id": 9102,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "habit_log_good_completed",
+   "method": "POST",
+   "path": "/api/habit-logs",
+   "request": {
+    "habit_id": 9101,
+    "date": "2026-12-13",
+    "completed": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "habit_id": 9101,
+    "date": "2026-12-13",
+    "completed": true,
+    "count": 1,
+    "type": "good",
+    "status": "Completed",
+    "xp_change": 30,
+    "sort_order": 0,
+    "id": 109
+   }
+  },
+  {
+   "name": "habit_log_list",
+   "method": "GET",
+   "path": "/api/habits/9101/logs",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "habit_id": 9101,
+     "date": "2026-12-13",
+     "completed": true,
+     "count": 1,
+     "type": "good",
+     "status": "Completed",
+     "xp_change": 30,
+     "sort_order": 0,
+     "id": 108
+    },
+    {
+     "habit_id": 9101,
+     "date": "2026-12-13",
+     "completed": true,
+     "count": 1,
+     "type": "good",
+     "status": "Completed",
+     "xp_change": 30,
+     "sort_order": 0,
+     "id": 109
+    }
+   ]
+  },
+  {
+   "name": "habit_log_put_partial",
+   "method": "PUT",
+   "path": "/api/habit-logs/1",
+   "request": {
+    "count": 3
+   },
+   "python_status": 200,
+   "python_body": {
+    "habit_id": 1,
+    "date": "2026-12-13",
+    "completed": true,
+    "count": 3,
+    "type": "good",
+    "status": "Completed",
+    "xp_change": 0,
+    "sort_order": 0,
+    "id": 1
+   }
+  },
+  {
+   "name": "habit_log_missing_habit",
+   "method": "POST",
+   "path": "/api/habit-logs",
+   "request": {
+    "habit_id": 999999,
+    "date": "2026-12-01",
+    "completed": true
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Habit not found"
+   }
+  },
+  {
+   "name": "habit_stats",
+   "method": "GET",
+   "path": "/api/habits/9101/stats",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "records_this_month": 1,
+    "days_missed": 12,
+    "days_in_month": 13,
+    "is_new_record": true,
+    "streak_graph": [
+     {
+      "date": "2026-11-14",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-15",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-16",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-17",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-18",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-19",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-20",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-21",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-22",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-23",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-24",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-25",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-26",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-27",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-28",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-29",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-11-30",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-01",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-02",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-03",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-04",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-05",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-06",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-07",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-08",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-09",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-10",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-11",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-12",
+      "streak_length": 0
+     },
+     {
+      "date": "2026-12-13",
+      "streak_length": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "habit_heatmap_one",
+   "method": "GET",
+   "path": "/api/habits/9101/heatmap",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "month": "December 2026",
+    "days": [
+     {
+      "date": "2026-11-14",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-15",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-16",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-17",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-18",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-19",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-20",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-21",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-22",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-23",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-24",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-25",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-26",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-27",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-28",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-29",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-11-30",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-01",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-02",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-03",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-04",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-05",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-06",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-07",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-08",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-09",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-10",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-11",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-12",
+      "completed": false,
+      "count": 0
+     },
+     {
+      "date": "2026-12-13",
+      "completed": true,
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "habit_tracker_status",
+   "method": "GET",
+   "path": "/api/habit-tracker/status-window",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "character": {
+     "id": 1,
+     "name": "Alex",
+     "class_name": "Wizard",
+     "level": 3,
+     "xp": 1280,
+     "avatar_class": "Wizard",
+     "current_streak": 3
+    },
+    "xp_to_next": 720,
+    "today_habits": [
+     {
+      "id": 1,
+      "habit_id": 1,
+      "habit_name": "Morning Exercise",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 0
+     },
+     {
+      "id": 2,
+      "habit_id": 2,
+      "habit_name": "Read 20 pages",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 0
+     },
+     {
+      "id": 11,
+      "habit_id": 4,
+      "habit_name": "4 hr Deep Work",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 0
+     },
+     {
+      "id": 14,
+      "habit_id": 5,
+      "habit_name": "Eat Healthy",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 0
+     },
+     {
+      "id": 17,
+      "habit_id": 6,
+      "habit_name": "Reading",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 20,
+      "habit_id": 7,
+      "habit_name": "Workout",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 23,
+      "habit_id": 8,
+      "habit_name": "Deep Work",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 37,
+      "habit_id": 10,
+      "habit_name": "Good Sleep",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 42,
+      "habit_id": 11,
+      "habit_name": "Smoking",
+      "habit_type": "bad",
+      "status": "Shit I did it",
+      "xp_change": -20
+     },
+     {
+      "id": 52,
+      "habit_id": 13,
+      "habit_name": "Fast Food",
+      "habit_type": "bad",
+      "status": "Shit I did it",
+      "xp_change": -20
+     },
+     {
+      "id": 58,
+      "habit_id": 14,
+      "habit_name": "High Screen Time",
+      "habit_type": "bad",
+      "status": "Shit I did it",
+      "xp_change": -20
+     },
+     {
+      "id": 63,
+      "habit_id": 15,
+      "habit_name": "Bad Sleep",
+      "habit_type": "bad",
+      "status": "Shit I did it",
+      "xp_change": -20
+     },
+     {
+      "id": 74,
+      "habit_id": 16,
+      "habit_name": "3000 Kcal Diet",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 86,
+      "habit_id": 17,
+      "habit_name": "Drink 4L water",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 97,
+      "habit_id": 18,
+      "habit_name": "Take all supplements",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 108,
+      "habit_id": 9101,
+      "habit_name": "Read2",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     },
+     {
+      "id": 109,
+      "habit_id": 9101,
+      "habit_name": "Read2",
+      "habit_type": "good",
+      "status": "Completed",
+      "xp_change": 30
+     }
+    ]
+   }
+  },
+  {
+   "name": "habit_tracker_summary",
+   "method": "GET",
+   "path": "/api/habit-tracker/summary",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total_xp": 1280,
+    "level": 3,
+    "current_streak": 3,
+    "good_today": 12,
+    "bad_today": 4,
+    "xp_to_next": 720,
+    "good_count": 15,
+    "bad_count": 6,
+    "life_areas": [
+     {
+      "id": 1,
+      "name": "Work",
+      "goal": "Professional projects and career growth",
+      "image_url": null,
+      "status": "In progress",
+      "progress_percent": 45.0,
+      "sort_order": 0,
+      "total_xp_earned": 27
+     },
+     {
+      "id": 2,
+      "name": "Fitness",
+      "goal": "Physical health and exercise goals",
+      "image_url": null,
+      "status": "In progress",
+      "progress_percent": 30.0,
+      "sort_order": 1,
+      "total_xp_earned": 34
+     },
+     {
+      "id": 3,
+      "name": "Self Development",
+      "goal": "Learning, reading, and personal growth",
+      "image_url": null,
+      "status": "In progress",
+      "progress_percent": 60.0,
+      "sort_order": 2,
+      "total_xp_earned": 42
+     },
+     {
+      "id": 4,
+      "name": "Health",
+      "goal": "Mental well-being, sleep, and nutrition",
+      "image_url": null,
+      "status": "In progress",
+      "progress_percent": 70.0,
+      "sort_order": 3,
+      "total_xp_earned": 58
+     }
+    ],
+    "rewards_available": [
+     {
+      "id": 5,
+      "title": "Go for a walk",
+      "description": "Take a relaxing walk outside",
+      "xp_cost": 30,
+      "image_url": null,
+      "category": "Lifestyle",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 1,
+      "title": "Take a walk",
+      "description": "Enjoy a relaxing walk in the park",
+      "xp_cost": 50,
+      "image_url": null,
+      "category": "Lifestyle",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 7,
+      "title": "Eat outside",
+      "description": "Treat yourself to a meal out",
+      "xp_cost": 60,
+      "image_url": null,
+      "category": "Food",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 8,
+      "title": "Day off",
+      "description": "A full guilt-free rest day",
+      "xp_cost": 80,
+      "image_url": null,
+      "category": "Lifestyle",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 2,
+      "title": "Dinner outside",
+      "description": "Treat yourself to dinner at your favorite restaurant",
+      "xp_cost": 200,
+      "image_url": null,
+      "category": "Food",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 3,
+      "title": "Take a day off",
+      "description": "Give yourself a full day of rest",
+      "xp_cost": 500,
+      "image_url": null,
+      "category": "Lifestyle",
+      "is_available": true,
+      "claimed_date": null
+     },
+     {
+      "id": 4,
+      "title": "Buy a game",
+      "description": "Purchase that game you've been eyeing",
+      "xp_cost": 1000,
+      "image_url": null,
+      "category": "Entertainment",
+      "is_available": true,
+      "claimed_date": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "habit_delete",
+   "method": "DELETE",
+   "path": "/api/habits/9103",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "ok": true
+   }
+  },
+  {
+   "name": "pomodoro_create",
+   "method": "POST",
+   "path": "/api/pomodoro-sessions",
+   "request": {
+    "start_time": "2026-12-13T09:00:00",
+    "duration_minutes": 25,
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "start_time": "2026-12-13T09:00:00",
+    "duration_minutes": 25,
+    "completed": false,
+    "task_description": null,
+    "mode": "Focus",
+    "id": 8,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "pomodoro_list",
+   "method": "GET",
+   "path": "/api/pomodoro-sessions",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "start_time": "2026-12-13T19:54:37.267890",
+     "duration_minutes": 25,
+     "completed": false,
+     "task_description": "Late night focus",
+     "mode": "Focus",
+     "id": 7,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.267880",
+     "duration_minutes": 5,
+     "completed": true,
+     "task_description": "Short recharge",
+     "mode": "Break",
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.267868",
+     "duration_minutes": 50,
+     "completed": true,
+     "task_description": "Study block",
+     "mode": "Focus",
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.267842",
+     "duration_minutes": 25,
+     "completed": true,
+     "task_description": "Deep work session",
+     "mode": "Focus",
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.165206",
+     "duration_minutes": 25,
+     "completed": false,
+     "task_description": "CS project",
+     "mode": "Focus",
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.165196",
+     "duration_minutes": 25,
+     "completed": true,
+     "task_description": "OOP review",
+     "mode": "Focus",
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T19:54:37.165178",
+     "duration_minutes": 25,
+     "completed": true,
+     "task_description": "Algorithms homework",
+     "mode": "Focus",
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "start_time": "2026-12-13T09:00:00",
+     "duration_minutes": 25,
+     "completed": false,
+     "task_description": null,
+     "mode": "Focus",
+     "id": 8,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "pomodoro_delete_missing",
+   "method": "DELETE",
+   "path": "/api/pomodoro-sessions/999999",
+   "request": null,
+   "python_status": 404,
+   "python_body": {
+    "detail": "Pomodoro session not found"
+   }
+  },
+  {
+   "name": "daily_log_upsert_first",
+   "method": "POST",
+   "path": "/api/daily-logs",
+   "request": {
+    "date": "2026-12-13",
+    "time_focused": 45,
+    "status": "active",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "date": "2026-12-13",
+    "time_focused": 45,
+    "status": "active",
+    "id": 1,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "daily_log_upsert_second",
+   "method": "POST",
+   "path": "/api/daily-logs",
+   "request": {
+    "date": "2026-12-13",
+    "time_focused": 90,
+    "status": "active",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "date": "2026-12-13",
+    "time_focused": 90,
+    "status": "active",
+    "id": 1,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "daily_log_list",
+   "method": "GET",
+   "path": "/api/daily-logs",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-13",
+     "time_focused": 90,
+     "status": "active",
+     "id": 1,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-12",
+     "time_focused": 60,
+     "status": "active",
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-11",
+     "time_focused": 30,
+     "status": "active",
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-10",
+     "time_focused": 90,
+     "status": "active",
+     "id": 4,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-09",
+     "time_focused": 45,
+     "status": "active",
+     "id": 5,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-08",
+     "time_focused": 0,
+     "status": "inactive",
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-07",
+     "time_focused": 120,
+     "status": "active",
+     "id": 7,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "daily_log_stats",
+   "method": "GET",
+   "path": "/api/daily-logs/stats",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "total_focused_minutes": 435,
+    "days_active_this_month": 6,
+    "days_in_month": 13,
+    "today": {
+     "date": "2026-12-13",
+     "time_focused": 90
+    }
+   }
+  },
+  {
+   "name": "journal_create",
+   "method": "POST",
+   "path": "/api/journal-entries",
+   "request": {
+    "date": "2026-12-13",
+    "content": "hello",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "date": "2026-12-13",
+    "content": "hello",
+    "mood": null,
+    "tags": null,
+    "id": 3,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "journal_list",
+   "method": "GET",
+   "path": "/api/journal-entries",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-13",
+     "content": "hello",
+     "mood": null,
+     "tags": null,
+     "id": 3,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-12",
+     "content": "Need to focus more on Data Structures. The material is getting harder.",
+     "mood": "neutral",
+     "tags": "struggle,dsa",
+     "id": 2,
+     "user_id": 1
+    },
+    {
+     "date": "2026-12-11",
+     "content": "Had a productive study session. Feeling confident about the upcoming exams.",
+     "mood": "happy",
+     "tags": "study,productive",
+     "id": 1,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "journal_put_missing",
+   "method": "PUT",
+   "path": "/api/journal-entries/999999",
+   "request": {
+    "date": "2026-12-13",
+    "content": "x",
+    "user_id": 1
+   },
+   "python_status": 404,
+   "python_body": {
+    "detail": "Journal entry not found"
+   }
+  },
+  {
+   "name": "event_create",
+   "method": "POST",
+   "path": "/api/events",
+   "request": {
+    "title": "Meet",
+    "date": "2026-12-13",
+    "time": "10:00",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Meet",
+    "time": "10:00:00",
+    "date": "2026-12-13",
+    "location": null,
+    "is_completed": false,
+    "id": 6,
+    "user_id": 1
+   }
+  },
+  {
+   "name": "event_list_today",
+   "method": "GET",
+   "path": "/api/events/today",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Meet",
+     "time": "10:00:00",
+     "date": "2026-12-13",
+     "location": null,
+     "is_completed": false,
+     "id": 6,
+     "user_id": 1
+    },
+    {
+     "title": "Lunch with Sarah",
+     "time": "13:00:00",
+     "date": "2026-12-13",
+     "location": "Bistro 21",
+     "is_completed": false,
+     "id": 1,
+     "user_id": 1
+    }
+   ]
+  },
+  {
+   "name": "schedule_event_create",
+   "method": "POST",
+   "path": "/api/schedule",
+   "request": {
+    "title": "Class",
+    "day_of_week": 1,
+    "start_time": "09:00",
+    "end_time": "10:00",
+    "user_id": 1
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "Class",
+    "day_of_week": 1,
+    "start_time": "09:00:00",
+    "end_time": "10:00:00",
+    "event_type": null,
+    "location": null,
+    "reference_type": null,
+    "reference_id": null,
+    "color": null,
+    "id": 13,
+    "user_id": 1,
+    "created_at": "2026-12-13T14:24:38"
+   }
+  },
+  {
+   "name": "schedule_event_list_filter",
+   "method": "GET",
+   "path": "/api/schedule?day_of_week=1",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "Class",
+     "day_of_week": 1,
+     "start_time": "09:00:00",
+     "end_time": "10:00:00",
+     "event_type": null,
+     "location": null,
+     "reference_type": null,
+     "reference_id": null,
+     "color": null,
+     "id": 13,
+     "user_id": 1,
+     "created_at": "2026-12-13T14:24:38"
+    },
+    {
+     "title": "Project Review",
+     "day_of_week": 1,
+     "start_time": "14:00:00",
+     "end_time": "15:00:00",
+     "event_type": "work",
+     "location": "Lab 3",
+     "reference_type": "mission",
+     "reference_id": 1,
+     "color": null,
+     "id": 6,
+     "user_id": 1,
+     "created_at": "2026-12-13T14:24:37"
+    },
+    {
+     "title": "Gym Session",
+     "day_of_week": 1,
+     "start_time": "18:00:00",
+     "end_time": "19:00:00",
+     "event_type": "health",
+     "location": "City Gym",
+     "reference_type": "fitness",
+     "reference_id": null,
+     "color": "#4caf50",
+     "id": 5,
+     "user_id": 1,
+     "created_at": "2026-12-13T14:24:37"
+    }
+   ]
+  },
+  {
+   "name": "dailyschedule_create_201",
+   "method": "POST",
+   "path": "/api/dailyschedule",
+   "request": {
+    "date": "2026-12-13",
+    "time_range": "08:00-09:30",
+    "activity": "Study"
+   },
+   "python_status": 201,
+   "python_body": {
+    "date": "2026-12-13",
+    "time_range": "08:00-09:30",
+    "activity": "Study",
+    "category": "Study Time",
+    "cat_class": "cat-study",
+    "location": null,
+    "energy": "Medium",
+    "e_class": "energy-medium",
+    "notes": null,
+    "done": false,
+    "id": 1,
+    "created_at": "2026-12-13T14:24:38"
+   }
+  },
+  {
+   "name": "dailyschedule_overlap_400",
+   "method": "POST",
+   "path": "/api/dailyschedule",
+   "request": {
+    "date": "2026-12-13",
+    "time_range": "09:00-10:00",
+    "activity": "Overlap"
+   },
+   "python_status": 400,
+   "python_body": {
+    "detail": "Overlapping schedule block"
+   }
+  },
+  {
+   "name": "dailyschedule_bad_range_400",
+   "method": "POST",
+   "path": "/api/dailyschedule",
+   "request": {
+    "date": "2026-12-13",
+    "time_range": "bogus",
+    "activity": "X"
+   },
+   "python_status": 400,
+   "python_body": {
+    "detail": "Invalid time_range format. Use HH:MM-HH:MM (24h)."
+   }
+  },
+  {
+   "name": "dailyschedule_list",
+   "method": "GET",
+   "path": "/api/dailyschedule?date=2026-12-13",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "date": "2026-12-13",
+     "time_range": "08:00-09:30",
+     "activity": "Study",
+     "category": "Study Time",
+     "cat_class": "cat-study",
+     "location": null,
+     "energy": "Medium",
+     "e_class": "energy-medium",
+     "notes": null,
+     "done": false,
+     "id": 1,
+     "created_at": "2026-12-13T14:24:38"
+    }
+   ]
+  },
+  {
+   "name": "dailyschedule_stats",
+   "method": "GET",
+   "path": "/api/dailyschedule/stats?date=2026-12-13",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "date": "2026-12-13",
+    "total": 1,
+    "done": 0,
+    "ratio": 0.0
+   }
+  },
+  {
+   "name": "eisenhower_matrix",
+   "method": "GET",
+   "path": "/api/eisenhower/matrix",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "urgent_important": [
+     {
+      "id": 1,
+      "title": "Complete Algorithms homework",
+      "subject_tag": "Algorithms",
+      "priority_tag": "High",
+      "priority_quadrant": "Urgent/Important",
+      "due_date": "2026-05-20",
+      "status": "Not started"
+     },
+     {
+      "id": 3,
+      "title": "Prepare CS presentation",
+      "subject_tag": "Computer Science",
+      "priority_tag": "High",
+      "priority_quadrant": "Urgent/Important",
+      "due_date": "2026-05-22",
+      "status": "Not started"
+     },
+     {
+      "id": 6,
+      "title": "Submit OOP assignment",
+      "subject_tag": "OOP",
+      "priority_tag": "High",
+      "priority_quadrant": "Urgent/Important",
+      "due_date": "2026-05-17",
+      "status": "Not started"
+     }
+    ],
+    "important_not_urgent": [
+     {
+      "id": 2,
+      "title": "Review OOP notes",
+      "subject_tag": "OOP",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-05-18",
+      "status": "In progress"
+     },
+     {
+      "id": 4,
+      "title": "Read Software chapter 5",
+      "subject_tag": "Software",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-05-19",
+      "status": "Not started"
+     },
+     {
+      "id": 7,
+      "title": "Group study session",
+      "subject_tag": "Computer Science",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-05-21",
+      "status": "Not started"
+     },
+     {
+      "id": 9,
+      "title": "Polish dashboard UI",
+      "subject_tag": "Software",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-12-18",
+      "status": "Not started"
+     },
+     {
+      "id": 10,
+      "title": "Write API tests",
+      "subject_tag": "Software",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-12-18",
+      "status": "Not started"
+     },
+     {
+      "id": 11,
+      "title": "Implement login page",
+      "subject_tag": "Software",
+      "priority_tag": "Medium",
+      "priority_quadrant": "Important/Not Urgent",
+      "due_date": "2026-12-18",
+      "status": "Not started"
+     }
+    ],
+    "urgent_not_important": [],
+    "not_important": [
+     {
+      "id": 5,
+      "title": "Practice Data Structures",
+      "subject_tag": "Data Structures",
+      "priority_tag": "Low",
+      "priority_quadrant": "Not Important/Not Urgent",
+      "due_date": "2026-05-25",
+      "status": "Not started"
+     },
+     {
+      "id": 12,
+      "title": "Organize desk",
+      "subject_tag": null,
+      "priority_tag": "Low",
+      "priority_quadrant": "Not Important/Not Urgent",
+      "due_date": null,
+      "status": "Not started"
+     },
+     {
+      "id": 13,
+      "title": "Buy notebooks",
+      "subject_tag": "General",
+      "priority_tag": "Low",
+      "priority_quadrant": "Not Important/Not Urgent",
+      "due_date": null,
+      "status": "Not started"
+     }
+    ]
+   }
+  },
+  {
+   "name": "weekly_reset_twice",
+   "method": "POST",
+   "path": "/api/weekly-reset",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "message": "Weekly reset complete: 3 quests created",
+    "quests_created": 3,
+    "streak_bonuses_awarded": 0
+   }
+  },
+  {
+   "name": "weekly_reset_second",
+   "method": "POST",
+   "path": "/api/weekly-reset",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "message": "Weekly reset complete: 3 quests created",
+    "quests_created": 3,
+    "streak_bonuses_awarded": 0
+   }
+  },
+  {
+   "name": "notification_unread",
+   "method": "GET",
+   "path": "/api/notifications/unread-count",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "unread": 0
+   }
+  },
+  {
+   "name": "note_create",
+   "method": "POST",
+   "path": "/api/notes",
+   "request": {
+    "title": "N1",
+    "content": "c",
+    "course_id": 9201,
+    "created_date": "2026-12-13"
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "N1",
+    "content": "c",
+    "course_id": 9201,
+    "created_date": "2026-12-13",
+    "pinned": false,
+    "updated_at": "2026-12-13T19:54:39.231232",
+    "id": 6
+   }
+  },
+  {
+   "name": "note_list",
+   "method": "GET",
+   "path": "/api/notes",
+   "request": null,
+   "python_status": 200,
+   "python_body": [
+    {
+     "title": "N1",
+     "content": "c",
+     "course_id": 9201,
+     "created_date": "2026-12-13",
+     "pinned": false,
+     "updated_at": "2026-12-13T19:54:39.231232",
+     "id": 6
+    },
+    {
+     "title": "DS Types",
+     "content": "Arrays, Linked Lists, Stacks, Queues, Trees, Graphs \u2014 comparisons.",
+     "course_id": 5,
+     "created_date": "2026-03-20",
+     "pinned": false,
+     "updated_at": null,
+     "id": 5
+    },
+    {
+     "title": "SDLC Overview",
+     "content": "Requirements \u2192 Design \u2192 Implementation \u2192 Testing \u2192 Deployment \u2192 Maintenance.",
+     "course_id": 4,
+     "created_date": "2026-03-18",
+     "pinned": false,
+     "updated_at": null,
+     "id": 4
+    },
+    {
+     "title": "Algorithm Complexities",
+     "content": "Big O: O(1), O(log n), O(n), O(n log n), O(n\u00b2) cheat sheet.",
+     "course_id": 3,
+     "created_date": "2026-03-15",
+     "pinned": false,
+     "updated_at": null,
+     "id": 3
+    },
+    {
+     "title": "OOP Pillars",
+     "content": "Encapsulation, Inheritance, Polymorphism, and Abstraction \u2014 the four pillars.",
+     "course_id": 2,
+     "created_date": "2026-03-12",
+     "pinned": false,
+     "updated_at": null,
+     "id": 2
+    },
+    {
+     "title": "CS Chapter 1 Summary",
+     "content": "Key concepts from chapter 1 covering data structures and algorithms basics.",
+     "course_id": 1,
+     "created_date": "2026-03-10",
+     "pinned": false,
+     "updated_at": null,
+     "id": 1
+    }
+   ]
+  },
+  {
+   "name": "note_pin",
+   "method": "PUT",
+   "path": "/api/notes/1/pin",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "id": 1,
+    "pinned": true
+   }
+  },
+  {
+   "name": "note_put_full",
+   "method": "PUT",
+   "path": "/api/notes/1",
+   "request": {
+    "title": "N1b",
+    "content": "c2",
+    "course_id": 9201,
+    "created_date": "2026-12-13",
+    "pinned": true
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "N1b",
+    "content": "c2",
+    "course_id": 9201,
+    "created_date": "2026-12-13",
+    "pinned": true,
+    "updated_at": "2026-12-13T19:54:39.329919",
+    "id": 1
+   }
+  },
+  {
+   "name": "goal_create",
+   "method": "POST",
+   "path": "/api/goals",
+   "request": {
+    "title": "G1",
+    "quarter": "Q4",
+    "year": 2026
+   },
+   "python_status": 200,
+   "python_body": {
+    "title": "G1",
+    "quarter": "Q4",
+    "progress_percentage": 0.0,
+    "year": 2026,
+    "habit_id": null,
+    "target_date": null,
+    "is_completed": false,
+    "subject_id": null,
+    "roadmap_id": null,
+    "id": 9
+   }
+  },
+  {
+   "name": "goal_list_filter",
+   "method": "GET",
+   "path": "/api/goals?habit_id=9101",
+   "request": null,
+   "python_status": 200,
+   "python_body": []
+  },
+  {
+   "name": "goal_complete",
+   "method": "POST",
+   "path": "/api/goals/1/complete",
+   "request": null,
+   "python_status": 200,
+   "python_body": {
+    "title": "Freshman Foundation",
+    "quarter": "Q1",
+    "progress_percentage": 100.0,
+    "year": 2026,
+    "habit_id": null,
+    "target_date": null,
+    "is_completed": true,
+    "subject_id": null,
+    "roadmap_id": null,
+    "id": 1
+   }
+  }
+ ],
+ "db_counts_end": {
+  "habits": 21,
+  "habit_logs": 109,
+  "daily_logs": 7,
+  "notes": 6,
+  "goals": 9,
+  "quests": 8,
+  "projects": 3,
+  "project_tasks": 10
+ }
+}

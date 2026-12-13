@@ -29,4 +29,9 @@ class KbEvalRun(Base):
     mrr = Column(Float, default=0.0)
     # Phase 4 stub: answer groundedness (not computed in Phase 3).
     faithfulness = Column(Float, nullable=True)
+    # Phase 5: full run configuration (dataset, snapshot, embedding space,
+    # reranker, ...) and the extended metrics, as JSON — enough to reproduce
+    # and compare a run. NULL on Phase 3 rows.
+    config_json = Column(Text, nullable=True)
+    metrics_json = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())

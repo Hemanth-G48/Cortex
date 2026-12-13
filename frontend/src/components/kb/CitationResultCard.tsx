@@ -101,8 +101,12 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
               {s}
             </span>
           ))}
-          <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+          <span
+            style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+            title={item.reranked ? 'Fusion score. Results are ordered by the reranker, so this is not the final relevance.' : undefined}
+          >
             {Math.round(item.score * 100) / 100}
+            {item.reranked ? ' fused' : ''}
           </span>
         </div>
       </div>

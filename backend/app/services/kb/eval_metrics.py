@@ -7,6 +7,7 @@ hermetic pytest suite.
 
 from __future__ import annotations
 
+import math
 from typing import Iterable
 
 
@@ -38,6 +39,25 @@ def reciprocal_rank(retrieved: Iterable[int], relevant: set[int]) -> float:
         if cid in relevant:
             return 1.0 / rank
     return 0.0
+
+
+def ndcg_at_k(retrieved: Iterable[int], grades: dict[int, int], k: int = 10) -> float:
+    """NDCG@k with linear gain (gain = grade). 0 when nothing is relevant."""
+    import math
+
+    ranked = list(retrieved)[:k]
+    dcg = sum(grades.get(d, 0) / math.log2(i + 2) for i, d in enumerate(ranked))
+    ideal = sorted((g for g in grades.values() if g > 0), reverse=True)[:k]
+    idcg = sum(g / math.log2(i + 2) for i, g in enumerate(ideal))
+    return dcg / idcg if idcg else 0.0
+
+
+def percentile(values: list[float], pct: float) -> float:
+    """Nearest-rank percentile (pct in 0..100); 0 for an empty list."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, max(0, math.ceil(pct / 100 * len(ordered)) - 1))]
 
 
 def mean_reciprocal_rank(
@@ -78,6 +98,8 @@ __all__ = [
     "recall_at_k",
     "precision_at_k",
     "reciprocal_rank",
+    "ndcg_at_k",
+    "percentile",
     "mean_reciprocal_rank",
     "evaluate",
 ]

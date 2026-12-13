@@ -42,6 +42,7 @@ Base = declarative_base()
 # Idempotent column migrations. `create_all` cannot ALTER existing tables, so
 # any new column added to a model must be registered here as an ALTER TABLE.
 COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
+    "kb_eval_runs": [("config_json", "TEXT"), ("metrics_json", "TEXT")],
     "notes": [
         ("pinned", "BOOLEAN DEFAULT 0"),
         ("updated_at", "DATETIME"),

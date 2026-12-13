@@ -97,6 +97,16 @@ class Settings(BaseSettings):
     # scored 0.64–0.88 at rank 1, 12 off-topic queries 0.54–0.65. Re-tune if
     # EMBEDDINGS_LOCAL_MODEL changes; 0 disables the floor.
     KB_SEMANTIC_MIN_SCORE: float = 0.6
+    # Cross-encoder rerank of the top hybrid hits (Phase 4; Khoj-style). On a
+    # synthetic 150-query set it lifted MRR 0.58->0.73 for ~+85-140ms. Needs a
+    # one-time model download; falls back to the fused order if unavailable.
+    # Persistent home for downloaded local models (reranker). Relative paths
+    # resolve against the backend working dir, like UPLOAD_DIR. fastembed's own
+    # default is a temp dir, which is wiped on reboot and forces a re-download.
+    MODEL_CACHE_DIR: str = "./model_cache"
+    KB_RERANK_ENABLED: bool = True
+    KB_RERANK_MODEL: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    KB_RERANK_TOP_N: int = 30
     # The model that floor was measured on. Scores differ between models, so the
     # floor is applied to this model only; after a migration to another model,
     # semantic search has no floor until you measure one and set both settings.

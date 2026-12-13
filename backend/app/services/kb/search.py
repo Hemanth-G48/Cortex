@@ -14,7 +14,9 @@ Every retriever is user-scoped and returns the unified result shape
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -46,6 +48,10 @@ class SearchResult:
     sources: list[str] | None = None
     # Full chunk text; only populated when the caller asks for it.
     content: str | None = None
+    # ``score`` is the fused (keyword/semantic) score and is NOT final
+    # relevance once ``reranked``: list order is by ``rerank_score`` then.
+    rerank_score: float | None = None
+    reranked: bool = False
 
 
 def _get_embedding() -> Any:
@@ -136,6 +142,46 @@ def _min_max_normalize(items: list[dict[str, Any]]) -> None:
     for i in items:
         s = i.get("score", 0.0)
         i["score"] = (s - lo) / span if span > 0 else 1.0
+
+
+_reranker: Any = None
+_reranker_failed_at: float | None = None
+RERANK_RETRY_SECONDS = 300  # a failed load (e.g. offline, no cached model) is retried after this long
+
+
+def _score_pairs(query: str, texts: list[str]) -> list[float] | None:
+    """Cross-encoder relevance scores, or None when the model is unavailable."""
+    global _reranker, _reranker_failed_at
+    if _reranker_failed_at is not None and time.monotonic() - _reranker_failed_at < RERANK_RETRY_SECONDS:
+        return None
+    try:
+        if _reranker is None:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+            cache = Path(settings.MODEL_CACHE_DIR).expanduser().resolve()
+            cache.mkdir(parents=True, exist_ok=True)
+            _reranker = TextCrossEncoder(settings.KB_RERANK_MODEL, cache_dir=str(cache))
+        _reranker_failed_at = None
+        return [float(x) for x in _reranker.rerank(query, texts)]
+    except Exception as exc:  # noqa: BLE001 — never break search over a rerank failure
+        logger.warning("Rerank unavailable, using fused order (retry in %ss): %s", RERANK_RETRY_SECONDS, exc)
+        _reranker_failed_at = time.monotonic()
+        return None
+
+
+def rerank_items(query: str, items: list[SearchResult]) -> list[SearchResult]:
+    """Reorder the first KB_RERANK_TOP_N items by cross-encoder score (rest keep order)."""
+    n = settings.KB_RERANK_TOP_N
+    head = items[:n]
+    if len(head) < 2:
+        return items
+    scores = _score_pairs(query, [i.content or "" for i in head])
+    if scores is None:
+        return items
+    order = sorted(range(len(head)), key=lambda j: -scores[j])
+    for j, sc in enumerate(scores):
+        head[j].rerank_score, head[j].reranked = round(sc, 6), True
+    return [head[j] for j in order] + items[n:]
 
 
 @dataclass
@@ -364,6 +410,7 @@ class KbSearcher:
                 "expanded_query": query,
             }
 
+        rerank = mode == "hybrid" and settings.KB_RERANK_ENABLED
         resolved = _resolve_chunks(
             self.db, self.user_id, [f["chunk_id"] for f in fused], filters
         )
@@ -381,7 +428,7 @@ class KbSearcher:
                     # Semantic-only hits have no FTS highlight; show the start
                     # of the passage instead of an empty preview.
                     snippet=f.get("snippet") or grounding.preview(meta["content"]),
-                    content=meta["content"] if include_content else None,
+                    content=meta["content"] if (include_content or rerank) else None,
                     score=round(f.get("score", 0.0), 6),
                     mode=mode,
                     source_path=meta["source_path"],
@@ -394,6 +441,11 @@ class KbSearcher:
                 )
             )
 
+        if rerank:
+            items = rerank_items(query, items)
+            if not include_content:
+                for i in items:
+                    i.content = None
         start = (page - 1) * limit
         paged = items[start : start + limit]
         return {
@@ -430,10 +482,46 @@ class KbSearcher:
             "char_start": r.char_start,
             "char_end": r.char_end,
             "sources": r.sources,
+            "fusion_score": r.score,
+            "rerank_score": r.rerank_score,
+            "reranked": r.reranked,
         }
 
 
+def run_pipeline(
+    db: Session,
+    user_id: int,
+    raw: str,
+    *,
+    mode: str = "hybrid",
+    limit: int = 20,
+    page: int = 1,
+    filters: SearchFilters | None = None,
+) -> dict[str, Any]:
+    """Expansion -> search -> optional graph fusion. Shared by the HTTP route and MCP."""
+    from app.services.kb import KbService, fusion, query as query_service
+
+    expanded = raw
+    if KbService.bool_setting("KB_QUERY_EXPANSION_ENABLED", True):
+        expanded = query_service.expand(db, user_id, raw)
+    mode = (mode or "hybrid").lower()
+    result = KbSearcher(db, user_id).search(
+        expanded,
+        mode=mode if mode != "graph_fused" else "hybrid",
+        limit=limit,
+        page=page,
+        filters=None if filters is None or filters.is_empty() else filters,
+    )
+    if mode == "graph_fused":
+        items = fusion.graph_expand(db, user_id, result.get("items", []), cap=settings.KB_GRAPH_EXPAND_CAP)
+        result.update(items=items, total=len(items), mode="graph_fused")
+    result["original_query"] = raw
+    result["expanded_query"] = expanded
+    return result
+
+
 __all__ = [
+    "run_pipeline",
     "KbSearcher",
     "SearchFilters",
     "SearchResult",

@@ -28,12 +28,20 @@ export const dailyScheduleApi = {
   stats: (date: string) => api.get<DailyScheduleStats>(`/dailyschedule/stats?date=${date}`),
 };
 
-/** Phase 0 daily loop: plan a day / review a day (POST /api/day/...). */
+/** Phase 0 daily loop: plan a day / review a day (POST /api/day/...),
+ *  plus the learning-journal history + owner edits over the same rows. */
 export const dayApi = {
   plan: (date?: string) =>
     api.post<DayPlanResult>(`/day/plan${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   review: (date?: string) =>
     api.post<DayReview>(`/day/review${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  reviews: (limit?: number) =>
+    api.get<DayReview[]>(`/day/reviews${limit !== undefined ? `?limit=${limit}` : ''}`),
+  updateReview: (
+    date: string,
+    patch: { summary?: string; next_focus?: string; learned?: string },
+  ) =>
+    api.put<DayReview>(`/day/review?date=${encodeURIComponent(date)}`, patch),
 };
 
 

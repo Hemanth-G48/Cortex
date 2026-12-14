@@ -491,9 +491,37 @@ def plan_day(db: Session, user_id: int, day: date | None = None) -> dict:
     }
 
 
+def _review_payload(row: DayReview) -> dict:
+    return {
+        "date": row.date.isoformat(),
+        "summary": row.summary or "",
+        "next_focus": row.next_focus or "",
+        # Learning journal: legacy rows may carry NULLs.
+        "learned": (
+            row.learned if isinstance(row.learned, str) else ""
+        ),
+        "edited": row.edited is True,
+        "ai_used": bool(row.ai_used),
+    }
+
+
 def review_day(db: Session, user_id: int, day: date | None = None) -> dict:
-    """Write (or overwrite) today's review row from schedule + pomodoros."""
+    """Write (or overwrite) today's review row from schedule + pomodoros.
+
+    Learning journal rule: a row the owner edited (``edited=True``) is
+    returned unchanged — the model is never called and the owner's summary,
+    next focus, and learned note are never overwritten. ``learned`` is
+    owner-written only, so the automatic path never touches it either.
+    """
     day = day or date.today()
+
+    existing = (
+        db.query(DayReview)
+        .filter(DayReview.user_id == user_id, DayReview.date == day)
+        .first()
+    )
+    if existing is not None and bool(existing.edited):
+        return _review_payload(existing)
 
     rows = (
         db.query(DailyScheduleItem)
@@ -546,11 +574,8 @@ def review_day(db: Session, user_id: int, day: date | None = None) -> dict:
             ai_used = True
             record_generation(db, user_id, "plan")
 
-    existing = (
-        db.query(DayReview)
-        .filter(DayReview.user_id == user_id, DayReview.date == day)
-        .first()
-    )
+    # Reuse the row fetched above (unedited at most); `learned` is
+    # owner-written only and is deliberately left untouched here.
     if existing is None:
         existing = DayReview(user_id=user_id, date=day)
         db.add(existing)
@@ -560,9 +585,4 @@ def review_day(db: Session, user_id: int, day: date | None = None) -> dict:
     db.commit()
     db.refresh(existing)
 
-    return {
-        "date": day.isoformat(),
-        "summary": existing.summary or "",
-        "next_focus": existing.next_focus or "",
-        "ai_used": bool(existing.ai_used),
-    }
+    return _review_payload(existing)

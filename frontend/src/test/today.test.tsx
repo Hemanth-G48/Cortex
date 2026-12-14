@@ -12,6 +12,8 @@ vi.mock('../services/api', () => {
   const pomodoroMock = vi.fn();
   const planMock = vi.fn();
   const reviewMock = vi.fn();
+  const reviewsMock = vi.fn().mockResolvedValue([]);
+  const updateReviewMock = vi.fn();
   const toggleMock = vi.fn();
   return {
     endpoints: {
@@ -23,7 +25,7 @@ vi.mock('../services/api', () => {
         sessions: { start: startMock, complete: completeMock, pomodoro: pomodoroMock },
       },
     },
-    dayApi: { plan: planMock, review: reviewMock },
+    dayApi: { plan: planMock, review: reviewMock, reviews: reviewsMock, updateReview: updateReviewMock },
     dailyScheduleApi: { toggle: toggleMock },
   };
 });
@@ -229,13 +231,15 @@ describe('Today (daily loop)', () => {
     const withReview: TodayOverview = {
       ...overview,
       carry_over: 'Finish the essay',
-      review: { date: '2026-08-11', summary: 'Done 1 of 2.', next_focus: 'Finish the essay', ai_used: false },
+      review: { date: '2026-08-11', summary: 'Done 1 of 2.', next_focus: 'Finish the essay', learned: '', edited: false, ai_used: false },
     };
     vi.mocked(endpoints.kb.today.overview).mockResolvedValue(withReview);
     vi.mocked(dayApi.review).mockResolvedValue({
       date: '2026-08-11',
       summary: 'Done 1 of 2.',
       next_focus: 'Finish the essay',
+      learned: '',
+      edited: false,
       ai_used: false,
     });
     renderPage();

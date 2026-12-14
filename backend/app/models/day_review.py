@@ -31,5 +31,10 @@ class DayReview(Base):
     date = Column(Date, nullable=False, index=True)
     summary = Column(Text, nullable=True, default="")
     next_focus = Column(String(500), nullable=True, default="")
+    # Learning journal: what the student noted they learned, and whether
+    # they corrected summary/next_focus themselves (an edited row is never
+    # overwritten by a later automatic review).
+    learned = Column(Text, default="")
+    edited = Column(Boolean, default=False)
     ai_used = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())

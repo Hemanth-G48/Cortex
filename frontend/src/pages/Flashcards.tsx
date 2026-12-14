@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { confirmDelete } from '../utils/confirm';
-import { endpoints } from '../services/api';
+import { downloadAsFile, endpoints } from '../services/api';
+import { BASE } from '../services/api/core';
 import type { FlashcardDeck, Note } from '../services/api';
 
 const DIFFICULTIES = [
@@ -47,6 +48,7 @@ export const Flashcards = () => {
   const [dueCounts, setDueCounts] = useState<Record<string, number>>({});
   const [gradingBusy, setGradingBusy] = useState(false);
   const [lastGraded, setLastGraded] = useState<string | null>(null);
+  const [ankiError, setAnkiError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -105,6 +107,20 @@ export const Flashcards = () => {
       void refresh();
     } catch {
       /* silent */
+    }
+  };
+
+  const handleExportAnki = async (deck: FlashcardDeck) => {
+    setAnkiError(null);
+    try {
+      await downloadAsFile(
+        `${BASE}/flashcard-decks/${deck.id}/export`,
+        `cortex-deck-${deck.id}.txt`,
+      );
+    } catch (e) {
+      setAnkiError(
+        e instanceof Error ? e.message : 'Export to Anki failed — try again.',
+      );
     }
   };
 
@@ -541,6 +557,11 @@ export const Flashcards = () => {
           🎉 Session XP earned this visit: <strong style={{ color: 'var(--success)' }}>+{xpEarned}</strong>
         </div>
       )}
+      {ankiError && (
+        <div role="alert" style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '1rem' }}>
+          Export to Anki failed: {ankiError}
+        </div>
+      )}
 
       {decks.length === 0 ? (
         <div className="card empty-state">
@@ -568,6 +589,15 @@ export const Flashcards = () => {
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => void loadDeck(d.id)}>
                   Study
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  disabled={d.card_count === 0}
+                  aria-label={`Export ${d.name} to Anki`}
+                  onClick={() => void handleExportAnki(d)}
+                >
+                  Export to Anki
                 </button>
                 <button
                   type="button"

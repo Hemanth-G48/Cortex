@@ -4,12 +4,14 @@ from __future__ import annotations
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Flashcard, FlashcardDeck
 from app.services import flashcard_srs
+from app.services.deeptutor.anki_export import render_anki_export
 from app.schemas.flashcard import (
     FlashcardCreate,
     FlashcardDeckCreate,
@@ -71,6 +73,46 @@ def get_deck(deck_id: int, db: Session = Depends(get_db)):
     if not deck:
         raise HTTPException(404, "Deck not found")
     return deck
+
+
+@router.get("/{deck_id}/export")
+def export_deck_anki(deck_id: int, db: Session = Depends(get_db)):
+    """Export one deck as Anki tab-separated import text."""
+    deck = db.query(FlashcardDeck).filter(FlashcardDeck.id == deck_id).first()
+    if not deck:
+        raise HTTPException(404, "Deck not found")
+    cards = (
+        db.query(Flashcard)
+        .filter(Flashcard.deck_id == deck_id)
+        .order_by(Flashcard.id)
+        .all()
+    )
+    payload = []
+    for card in cards:
+        created_at = card.created_at
+        if created_at is None:
+            unix_seconds = 0
+        else:
+            try:
+                unix_seconds = int(created_at.timestamp())
+            except Exception:
+                unix_seconds = 0
+        payload.append(
+            {
+                "front": card.front or "",
+                "back": card.back or "",
+                "deck_name": deck.name or "",
+                "guid": f"cortex-{card.id}-{unix_seconds}",
+            }
+        )
+    text = render_anki_export(payload)
+    return Response(
+        content=text,
+        media_type="text/tab-separated-values; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="cortex-deck-{deck_id}.txt"'
+        },
+    )
 
 
 @router.post("", response_model=FlashcardDeckResponse)

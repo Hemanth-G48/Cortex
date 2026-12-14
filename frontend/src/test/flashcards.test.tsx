@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Flashcards } from '../pages/Flashcards';
+import { downloadAsFile } from '../services/api';
 
 vi.mock('../services/api', () => {
   const decks = [
@@ -25,6 +26,7 @@ vi.mock('../services/api', () => {
     },
   ];
   return {
+    downloadAsFile: vi.fn().mockResolvedValue(undefined),
     endpoints: {
       login: vi.fn().mockResolvedValue({
         user: { id: 1, name: 'Alex', current_level: 5, total_xp: 2340, current_streak: 3, avatar: null, avatar_class: 'Wizard', created_at: '2026-01-01', current_weight: null, initial_weight: null, target_weight: null, membership_status: null, next_payment_date: null },
@@ -110,5 +112,23 @@ describe('Flashcards page', () => {
     fireEvent.click(screen.getByText('✨ Generate'));
     expect(screen.getByText('✨ Generate with AI')).toBeInTheDocument();
     expect(screen.getByText('Basic')).toBeInTheDocument();
+  });
+
+  it('exports a deck to Anki and disables export for empty decks', async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+
+    const exportButtons = screen.getAllByText('Export to Anki');
+    expect(exportButtons).toHaveLength(2);
+    expect(exportButtons[0]).not.toBeDisabled();
+    expect(exportButtons[1]).toBeDisabled();
+
+    fireEvent.click(exportButtons[0]);
+    await waitFor(() =>
+      expect(vi.mocked(downloadAsFile)).toHaveBeenCalledWith(
+        '/api/flashcard-decks/1/export',
+        'cortex-deck-1.txt',
+      ),
+    );
   });
 });

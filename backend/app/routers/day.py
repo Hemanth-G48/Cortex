@@ -1,15 +1,17 @@
-"""Phase 0 daily-loop endpoints: POST /api/day/plan and /api/day/review."""
+"""Phase 0 daily-loop endpoints: POST /api/day/plan and /api/day/review,
+plus the learning-journal reads/edits over the same DayReview rows."""
 
 from __future__ import annotations
 
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
-from app.services.day_plan import plan_day, review_day
+from app.models import DayReview, User
+from app.services.day_plan import _review_payload, plan_day, review_day
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/day", tags=["day"])
@@ -33,3 +35,64 @@ def post_review(
 ) -> dict:
     """Review ``day`` (default today): summary + next focus, one row per date."""
     return review_day(db, current_user.id, day)
+
+
+@router.get("/reviews")
+def get_reviews(
+    limit: int = Query(default=14, ge=1, le=60),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    """Learning-journal history: the caller's reviews, newest first."""
+    rows = (
+        db.query(DayReview)
+        .filter(DayReview.user_id == current_user.id)
+        .order_by(DayReview.date.desc(), DayReview.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [_review_payload(r) for r in rows]
+
+
+class ReviewUpdate(BaseModel):
+    """Owner edit to one day's review (learning journal).
+
+    Sentinel distinction matters: a field omitted from the JSON leaves the
+    stored value untouched, while a field sent (even ``""``) replaces it.
+    ``edited`` is set only when summary or next_focus is sent — a
+    learned-only note must not freeze the row against the evening review.
+    """
+
+    summary: str | None = Field(default=None, max_length=800)
+    next_focus: str | None = Field(default=None, max_length=400)
+    learned: str | None = Field(default=None, max_length=800)
+
+
+@router.put("/review")
+def put_review(
+    payload: ReviewUpdate,
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Create-or-update ``day``'s review with the owner's corrections."""
+    day = day or date.today()
+    fields = payload.model_dump(exclude_unset=True)
+
+    row = (
+        db.query(DayReview)
+        .filter(DayReview.user_id == current_user.id, DayReview.date == day)
+        .first()
+    )
+    if row is None:
+        row = DayReview(user_id=current_user.id, date=day)
+        db.add(row)
+
+    for field_name, value in fields.items():
+        setattr(row, field_name, value)
+    if "summary" in fields or "next_focus" in fields:
+        row.edited = True
+
+    db.commit()
+    db.refresh(row)
+    return _review_payload(row)

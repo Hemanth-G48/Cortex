@@ -104,6 +104,12 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("time_estimate", "INTEGER"),
         ("file_url", "VARCHAR(500)"),
     ],
+    # Learning journal: owner-corrected reviews carry what was learned;
+    # `edited` marks rows the model must never overwrite.
+    "day_reviews": [
+        ("learned", "TEXT"),
+        ("edited", "BOOLEAN DEFAULT 0"),
+    ],
     # NOTE: the retired legacy `events` table has no column migrations —
     # nothing reads/writes it; --retire in the migration script drops it.
     "users": [

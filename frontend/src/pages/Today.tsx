@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
+import { LearningJournalCard } from '../components/today/LearningJournalCard';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
 const styles = {
@@ -407,6 +408,9 @@ export const Today = () => {
             )}
           </div>
         </div>
+
+        {/* ── Learning journal ── */}
+        {data && <LearningJournalCard today={data.date} />}
       </div>
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>

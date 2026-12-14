@@ -168,6 +168,11 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
             "date": review_row.date.isoformat(),
             "summary": review_row.summary or "",
             "next_focus": review_row.next_focus or "",
+            # Learning journal fields (NULL-safe for legacy rows).
+            "learned": review_row.learned
+            if isinstance(review_row.learned, str)
+            else "",
+            "edited": review_row.edited is True,
             "ai_used": bool(review_row.ai_used),
         }
         if review_row is not None

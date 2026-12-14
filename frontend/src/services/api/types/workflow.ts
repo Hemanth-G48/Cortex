@@ -26,11 +26,15 @@ export interface TodayScheduleItem {
   source_id: number | null;
 }
 
-/** Phase 0 daily loop: one evening review row for a date. */
+/** Phase 0 daily loop: one evening review row for a date.
+ *  Learning journal: `learned` is the owner's note; `edited` marks rows
+ *  the owner corrected (never overwritten by a later automatic review). */
 export interface DayReview {
   date: string;
   summary: string;
   next_focus: string;
+  learned: string;
+  edited: boolean;
   ai_used: boolean;
 }
 

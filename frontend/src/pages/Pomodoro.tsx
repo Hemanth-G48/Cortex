@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import type { PomodoroSession } from '../services/api';
@@ -11,10 +11,42 @@ import { playDing } from '../utils/sounds';
 export const Pomodoro = () => {
   const [sessions, setSessions] = useState<PomodoroSession[]>([]);
   const [showSettings, setShowSettings] = useState(false);
-  const pom = usePomodoro();
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => { endpoints.pomodoro.list().then(setSessions).catch(() => {}); }, []);
+  // The hook owns the clock: it stores the phase end time, so the countdown
+  // stays correct across page leaves and throttled background tabs, and a
+  // finished focus session is counted and offered its break exactly once.
+  const pomRef = useRef<ReturnType<typeof usePomodoro> | null>(null);
+  const handleComplete = useCallback(
+    (mode: 'focus' | 'break' | 'long-break', _durationMinutes: number) => {
+      if (mode !== 'focus') return;
+      const focusMinutes = pomRef.current?.settings.focusMinutes ?? 25;
+      playDing('break');
+      // Log completed session + tie it to the KB micro-session pipeline
+      // (mastery/xp), not just the local pomodoro table. Best-effort: if the
+      // vault session pipeline is offline the pomodoro still completes.
+      Promise.all([
+        endpoints.pomodoro.create({
+          start_time: new Date().toISOString(),
+          duration_minutes: focusMinutes,
+          completed: true,
+          user_id: 1,
+        }),
+        endpoints.kb.sessions
+          .start(1, focusMinutes)
+          .then((s) => endpoints.kb.sessions.complete(s.session.id).catch(() => {}))
+          .catch(() => {}),
+      ])
+        .then(() => endpoints.pomodoro.list().then(setSessions))
+        .catch(() => {});
+    },
+    [],
+  );
+  const pom = usePomodoro(undefined, { onComplete: handleComplete });
+  pomRef.current = pom;
+
+  useEffect(() => {
+    endpoints.pomodoro.list().then(setSessions).catch(() => {});
+  }, []);
 
   // Defect #58: hydrate the timer from the user's stored preferences so the
   // durations follow the user (and survive reloads) instead of living only in
@@ -32,54 +64,6 @@ export const Pomodoro = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once on mount
   }, []);
 
-  const startFocus = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    pom.startFocus();
-    playDing('focus');
-    intervalRef.current = setInterval(() => {
-      pom.tick();
-    }, 1000);
-  }, [pom]);
-
-  const startBreak = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    pom.startBreak();
-    playDing(pom.mode === 'focus' ? 'break' : 'long-break');
-    intervalRef.current = setInterval(() => {
-      pom.tick();
-    }, 1000);
-  }, [pom]);
-
-  const stopTimer = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    pom.stop();
-  }, [pom]);
-
-  // Log completed session + defect #56 fix: also open a KB micro-session so the
-  // pomodoro is tied to the vault session pipeline (mastery/xp), not just the
-  // local pomodoro table.
-  useEffect(() => {
-    if (!pom.running && pom.timer === 0 && pom.mode === 'focus') {
-      playDing('break');
-      Promise.all([
-        endpoints.pomodoro.create({
-          start_time: new Date().toISOString(),
-          duration_minutes: pom.settings.focusMinutes,
-          completed: true,
-          user_id: 1,
-        }),
-        // Best-effort KB session log — if the vault session pipeline is offline
-        // the pomodoro still completes locally.
-        endpoints.kb.sessions.start(1, pom.settings.focusMinutes)
-          .then((s) => endpoints.kb.sessions.complete(s.session.id).catch(() => {}))
-          .catch(() => {}),
-      ]).then(() => endpoints.pomodoro.list().then(setSessions)).catch(() => {});
-    }
-  }, [pom.running, pom.timer, pom.mode, pom.settings.focusMinutes]);
-
-  // Cleanup interval on unmount
-  useEffect(() => () => { if (intervalRef.current) clearInterval(intervalRef.current); }, []);
-
   const formatTime = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -89,7 +73,7 @@ export const Pomodoro = () => {
   // they are the user's settings, not in-memory state.
   const handleSaveSettings = (s: { focusMinutes: number; breakMinutes: number }) => {
     pom.updateSettings(s);
-    stopTimer();
+    pom.stop();
     endpoints.kb.preferences
       .update({ session_length_mins: s.focusMinutes, pomodoro_break_mins: s.breakMinutes })
       .catch(() => {});
@@ -107,14 +91,20 @@ export const Pomodoro = () => {
           <div className="pomodoro-mode-label">{pom.mode === 'focus' ? 'FOCUS' : pom.mode === 'long-break' ? 'LONG BREAK' : 'BREAK'}</div>
         </div>
 
+        <div className="pomodoro-session-count" data-testid="pomodoro-session-count">
+          Focus sessions today: {pom.sessionCount}
+        </div>
+
         <div className="pomodoro-controls">
           {!pom.running ? (
             <>
-              <button className="badge badge-danger" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={startFocus}>Focus {pom.settings.focusMinutes}m</button>
-              <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={startBreak}>Break {pom.settings.breakMinutes}m</button>
+              <button className="badge badge-danger" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.startFocus}>Focus {pom.settings.focusMinutes}m</button>
+              <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.mode === 'long-break' ? pom.startLongBreak : pom.startBreak}>
+                {pom.mode === 'long-break' ? `Long Break ${pom.settings.longBreakMinutes}m` : `Break ${pom.settings.breakMinutes}m`}
+              </button>
             </>
           ) : (
-            <button className="badge badge-warning" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={stopTimer}>Stop</button>
+            <button className="badge badge-warning" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.stop}>Stop</button>
           )}
           <button className="badge badge-info" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={() => setShowSettings(true)}>Settings</button>
         </div>

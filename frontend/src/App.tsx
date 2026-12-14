@@ -43,6 +43,7 @@ const Missions = lazy(() => import('./pages/Missions').then((m) => ({ default: m
 const RPGDashboard = lazy(() => import('./pages/RPGDashboard').then((m) => ({ default: m.RPGDashboard })));
 const VaultDashboard = lazy(() => import('./pages/VaultDashboard').then((m) => ({ default: m.VaultDashboard })));
 const VaultDatabase = lazy(() => import('./pages/VaultDatabase').then((m) => ({ default: m.VaultDatabase })));
+const SleepScreen = lazy(() => import('./pages/SleepScreen').then((m) => ({ default: m.SleepScreen })));
 const HabitReport = lazy(() => import('./pages/HabitReport').then((m) => ({ default: m.HabitReport })));
 const ArchiveHabits = lazy(() => import('./pages/ArchiveHabits').then((m) => ({ default: m.ArchiveHabits })));
 const GoalsSetting = lazy(() => import('./pages/GoalsSetting').then((m) => ({ default: m.GoalsSetting })));
@@ -182,6 +183,7 @@ function AppShell() {
               <Route path="/rpg-dashboard" element={<RPGDashboard />} />
               <Route path="/vault" element={<VaultDashboard />} />
               <Route path="/vault-database" element={<VaultDatabase />} />
+              <Route path="/sleep" element={<SleepScreen />} />
               <Route path="/habits/:habitId/report" element={<HabitReport />} />
               <Route path="/habits/archive" element={<ArchiveHabits />} />
               <Route path="/goals-setting" element={<GoalsSetting />} />

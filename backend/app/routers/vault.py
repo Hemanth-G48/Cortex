@@ -181,3 +181,48 @@ def vault_database_counts(db: Session = Depends(get_db)):
         "goals": db.query(Goal).count(),
         "logs": db.query(HabitLog).count(),
     }
+
+
+@router.get("/database/rows")
+def vault_database_rows(db: Session = Depends(get_db)):
+    """One entry per row of each vault table, for the sortable/filterable
+    database view table (sorting and filtering happen on the frontend).
+
+    ``count`` is the number of related rows where that is meaningful
+    (a habit's logs, a project's tasks); 0 otherwise.
+    """
+    rows = []
+    for user in db.query(User).all():
+        rows.append({
+            "table": "users", "id": user.id, "label": user.name,
+            "status": user.membership_status or "Active", "count": 0,
+        })
+    for habit in db.query(Habit).all():
+        rows.append({
+            "table": "habits", "id": habit.id, "label": habit.name,
+            "status": "Archived" if habit.is_archived else "Active",
+            "count": db.query(HabitLog).filter(HabitLog.habit_id == habit.id).count(),
+        })
+    for task in db.query(Task).all():
+        rows.append({
+            "table": "tasks", "id": task.id, "label": task.title,
+            "status": task.status or "Not started", "count": 0,
+        })
+    for project in db.query(Project).all():
+        rows.append({
+            "table": "projects", "id": project.id, "label": project.name,
+            "status": project.status or "Not started",
+            "count": db.query(Task).filter(Task.project_id == project.id).count(),
+        })
+    for goal in db.query(Goal).all():
+        rows.append({
+            "table": "goals", "id": goal.id, "label": goal.title,
+            "status": "Completed" if goal.is_completed else "In progress", "count": 0,
+        })
+    for log in db.query(HabitLog).all():
+        rows.append({
+            "table": "logs", "id": log.id,
+            "label": f"Habit {log.habit_id} · {log.date}",
+            "status": "Completed" if log.completed else "Missed", "count": 0,
+        })
+    return rows

@@ -487,15 +487,14 @@ def _chat_events(data: ChatRequest, db: Session) -> Iterator[str]:
         and any(k in lower for k in ("study", "plan", "schedule"))
     ) or ("plan" in lower and "study" in lower)
     should_generate_plan = wants_plan and len(pending) > 0
-    history = _trim_history(data.history)
-
     full_text = ""
     if ai_client.ai_available():
+        history = _trim_history(data.history)
+        history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
+        prompt = f"{context_prompt}\n{history_text}Student: {data.message}"
         token_iter = None
         try:
-            token_iter = ai_client.generate_stream(
-                data.message, max_tokens=600, history=history
-            )
+            token_iter = ai_client.generate_stream(prompt, max_tokens=600)
             for token in token_iter:
                 if not token:
                     continue

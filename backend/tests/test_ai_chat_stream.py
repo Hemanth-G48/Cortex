@@ -55,6 +55,7 @@ def test_chat_stream_history_trimmed_to_last_6(client, monkeypatch):
     captured = {}
 
     def fake_stream(prompt, max_tokens=600, temperature=0.7, model=None, history=None):
+        captured["prompt"] = prompt
         captured["history"] = history
         yield "ok"
 
@@ -62,8 +63,12 @@ def test_chat_stream_history_trimmed_to_last_6(client, monkeypatch):
     history = [{"role": "user", "content": f"turn-{i}"} for i in range(10)]
     resp = client.post("/api/ai/chat/stream", json={"message": "next", "history": history})
     assert resp.status_code == 200
-    assert captured["history"] == history[-6:]
-    assert len(captured["history"]) == 6
+    # History is flattened into the prompt (same form as POST /chat), trimmed
+    # to the last 6 turns: turn-4 is the oldest kept, turn-0..turn-3 dropped.
+    assert "turn-0" not in captured["prompt"]
+    assert "turn-3" not in captured["prompt"]
+    assert "turn-4" in captured["prompt"]
+    assert "turn-9" in captured["prompt"]
 
 
 def test_chat_stream_fallback_tokens_when_ai_unavailable(client, monkeypatch):

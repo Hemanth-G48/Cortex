@@ -1,0 +1,23 @@
+DeepTutor material in this directory
+====================================
+
+The files in this directory are adapted from DeepTutor
+(https://github.com/HKUDS/DeepTutor), commit 1961fbe, which is licensed
+under the Apache License, Version 2.0. The full license text is in
+./LICENSE (copied from the DeepTutor repository). Each copied/adapted
+file also carries its own header with the source path and commit.
+
+- useSmoothStreamText.ts
+  Copied verbatim from DeepTutor web/hooks/useSmoothStreamText.ts
+  (commit 1961fbe). Cortex modification: Apache-2.0 header added; the
+  Next.js "use client" directive was dropped (Cortex is plain React/Vite).
+
+- readSseStream.ts
+  Adapted from DeepTutor
+  web/features/co-writer/components/CoWriterWorkspace.tsx lines
+  1021-1070 (commit 1961fbe) — the POST-based SSE reading loop only.
+  Cortex modification: extracted into a small generic helper
+  (`readSseStream(url, body, { onEvent, signal })`); event handling uses
+  Cortex chat events (token/done/error) instead of the co-writer
+  stream/result/error events. The event message shape idea comes from
+  DeepTutor deeptutor/api/routers/co_writer.py (not copied).

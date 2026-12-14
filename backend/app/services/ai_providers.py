@@ -164,6 +164,20 @@ def _client(config: ProviderConfig, timeout: float = DEFAULT_TIMEOUT) -> httpx.C
 # ---------------------------------------------------------------------------
 
 
+def _history_messages(history) -> list[dict]:
+    """Normalise client history to OpenAI ``messages`` rows (role/content)."""
+    out: list[dict] = []
+    for turn in history or []:
+        if not isinstance(turn, dict):
+            continue
+        role = turn.get("role")
+        content = turn.get("content")
+        if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
+            continue
+        out.append({"role": role, "content": content})
+    return out
+
+
 class OpenAICompatProvider:
     def __init__(self, config: ProviderConfig):
         self.config = config
@@ -239,6 +253,71 @@ class OpenAICompatProvider:
         except Exception as exc:  # noqa: BLE001 — network layer
             logger.warning("OpenAI-compatible request failed (%s): %s", self.config.name, exc)
             return None
+
+    def generate_stream(
+        self,
+        prompt: str,
+        max_tokens: int = 2048,
+        temperature: float = 0.7,
+        model: str | None = None,
+        history=None,
+    ):
+        """Yield content tokens from an OpenAI-compatible SSE response.
+
+        Sends ``stream: True`` and yields each ``delta.content`` piece as it
+        arrives; ``[DONE]`` ends the stream. A non-200 status yields nothing
+        (the caller falls back / reports an error). The httpx response is
+        closed on exit or generator close (client cancel), so abandoning the
+        generator mid-stream releases the upstream connection.
+        """
+        if not self.config.base_url:
+            return
+        name = model or self.config.model
+        if not name:
+            return
+        messages = _history_messages(history)
+        messages.append({"role": "user", "content": prompt})
+        payload = {
+            "model": name,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "stream": True,
+        }
+        with _client(self.config) as client:
+            with client.stream(
+                "POST", "/chat/completions", headers=self._headers(), json=payload
+            ) as resp:
+                if resp.status_code != 200:
+                    logger.warning(
+                        "OpenAI-compatible %s stream returned %s for %s",
+                        self.config.name, resp.status_code, name,
+                    )
+                    return
+                for line in resp.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except (ValueError, TypeError):
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        yield content
+                    elif isinstance(content, list):
+                        # Some gateways send content as typed parts.
+                        for part in content:
+                            if isinstance(part, dict) and part.get("type") == "text":
+                                text = part.get("text") or ""
+                                if text:
+                                    yield text
 
     def test_connection(self) -> dict:
         start = time.monotonic()
@@ -690,6 +769,32 @@ class ProviderRegistry:
                 if text:
                     return text
         return None
+
+    def generate_stream(
+        self,
+        prompt: str,
+        max_tokens: int = 2048,
+        temperature: float = 0.7,
+        model: str | None = None,
+        history=None,
+    ):
+        """Yield tokens from the active provider's streaming path.
+
+        Only the OpenAI-compatible provider streams today; other providers
+        (Anthropic/Google) yield nothing here so callers apply their
+        fallback — Anthropic streaming is intentionally not implemented.
+        """
+        config = self.active()
+        if config is None:
+            return
+        provider = build_provider(config)
+        stream = getattr(provider, "generate_stream", None)
+        if stream is None:
+            return
+        yield from stream(
+            prompt, max_tokens=max_tokens, temperature=temperature,
+            model=model, history=history,
+        )
 
     def models(self) -> list[str]:
         config = self.active()

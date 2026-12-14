@@ -140,3 +140,27 @@ def generate_json(
     """Call the active provider and parse the response as JSON. None on failure."""
     text = generate(prompt, max_tokens=max_tokens, temperature=temperature, model=model)
     return extract_json(text)
+
+
+def generate_stream(
+    prompt: str,
+    max_tokens: int = 2048,
+    temperature: float = 0.7,
+    model: str | None = None,
+    history=None,
+):
+    """Yield reply tokens from the active provider as they arrive.
+
+    OpenAI-compatible path only (the default provider type); Anthropic and
+    Google providers have no streaming implementation, so this yields
+    nothing for them and callers should use their deterministic fallback.
+    Returns an iterator — closing it early (client cancel) closes the
+    upstream provider stream. Network/provider failures propagate to the
+    caller so the chat route can emit an ``error`` SSE event.
+    """
+    if not ai_available():
+        return
+    yield from ai_providers.get_registry().generate_stream(
+        prompt, max_tokens=max_tokens, temperature=temperature,
+        model=model, history=history,
+    )

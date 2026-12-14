@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { endpoints } from '../services/api';
+import { BASE } from '../services/api/core';
+import { readSseStream } from '../deeptutor/readSseStream';
+import { useSmoothStreamText } from '../deeptutor/useSmoothStreamText';
 import { onAIChatToggle } from '../utils/aiChatBus';
 
 interface Message {
@@ -7,7 +9,11 @@ interface Message {
   text: string;
   /** true while the reply is still streaming in (not persisted). */
   streaming?: boolean;
+  /** true for the transient error bubble rendered with role="alert". */
+  isError?: boolean;
 }
+
+export type ChatHistoryTurn = { role: 'user' | 'assistant'; content: string };
 
 const QUICK_PROMPTS = [
   'What are my upcoming deadlines?',
@@ -36,12 +42,50 @@ const loadHistory = (): Message[] => {
   }
 };
 
+/** Last 6 completed turns (excludes the welcome bubble) as API history rows. */
+export function toHistoryTurns(messages: Message[]): ChatHistoryTurn[] {
+  return messages
+    .filter((m) => !m.streaming && !m.isError && m.text.trim())
+    .slice(1) // drop the welcome bubble — it is not a real turn
+    .slice(-6)
+    .map((m) => ({
+      role: m.role === 'user' ? ('user' as const) : ('assistant' as const),
+      content: m.text,
+    }));
+}
+
+/** Renders one message bubble; the streaming bubble is smoothed. */
+function MessageBubble({ message }: { message: Message }) {
+  const smoothed = useSmoothStreamText(message.text, Boolean(message.streaming));
+  const text = message.streaming ? smoothed : message.text;
+  return (
+    <div
+      role={message.isError ? 'alert' : undefined}
+      style={{
+        maxWidth: '85%',
+        alignSelf: message.role === 'user' ? 'flex-end' : 'flex-start',
+        padding: '0.55rem 0.8rem',
+        borderRadius: 12,
+        fontSize: '0.8rem',
+        lineHeight: 1.45,
+        whiteSpace: 'pre-wrap',
+        background: message.role === 'user' ? 'var(--accent-muted)' : 'var(--bg-primary)',
+        border: `1px solid ${message.role === 'user' ? 'var(--accent)' : 'var(--border)'}`,
+        color: 'var(--text-primary)',
+      }}
+    >
+      {text}
+    </div>
+  );
+}
+
 export const AIChat = () => {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>(loadHistory);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const off = onAIChatToggle(() => setOpen((o) => !o));
@@ -49,9 +93,9 @@ export const AIChat = () => {
   }, []);
 
   // Persist the conversation (cap at the last 100 messages; transient
-  // streaming frames are never saved).
+  // streaming frames and error bubbles are never saved).
   useEffect(() => {
-    const complete = messages.filter((m) => !m.streaming).slice(-100);
+    const complete = messages.filter((m) => !m.streaming && !m.isError).slice(-100);
     try {
       localStorage.setItem(HISTORY_KEY, JSON.stringify(complete));
     } catch {
@@ -66,46 +110,96 @@ export const AIChat = () => {
   const send = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || typing) return;
+    const history = toHistoryTurns(messages);
     setMessages((m) => [...m, { role: 'user', text: trimmed }]);
     setInput('');
     setTyping(true);
-    // Defect #62 fix: progressive display — the reply streams in as it is
-    // written into state instead of appearing all at once.
-    let streamTimer: ReturnType<typeof setInterval> | null = null;
-    try {
-      const res = await endpoints.ai.chat({ message: trimmed });
-      const full = res.message;
-      let shown = 0;
-      await new Promise<void>((resolve) => {
-        streamTimer = setInterval(() => {
-          shown = Math.min(full.length, shown + Math.ceil(full.length / 40));
-          setMessages((m) => {
-            const next = [...m];
-            const last = next[next.length - 1];
-            if (last && last.role === 'ai' && last.text !== full && last.streaming) {
-              next[next.length - 1] = { role: 'ai', text: full.slice(0, shown) };
-            } else {
-              next.push({ role: 'ai', text: full.slice(0, shown), streaming: true });
-            }
-            return next;
-          });
-          if (shown >= full.length) {
-            if (streamTimer) clearInterval(streamTimer);
-            // Final frame: mark the message complete.
-            setMessages((m) => {
-              const next = [...m];
-              const last = next[next.length - 1];
-              if (last && last.role === 'ai') next[next.length - 1] = { role: 'ai', text: full };
-              return next;
-            });
-            resolve();
-          }
-        }, 30);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let streamed = '';
+    let settled = false;
+    const appendStreaming = (nextText: string) => {
+      setMessages((m) => {
+        const next = [...m];
+        const last = next[next.length - 1];
+        if (last && last.role === 'ai' && last.streaming) {
+          next[next.length - 1] = { role: 'ai', text: nextText, streaming: true };
+        } else {
+          next.push({ role: 'ai', text: nextText, streaming: true });
+        }
+        return next;
       });
-    } catch {
-      setMessages((m) => [...m, { role: 'ai', text: "Sorry — I couldn't reach the assistant. Check that the backend is running." }]);
+    };
+    try {
+      await readSseStream(
+        `${BASE}/ai/chat/stream`,
+        { message: trimmed, history },
+        {
+          signal: controller.signal,
+          onEvent: ({ event, data }) => {
+            if (event === 'token') {
+              const piece =
+                data != null && typeof data === 'object' && 'text' in data
+                  ? String((data as { text?: unknown }).text ?? '')
+                  : '';
+              if (!piece) return;
+              streamed += piece;
+              appendStreaming(streamed);
+            } else if (event === 'done') {
+              settled = true;
+              const payload = (data ?? {}) as { message?: string; should_generate_plan?: boolean };
+              const finalText = typeof payload.message === 'string' && payload.message ? payload.message : streamed;
+              setMessages((m) => {
+                const next = [...m];
+                const last = next[next.length - 1];
+                if (last && last.role === 'ai' && last.streaming) {
+                  next[next.length - 1] = { role: 'ai', text: finalText };
+                } else {
+                  next.push({ role: 'ai', text: finalText });
+                }
+                return next;
+              });
+            }
+          },
+        },
+      );
+      if (!settled) {
+        // Stream ended without a done frame (e.g. truncated): keep whatever
+        // arrived as a completed bubble instead of losing it.
+        setMessages((m) => {
+          const next = [...m];
+          const last = next[next.length - 1];
+          if (last && last.role === 'ai' && last.streaming) {
+            next[next.length - 1] = { role: 'ai', text: last.text || streamed };
+          }
+          return next;
+        });
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        // User cancelled: keep the partial reply, mark it complete.
+        setMessages((m) => {
+          const next = [...m];
+          const last = next[next.length - 1];
+          if (last && last.role === 'ai' && last.streaming) {
+            next[next.length - 1] = { role: 'ai', text: last.text || streamed };
+          }
+          return next;
+        });
+      } else {
+        setMessages((m) => [
+          ...m,
+          { role: 'ai', text: "Sorry — I couldn't reach the assistant. Check that the backend is running.", isError: true },
+        ]);
+      }
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      setTyping(false);
     }
-    setTyping(false);
+  };
+
+  const stopStreaming = () => {
+    abortRef.current?.abort();
   };
 
   if (!open) {
@@ -202,23 +296,7 @@ export const AIChat = () => {
       {/* Messages */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {messages.map((m, i) => (
-          <div
-            key={i}
-            style={{
-              maxWidth: '85%',
-              alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-              padding: '0.55rem 0.8rem',
-              borderRadius: 12,
-              fontSize: '0.8rem',
-              lineHeight: 1.45,
-              whiteSpace: 'pre-wrap',
-              background: m.role === 'user' ? 'var(--accent-muted)' : 'var(--bg-primary)',
-              border: `1px solid ${m.role === 'user' ? 'var(--accent)' : 'var(--border)'}`,
-              color: 'var(--text-primary)',
-            }}
-          >
-            {m.text}
-          </div>
+          <MessageBubble key={i} message={m} />
         ))}
         {typing && (
           <div
@@ -261,11 +339,18 @@ export const AIChat = () => {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void send(input)}
           placeholder="Ask about your study life…"
+          aria-label="Ask about your study life"
           style={{ flex: 1, fontSize: '0.8rem' }}
         />
-        <button type="button" className="btn btn-primary" onClick={() => void send(input)} disabled={!input.trim() || typing}>
-          ➤
-        </button>
+        {typing ? (
+          <button type="button" className="btn btn-ghost" onClick={stopStreaming} aria-label="Stop generating">
+            ■
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary" onClick={() => void send(input)} disabled={!input.trim() || typing} aria-label="Send message">
+            ➤
+          </button>
+        )}
       </div>
     </div>
   );

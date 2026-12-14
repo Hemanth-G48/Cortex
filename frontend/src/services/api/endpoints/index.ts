@@ -136,6 +136,8 @@ export const endpoints = {
     get: (id: number) => api.get<StudyPlan>(`/study-plans/${id}`),
     create: (d: { subject: string; exam_date?: string | null; weeks: StudyPlanWeek[] }) =>
       api.post<StudyPlan>('/study-plans', d),
+    update: (id: number, d: { subject: string; exam_date?: string | null; weeks: StudyPlanWeek[] }) =>
+      api.put<StudyPlan>(`/study-plans/${id}`, d),
     delete: (id: number) => api.del<{ ok: boolean }>(`/study-plans/${id}`),
   },
   flashcards: {

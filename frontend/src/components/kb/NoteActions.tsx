@@ -26,7 +26,7 @@ export const NoteActions = ({ documentId, onFlash }: Props) => {
     try {
       const quiz = await endpoints.kb.quizzes.generate(documentId, 8, 'medium');
       onFlash(`Quiz #${quiz.id} generated from this note ✓`);
-      navigate('/quiz');
+      navigate(`/quiz?id=${quiz.id}`);
     } catch (e) {
       onFlash(`Quiz failed: ${(e as Error).message}`);
     } finally {

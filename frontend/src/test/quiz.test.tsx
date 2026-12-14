@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { Quiz } from '../pages/Quiz';
 
 vi.mock('../services/api', () => {
@@ -34,7 +35,11 @@ describe('Quiz page', () => {
   });
 
   it('runs the full quiz flow and shows results', async () => {
-    render(<Quiz />);
+    render(
+      <MemoryRouter>
+        <Quiz />
+      </MemoryRouter>,
+    );
     expect(screen.getByText('🧠 Quiz Generator')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('✨ Start Quiz'));

@@ -15,7 +15,7 @@ class QuizCreate(BaseModel):
 
 class QuizResponse(BaseModel):
     id: int
-    unit_id: int
+    unit_id: Optional[int]
     questions: list[dict]
     difficulty: str
     created_at: Optional[datetime] = None

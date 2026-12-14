@@ -92,6 +92,24 @@ def quiz_analytics(
     return reviewer_summary(db, current_user.id)
 
 
+@router.get("/{quiz_id}", response_model=QuizResponse)
+def get_quiz(
+    quiz_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> QuizResponse:
+    quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+    if quiz is None:
+        raise HTTPException(404, "Quiz not found")
+    return QuizResponse(
+        id=quiz.id,
+        unit_id=quiz.unit_id,
+        questions=quiz.questions,
+        difficulty=quiz.difficulty,
+        created_at=quiz.created_at,
+    )
+
+
 # ── Quiz history mutations (defect #77 fix) ──────────────────────────────
 #
 # POST /api/quizzes/history creates a lightweight attempt record so the

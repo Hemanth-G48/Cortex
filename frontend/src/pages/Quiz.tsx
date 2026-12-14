@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
+import { Quiz as QuizRunner } from '../components/quiz/Quiz';
 import { endpoints } from '../services/api';
-import type { AIQuizQuestion, Note, QuizHistoryItem } from '../services/api';
+import { api } from '../services/api/core';
+import type { AIQuizQuestion, Note, Quiz as QuizModel, QuizHistoryItem } from '../services/api';
 
 export const Quiz = () => {
   const [phase, setPhase] = useState<'setup' | 'quiz' | 'results'>('setup');
@@ -15,6 +18,10 @@ export const Quiz = () => {
   const [history, setHistory] = useState<QuizHistoryItem[]>([]);
   const quizzesHistoryApi = { list: () => endpoints.quizzes.history(), create: (d: { score: number; total_questions: number }) => endpoints.quizzes.historyCreate(d) };
   const [aiMode, setAiMode] = useState('Offline');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const quizIdParam = searchParams.get('id');
+  const [loadedQuiz, setLoadedQuiz] = useState<QuizModel | null>(null);
+  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     endpoints.notes.list().then(setNotes).catch(() => {});
@@ -26,6 +33,24 @@ export const Quiz = () => {
     // not localStorage. localStorage stays only as an in-browser cache.
     quizzesHistoryApi.list().then((r) => setHistory(r)).catch(() => {});
   }, []);
+
+  // Reading quiz: with ?id= present (e.g. "Generate quiz" on a note), load
+  // that saved quiz and run it. Without it the page behaves as before.
+  useEffect(() => {
+    if (!quizIdParam) return;
+    let cancelled = false;
+    api
+      .get<QuizModel>(`/quizzes/${quizIdParam}`)
+      .then((q) => {
+        if (!cancelled) setLoadedQuiz(q);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setQuizLoadError(e instanceof Error ? e.message : 'Could not load this quiz.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [quizIdParam]);
 
   const startQuiz = async () => {
     setLoading(true);
@@ -92,11 +117,44 @@ export const Quiz = () => {
       };
 
       const quit = () => {
+        // Reading-quiz exit: back to the plain quiz page (query cleared).
+        if (quizIdParam) {
+          setSearchParams({}, { replace: true });
+          setLoadedQuiz(null);
+          setQuizLoadError(null);
+        }
         setPhase('setup');
         setCurrent(0);
         setAnswers([]);
         setSelected(null);
       };
+
+  // ── Reading quiz loaded by ?id ──
+  if (quizIdParam) {
+    return (
+      <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
+        <Header title="Quiz" />
+        {loadedQuiz ? (
+          <QuizRunner
+            quiz={loadedQuiz}
+            onSubmit={(answers) => endpoints.quizzes.attempt(loadedQuiz.id, answers)}
+            onExit={quit}
+          />
+        ) : quizLoadError ? (
+          <div className="card empty-state">
+            <div className="empty-icon">❓</div>
+            <div className="empty-title">Could not load this quiz</div>
+            <div className="empty-message">{quizLoadError}</div>
+            <div className="empty-action">
+              <button type="button" className="btn btn-primary" onClick={quit}>Back</button>
+            </div>
+          </div>
+        ) : (
+          <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>Loading quiz…</div>
+        )}
+      </div>
+    );
+  }
 
   // ── Results ──
   if (phase === 'results') {

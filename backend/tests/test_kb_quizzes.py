@@ -36,8 +36,8 @@ class TestNoteQuiz:
         doc_id = _upload(client, token)
         mock = {
             "questions": [
-                {"question": "Q1?", "options": ["a", "b", "c", "d"], "correct_index": 0, "explanation": "e1"},
-                {"question": "Q2?", "options": ["a", "b", "c", "d"], "correct_index": 1, "explanation": "e2"},
+                {"question": "Q1?", "options": ["a", "b", "c", "d"], "correct_index": 0, "explanation": "e1", "evidence": "word word word word word word word"},
+                {"question": "Q2?", "options": ["a", "b", "c", "d"], "correct_index": 1, "explanation": "e2", "evidence": "word word word word word word word"},
             ]
         }
         with patch("app.services.ai_client.generate_json", return_value=mock):
@@ -63,7 +63,7 @@ class TestNoteQuiz:
         doc_id = _upload(client, token)
         with patch("app.services.ai_client.generate_json", return_value={
             "questions": [{"question": "Q?", "options": ["a", "b", "c", "d"],
-                           "correct_index": 0, "explanation": "e"}]}):
+                           "correct_index": 0, "explanation": "e", "evidence": "word word word word word word word"}]}):
             r = client.post(
                 "/api/kb/quizzes",
                 json={"document_id": doc_id},

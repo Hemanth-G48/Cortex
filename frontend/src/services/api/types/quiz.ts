@@ -11,7 +11,7 @@ export interface QuizQuestion {
 
 export interface Quiz {
   id: number;
-  unit_id: number;
+  unit_id: number | null;
   questions: QuizQuestion[];
   difficulty: string;
   created_at?: string | null;

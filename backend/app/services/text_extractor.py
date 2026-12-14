@@ -1,6 +1,7 @@
 """Text extraction from uploaded study documents (SyllabusAI materials).
 
-Supports TXT, PDF (pypdf), and DOCX (python-docx). Unknown formats
+Supports TXT, PDF (pypdf), and DOCX/PPTX/XLSX (Office Open XML readers in
+``app.services.deeptutor.office``, adapted from DeepTutor). Unknown formats
 raise ``NoExtractableTextError`` so callers can return a clear 400.
 """
 
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-EXTRACTABLE_TYPES = {"pdf", "docx", "txt", "md"}
+EXTRACTABLE_TYPES = {"pdf", "docx", "txt", "md", "pptx", "xlsx"}
 
 
 class NoExtractableTextError(Exception):
@@ -48,10 +49,19 @@ def extract(file_path: str, file_type: str) -> str:
             raise NoExtractableTextError("Could not extract text from PDF")  # noqa: B904
 
     elif ext == "docx":
-        from docx import Document  # noqa: PLC0415
+        from app.services.deeptutor.office import extract_docx_text  # noqa: PLC0415
 
-        document = Document(path)
-        result = "\n".join(p.text for p in document.paragraphs)
+        result = extract_docx_text(path.read_bytes(), path.name)
+
+    elif ext == "pptx":
+        from app.services.deeptutor.office import extract_pptx_text  # noqa: PLC0415
+
+        result = extract_pptx_text(path.read_bytes(), path.name)
+
+    elif ext == "xlsx":
+        from app.services.deeptutor.office import extract_xlsx_text  # noqa: PLC0415
+
+        result = extract_xlsx_text(path.read_bytes(), path.name)
 
     else:  # txt or md
         result = path.read_text(encoding="utf-8", errors="replace")

@@ -1,12 +1,26 @@
-DeepTutor code vendored into Cortex
-====================================
+Cortex — DeepTutor attribution
+================================
 
 Project:      DeepTutor (HKUDS)
 Repository:   https://github.com/HKUDS/DeepTutor
+Version:      v1.7.7 (commit 1961fbe)
 Commit:       1961fbe
 Copyright:    2025 Data Intelligence Lab, The University of Hong Kong
-License:      Apache License 2.0 — full text in ./LICENSE (unmodified)
 
+License: Apache License 2.0 — full text in ./LICENSE (unmodified). You may
+obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+Source files (deeptutor/…) -> Cortex files, and what changed
+----------------------------------------------------------------
+
+Calendar
+--------
 Files copied (each carries an adaptation header):
   deeptutor/services/calendar/models.py     -> app/services/deeptutor/calendar/models.py
   deeptutor/services/calendar/recurrence.py -> app/services/deeptutor/calendar/recurrence.py
@@ -40,3 +54,51 @@ What changed during adaptation:
     app/services/deeptutor/calendar/adapter.py (legacy /api/events shape
     over the generically-timed store) and
     backend/scripts/migrate_events_to_calendar.py.
+
+Grading
+-------
+1. deeptutor/learning/grading.py -> app/services/deeptutor/grading.py
+   - Removed classify_error and every DeepTutor import (TYPE_CHECKING
+     ErrorType import and the function-local import).
+   - Kept grade_answer minus its fuzzy text matching: Cortex uses the
+     numeric path only (see is_correct_answer in grading.py).
+   - Header added to the file.
+   - The numeric parser/comparator (numeric_equivalent and helpers) is
+     unchanged except for the header.
+
+2. deeptutor/learning/tests/test_grading.py ->
+   backend/tests/test_deeptutor_grading.py (number tests only)
+   - Only the numeric test cases were copied (the shared-vector test,
+     TestNumericEquivalent, and the numeric cases from TestShortGrading).
+   - Imports rewritten to app.services.deeptutor.grading; the fixture path
+     points at backend/tests/fixtures/numeric_answers.json.
+   - Header added to the file.
+
+3. tests/fixtures/numeric_answers.json ->
+   backend/tests/fixtures/numeric_answers.json
+   - Copied unchanged (170 shared numeric answer vectors).
+
+Office readers
+--------------
+4. deeptutor/utils/document_extractor.py ->
+   app/services/deeptutor/office.py (Office readers only)
+   - Copied _extract_docx_ooxml, _extract_xlsx_ooxml, _extract_pptx_ooxml
+     and the helpers they call (_open_ooxml, _parse_xml_member,
+     _local_name, _collect_ooxml_text, _extract_paragraph_text,
+     _xlsx_string_item_text, _xlsx_shared_strings, _xlsx_sheet_names,
+     _xlsx_cell_text, _pptx_ooxml_lines).
+   - DeepTutor error classes (CorruptDocumentError etc.) replaced with
+     NoExtractableTextError from app.services.text_extractor.
+   - XML parsing uses defusedxml (as upstream did).
+   - The python-pptx / openpyxl / PyMuPDF code paths are not copied; the
+     OOXML readers are the only implementations.
+   - Header added to the file.
+
+5. deeptutor/utils/document_images.py -> app/services/deeptutor/office.py
+   - Copied ordered_pptx_slide_members and _natural_slide_key, plus the
+     Word paragraph helpers docx_paragraphs / render_docx_text /
+     _docx_children / _docx_walk and their OMML rendering helpers, which
+     _extract_docx_ooxml needs.
+   - _office_rels is copied as well (used by ordered_pptx_slide_members).
+   - Embedded-image extraction is not copied.
+   - Header added to the file.

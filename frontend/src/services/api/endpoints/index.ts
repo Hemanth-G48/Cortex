@@ -27,7 +27,7 @@ import type { DependencyGraph, KbConceptGap, RoadmapItem, SubjectProfile, Subjec
 import type { Summary, SummaryGenerateResponse } from '../types/summary'
 import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
 import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
-import type { DatabaseCounts, VaultCalendar, VaultSummary } from '../types/vault'
+import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
 
@@ -505,6 +505,7 @@ export const endpoints = {
     tasks: (tab: string) => api.get<Task[]>(`/vault/tasks?tab=${tab}`),
     calendar: () => api.get<VaultCalendar>('/vault/calendar'),
     database: () => api.get<DatabaseCounts>('/vault/database'),
+    databaseRows: () => api.get<DatabaseRow[]>('/vault/database/rows'),
   },
   sleep: {
     list: (start?: string, end?: string) => {

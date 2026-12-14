@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { VaultHeader } from '../components/vault';
-import { endpoints, type DatabaseCounts } from '../services/api';
+import { DatabaseViewTable } from '../components/vault/DatabaseViewTable';
+import { endpoints, type DatabaseCounts, type DatabaseRow } from '../services/api';
 
 /** Vault Database page (Phase 57 stub — fleshed out in Phase 79). */
 export const VaultDatabase = () => {
   const [counts, setCounts] = useState<DatabaseCounts | null>(null);
+  const [rows, setRows] = useState<DatabaseRow[] | null>(null);
 
   useEffect(() => {
     endpoints.vault.database().then(setCounts).catch(() => {});
+    endpoints.vault.databaseRows().then(setRows).catch(() => setRows([]));
   }, []);
 
   return (
@@ -23,6 +26,12 @@ export const VaultDatabase = () => {
                 <div className="vault-title" style={{ fontSize: 32 }}>{count}</div>
               </div>
             ))}
+          </div>
+        )}
+        {rows !== null && (
+          <div style={{ marginTop: 24 }}>
+            <h2>Rows</h2>
+            <DatabaseViewTable rows={rows} />
           </div>
         )}
       </div>

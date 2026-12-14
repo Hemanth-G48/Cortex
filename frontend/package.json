@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-table": "9.3.1",
     "date-fns": "^4.4.0",
     "graphology": "^0.26.0",
     "graphology-layout-force": "^0.2.4",

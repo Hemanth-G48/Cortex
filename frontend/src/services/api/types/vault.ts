@@ -54,3 +54,12 @@ export interface DatabaseCounts {
   logs: number;
   [key: string]: number;
 }
+
+/** One row of a vault table, as returned by the database view endpoint. */
+export interface DatabaseRow {
+  table: string;
+  id: number;
+  label: string;
+  status: string;
+  count: number;
+}

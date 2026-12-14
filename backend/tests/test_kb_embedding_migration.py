@@ -997,17 +997,25 @@ class TestConcurrentSearch:
             row = _ready(db, uid)
 
             seen: list[tuple[str, int, int]] = []
+            seen_lock = threading.Lock()
             problems: list[str] = []
             real = vector_index.search
 
             def spy(sdb, user_id, qvec, limit=20, exclude_chunk_ids=None, space=None):
                 hits = real(sdb, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids, space=space)
                 index = vector_index.describe(sdb, user_id, space)
-                seen.append((space.id, len(qvec), index["dim"]))
+                with seen_lock:
+                    seen.append((space.id, len(qvec), index["dim"]))
                 return hits
 
             monkeypatch.setattr(vector_index, "search", spy)
             stop = threading.Event()
+            # A few searches must complete before the first switch: a fresh
+            # thread pool may not have run any search by the time the switch
+            # loop starts (its threads are still importing/warming). Waiting
+            # for observations — not for a fixed duration — keeps both spaces
+            # exercised on a fast or loaded machine alike.
+            warmed_up = threading.Event()
 
             def searcher():
                 session = factory()
@@ -1019,6 +1027,9 @@ class TestConcurrentSearch:
                         if not items or items[0]["source_path"] != "fw.md":
                             problems.append(f"unexpected result: {[i['source_path'] for i in items]}")
                         session.rollback()  # end the read transaction; see the next switch
+                        with seen_lock:
+                            if len(seen) >= 4:
+                                warmed_up.set()
                 except Exception as exc:  # noqa: BLE001
                     problems.append(repr(exc))
                 finally:
@@ -1028,9 +1039,20 @@ class TestConcurrentSearch:
             for t in threads:
                 t.start()
             try:
+                # Do not switch until searches are actually flowing, and do
+                # not finish while they are still starved: the switcher must
+                # keep toggling until the postcondition (>=20 searches) has
+                # been observed, so the run cannot end with an empty bucket.
+                assert warmed_up.wait(timeout=30), "search threads never completed a search"
                 migration.activate(db, uid, row.id)
-                for _ in range(6):
+                toggles = 0
+                while True:
                     migration.rollback(db, uid)
+                    toggles += 1
+                    with seen_lock:
+                        enough = len(seen) > 20
+                    if enough or toggles >= 20:
+                        break
             finally:
                 stop.set()
                 for t in threads:

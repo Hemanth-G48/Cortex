@@ -62,6 +62,7 @@ const studentGroups: NavGroup[] = [
     links: [
       { to: '/fitness-hub', label: 'Fitness Hub', icon: '💪' },
       { to: '/fitness', label: 'Fitness', icon: '🏋️' },
+      { to: '/sleep', label: 'Mood & Sleep', icon: '😴' },
       { to: '/journal', label: 'Journal', icon: '📔' },
       { to: '/life-areas', label: 'Life Areas', icon: '🎯' },
     ],

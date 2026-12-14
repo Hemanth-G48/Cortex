@@ -28,6 +28,7 @@ import type { Summary, SummaryGenerateResponse } from '../types/summary'
 import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
 import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, VaultCalendar, VaultSummary } from '../types/vault'
+import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
 
 // ----- API endpoint helpers -----
@@ -504,6 +505,22 @@ export const endpoints = {
     tasks: (tab: string) => api.get<Task[]>(`/vault/tasks?tab=${tab}`),
     calendar: () => api.get<VaultCalendar>('/vault/calendar'),
     database: () => api.get<DatabaseCounts>('/vault/database'),
+  },
+  sleep: {
+    list: (start?: string, end?: string) => {
+      const params = new URLSearchParams();
+      if (start) params.set('start', start);
+      if (end) params.set('end', end);
+      const qs = params.toString();
+      return api.get<SleepLog[]>(`/sleep${qs ? `?${qs}` : ''}`);
+    },
+    create: (d: SleepCreateInput) => api.post<SleepLog>('/sleep', d),
+    update: (id: number, d: Partial<SleepCreateInput>) => api.put<SleepLog>(`/sleep/${id}`, d),
+    remove: (id: number) => api.del<{ ok: boolean }>(`/sleep/${id}`),
+    summary: () => api.get<SleepSummary>('/sleep/summary'),
+    analytics: (days = 14) => api.get<SleepAnalytics>(`/sleep/analytics?days=${days}`),
+    recommendations: (wakeTime = '07:00', days = 14) =>
+      api.get<SleepRecommendation>(`/sleep/recommendations?wake_time=${wakeTime}&days=${days}`),
   },
   // ----- Global unified search (Phase 3, Idea 30) -----
   search: {

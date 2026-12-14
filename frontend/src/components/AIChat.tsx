@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BASE } from '../services/api/core';
+import { BASE, api } from '../services/api/core';
 import { readSseStream } from '../deeptutor/readSseStream';
 import { useSmoothStreamText } from '../deeptutor/useSmoothStreamText';
 import { onAIChatToggle } from '../utils/aiChatBus';
@@ -202,6 +202,14 @@ export const AIChat = () => {
     abortRef.current?.abort();
   };
 
+  // Clearing the visible thread also clears the server-side chat memory so
+  // earlier topics are not recalled into the next conversation. Best-effort:
+  // a failed request must not block clearing the local thread.
+  const clearChat = () => {
+    setMessages([WELCOME]);
+    void api.del('/ai/chat/memory').catch(() => undefined);
+  };
+
   if (!open) {
     return (
       <button
@@ -281,7 +289,7 @@ export const AIChat = () => {
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            onClick={() => setMessages([WELCOME])}
+            onClick={clearChat}
             aria-label="Clear chat history"
             title="Clear chat history"
           >

@@ -12,7 +12,7 @@ from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, Tex
 
 from app.database import Base
 
-EPISODE_TYPES = ("study", "quiz", "revision", "doubt", "session", "outcome", "consolidated")
+EPISODE_TYPES = ("study", "quiz", "revision", "doubt", "session", "outcome", "consolidated", "chat")
 
 
 class EpisodicMemory(Base):

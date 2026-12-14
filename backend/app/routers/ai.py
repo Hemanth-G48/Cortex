@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import Assignment, Course, User
-from app.services import ai_cache, ai_client, ai_fallback, ai_providers, embeddings
+from app.services import ai_cache, ai_client, ai_fallback, ai_providers, chat_memory, embeddings
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
@@ -360,6 +360,35 @@ def _sse(event: str, payload: dict) -> str:
 _WORD_SPLIT = re.compile(r"(\s+)")
 
 
+def _recall_block(db: Session, user_id: int, history_turns: list[dict]) -> str:
+    """Earlier-topics block for the prompt, minus topics already in history.
+
+    Recall must never break the chat: any failure degrades to no block.
+    """
+    try:
+        skip = {t.get("content", "") for t in history_turns}
+        return chat_memory.recall(db, user_id, skip)
+    except Exception:  # noqa: BLE001 — memory must never break the chat
+        logger.warning("chat memory recall failed", exc_info=True)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return ""
+
+
+def _remember_topic(db: Session, user_id: int, message: str) -> None:
+    """Store the current message as a topic; failures never break the chat."""
+    try:
+        chat_memory.remember(db, user_id, message)
+    except Exception:  # noqa: BLE001 — chat_memory already swallows, belt-and-braces
+        logger.warning("chat memory remember failed", exc_info=True)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 @router.post("/insights")
 def ai_insights(body: InsightsRequest | None = None, db: Session = Depends(get_db)) -> dict:
     """Persisted productivity insights from real user stats (QuestLog pattern).
@@ -379,7 +408,11 @@ def ai_insights(body: InsightsRequest | None = None, db: Session = Depends(get_d
 
 
 @router.post("/chat", response_model=ChatResponse)
-def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
+def ai_chat(
+    data: ChatRequest,
+    db: Session = Depends(get_db),
+    chat_user: User = Depends(current_user),
+) -> ChatResponse:
     """Context-aware AI study companion (Phase 62).
 
     Builds a system prompt from the student's real DB data (assignments,
@@ -389,6 +422,13 @@ def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
     assignments = db.query(Assignment).all()
     courses = db.query(Course).all()
     user = db.query(User).first()
+
+    # Chat memory: recall earlier topics (before storing this message, so
+    # the current message is not repeated back) and remember this one. A
+    # memory failure must never break the chat.
+    history = _trim_history(data.history)
+    memory_block = _recall_block(db, chat_user.id, history)
+    _remember_topic(db, chat_user.id, data.message)
 
     pending = [a for a in assignments if getattr(a, "status", None) != "Completed"]
     upcoming = sorted(
@@ -423,9 +463,9 @@ def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
 
     # 1) Try the AI provider.
     if ai_client.ai_available():
-        history = _trim_history(data.history)
         history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
-        prompt = f"{context_prompt}\n{history_text}Student: {data.message}"
+        memory_text = f"{memory_block}\n" if memory_block else ""
+        prompt = f"{context_prompt}\n{memory_text}{history_text}Student: {data.message}"
         text = ai_client.generate(prompt, max_tokens=600)
         if text:
             return ChatResponse(
@@ -447,17 +487,27 @@ def ai_chat(data: ChatRequest, db: Session = Depends(get_db)) -> ChatResponse:
     return ChatResponse(message=result["message"], should_generate_plan=wants_plan and len(pending) > 0)
 
 
-def _chat_events(data: ChatRequest, db: Session) -> Iterator[str]:
+def _chat_events(data: ChatRequest, db: Session, user_id: int | None = None) -> Iterator[str]:
     """Yield SSE frames for the streaming chat route.
 
     Events: ``token`` (one text piece), ``done`` (full text +
     should_generate_plan), ``error`` (message). DB context is gathered
     eagerly by the caller so this generator owns only the provider loop —
     closing it (client disconnect) closes the provider token iterator.
+    Chat memory: recall earlier topics before remembering this message
+    (mirrors ``ai_chat``); ``user_id`` defaults to the single owner.
     """
     assignments = db.query(Assignment).all()
     courses = db.query(Course).all()
     user = db.query(User).first()
+
+    if user_id is None:
+        from app.services.users import current_user_id
+
+        user_id = current_user_id(db)
+    history = _trim_history(data.history)
+    memory_block = _recall_block(db, user_id, history)
+    _remember_topic(db, user_id, data.message)
 
     pending = [a for a in assignments if getattr(a, "status", None) != "Completed"]
     upcoming = sorted(
@@ -489,9 +539,9 @@ def _chat_events(data: ChatRequest, db: Session) -> Iterator[str]:
     should_generate_plan = wants_plan and len(pending) > 0
     full_text = ""
     if ai_client.ai_available():
-        history = _trim_history(data.history)
         history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
-        prompt = f"{context_prompt}\n{history_text}Student: {data.message}"
+        memory_text = f"{memory_block}\n" if memory_block else ""
+        prompt = f"{context_prompt}\n{memory_text}{history_text}Student: {data.message}"
         token_iter = None
         try:
             token_iter = ai_client.generate_stream(prompt, max_tokens=600)
@@ -544,13 +594,37 @@ def _chat_events(data: ChatRequest, db: Session) -> Iterator[str]:
 
 
 @router.post("/chat/stream")
-def ai_chat_stream(data: ChatRequest, db: Session = Depends(get_db)) -> StreamingResponse:
+def ai_chat_stream(
+    data: ChatRequest,
+    db: Session = Depends(get_db),
+    chat_user: User = Depends(current_user),
+) -> StreamingResponse:
     """Streaming twin of ``ai_chat`` — same context, SSE token events."""
     return StreamingResponse(
-        _chat_events(data, db),
+        _chat_events(data, db, chat_user.id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/chat/memory")
+def list_chat_memory(
+    db: Session = Depends(get_db),
+    chat_user: User = Depends(current_user),
+) -> dict:
+    """List remembered chat topics (newest first) for the current user."""
+    topics = chat_memory.list_topics(db, chat_user.id)
+    return {"topics": topics, "count": len(topics)}
+
+
+@router.delete("/chat/memory")
+def clear_chat_memory(
+    db: Session = Depends(get_db),
+    chat_user: User = Depends(current_user),
+) -> dict:
+    """Clear all remembered chat topics for the current user."""
+    deleted = chat_memory.clear(db, chat_user.id)
+    return {"ok": True, "deleted": deleted}
 
 
 @router.post("/grade-answer")

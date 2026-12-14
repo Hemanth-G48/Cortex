@@ -119,3 +119,24 @@ LiteParse (scanned-PDF OCR, STEP 6)
      before parsing. The ocria-nano models (license-restricted) are never
      downloaded, pulled, or referenced.
    - Header added to the file.
+
+   Anki export
+   -----------
+   7. deeptutor/notes/anki_export.py ->
+    app/services/deeptutor/anki_export.py
+    - Kept ANKI_HEADERS, the protected-span/bold/italic regexes,
+      markdown_to_anki_html, render_anki_export, _paragraphs and
+      _anki_field unchanged.
+    - Removed cards_from_document and cards_from_storage (DeepTutor's
+      CoWriter notebook store does not exist in Cortex) and every
+      DeepTutor import.
+    - Deck name is now "Cortex::<deck name>" (was "DeepTutor::<title>")
+      and tags are "cortex <slug>" (was "deeptutor <slug>").
+    - GUID (the ID Anki uses to update a note) is
+      "cortex-<card id>-<created_at as unix seconds, 0 if empty>": SQLite
+      can reuse a deleted id, and the timestamp stops an old Anki note
+      being overwritten. Two exports of the same cards therefore have
+      identical GUIDs.
+    - Header added to the file; served by
+      GET /api/flashcard-decks/{deck_id}/export in
+      app/routers/flashcards.py.

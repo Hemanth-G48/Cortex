@@ -119,3 +119,15 @@ LiteParse (scanned-PDF OCR, STEP 6)
      before parsing. The ocria-nano models (license-restricted) are never
      downloaded, pulled, or referenced.
    - Header added to the file.
+
+Reading quiz source check
+-------------------------
+7. deeptutor/reading/_grounding.py -> app/services/deeptutor/reading_grounding.py
+   - Copied only evidence_key and its _LINE_NUMBER / _SPACING helpers: the
+     comparison form that drops margin line numbers, spacing and hyphens,
+     used to check that a quiz question's evidence quote really appears in
+     the note it was generated from.
+   - The rest of _grounding.py (normalized_with_map, selection_range,
+     grounding_context, grounded_prompt) is NOT copied; the note-quiz source
+     check needs containment only.
+   - Header added to the file.

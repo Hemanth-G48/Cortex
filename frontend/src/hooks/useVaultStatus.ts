@@ -34,8 +34,11 @@ const notify = (count: number | null): void => {
 const loadVaultCount = (force = false): Promise<number | null> => {
   if (!force && cachedCount !== null) return Promise.resolve(cachedCount);
   if (!force && inflight) return inflight;
-  inflight = endpoints.kb
-    .stats()
+  // Defer through Promise.resolve() so a synchronous throw from stats()
+  // (e.g. an incomplete test mock) lands in the .catch below instead of
+  // escaping the effect as an uncaught exception.
+  inflight = Promise.resolve()
+    .then(() => endpoints.kb.stats())
     .then((s) => {
       const count = typeof s.document_count === 'number' ? s.document_count : null;
       notify(count);

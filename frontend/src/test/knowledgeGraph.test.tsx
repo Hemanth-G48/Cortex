@@ -78,6 +78,7 @@ vi.mock('../services/api', () => {
   return {
     endpoints: {
       kb: {
+        stats: vi.fn(async () => ({ document_count: 0 })),
         graph: {
           list: vi.fn(async () => ({ nodes, edges, truncated: false, total_nodes: nodes.length, total_edges: edges.length })),
           get: vi.fn(),

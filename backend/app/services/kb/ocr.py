@@ -1,8 +1,13 @@
-"""OCR for scanned/image-only documents (Idea 6).
+"""OCR for scanned/image-only documents (Idea 6 / STEP 6).
 
-Fully import-guarded — when ``KB_OCR_ENABLED=false`` or pytesseract/pdf2image/
-Pillow or the system tesseract binary are missing, everything degrades to a
-warning and never crashes a scan.
+Scanned pages are read with LiteParse (``app.services.deeptutor.liteparse``),
+which renders image-only pages itself and runs its built-in Tesseract —
+no Poppler/pytesseract/pdf2image chain. The OCR backend is pinned to
+``tesseract`` in config (``KB_OCR_BACKEND``); the ocria-nano models are
+never downloaded or used.
+
+Fully import-guarded — when ``KB_OCR_ENABLED=false`` or liteparse is
+missing, everything degrades to a warning and never crashes a scan.
 """
 
 from __future__ import annotations
@@ -21,34 +26,13 @@ class OcrUnavailableError(RuntimeError):
     """Raised when OCR cannot run (disabled, missing deps, missing binary)."""
 
 
-def _imports_ok() -> bool:
-    try:
-        import pdf2image  # noqa: F401
-        import PIL  # noqa: F401
-        import pytesseract  # noqa: F401
-
-        return True
-    except Exception:  # noqa: BLE001 — any import failure means no OCR
-        return False
-
-
-def _tesseract_ok() -> bool:
-    try:
-        import pytesseract
-
-        if settings.kb_tesseract_cmd:
-            pytesseract.pytesseract.tesseract_cmd = settings.kb_tesseract_cmd
-        pytesseract.get_tesseract_version()
-        return True
-    except Exception:  # noqa: BLE001 — missing/invalid binary
-        return False
-
-
 def ocr_available() -> bool:
-    """True only when OCR is enabled AND every dependency is present."""
+    """True only when OCR is enabled AND liteparse is importable."""
     if not settings.KB_OCR_ENABLED:
         return False
-    return _imports_ok() and _tesseract_ok()
+    from app.services.deeptutor import liteparse as _lp
+
+    return _lp.liteparse_available()
 
 
 def needs_ocr(page_texts: list[str]) -> bool:
@@ -59,27 +43,23 @@ def needs_ocr(page_texts: list[str]) -> bool:
 
 
 def ocr_pdf(path: str) -> str:
-    """Render PDF pages to images and run tesseract. Returns merged text.
+    """OCR a scanned PDF via LiteParse (Tesseract). Returns merged text.
 
-    Raises :class:`OcrUnavailableError` when dependencies or the binary are
-    missing — callers catch it and degrade gracefully.
+    Only pages with no extractable text reach here — the caller checks
+    ``needs_ocr`` first. Raises :class:`OcrUnavailableError` when the
+    engine is unavailable; a non-tesseract backend raises
+    ``OcrBackendError`` from the liteparse adapter (a hard refusal, which
+    the pipeline turns into a readable document failure).
     """
+    from app.services.deeptutor import liteparse as _lp
+
     if not ocr_available():
         raise OcrUnavailableError("OCR is not available")
 
     try:
-        import pytesseract
-        from pdf2image import convert_from_path
-
-        images = convert_from_path(path)
-        parts: list[str] = []
-        for img in images:
-            text = pytesseract.image_to_string(img)
-            if text and text.strip():
-                parts.append(text.strip())
-        return "\n\n".join(parts)
-    except OcrUnavailableError:
+        return _lp.ocr_pdf_text(path)
+    except _lp.OcrBackendError:
         raise
-    except Exception as exc:  # noqa: BLE001 — poppler/render failures vary
+    except _lp.OcrUnavailableError as exc:
         logger.warning("OCR failed for %s: %s", path, exc)
         raise OcrUnavailableError("OCR failed") from exc

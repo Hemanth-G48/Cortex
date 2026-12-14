@@ -102,3 +102,20 @@ Office readers
    - _office_rels is copied as well (used by ordered_pptx_slide_members).
    - Embedded-image extraction is not copied.
    - Header added to the file.
+
+LiteParse (scanned-PDF OCR, STEP 6)
+-----------------------------------
+6. deeptutor/services/parsing/engines/liteparse/engine.py ->
+   app/services/deeptutor/liteparse.py (LiteParse call and options only)
+   - Copied the LiteParse construction and failure handling from
+     LiteParseParser.parse, adapted for Cortex ingestion: output_format
+     is pinned to "text" (DeepTutor pinned it to Markdown for its workdir
+     contract), ocr_failure_fatal=False is kept, and per-page text is
+     joined into one string for the pipeline instead of a workdir file.
+   - DeepTutor's Parser protocol, workdir contract, signature/readiness
+     plumbing and settings slice (config.py, formats.py) are NOT copied.
+   - Cortex-only backend pin: ocr_backend is always "tesseract"
+     (settings.KB_OCR_BACKEND); any other value raises OcrBackendError
+     before parsing. The ocria-nano models (license-restricted) are never
+     downloaded, pulled, or referenced.
+   - Header added to the file.

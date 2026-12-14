@@ -274,12 +274,19 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
                 if doc.needs_ocr:
                     if ocr.ocr_available():
                         try:
+                            # STEP 6: scanned pages go through LiteParse
+                            # (Tesseract backend pinned in config). Only
+                            # reached when a page had no extractable text.
                             ocr_text = ocr.ocr_pdf(path)
                             if ocr_text:
                                 text = f"{text}\n\n{ocr_text}" if text.strip() else ocr_text
                                 doc.ocr_used = True
                         except ocr.OcrUnavailableError:
                             return _fail(db, doc, result, "OCR unavailable")
+                        except Exception as exc:  # noqa: BLE001
+                            return _fail(
+                                db, doc, result, f"{type(exc).__name__}: {exc}"
+                            )
                     elif settings.KB_OCR_ENABLED:
                         # OCR expected but deps/binary missing — degrade (phrase 56).
                         return _fail(db, doc, result, "OCR deps missing")

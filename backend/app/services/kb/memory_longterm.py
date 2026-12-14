@@ -144,6 +144,8 @@ def _unconsolidated(db: Session, user_id: int, *, days: int | None = None) -> li
         .filter(
             EpisodicMemory.user_id == user_id,
             EpisodicMemory.event_type != "consolidated",
+            # Chat topics are not learned facts — never consolidate them.
+            EpisodicMemory.event_type != "chat",
             EpisodicMemory.created_at <= cutoff,
         )
         .all()

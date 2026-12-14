@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AIChat } from '../components/AIChat';
 import { readSseStream } from '../deeptutor/readSseStream';
+import { api } from '../services/api/core';
 
 // The chat screen now streams via readSseStream (POST SSE). Mock that helper
 // so tests drive token/done/error events without a network or fetch Reader.
@@ -124,5 +125,23 @@ describe('AIChat', () => {
     }
     const lastCall = mockRead.mock.calls[mockRead.mock.calls.length - 1] as unknown as [string, { history: { role: string; content: string }[] }];
     expect(lastCall[1].history.length).toBeLessThanOrEqual(6);
+  });
+
+  it('clear button also deletes server-side chat memory', async () => {
+    const delSpy = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, deleted: 3 } as never);
+    openChat();
+
+    // Send one message so the thread has content and the clear button shows.
+    const input = screen.getByPlaceholderText('Ask about your study life…');
+    fireEvent.change(input, { target: { value: 'Remember this topic please' } });
+    fireEvent.click(screen.getByLabelText('Send message'));
+    await waitFor(() => expect(screen.getByText(/3 pending assignments/)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByLabelText('Clear chat history'));
+
+    await waitFor(() => expect(delSpy).toHaveBeenCalledWith('/ai/chat/memory'));
+    // Local thread is reset to just the welcome bubble.
+    await waitFor(() => expect(screen.queryByText('Remember this topic please')).not.toBeInTheDocument());
+    expect(screen.getByText(/Hey! I'm Shiori/)).toBeInTheDocument();
   });
 });

@@ -12,6 +12,12 @@ python-multipart==0.0.32
 bcrypt==5.0.0
 python-dateutil==2.9.0
 pypdf==6.15.0
+# Scanned-PDF OCR (STEP 6): LiteParse renders image-only pages and runs its
+# built-in Tesseract in-process. Cortex pins ocr_backend="tesseract"
+# (KB_OCR_BACKEND) — never pull the restricted ocria-nano models. The import
+# is guarded in app/services/deeptutor/liteparse.py, so the app still boots
+# without it.
+liteparse>=2.23.4
 python-docx==1.2.0
 defusedxml==0.7.1
 httpx==0.28.1

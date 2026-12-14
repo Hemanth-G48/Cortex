@@ -127,9 +127,13 @@ class Settings(BaseSettings):
     # Semantic chunking (Idea 7): target chunk size and overlap in characters.
     KB_CHUNK_SIZE: int = 1200
     KB_CHUNK_OVERLAP: int = 150
-    # OCR (Idea 6): disabled by default; requires pytesseract + pdf2image +
-    # Pillow plus system tesseract/poppler binaries. Gracefully no-ops when off.
+    # Scanned-PDF OCR (Idea 6 / STEP 6): LiteParse renders image-only pages
+    # and OCRs them with its built-in Tesseract. Disabled by default;
+    # gracefully no-ops when off. The backend is pinned to "tesseract" —
+    # any other value (e.g. "ocria-nano", whose models carry use
+    # restrictions) is refused before parsing; never pull those models.
     KB_OCR_ENABLED: bool = False
+    KB_OCR_BACKEND: str = "tesseract"
     KB_TESSERACT_CMD: str = ""
     # Max versions kept per document (Idea 9, phrase 85).
     KB_MAX_VERSIONS: int = 20

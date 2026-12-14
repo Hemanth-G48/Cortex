@@ -1,46 +1,44 @@
-"""Idea 6 — OCR tests: monkeypatched pytesseract/pdf2image, merged output,
-ocr_used flag, and graceful degradation when the binary/deps are missing.
+"""Idea 6 — OCR tests: monkeypatched LiteParse engine, merged output,
+ocr_used flag, and graceful degradation when the engine is unavailable.
 """
 from __future__ import annotations
 
-import sys
-
 from app.config import settings
 from app.models import KbDocument, User
+from app.services.deeptutor import liteparse as _lp
 from app.services.kb import ocr
 from app.services.kb.pipeline import ingest_document
 
 
-class FakeImg:
-    pass
+class _FakePage:
+    def __init__(self, page_num: int, text: str) -> None:
+        self.page_num = page_num
+        self.text = text
 
 
-class FakePytesseract:
-    class _inner:
-        tesseract_cmd = ""
+class _FakeResult:
+    def __init__(self, text: str, pages) -> None:
+        self.text = text
+        self.pages = pages
+        self.images = []
 
-    pytesseract = _inner()
 
+class FakeLiteParse:
     @staticmethod
-    def image_to_string(_img):
-        return "FAKE OCR TEXT"
+    def __call__(*_args, **_kwargs):
+        return FakeLiteParse._instance
 
-    @staticmethod
-    def get_tesseract_version():
-        return "5.0.0"
-
-
-class FakePdf2Image:
-    @staticmethod
-    def convert_from_path(_path):
-        return [FakeImg(), FakeImg()]
+    class _instance:  # noqa: N801
+        @staticmethod
+        def parse(_path):
+            return _FakeResult(
+                "FAKE OCR TEXT\n\nFAKE OCR TEXT",
+                [_FakePage(1, "FAKE OCR TEXT"), _FakePage(2, "FAKE OCR TEXT")],
+            )
 
 
 def _fake_ocr_deps(monkeypatch):
-    monkeypatch.setattr(ocr, "_imports_ok", lambda: True)
-    monkeypatch.setattr(ocr, "_tesseract_ok", lambda: True)
-    monkeypatch.setitem(sys.modules, "pytesseract", FakePytesseract)
-    monkeypatch.setitem(sys.modules, "pdf2image", FakePdf2Image)
+    monkeypatch.setattr(_lp, "LiteParse", FakeLiteParse())
 
 
 def _doc(db_session, tmp_path, needs_ocr=True):
@@ -90,7 +88,7 @@ class TestOcrPipeline:
 
     def test_graceful_degradation_when_ocr_unavailable(self, db_session, tmp_path, monkeypatch):
         monkeypatch.setattr(settings, "KB_OCR_ENABLED", True)
-        monkeypatch.setattr(ocr, "_imports_ok", lambda: False)
+        monkeypatch.setattr(_lp, "liteparse_available", lambda: False)
         monkeypatch.setattr(
             "app.services.kb.pipeline.extract_pdf_pages", lambda _p: ["", ""]
         )

@@ -291,6 +291,11 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "book_gap_items": [
         ("deep_topic_id", "INTEGER"),
     ],
+    # Phase 4 (W1-4 / H4): quiz provenance — "ai" for provider-generated
+    # questions, "demo" for the labelled AI-disabled fallback.
+    "quizzes": [
+        ("generation_source", "VARCHAR(20) DEFAULT 'ai'"),
+    ],
 }
 
 

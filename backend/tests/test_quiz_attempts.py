@@ -73,8 +73,15 @@ class TestQuizAttempts:
                 headers={"Authorization": f"Bearer {token}"},
             )
         quiz_id = resp.json()["id"]
+        assert resp.json()["generation_source"] == "ai"
 
-        # Submit answers: Q1 correct (index 0), Q2 wrong (index 1 instead of 2)
+        # GET returns the same additive provenance field.
+        loaded = client.get(
+            f"/api/quizzes/{quiz_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert loaded.status_code == 200
+        assert loaded.json()["generation_source"] == "ai"
         resp2 = client.post(
             f"/api/quizzes/{quiz_id}/attempt",
             json={"answers": [0, 1]},
@@ -154,3 +161,88 @@ class TestQuizAttempts:
         assert resp2.status_code == 200
         data = resp2.json()
         assert data["score"] == 0
+
+
+class TestQuizHistoryValidation:
+    """H5: POST /api/quizzes/history requires an existing quiz_id."""
+
+    @staticmethod
+    def _stored_quiz(db):
+        from app.models import Quiz
+
+        quiz = Quiz(
+            unit_id=None,
+            questions=[
+                {
+                    "question": "Q1?",
+                    "options": ["A", "B", "C", "D"],
+                    "correct_index": 0,
+                    "explanation": "",
+                }
+            ],
+            difficulty="medium",
+        )
+        db.add(quiz)
+        db.commit()
+        db.refresh(quiz)
+        return quiz
+
+    def test_history_creates_attempt_for_existing_quiz(self, client, db_session):
+        from app.models import QuizAttempt
+
+        quiz = self._stored_quiz(db_session)
+        token = client.post("/api/auth/login", json={}).json()["token"]
+        r = client.post(
+            "/api/quizzes/history",
+            json={"quiz_id": quiz.id, "score": 1, "total_questions": 1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["quiz_id"] == quiz.id
+        assert data["score"] == 1
+        assert data["total_questions"] == 1
+        attempt = db_session.query(QuizAttempt).filter_by(quiz_id=quiz.id).first()
+        assert attempt is not None and attempt.answers == []
+
+    def test_history_missing_quiz_id_is_422_and_inserts_nothing(
+        self, client, db_session
+    ):
+        from app.models import QuizAttempt
+
+        token = client.post("/api/auth/login", json={}).json()["token"]
+        r = client.post(
+            "/api/quizzes/history",
+            json={"score": 2, "total_questions": 3},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 422
+        assert db_session.query(QuizAttempt).count() == 0
+
+    def test_history_zero_quiz_id_is_422_and_inserts_nothing(
+        self, client, db_session
+    ):
+        from app.models import QuizAttempt
+
+        token = client.post("/api/auth/login", json={}).json()["token"]
+        r = client.post(
+            "/api/quizzes/history",
+            json={"quiz_id": 0, "score": 2, "total_questions": 3},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 422
+        assert db_session.query(QuizAttempt).count() == 0
+
+    def test_history_nonexistent_quiz_id_is_422_and_inserts_nothing(
+        self, client, db_session
+    ):
+        from app.models import QuizAttempt
+
+        token = client.post("/api/auth/login", json={}).json()["token"]
+        r = client.post(
+            "/api/quizzes/history",
+            json={"quiz_id": 999999, "score": 2, "total_questions": 3},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 422
+        assert db_session.query(QuizAttempt).count() == 0

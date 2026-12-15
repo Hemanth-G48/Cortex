@@ -1,11 +1,17 @@
 """Idea 33 — note-quiz tests.
 
 Note → quiz happy path (mocked), min-content 422, provenance link recorded,
-deterministic fallback quiz.
+AI-enabled generation failure → 503 with nothing persisted, deterministic
+demo quiz only when AI is disabled (labelled generation_source="demo"), and the
+quizzes.generation_source column migration.
 """
 from __future__ import annotations
 
 from unittest.mock import patch
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from app.models import KbQuizLink, Quiz
 
@@ -57,6 +63,7 @@ class TestNoteQuiz:
         assert link is not None and link.document_id == doc_id
         quiz = db_session.query(Quiz).get(data["id"])
         assert quiz.unit_id is None  # note quizzes have no curriculum unit
+        assert quiz.generation_source == "ai"
 
     def test_reverse_provenance_endpoint(self, client, db_session):
         token = _signup(client)
@@ -87,7 +94,7 @@ class TestNoteQuiz:
         )
         assert r.status_code == 422
 
-    def test_fallback_quiz_when_ai_disabled(self, client, monkeypatch):
+    def test_fallback_quiz_when_ai_disabled(self, client, db_session, monkeypatch):
         from app.config import settings
         monkeypatch.setattr(settings, "AI_ENABLED", False)
         token = _signup(client)
@@ -100,6 +107,30 @@ class TestNoteQuiz:
         assert r.status_code == 200, r.text
         # Deterministic demo quiz always has 3 questions.
         assert len(r.json()["questions"]) == 3
+        quiz = db_session.query(Quiz).get(r.json()["id"])
+        assert quiz is not None
+        assert quiz.generation_source == "demo"
+
+    def test_ai_enabled_failure_returns_503_and_persists_nothing(
+        self, client, db_session, monkeypatch
+    ):
+        """H4: AI enabled + provider exception must never persist/serve demo."""
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        token = _signup(client)
+        doc_id = _upload(client, token)
+        with patch(
+            "app.services.ai_client.generate_json",
+            side_effect=RuntimeError("provider timeout"),
+        ):
+            r = client.post(
+                "/api/kb/quizzes",
+                json={"document_id": doc_id, "num_questions": 5},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        assert r.status_code == 503, r.text
+        assert "no quiz was saved" in r.text
+        assert db_session.query(Quiz).count() == 0
+        assert db_session.query(KbQuizLink).count() == 0
 
     def test_per_user_isolation(self, client):
         token_a = _signup(client, "qz-a", "qza@test.com")
@@ -111,3 +142,67 @@ class TestNoteQuiz:
             headers={"Authorization": f"Bearer {token_b}"},
         )
         assert r.status_code == 404
+
+
+class TestQuizzesGenerationSourceMigration:
+    def test_legacy_quizzes_gain_generation_source_default_ai(self, monkeypatch):
+        """Existing quiz rows must read generation_source="ai" after startup."""
+        import app.database as database
+
+        legacy = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        with legacy.begin() as conn:
+            # Stub every other registered migration table (PRAGMA on a missing
+            # table returns empty, but stubs keep the pattern explicit).
+            for table in database.COLUMN_MIGRATIONS:
+                if table == "quizzes":
+                    continue
+                conn.execute(text(f"CREATE TABLE {table} (id INTEGER PRIMARY KEY)"))
+            # The real pre-feature quizzes table (nullable unit_id: the
+            # note-quiz relaxation already shipped; no table rebuild needed).
+            conn.execute(
+                text(
+                    "CREATE TABLE quizzes ("
+                    "id INTEGER PRIMARY KEY, unit_id INTEGER, questions JSON, "
+                    "difficulty VARCHAR(20), created_at DATETIME)"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO quizzes (unit_id, questions, difficulty) "
+                    "VALUES (NULL, '[]', 'medium')"
+                )
+            )
+
+        monkeypatch.setattr(database, "engine", legacy)
+        database.migrate_schema()
+
+        with legacy.connect() as conn:
+            cols = {
+                row[1]
+                for row in conn.execute(text("PRAGMA table_info(quizzes)")).fetchall()
+            }
+            assert "generation_source" in cols
+            value = conn.execute(
+                text("SELECT generation_source FROM quizzes")
+            ).scalar_one()
+            assert value == "ai"
+
+        # The legacy row loads through the ORM with the back-filled label.
+        LegacySession = sessionmaker(bind=legacy)
+        session = LegacySession()
+        row = session.query(Quiz).first()
+        assert row is not None and row.generation_source == "ai"
+        session.close()
+
+        # Exactly one registry entry for the table; a second run is a no-op.
+        assert [k for k in database.COLUMN_MIGRATIONS if k == "quizzes"] == ["quizzes"]
+        database.migrate_schema()
+        with legacy.connect() as conn:
+            value = conn.execute(
+                text("SELECT generation_source FROM quizzes")
+            ).scalar_one()
+            assert value == "ai"

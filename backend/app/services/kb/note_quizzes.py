@@ -8,7 +8,9 @@ the same <50-char gateway, and records a ``KbQuizLink`` for provenance
 Reading-quiz source check: AI questions must carry an ``evidence`` quote that
 is really in the note (``evidence_key`` containment); ungrounded questions
 are dropped, and a response with none left is retried once, then 422s —
-never falling back to the demo quiz.
+never falling back to the demo quiz. When AI is enabled and generation raises,
+the API returns 503 and persists nothing; the deterministic demo quiz is only
+used when AI is disabled, and is labelled ``generation_source="demo"``.
 """
 
 from __future__ import annotations
@@ -108,12 +110,27 @@ def generate_note_quiz(
 
     from app.services.ai_client import ai_available
 
-    used_fallback = not ai_available()
-    if not used_fallback and not budget_allows(db, user_id):
+    ai_disabled = not ai_available()
+    if not ai_disabled and not budget_allows(db, user_id):
         raise HTTPException(429, "Daily generation budget exhausted — try again tomorrow.")
 
     questions: list[dict] = []
-    if not used_fallback:
+    generation_source = "ai"
+    if ai_disabled:
+        # AI is disabled on purpose: persist the deterministic demo questions,
+        # labelled with generation_source="demo".
+        generation_source = "demo"
+        demo = demo_quiz(content)
+        questions = [
+            {
+                "question": q.get("q", ""),
+                "options": q.get("opts", []),
+                "correct_index": q.get("ans", 0),
+                "explanation": "",
+            }
+            for q in demo
+        ]
+    else:
         # quiz_prompt sends exactly content[:15000]; ground evidence against
         # that same slice the model saw.
         source_key = evidence_key(content[:15000])
@@ -165,27 +182,19 @@ def generate_note_quiz(
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
-            # Call failure / unusable output: keep today's demo fallback.
+            # AI is enabled but generation failed. Never persist or serve the
+            # ungrounded demo fallback here — surface an explicit failure.
             logger.warning("Note-quiz generation failed for doc %s: %s", doc.id, exc)
-            questions = []
-
-    if not questions:
-        used_fallback = True
-        demo = demo_quiz(content)
-        questions = [
-            {
-                "question": q.get("q", ""),
-                "options": q.get("opts", []),
-                "correct_index": q.get("ans", 0),
-                "explanation": "",
-            }
-            for q in demo
-        ]
+            raise HTTPException(
+                503,
+                "Quiz generation failed — no quiz was saved. Try again.",
+            ) from exc
 
     quiz = Quiz(
         unit_id=None,
         questions=questions,
         difficulty=difficulty,
+        generation_source=generation_source,
     )
     db.add(quiz)
     db.flush()

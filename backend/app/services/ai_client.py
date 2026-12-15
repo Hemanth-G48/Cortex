@@ -164,3 +164,73 @@ def generate_stream(
         prompt, max_tokens=max_tokens, temperature=temperature,
         model=model, history=history,
     )
+
+
+def ai_status() -> tuple[str, str | None]:
+    """Classify the AI configuration without making a network call.
+
+    Returns ``(state, detail)`` where state is one of:
+
+    - ``disabled``      — ``AI_ENABLED=false`` (features use local fallbacks)
+    - ``unconfigured``  — enabled but no provider is active/configured
+    - ``invalid_config``— an active provider is missing its base URL or model
+    - ``ready``         — a request can be attempted
+
+    The distinction matters for Feature 4a: disabled/unconfigured produces the
+    labelled plain draft, while a configured-but-broken provider is an
+    actionable error (never a silent switch to a local fallback).
+    """
+    if not settings.AI_ENABLED:
+        return "disabled", "AI is turned off (AI_ENABLED=false)."
+    active = ai_providers.get_registry().active()
+    if active is None:
+        return "unconfigured", "No AI provider is configured."
+    if not active.base_url:
+        return "invalid_config", f"Provider '{active.name}' has no base URL."
+    if not (active.model or active.models):
+        return "invalid_config", f"Provider '{active.name}' has no model selected."
+    return "ready", None
+
+
+def generate_checked(
+    prompt: str,
+    max_tokens: int = 2048,
+    temperature: float = 0.7,
+    model: str | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """Like ``generate`` but returns ``(text, error_kind, error_message)``.
+
+    Reuses the provider registry (one request, no retry duplication) and maps
+    the provider's recorded failure to a stable kind so callers can give an
+    actionable error:
+
+    ``disabled``, ``invalid_config``, ``unavailable``, ``rate_limit``,
+    ``timeout``, ``auth``, ``interrupted``, ``malformed_output``,
+    ``empty_output``, or ``http_error``.
+
+    ``text`` is non-empty on success (kind/message are then ``None``). This
+    never raises and never switches providers.
+    """
+    state, detail = ai_status()
+    if state == "disabled":
+        return None, "disabled", detail
+    if state == "unconfigured":
+        return None, "unavailable", detail
+    if state == "invalid_config":
+        return None, "invalid_config", detail
+
+    active = ai_providers.get_registry().active()
+    chosen = model or (active.model if active and active.model else None)
+    if not chosen and active and active.models:
+        chosen = active.models[0]
+
+    ai_providers.clear_generate_error()
+    text = generate(
+        prompt, max_tokens=max_tokens, temperature=temperature, model=chosen
+    )
+    if text:
+        return text, None, None
+    err = ai_providers.last_generate_error() or {}
+    kind = str(err.get("kind") or "unavailable")
+    message = str(err.get("message") or "The AI provider returned no output.")
+    return None, kind, message

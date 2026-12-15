@@ -3,6 +3,7 @@ from app.models.course import Course, CourseGapAnalysis, CourseSyncLog
 from app.models.grade import Grade, CourseWeight
 from app.models.assignment import Assignment, Exam
 from app.models.note import Note, Goal
+from app.models.writer_draft import WriterDraft
 from app.models.task import Task, Reminder, Schedule
 from app.models.habit import Habit, HabitLog
 from app.models.pomodoro import PomodoroSession
@@ -140,6 +141,7 @@ __all__ = [
     "MissionTask",
     "MoodLog",
     "Note",
+    "WriterDraft",
     "Reward",
     "PomodoroSession",
     "Project",

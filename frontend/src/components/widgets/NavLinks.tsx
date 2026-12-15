@@ -32,6 +32,7 @@ const studentGroups: NavGroup[] = [
       { to: '/reading', label: 'Reading', icon: '📖' },
       { to: '/book-gaps', label: 'Book Gaps', icon: '🔍' },
       { to: '/knowledge-base', label: 'Second Brain', icon: '🧠' },
+      { to: '/writer', label: 'Writer', icon: '✍️' },
       { to: '/knowledge-graph', label: 'Graph', icon: '🕸️' },
       { to: '/vault-search', label: 'Search', icon: '🔎' },
       { to: '/kb-insights', label: 'Insights', icon: '🩺' },

@@ -133,6 +133,38 @@ describe('AI Tutor page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Tutor is offline');
   });
 
+  it('drops a session the backend rejects with 404 so the next message starts a new one', async () => {
+    vi.mocked(endpoints.kb.tutor.chat)
+      .mockResolvedValueOnce(CHAT_RESPONSE)
+      .mockRejectedValueOnce(new Error('API 404: Tutor session not found'))
+      .mockResolvedValueOnce({ ...CHAT_RESPONSE, session_id: 43 });
+
+    render(
+      <MemoryRouter>
+        <Tutor />
+      </MemoryRouter>,
+    );
+    const input = screen.getByPlaceholderText(/Explain linear regression/);
+
+    fireEvent.change(input, { target: { value: 'First question' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Grounded answer [source: doc0.md]')).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: 'Second question' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer available/);
+    // The unsent text stays in the box so the user can resend it.
+    expect(input).toHaveValue('Second question');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith({
+        message: 'Second question',
+        session_id: null,
+      }),
+    );
+  });
+
   it('sends the current session id with doubt and renders blocking concepts', async () => {
     vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue(CHAT_RESPONSE);
     vi.mocked(endpoints.kb.tutor.doubt).mockResolvedValue(DOUBT_RESPONSE);

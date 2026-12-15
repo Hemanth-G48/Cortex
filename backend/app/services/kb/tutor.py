@@ -217,10 +217,16 @@ def _roll(prompt: str, *, max_tokens: int = 800) -> str | None:
 # Session history (phrase 8)
 # --------------------------------------------------------------------------- #
 def get_or_create_session(db: Session, user_id: int, session_id: int | None) -> TutorSession:
+    """Return the caller's session, or start a new one when no id is given.
+
+    An id that is unknown or belongs to another user is a 404 and nothing is
+    written: silently starting a new thread would hide the mismatch.
+    """
     if session_id is not None:
         session = db.get(TutorSession, session_id)
-        if session is not None and session.user_id == user_id:
-            return session
+        if session is None or session.user_id != user_id:
+            raise HTTPException(404, "Tutor session not found")
+        return session
     session = TutorSession(user_id=user_id)
     db.add(session)
     db.flush()

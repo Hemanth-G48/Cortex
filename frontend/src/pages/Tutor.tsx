@@ -160,7 +160,15 @@ export const Tutor = () => {
       setStep('');
       void loadSessions();
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      if (msg.startsWith('API 404')) {
+        // H8: the backend rejects an unknown or foreign session id with 404.
+        // Forget it so the next send starts a new session; the text stays in the box.
+        setSessionId(null);
+        setError('That tutor session is no longer available. Send your message again to start a new one.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }

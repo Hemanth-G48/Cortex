@@ -30,6 +30,7 @@ describe('pomodoro end-time math', () => {
     expect(first.result.current.running).toBe(true);
     expect(first.result.current.timer).toBe(25 * 60);
     expect(storedState()?.endsAt).toBe(T0 + 25 * MINUTE);
+    expect(storedState()?.startedAt).toBe(T0);
     first.unmount();
 
     // Ten minutes pass with the page gone; the end time has not moved.
@@ -79,7 +80,7 @@ describe('usePomodoro', () => {
 
     expect(hook.result.current.sessionCount).toBe(1);
     expect(hook.result.current.mode).toBe('break');
-    expect(onComplete).toHaveBeenCalledWith('focus', 25);
+    expect(onComplete).toHaveBeenCalledWith('focus', 25, T0);
     expect(storedState()?.sessionCount).toBe(1);
     hook.unmount();
 

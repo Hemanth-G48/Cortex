@@ -1,14 +1,21 @@
+import logging
+import os
 from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import KbDocument, KbSource, Note, Goal, User
 from app.schemas.note import NoteCreate, NotePinResponse, NoteResponse, GoalCreate, GoalResponse
+from app.services.kb import KbService, lifecycle
+from app.services.kb.embedder import embed_after_ingest
+from app.services.kb.pipeline import ingest_document
 
 router = APIRouter(prefix="/api", tags=["notes"])
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -23,40 +30,55 @@ APP_NOTES_SOURCE_NAME = "App Notes (DB bridge)"
 APP_NOTES_REL = "app-notes"
 
 
+def _app_notes_root() -> str:
+    """Settings-rooted directory for the App Notes mirror source.
+
+    Previously ``second_brain/app-notes`` resolved against the process CWD,
+    so the mirror moved depending on where the server was started.
+    """
+    return os.path.join(settings.UPLOAD_DIR, "second_brain", "app-notes")
+
+
 def _app_notes_source(db: Session) -> KbSource | None:
     """The dedicated mirror source, created on first use."""
+    root = _app_notes_root()
     src = (
         db.query(KbSource)
         .filter(KbSource.name == APP_NOTES_SOURCE_NAME)
         .first()
     )
-    if src is None:
-        user = db.query(User).first()
-        if user is None:
-            return None
-        import os
-
-        root = os.path.join("second_brain", "app-notes")
-        os.makedirs(root, exist_ok=True)
-        src = KbSource(
-            user_id=user.id,
-            name=APP_NOTES_SOURCE_NAME,
-            source_type="vault_folder",
-            root_path=root,
-            enabled=True,
-        )
-        db.add(src)
-        db.commit()
-        db.refresh(src)
+    if src is not None:
+        # Normalize an existing legacy CWD-relative source to the settings
+        # root so the mirror stays under the configured upload directory.
+        if src.root_path != root or not os.path.isdir(root):
+            os.makedirs(root, exist_ok=True)
+            if src.root_path != root:
+                src.root_path = root
+                db.add(src)
+                db.commit()
+                db.refresh(src)
+        return src
+    user = db.query(User).first()
+    if user is None:
+        return None
+    os.makedirs(root, exist_ok=True)
+    src = KbSource(
+        user_id=user.id,
+        name=APP_NOTES_SOURCE_NAME,
+        source_type="vault_folder",
+        root_path=root,
+        enabled=True,
+    )
+    db.add(src)
+    db.commit()
+    db.refresh(src)
     return src
 
 
 def _mirror_note_to_kb(db: Session, note: Note) -> None:
     """Create/update the KB mirror document for a DB note. Never raises."""
     try:
-        from app.services.kb import KbService
         from app.services.kb.auto_sync import _stage
-        from app.services.kb.pipeline import ingest_document
 
         src = _app_notes_source(db)
         if src is None:
@@ -94,8 +116,23 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
         db.add(doc)
         db.commit()
         db.refresh(doc)
-        ingest_document(db, doc)
+        result = ingest_document(db, doc)
+        if result.get("status") == "ok":
+            # The mirror is a normal KB document: embed its chunks (re_chunk
+            # cleared stale vectors on update) and queue the background
+            # tag/graph refresh, matching the upload and web-clip flows.
+            embed_after_ingest(db, src.user_id, [doc.id])
+            try:
+                lifecycle.schedule_refresh(db, src.user_id, [doc.id])
+            except Exception:  # noqa: BLE001 — the mirror itself has succeeded
+                logger.exception(
+                    "Could not schedule the index refresh for mirrored note document %s",
+                    doc.id,
+                )
+                db.rollback()
+            db.refresh(doc)
     except Exception:  # noqa: BLE001 — mirroring must never break note CRUD
+        logger.exception("Could not mirror note %s to the KB", note.id)
         db.rollback()
 
 
@@ -108,7 +145,9 @@ def _remove_note_mirror(db: Session, note_id: int) -> None:
             .first()
         )
         if doc is not None:
-            db.delete(doc)
+            # Reuse the single KB delete path so chunks, vectors, versions
+            # and graph edges go with the mirror document.
+            KbService.delete_document(db, doc)
             db.commit()
     except Exception:  # noqa: BLE001
         db.rollback()

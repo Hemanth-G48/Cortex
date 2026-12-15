@@ -1,0 +1,225 @@
+"""H7 — note → KB mirror: embedding, refresh, stable root, cleanup."""
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from app.config import settings
+from app.models import KbChunk, KbDocument, KbSource, Note
+from app.routers import notes as notes_router
+
+MIRROR_SOURCE = notes_router.APP_NOTES_SOURCE_NAME
+
+
+def _mirror_path(note_id: int) -> str:
+    return f"{notes_router.APP_NOTES_REL}/{note_id}.md"
+
+
+def _create_note(client, title="Mirror me", content="Original body"):
+    resp = client.post(
+        "/api/notes",
+        json={
+            "title": title,
+            "course_id": 1,
+            "content": content,
+            "created_date": "2026-07-29",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _update_note(client, note_id: int, title="Mirror me", content="Original body"):
+    resp = client.put(
+        f"/api/notes/{note_id}",
+        json={
+            "title": title,
+            "course_id": 1,
+            "content": content,
+            "created_date": "2026-07-29",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+@pytest.fixture
+def mirror_calls(monkeypatch):
+    """Capture embed/refresh calls without invoking the embedding model or job."""
+    embedded: list[tuple[int, list[int]]] = []
+    refreshed: list[tuple[int, list[int]]] = []
+
+    def fake_embed(db, user_id, doc_ids):
+        # The embed stage must see the freshly re-chunked content, i.e. it is
+        # called after ingest_document/re_chunk (which clears stale vectors).
+        for doc_id in doc_ids:
+            chunks = db.query(KbChunk).filter(KbChunk.document_id == doc_id).all()
+            assert chunks, "embed_after_ingest must run after chunks are written"
+        embedded.append((user_id, list(doc_ids)))
+        return {}
+
+    def fake_refresh(db, user_id, doc_ids=None, **kwargs):
+        refreshed.append((user_id, list(doc_ids or [])))
+        return None
+
+    monkeypatch.setattr(notes_router, "embed_after_ingest", fake_embed)
+    monkeypatch.setattr(notes_router.lifecycle, "schedule_refresh", fake_refresh)
+    return embedded, refreshed
+
+
+def test_create_note_mirrors_embeds_and_schedules_refresh(client, db_session, mirror_calls):
+    embedded, refreshed = mirror_calls
+    note = _create_note(client)
+
+    doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    assert doc.status == "unchanged"
+    assert "Original body" in (doc.extracted_text or "")
+    assert db_session.query(KbChunk).filter(KbChunk.document_id == doc.id).count() >= 1
+
+    assert embedded == [(doc.user_id, [doc.id])]
+    assert refreshed == [(doc.user_id, [doc.id])]
+
+    src = db_session.query(KbSource).filter(KbSource.name == MIRROR_SOURCE).one()
+    expected_root = os.path.join(settings.UPLOAD_DIR, "second_brain", "app-notes")
+    assert src.root_path == expected_root
+    assert os.path.isdir(expected_root)
+    assert os.path.commonpath(
+        [os.path.abspath(src.root_path), os.path.abspath(settings.UPLOAD_DIR)]
+    ) == os.path.abspath(settings.UPLOAD_DIR)
+
+
+def test_existing_legacy_source_root_is_moved_under_settings(client, db_session, mirror_calls):
+    db_session.add(
+        KbSource(
+            user_id=1,
+            name=MIRROR_SOURCE,
+            source_type="vault_folder",
+            root_path=os.path.join("second_brain", "app-notes"),
+            enabled=True,
+        )
+    )
+    db_session.commit()
+
+    note = _create_note(client, title="Legacy root")
+    assert note["id"]
+
+    db_session.expire_all()
+    src = db_session.query(KbSource).filter(KbSource.name == MIRROR_SOURCE).one()
+    assert src.root_path == os.path.join(settings.UPLOAD_DIR, "second_brain", "app-notes")
+
+
+def test_update_changed_note_re_mirrors_same_document_and_re_embeds(
+    client, db_session, mirror_calls
+):
+    embedded, refreshed = mirror_calls
+    note = _create_note(client)
+    doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    original_doc_id = doc.id
+    embedded.clear()
+    refreshed.clear()
+
+    _update_note(client, note["id"], content="Updated body")
+
+    db_session.expire_all()
+    docs = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .all()
+    )
+    assert len(docs) == 1
+    updated = docs[0]
+    assert updated.id == original_doc_id
+    assert "Updated body" in (updated.extracted_text or "")
+    assert "Original body" not in (updated.extracted_text or "")
+    chunks = db_session.query(KbChunk).filter(KbChunk.document_id == updated.id).all()
+    assert chunks
+    assert "Updated body" in " ".join(c.content for c in chunks)
+    assert embedded == [(updated.user_id, [updated.id])]
+    assert refreshed == [(updated.user_id, [updated.id])]
+
+
+def test_unchanged_note_content_is_not_re_mirrored(client, db_session, mirror_calls):
+    embedded, refreshed = mirror_calls
+    note = _create_note(client)
+    doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    indexed_at = doc.indexed_at
+    embedded.clear()
+    refreshed.clear()
+
+    _update_note(client, note["id"])
+
+    assert embedded == []
+    assert refreshed == []
+    db_session.expire_all()
+    unchanged = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    assert unchanged.id == doc.id
+    assert unchanged.indexed_at == indexed_at
+
+
+def test_delete_note_removes_mirror_and_chunks(client, db_session, mirror_calls):
+    note = _create_note(client)
+    doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    doc_id = doc.id
+    assert db_session.query(KbChunk).filter(KbChunk.document_id == doc_id).count() >= 1
+
+    resp = client.delete(f"/api/notes/{note['id']}")
+    assert resp.status_code == 200, resp.text
+
+    db_session.expire_all()
+    assert db_session.query(KbDocument).filter(KbDocument.id == doc_id).first() is None
+    assert db_session.query(KbChunk).filter(KbChunk.document_id == doc_id).count() == 0
+
+
+def test_embedding_failure_is_non_fatal_for_note_crud(client, db_session, monkeypatch):
+    monkeypatch.setattr(notes_router.lifecycle, "schedule_refresh", lambda *a, **k: None)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("embedding offline")
+
+    monkeypatch.setattr(notes_router, "embed_after_ingest", boom)
+
+    note = _create_note(client, title="Still saved", content="Body survives")
+    assert db_session.query(Note).filter(Note.id == note["id"]).first() is not None
+
+
+def test_refresh_scheduling_failure_is_non_fatal(client, db_session, monkeypatch):
+    embedded = []
+    monkeypatch.setattr(
+        notes_router,
+        "embed_after_ingest",
+        lambda db, uid, ids: embedded.append((uid, list(ids))) or {},
+    )
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("job queue down")
+
+    monkeypatch.setattr(notes_router.lifecycle, "schedule_refresh", boom)
+
+    note = _create_note(client, title="Queue down", content="Body")
+    doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    assert embedded == [(doc.user_id, [doc.id])]

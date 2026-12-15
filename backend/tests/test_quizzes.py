@@ -75,11 +75,14 @@ class TestQuizzesCreate:
         assert data["difficulty"] == "easy"
         assert len(data["questions"]) == 1
 
-    def test_create_quiz_uses_fallback_when_ai_fails(self, client, db_session):
+    def test_ai_enabled_no_usable_questions_is_422_and_nothing_saved(
+        self, client, db_session, monkeypatch
+    ):
+        """H4: AI enabled but unusable output must not save or serve demo questions."""
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
         unit = _make_unit(db_session)
         token = client.post("/api/auth/login", json={}).json()["token"]
 
-        # AI returns None, fallback generates demo quiz
         with patch("app.services.ai_client.generate_json", return_value=None):
             resp = client.post(
                 "/api/quizzes",
@@ -87,7 +90,48 @@ class TestQuizzesCreate:
                 headers={"Authorization": f"Bearer {token}"},
             )
 
-        assert resp.status_code == 200
+        assert resp.status_code == 422, resp.text
+        from app.models import Quiz
+        assert db_session.query(Quiz).count() == 0
+
+    def test_ai_enabled_provider_error_is_503_and_nothing_saved(
+        self, client, db_session, monkeypatch
+    ):
+        """H4: a provider exception surfaces as 503 (as the note path does), not a 500."""
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        unit = _make_unit(db_session)
+        token = client.post("/api/auth/login", json={}).json()["token"]
+
+        with patch(
+            "app.services.ai_client.generate_json",
+            side_effect=RuntimeError("provider timeout"),
+        ):
+            resp = client.post(
+                "/api/quizzes",
+                json={"unit_id": unit.id, "num_questions": 3, "difficulty": "medium"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        assert resp.status_code == 503, resp.text
+        assert "no quiz was saved" in resp.text
+        from app.models import Quiz
+        assert db_session.query(Quiz).count() == 0
+
+    def test_ai_disabled_saves_demo_labelled_demo(self, client, db_session, monkeypatch):
+        """H4: with AI disabled the demo quiz is saved and labelled generation_source='demo'."""
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: False)
+        unit = _make_unit(db_session)
+        token = client.post("/api/auth/login", json={}).json()["token"]
+
+        resp = client.post(
+            "/api/quizzes",
+            json={"unit_id": unit.id, "num_questions": 3, "difficulty": "medium"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert "id" in data
-        assert len(data["questions"]) > 0
+        assert data["generation_source"] == "demo"
+        assert len(data["questions"]) == 3
+        from app.models import Quiz
+        assert db_session.query(Quiz).get(data["id"]).generation_source == "demo"

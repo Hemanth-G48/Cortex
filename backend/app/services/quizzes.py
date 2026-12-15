@@ -1,10 +1,14 @@
 """Quiz generation and scoring service."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import Quiz
+
+logger = logging.getLogger(__name__)
 
 
 def generate_quiz(
@@ -13,9 +17,14 @@ def generate_quiz(
     num_questions: int = 10,
     difficulty: str = "medium",
 ) -> Quiz:
-    """Generate a quiz for a curriculum unit, with fallback."""
+    """Generate a quiz for a curriculum unit.
+
+    AI enabled: the model's questions are saved, or nothing is saved and the
+    request fails (503 on provider error, 422 when nothing usable came back).
+    AI disabled: the deterministic demo quiz is saved, labelled "demo".
+    """
     from app.services.ingestion import extract_text_for_units
-    from app.services.ai_client import generate_json
+    from app.services.ai_client import ai_available, generate_json
     from app.services.ai_fallback import demo_quiz
     from app.services.prompts import quiz_prompt
 
@@ -24,9 +33,49 @@ def generate_quiz(
     if len(content or "") < 50:
         raise HTTPException(422, "Not enough material to generate a quiz")
 
-    prompt = quiz_prompt(content, num_questions, difficulty)
-    parsed = generate_json(prompt, max_tokens=4000, temperature=0.7)
+    generation_source = "ai"
+    if not ai_available():
+        generation_source = "demo"
+        questions = _demo_questions(demo_quiz(content))
+    else:
+        prompt = quiz_prompt(content, num_questions, difficulty)
+        try:
+            parsed = generate_json(prompt, max_tokens=4000, temperature=0.7)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Unit-quiz generation failed for unit %s: %s", unit_id, exc)
+            raise HTTPException(
+                503, "Quiz generation failed — no quiz was saved. Try again."
+            ) from exc
+        questions = _usable_questions(parsed)
+        if not questions:
+            raise HTTPException(422, "No usable questions were generated. Try again.")
 
+    quiz = Quiz(
+        unit_id=unit_id,
+        questions=questions,
+        difficulty=difficulty,
+        generation_source=generation_source,
+    )
+    db.add(quiz)
+    db.commit()
+    db.refresh(quiz)
+    return quiz
+
+
+def _demo_questions(demo: list[dict]) -> list[dict]:
+    return [
+        {
+            "question": q.get("q", ""),
+            "options": q.get("opts", []),
+            "correct_index": q.get("ans", 0),
+            "explanation": "",
+        }
+        for q in demo
+    ]
+
+
+def _usable_questions(parsed: object) -> list[dict]:
+    """Normalise model output into question dicts; skips non-dict entries."""
     questions: list[dict] = []
 
     if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
@@ -62,29 +111,7 @@ def generate_quiz(
                 "explanation": explanation,
             }
         )
-
-    # If AI returned nothing usable, fall back to demo quiz.
-    if not questions:
-        demo = demo_quiz(content)
-        questions = [
-            {
-                "question": q.get("q", ""),
-                "options": q.get("opts", []),
-                "correct_index": q.get("ans", 0),
-                "explanation": "",
-            }
-            for q in demo
-        ]
-
-    quiz = Quiz(
-        unit_id=unit_id,
-        questions=questions,
-        difficulty=difficulty,
-    )
-    db.add(quiz)
-    db.commit()
-    db.refresh(quiz)
-    return quiz
+    return questions
 
 
 def score_attempt(db: Session, quiz: Quiz, answers: list[int]) -> dict:

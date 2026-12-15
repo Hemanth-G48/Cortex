@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import PomodoroSession
-from app.schemas.pomodoro import PomodoroSessionCreate, PomodoroSessionResponse
+from app.models import PomodoroSession, User
+from app.schemas.pomodoro import PomodoroSessionBase, PomodoroSessionResponse
+from app.services.users import current_user
 
 router = APIRouter(prefix="/api", tags=["pomodoro"])
 
@@ -16,8 +17,15 @@ def list_sessions(db: Session = Depends(get_db)):
 
 
 @router.post("/pomodoro-sessions", response_model=PomodoroSessionResponse)
-def create_session(data: PomodoroSessionCreate, db: Session = Depends(get_db)):
-    session = PomodoroSession(**data.model_dump())
+def create_session(
+    data: PomodoroSessionBase,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    # Ownership always comes from the authenticated owner, never the request
+    # body. PomodoroSessionBase (instead of PomodoroSessionCreate) lets clients
+    # omit user_id while still ignoring it if an older client sends one.
+    session = PomodoroSession(user_id=user.id, **data.model_dump())
     db.add(session)
     db.commit()
     db.refresh(session)

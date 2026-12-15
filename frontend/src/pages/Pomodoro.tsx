@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import type { PomodoroSession } from '../services/api';
@@ -15,34 +15,25 @@ export const Pomodoro = () => {
   // The hook owns the clock: it stores the phase end time, so the countdown
   // stays correct across page leaves and throttled background tabs, and a
   // finished focus session is counted and offered its break exactly once.
-  const pomRef = useRef<ReturnType<typeof usePomodoro> | null>(null);
   const handleComplete = useCallback(
-    (mode: 'focus' | 'break' | 'long-break', _durationMinutes: number) => {
+    (mode: 'focus' | 'break' | 'long-break', durationMinutes: number, startedAt: number | null) => {
       if (mode !== 'focus') return;
-      const focusMinutes = pomRef.current?.settings.focusMinutes ?? 25;
       playDing('break');
-      // Log completed session + tie it to the KB micro-session pipeline
-      // (mastery/xp), not just the local pomodoro table. Best-effort: if the
-      // vault session pipeline is offline the pomodoro still completes.
-      Promise.all([
-        endpoints.pomodoro.create({
-          start_time: new Date().toISOString(),
-          duration_minutes: focusMinutes,
+      // Log exactly one completed focus record with the real focus start time.
+      // Mastery/XP belong to real vault sessions only; a Pomodoro must not
+      // fabricate a topic-1 micro-session or double-count focus time.
+      endpoints.pomodoro
+        .create({
+          start_time: new Date(startedAt ?? Date.now() - durationMinutes * 60_000).toISOString(),
+          duration_minutes: durationMinutes,
           completed: true,
-          user_id: 1,
-        }),
-        endpoints.kb.sessions
-          .start(1, focusMinutes)
-          .then((s) => endpoints.kb.sessions.complete(s.session.id).catch(() => {}))
-          .catch(() => {}),
-      ])
+        })
         .then(() => endpoints.pomodoro.list().then(setSessions))
         .catch(() => {});
     },
     [],
   );
   const pom = usePomodoro(undefined, { onComplete: handleComplete });
-  pomRef.current = pom;
 
   useEffect(() => {
     endpoints.pomodoro.list().then(setSessions).catch(() => {});

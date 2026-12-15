@@ -18,6 +18,10 @@ interface PomodoroState {
    *  tick count — drives the countdown, so the timer stays true after the
    *  page is left and reopened (and in throttled background tabs). */
   endsAt: number | null;
+  /** Epoch ms when the current phase started; sent as the real focus start
+   *  time when a completed focus session is logged. Persisted so leaving the
+   *  page and returning keeps the original start. */
+  startedAt: number | null;
   durationSeconds: number;
   /** Focus sessions finished today (persisted; resets at midnight). */
   sessionCount: number;
@@ -35,7 +39,11 @@ type PomodoroAction =
 
 export interface PomodoroOptions {
   /** Fired once when a running phase reaches zero (after the state update). */
-  onComplete?: (mode: PomodoroMode, durationMinutes: number) => void;
+  onComplete?: (
+    mode: PomodoroMode,
+    durationMinutes: number,
+    startedAt: number | null,
+  ) => void;
 }
 
 /* ── Pure helpers (exported for tests) ── */
@@ -69,6 +77,7 @@ export const pomodoroReducer = (state: PomodoroState, action: PomodoroAction): P
         mode: action.mode,
         durationSeconds,
         endsAt: action.now + durationSeconds * 1000,
+        startedAt: action.now,
         running: true,
         // A fresh focus after a long break starts a new cycle.
         cycleFocus: action.mode === 'focus' && state.mode === 'long-break' ? 0 : state.cycleFocus,
@@ -77,7 +86,14 @@ export const pomodoroReducer = (state: PomodoroState, action: PomodoroAction): P
     case 'TICK': {
       if (!state.endsAt || action.now < state.endsAt) return state;
       if (state.mode !== 'focus') {
-        return { ...state, running: false, endsAt: null, mode: 'focus', durationSeconds: modeSeconds('focus', state.settings) };
+        return {
+          ...state,
+          running: false,
+          endsAt: null,
+          startedAt: null,
+          mode: 'focus',
+          durationSeconds: modeSeconds('focus', state.settings),
+        };
       }
       const nextMode = nextModeAfterFocus(state.cycleFocus, state.settings.sessionsBeforeLongBreak);
       return {
@@ -95,6 +111,7 @@ export const pomodoroReducer = (state: PomodoroState, action: PomodoroAction): P
         ...state,
         running: false,
         endsAt: null,
+        startedAt: null,
         mode: 'focus',
         durationSeconds: modeSeconds('focus', state.settings),
       };
@@ -109,7 +126,9 @@ export const pomodoroReducer = (state: PomodoroState, action: PomodoroAction): P
 
 const STORAGE_KEY = 'cortex-pomodoro-state-v1';
 
-type StoredState = Omit<PomodoroState, 'settings'>;
+type StoredState = Omit<PomodoroState, 'settings' | 'startedAt'> & {
+  startedAt?: number | null;
+};
 
 const loadStored = (): StoredState | null => {
   try {
@@ -137,6 +156,7 @@ const createInitial = (overrides?: Partial<PomodoroSettings>): PomodoroState => 
     mode: 'focus',
     running: false,
     endsAt: null,
+    startedAt: null,
     durationSeconds: settings.focusMinutes * 60,
     sessionCount: 0,
     cycleFocus: 0,
@@ -144,11 +164,19 @@ const createInitial = (overrides?: Partial<PomodoroSettings>): PomodoroState => 
     settings,
   };
   if (!stored) return base;
+  // Older persisted states predate startedAt: recover it from the end time so
+  // a timer already running across the upgrade still logs its real start.
+  const startedAt =
+    stored.startedAt ??
+    (stored.running && stored.endsAt
+      ? stored.endsAt - stored.durationSeconds * 1000
+      : null);
   return {
     ...base,
     mode: stored.mode,
     running: stored.running,
     endsAt: stored.endsAt,
+    startedAt,
     durationSeconds: stored.durationSeconds,
     // The daily counter belongs to the day it was earned in.
     sessionCount: stored.todayKey === today ? stored.sessionCount : 0,
@@ -194,8 +222,12 @@ export const usePomodoro = (initialSettings?: Partial<PomodoroSettings>, options
       return;
     }
     const finishedMode = runningModeRef.current;
-    onCompleteRef.current?.(finishedMode, modeSeconds(finishedMode, state.settings) / 60);
-  }, [state.running, state.mode, state.settings]);
+    onCompleteRef.current?.(
+      finishedMode,
+      modeSeconds(finishedMode, state.settings) / 60,
+      state.startedAt,
+    );
+  }, [state.running, state.mode, state.settings, state.startedAt]);
 
   useEffect(() => {
     if (!state.running) return;
@@ -234,6 +266,7 @@ export const usePomodoro = (initialSettings?: Partial<PomodoroSettings>, options
     mode: state.mode,
     sessionCount: state.sessionCount,
     endsAt: state.endsAt,
+    startedAt: state.startedAt,
     settings: state.settings,
     progress,
     startFocus,

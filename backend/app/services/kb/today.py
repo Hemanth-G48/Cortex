@@ -28,6 +28,7 @@ from app.models import (
     PomodoroSession,
     Task,
 )
+from app.services.analytics import focus_minutes_by_day
 from app.services.kb import utcnow
 from app.services.kb.daily_notes import get_today
 from app.services.kb.next_action import recommend
@@ -110,9 +111,9 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
         .order_by(DailyScheduleItem.time_range.asc())
         .all()
     )
-    focus_minutes = sum(
-        p.duration_minutes or 0 for p in pomodoros if p.completed
-    )
+    # Same definition as Analytics (completed Pomodoro + done vault
+    # micro-sessions) so Today and Analytics always agree on the day's focus.
+    focus_minutes = focus_minutes_by_day(db).get(day.isoformat(), 0)
 
     # ── Morning: what to do today ──
     reviews = due_reviews(db, user_id, on=day)

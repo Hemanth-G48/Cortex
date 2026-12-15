@@ -25,59 +25,55 @@ def _completed_focus(pomos: list[PomodoroSession]) -> list[PomodoroSession]:
     return [p for p in pomos if p.completed]
 
 
-def focus_minutes_by_day(db: Session) -> dict[str, int]:
-    """Completed focus minutes per ISO date from EVERY focus source.
+def _focus_entries(db: Session) -> list[tuple[datetime, int]]:
+    """The single definition of earned focus time.
 
-    Pomodoro timers and the vault's own micro-sessions (``POST
-    /api/kb/sessions/start`` → ``/complete``) both count as focused work, so the
-    analytics bars/heatmap reflect real study time instead of only the pomodoro
-    table (audit defect #69).
+    Completed Pomodoro sessions and done vault micro-sessions are both real
+    focused work; each record contributes its duration once. A completed
+    Pomodoro no longer spawns a micro-session, so a new session is counted
+    exactly once here.
     """
-    by_date: dict[str, int] = {}
+    entries: list[tuple[datetime, int]] = []
     for p in _completed_focus(db.query(PomodoroSession).all()):
-        if p.start_time is None:
-            continue
-        key = p.start_time.date().isoformat()
-        by_date[key] = by_date.get(key, 0) + (p.duration_minutes or 0)
-
+        if p.start_time is not None:
+            entries.append((p.start_time, p.duration_minutes or 0))
     sessions = (
         db.query(MicroSession)
         .filter(MicroSession.status == "done", MicroSession.completed_at.isnot(None))
         .all()
     )
     for s in sessions:
-        key = s.completed_at.date().isoformat()
-        by_date[key] = by_date.get(key, 0) + (s.duration_mins or 0)
+        if s.completed_at is not None:
+            entries.append((s.completed_at, s.duration_mins or 0))
+    return entries
+
+
+def focus_minutes_by_day(db: Session) -> dict[str, int]:
+    """Completed focus minutes per ISO date from EVERY focus source.
+
+    Pomodoro timers and the vault's own micro-sessions (``POST
+    /api/kb/sessions/start`` → ``/complete``) both count as focused work, so the
+    analytics bars/heatmap reflect real study time instead of only the pomodoro
+    table (audit defect #69). See ``_focus_entries`` for the shared definition.
+    """
+    by_date: dict[str, int] = {}
+    for when, minutes in _focus_entries(db):
+        key = when.date().isoformat()
+        by_date[key] = by_date.get(key, 0) + minutes
     return by_date
 
 
 def analytics_summary(db: Session) -> dict:
     """Headline stats for the Analytics page stat cards."""
     user = db.query(User).first()
-    pomos = _completed_focus(db.query(PomodoroSession).all())
+    entries = _focus_entries(db)
     assignments = db.query(Assignment).all()
 
-    total_focus_minutes = sum((p.duration_minutes or 0) for p in pomos)
+    total_focus_minutes = sum(minutes for _, minutes in entries)
     week_ago = datetime.now() - timedelta(days=7)
     weekly_focus_minutes = sum(
-        (p.duration_minutes or 0)
-        for p in pomos
-        if p.start_time is not None and p.start_time >= week_ago
+        minutes for when, minutes in entries if when >= week_ago
     )
-    # Audit defect #69: vault micro-sessions are focused work too.
-    micro_sessions = (
-        db.query(MicroSession)
-        .filter(MicroSession.status == "done", MicroSession.completed_at.isnot(None))
-        .all()
-    )
-    micro_total = sum((s.duration_mins or 0) for s in micro_sessions)
-    micro_week = sum(
-        (s.duration_mins or 0)
-        for s in micro_sessions
-        if s.completed_at is not None and s.completed_at >= week_ago
-    )
-    total_focus_minutes += micro_total
-    weekly_focus_minutes += micro_week
 
     completed_count = sum(1 for a in assignments if a.status == "Completed")
     completion_rate = round(completed_count / len(assignments) * 100, 1) if assignments else 0.0

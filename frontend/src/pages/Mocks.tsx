@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import {
+  api,
   endpoints,
   type SubjectProfile,
   type MockTestItem,
@@ -16,6 +17,15 @@ interface RunningState {
   answers: Record<number, string>;
   remainingSecs: number;
 }
+
+type ResumableAttempt = MockAttemptItem & {
+  answers?: Record<string, string>;
+  remaining_secs?: number | null;
+};
+
+type MockListItem = MockTestItem & {
+  active_attempt?: ResumableAttempt | null;
+};
 
 export const Mocks = () => {
   const [subjects, setSubjects] = useState<SubjectProfile[]>([]);
@@ -33,6 +43,10 @@ export const Mocks = () => {
   // bank size is hydrated from the practice question bank.
   const [statusFilter, setStatusFilter] = useState('');
   const [bankReady, setBankReady] = useState<number | null>(null);
+  const autoSubmitRef = useRef(false);
+  const submittingRef = useRef(false);
+  const submitRef = useRef<() => Promise<void>>(async () => {});
+  const progressChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const loadSubjects = useCallback(async () => {
     try {
@@ -63,11 +77,16 @@ export const Mocks = () => {
 
   useEffect(() => {
     void loadSubjects();
-    void loadMocks();
-  }, [loadSubjects, loadMocks]);
+  }, [loadSubjects]);
 
-  // Countdown while a paper is running
+  useEffect(() => {
+    void loadMocks();
+  }, [loadMocks]);
+
+  // Countdown while a paper is running; at zero the timer triggers an
+  // automatic submit so an expired paper is scored and saved (M7).
   const attemptId = running?.attemptId;
+  const remainingSecs = running?.remainingSecs;
   useEffect(() => {
     if (attemptId == null) return;
     const iv = window.setInterval(() => {
@@ -79,6 +98,32 @@ export const Mocks = () => {
     }, 1000);
     return () => window.clearInterval(iv);
   }, [attemptId]);
+
+  useEffect(() => {
+    if (attemptId == null || remainingSecs == null || remainingSecs > 0) return;
+    if (autoSubmitRef.current) return;
+    autoSubmitRef.current = true;
+    void submitRef.current();
+  }, [attemptId, remainingSecs]);
+
+  const saveProgress = useCallback(async (id: number, answers: Record<number, string>) => {
+    try {
+      await api.post(`/kb/mocks/attempts/${id}/progress`, { answers });
+    } catch {
+      /* progress is best-effort — a lost save does not interrupt the exam */
+    }
+  }, []);
+
+  // Persist answers as they change (serialized so late responses cannot
+  // overwrite newer ones) so a reload can resume the active attempt.
+  const runningAnswers = running?.answers;
+  useEffect(() => {
+    if (attemptId == null || runningAnswers == null) return;
+    const snapshot = runningAnswers;
+    progressChainRef.current = progressChainRef.current.then(() =>
+      saveProgress(attemptId, snapshot),
+    );
+  }, [attemptId, runningAnswers, saveProgress]);
 
   const build = async () => {
     if (subjectId == null) return;
@@ -106,11 +151,22 @@ export const Mocks = () => {
     setResult(null);
     try {
       const res = await endpoints.kb.mocks.start(mock.id);
+      const attempt = res.attempt as ResumableAttempt;
+      const saved: Record<number, string> = {};
+      for (const [k, v] of Object.entries(attempt.answers ?? {})) {
+        const qid = Number(k);
+        if (Number.isFinite(qid)) saved[qid] = String(v);
+      }
+      const remaining =
+        typeof attempt.remaining_secs === 'number'
+          ? attempt.remaining_secs
+          : (mock.duration_mins ?? 45) * 60;
+      autoSubmitRef.current = false;
       setRunning({
         mock,
-        attemptId: res.attempt.id,
-        answers: {},
-        remainingSecs: (mock.duration_mins ?? 45) * 60,
+        attemptId: attempt.id,
+        answers: saved,
+        remainingSecs: remaining,
       });
     } catch (e) {
       setError((e as Error).message);
@@ -120,7 +176,8 @@ export const Mocks = () => {
   };
 
   const submit = async () => {
-    if (!running) return;
+    if (!running || submittingRef.current) return;
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -132,9 +189,11 @@ export const Mocks = () => {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
+  submitRef.current = submit;
 
   const loadAttempts = async (mockId: number) => {
     try {
@@ -174,7 +233,7 @@ export const Mocks = () => {
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{questions.length} questions</span>
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>⏱ {fmtClock(remainingSecs)}</span>
           <span style={{ fontSize: '0.72rem', color: over ? '#ef4444' : 'var(--text-secondary)' }}>
-            {over ? '⛔ time is up — submit!' : `${answered}/${questions.length} answered`}
+            {over ? (busy ? '⏱ time is up — submitting…' : '⛔ time is up — auto-submitting') : `${answered}/${questions.length} answered`}
           </span>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy} style={{ marginLeft: 'auto' }}>
             {busy ? 'Submitting…' : 'Submit paper'}
@@ -312,16 +371,18 @@ export const Mocks = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           {mocks.map((mock) => {
             const attempts = attemptsByMock[mock.id] ?? [];
+            const activeAttempt = (mock as MockListItem).active_attempt;
             return (
               <div key={mock.id} className="card" style={{ padding: '0.85rem 1rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: '0.85rem', flex: 1 }}>{mock.title}</strong>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{mock.status}</span>
                   <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                     {mock.question_count} Qs · {mock.duration_mins} min
                     {mock.attempt_count ? ` · ${mock.attempt_count} attempt${mock.attempt_count === 1 ? '' : 's'}` : ''}
                   </span>
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => void start(mock)} disabled={busy}>
-                    ▶ Start
+                    {activeAttempt ? '▶ Resume' : '▶ Start'}
                   </button>
                   <button
                     type="button"

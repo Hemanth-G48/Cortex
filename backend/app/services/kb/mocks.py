@@ -141,7 +141,7 @@ def build_paper(
         title=(title or f"Mock {subject_id}").strip()[:300],
         structure_json=KbService.json_dumps(structure),
         duration_mins=duration,
-        status=ACTIVE,
+        status=PENDING,
     )
     db.add(mock)
     db.flush()
@@ -149,10 +149,43 @@ def build_paper(
 
 
 def start_attempt(db: Session, user_id: int, mock_test_id: int) -> MockTestAttempt:
-    """Open a timed attempt (phrase 36)."""
+    """Open a timed attempt, or resume the active one (phrase 36)."""
     mock = _owned_mock(db, user_id, mock_test_id)
+    active = (
+        db.query(MockTestAttempt)
+        .filter(
+            MockTestAttempt.user_id == user_id,
+            MockTestAttempt.mock_test_id == mock.id,
+            MockTestAttempt.finished_at.is_(None),
+        )
+        .order_by(MockTestAttempt.id.desc())
+        .first()
+    )
+    if active is not None:
+        if mock.status == PENDING:
+            mock.status = ACTIVE
+        db.flush()
+        return active
     attempt = MockTestAttempt(user_id=user_id, mock_test_id=mock.id)
     db.add(attempt)
+    mock.status = ACTIVE
+    db.flush()
+    return attempt
+
+
+def save_progress(
+    db: Session,
+    user_id: int,
+    attempt_id: int,
+    answers: dict[int, str],
+) -> MockTestAttempt:
+    """Persist in-progress answers so a running attempt can be resumed."""
+    attempt = db.get(MockTestAttempt, attempt_id)
+    if attempt is None or attempt.user_id != user_id:
+        raise HTTPException(404, "Attempt not found")
+    if attempt.finished_at is not None:
+        raise HTTPException(400, "Attempt already submitted")
+    attempt.answers = KbService.json_dumps({str(k): str(v) for k, v in (answers or {}).items()})
     db.flush()
     return attempt
 
@@ -172,7 +205,18 @@ def submit_attempt(
 
     mock = _owned_mock(db, user_id, attempt.mock_test_id)
     structure = KbService.json_loads(mock.structure_json) or {"questions": []}
-    questions = {q["id"]: q for q in structure.get("questions", [])}
+    paper_questions = structure.get("questions", [])
+
+    # Normalize submitted answers to {question_id: value}; unknown ids are
+    # ignored, and every question in the paper counts toward the total —
+    # unanswered questions are simply wrong (H1).
+    submitted: dict[int, str] = {}
+    for key, value in (answers or {}).items():
+        try:
+            qid = int(key)
+        except (TypeError, ValueError):
+            continue
+        submitted[qid] = value
 
     score = 0
     total = 0
@@ -181,15 +225,15 @@ def submit_attempt(
     # text answers still need the exact match below.
     from app.services.deeptutor.grading import is_correct_answer
 
-    for qid, selected in (answers or {}).items():
-        qid = int(qid)
-        q = questions.get(qid)
-        if q is None:
-            continue
+    for q in paper_questions:
+        qid = int(q["id"])
         total += 1
         tid = q.get("topic_id")
         bucket = per_topic.setdefault(tid, {"correct": 0, "total": 0})
         bucket["total"] += 1
+        selected = submitted.get(qid)
+        if selected is None or not str(selected).strip():
+            continue
         if is_correct_answer(
             str(selected),
             str(q.get("answer") or ""),
@@ -204,11 +248,12 @@ def submit_attempt(
         elapsed = (utcnow() - attempt.started_at).total_seconds() / 60.0
         late = elapsed > (mock.duration_mins or settings.KB_MOCK_DEFAULT_DURATION_MINS)
 
-    attempt.answers = KbService.json_dumps({str(k): v for k, v in (answers or {}).items()})
+    attempt.answers = KbService.json_dumps({str(k): str(v) for k, v in submitted.items()})
     attempt.score = score
     attempt.total = total
     attempt.per_topic = KbService.json_dumps(per_topic)
     attempt.finished_at = utcnow()
+    mock.status = COMPLETED
 
     # Learning events per topic (feeds mastery / progress).
     for tid, bucket in per_topic.items():
@@ -257,7 +302,20 @@ def mock_dict(mock: MockTest) -> dict:
     }
 
 
-def attempt_dict(attempt: MockTestAttempt) -> dict:
+def attempt_dict(attempt: MockTestAttempt, mock: MockTest | None = None) -> dict:
+    if mock is None:
+        from sqlalchemy.orm import object_session
+
+        session = object_session(attempt)
+        if session is not None:
+            mock = session.get(MockTest, attempt.mock_test_id)
+    remaining_secs: int | None = None
+    if attempt.finished_at is not None:
+        remaining_secs = 0
+    elif mock is not None and attempt.started_at is not None:
+        duration_secs = (mock.duration_mins or settings.KB_MOCK_DEFAULT_DURATION_MINS) * 60
+        elapsed = (utcnow() - attempt.started_at).total_seconds()
+        remaining_secs = max(0, int(duration_secs - elapsed))
     return {
         "id": attempt.id,
         "mock_test_id": attempt.mock_test_id,
@@ -266,7 +324,17 @@ def attempt_dict(attempt: MockTestAttempt) -> dict:
         "score": attempt.score,
         "total": attempt.total,
         "per_topic": KbService.json_loads(attempt.per_topic) or {},
+        # Saved in-progress answers + server-side clock for resume (M7).
+        "answers": KbService.json_loads(attempt.answers) or {},
+        "remaining_secs": remaining_secs,
     }
 
 
-__all__ = ["build_paper", "start_attempt", "submit_attempt", "mock_dict", "attempt_dict"]
+__all__ = [
+    "build_paper",
+    "start_attempt",
+    "save_progress",
+    "submit_attempt",
+    "mock_dict",
+    "attempt_dict",
+]

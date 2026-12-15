@@ -80,7 +80,10 @@ class TestBuild:
         assert mock["duration_mins"] == 45
         assert mock["question_count"] >= 3
         assert mock["sections"], "expected section structure"
-        assert mock["status"] == "active"
+        # Paper starts as a draft until an attempt begins (W1-1 lifecycle).
+        assert mock["status"] == "draft"
+        # Exam-run surface must never leak answers/explanations.
+        assert all("answer" not in q and "explanation" not in q for q in mock["questions"])
 
     def test_build_reuses_approved_bank(self, client, db_session):
         from app.models import MockTest
@@ -183,7 +186,149 @@ class TestRunner:
             headers=_auth(token),
         ).json()
         assert data["score"] == 0
+        assert data["total"] == len(structure["questions"])
+        assert sum(b["total"] for b in data["per_topic"].values()) == data["total"]
         assert all(b["correct"] == 0 for b in data["per_topic"].values())
+
+    def test_partial_submission_counts_unanswered_as_wrong(self, client, db_session):
+        token = _signup(client)
+        profile = _confirmed(client, token)
+        mock = _build(client, token, profile["curriculum_subject_id"], question_count=6)
+        attempt = self._start(client, token, mock["id"])
+
+        from app.models import MockTest
+
+        row = db_session.query(MockTest).get(mock["id"])
+        structure = __import__("json").loads(row.structure_json)
+        questions = structure["questions"]
+        assert len(questions) >= 2
+        # Answer exactly one question correctly, leaving the rest unanswered.
+        first = questions[0]
+        data = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/submit",
+            json={"answers": {first["id"]: first["answer"]}},
+            headers=_auth(token),
+        ).json()
+        n = len(questions)
+        assert data["total"] == n
+        assert data["score"] == 1
+        assert data["percentage"] == round(1 / n * 100, 1)
+        # Every topic in the paper is represented in per_topic, with totals
+        # summing to the full paper count.
+        topic_ids = {str(q["topic_id"]) for q in questions}
+        assert set(data["per_topic"].keys()) == topic_ids
+        assert sum(b["total"] for b in data["per_topic"].values()) == n
+        topic_totals: dict[str, int] = {}
+        for q in questions:
+            key = str(q["topic_id"])
+            topic_totals[key] = topic_totals.get(key, 0) + 1
+        for key, expected_total in topic_totals.items():
+            assert data["per_topic"][key]["total"] == expected_total
+        answered_key = str(first["topic_id"])
+        assert data["per_topic"][answered_key]["correct"] >= 1
+
+    def test_empty_submission_scores_zero(self, client, db_session):
+        token = _signup(client)
+        profile = _confirmed(client, token)
+        mock = _build(client, token, profile["curriculum_subject_id"], question_count=6)
+        attempt = self._start(client, token, mock["id"])
+
+        from app.models import MockTest
+
+        row = db_session.query(MockTest).get(mock["id"])
+        structure = __import__("json").loads(row.structure_json)
+        n = len(structure["questions"])
+        data = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/submit",
+            json={"answers": {}},
+            headers=_auth(token),
+        ).json()
+        assert data["score"] == 0
+        assert data["total"] == n
+        assert data["percentage"] == 0.0
+        assert sum(b["total"] for b in data["per_topic"].values()) == n
+        assert all(b["correct"] == 0 for b in data["per_topic"].values())
+
+    def test_status_lifecycle_and_resume_active_attempt(self, client):
+        token = _signup(client)
+        profile = _confirmed(client, token)
+        mock = _build(client, token, profile["curriculum_subject_id"], question_count=6)
+        assert mock["status"] == "draft"
+        draft = client.get("/api/kb/mocks?status=draft", headers=_auth(token)).json()["items"]
+        assert [m["id"] for m in draft] == [mock["id"]]
+
+        first = client.post(f"/api/kb/mocks/{mock['id']}/start", headers=_auth(token)).json()["attempt"]
+        active = client.get("/api/kb/mocks?status=active", headers=_auth(token)).json()["items"]
+        assert [m["id"] for m in active] == [mock["id"]]
+        assert active[0]["status"] == "active"
+        # Starting again resumes the same active attempt rather than opening a new one.
+        resumed = client.post(f"/api/kb/mocks/{mock['id']}/start", headers=_auth(token)).json()["attempt"]
+        assert resumed["id"] == first["id"]
+
+        # Submit via the API; the paper transitions to completed.
+        db_session_row = client.get(f"/api/kb/mocks/{mock['id']}/attempts", headers=_auth(token)).json()["items"]
+        assert len(db_session_row) == 1
+        client.post(
+            f"/api/kb/mocks/attempts/{first['id']}/submit",
+            json={"answers": {}},
+            headers=_auth(token),
+        )
+        completed = client.get("/api/kb/mocks?status=completed", headers=_auth(token)).json()["items"]
+        assert [m["id"] for m in completed] == [mock["id"]]
+        assert completed[0]["status"] == "completed"
+        assert client.get("/api/kb/mocks?status=active", headers=_auth(token)).json()["items"] == []
+
+    def test_progress_resume_returns_saved_answers_and_remaining_secs(self, client, db_session):
+        token = _signup(client)
+        profile = _confirmed(client, token)
+        mock = _build(client, token, profile["curriculum_subject_id"],
+                      question_count=6, duration_mins=30)
+        attempt = self._start(client, token, mock["id"])
+
+        from app.models import MockTest
+
+        row = db_session.query(MockTest).get(mock["id"])
+        structure = __import__("json").loads(row.structure_json)
+        q = structure["questions"][0]
+        saved = {str(q["id"]): q["answer"]}
+        r = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/progress",
+            json={"answers": {q["id"]: q["answer"]}},
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["attempt"]["answers"] == saved
+
+        resumed = client.post(f"/api/kb/mocks/{mock['id']}/start", headers=_auth(token)).json()["attempt"]
+        assert resumed["id"] == attempt["id"]
+        assert resumed["answers"] == saved
+        assert 0 < resumed["remaining_secs"] <= 30 * 60
+        # The saved progress carries into submission and is scored correctly.
+        submitted = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/submit",
+            json={"answers": {q["id"]: q["answer"]}},
+            headers=_auth(token),
+        ).json()
+        assert submitted["score"] == 1
+        assert submitted["total"] == len(structure["questions"])
+
+    def test_progress_after_submit_400(self, client):
+        token = _signup(client)
+        profile = _confirmed(client, token)
+        mock = _build(client, token, profile["curriculum_subject_id"], question_count=6)
+        attempt = self._start(client, token, mock["id"])
+        ok = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/submit",
+            json={"answers": {}},
+            headers=_auth(token),
+        )
+        assert ok.status_code == 200
+        late_progress = client.post(
+            f"/api/kb/mocks/attempts/{attempt['id']}/progress",
+            json={"answers": {}},
+            headers=_auth(token),
+        )
+        assert late_progress.status_code == 400
 
     def test_timer_enforced_late_flag(self, client, db_session):
         token = _signup(client)

@@ -114,12 +114,12 @@ def practice_session(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    _topic_or_404(db, current_user.id, body.topic_id)
+    topic = _topic_or_404(db, current_user.id, body.topic_id)
     tier = adaptive_service.select_tier(db, current_user.id, body.topic_id)
-    bank = questions_service.approved_for_topic(db, current_user.id, body.topic_id)
-    tiered = [q for q in bank if q.difficulty == tier["tier"]]
-    pool = tiered or bank
-    question = questions_service.question_dict(pool[0], _topic_or_404(db, current_user.id, body.topic_id)) if pool else None
+    selected = adaptive_service.select_question(
+        db, current_user.id, body.topic_id, tier["tier"]
+    )
+    question = questions_service.question_dict(selected, topic) if selected else None
     db.commit()
     return {"session": tier, "question": question}
 
@@ -206,10 +206,24 @@ def list_mocks(
         .group_by(MockTestAttempt.mock_test_id)
         .all()
     )
+    active_rows = (
+        db.query(MockTestAttempt)
+        .filter(
+            MockTestAttempt.user_id == current_user.id,
+            MockTestAttempt.finished_at.is_(None),
+        )
+        .order_by(MockTestAttempt.id.asc())
+        .all()
+    )
+    active_by_mock = {a.mock_test_id: a for a in active_rows}
     items = []
     for m in rows:
         payload = mocks_service.mock_dict(m)
         payload["attempt_count"] = counts.get(m.id, 0)
+        active = active_by_mock.get(m.id)
+        payload["active_attempt"] = (
+            mocks_service.attempt_dict(active, m) if active is not None else None
+        )
         items.append(payload)
     return {"items": items}
 
@@ -227,6 +241,19 @@ def start_mock(
 
 class SubmitRequest(BaseModel):
     answers: dict[int, str]
+
+
+@router.post("/mocks/attempts/{attempt_id}/progress")
+def save_mock_progress(
+    attempt_id: int,
+    body: SubmitRequest,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Persist in-progress answers so a reloaded runner can resume (M7)."""
+    attempt = mocks_service.save_progress(db, current_user.id, attempt_id, body.answers)
+    db.commit()
+    return {"attempt": mocks_service.attempt_dict(attempt)}
 
 
 @router.post("/mocks/attempts/{attempt_id}/submit")

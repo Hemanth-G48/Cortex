@@ -44,6 +44,7 @@ from app.routers import (
     kb_capture_xp,
     kb_mastery,
     leaderboard,
+    writer,
 )
 from app.seed import seed_database
 from app.seed.student_planar import seed_student_planar
@@ -223,6 +224,7 @@ app.include_router(kb_domains.router)
 app.include_router(kb_capture_xp.router)
 app.include_router(kb_mastery.router)
 app.include_router(leaderboard.router)
+app.include_router(writer.router)
 
 
 @app.get("/api/health")

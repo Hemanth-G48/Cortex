@@ -32,6 +32,8 @@ GEN_KINDS = (
     "contradiction", "suggestions", "adapt", "personalized_explain",
     # Book Knowledge Gap Analyzer (per-chapter concept refinement).
     "book",
+    # Wave 2 — Writer (Feature 4a): one real LLM call per generated draft.
+    "writer",
 )
 
 

@@ -43,6 +43,45 @@ logger = logging.getLogger(__name__)
 DEFAULT_TIMEOUT = 60.0
 TEST_TIMEOUT = 8.0
 
+# ---------------------------------------------------------------------------
+# Last generation error (thread-local)
+# ---------------------------------------------------------------------------
+#
+# Providers keep their historical contract: ``generate`` returns ``None`` when
+# anything fails. Feature 4a's writer needs an actionable reason (rate limit vs
+# timeout vs empty output), so each failure additionally records a small,
+# secret-free descriptor here. Reads are per-thread, so concurrent requests
+# never see another request's error. ``ai_client.generate_checked`` is the
+# public entry point; nothing else reads this.
+_error_local = threading.local()
+
+
+def _record_generate_error(kind: str, message: str = "") -> None:
+    """Record why the last generate call failed (thread-local)."""
+    _error_local.info = {"kind": kind, "message": message}
+
+
+def clear_generate_error() -> None:
+    """Forget the previous generate error (called before each attempt)."""
+    _error_local.info = None
+
+
+def last_generate_error() -> dict | None:
+    """The most recent failure descriptor for this thread, if any."""
+    return getattr(_error_local, "info", None)
+
+
+def _status_error(status_code: int, provider_name: str) -> tuple[str, str]:
+    """Map an HTTP status to (kind, actionable message)."""
+    if status_code == 429:
+        return "rate_limit", f"{provider_name} rate-limited the request (HTTP 429)."
+    if status_code in (401, 403):
+        return "auth", f"{provider_name} rejected the API key (HTTP {status_code})."
+    if status_code >= 500:
+        return "unavailable", f"{provider_name} is unavailable (HTTP {status_code})."
+    return "http_error", f"{provider_name} returned HTTP {status_code}."
+
+
 # Provider types that are inherently local (run on the user's machine).
 LOCAL_TYPES = ("ollama", "lmstudio")
 # Known default base URLs per provider type (prefill convenience).
@@ -224,9 +263,11 @@ class OpenAICompatProvider:
         model: str | None = None,
     ) -> str | None:
         if not self.config.base_url:
+            _record_generate_error("invalid_config", f"Provider '{self.config.name}' has no base URL.")
             return None
         name = model or self.config.model
         if not name:
+            _record_generate_error("invalid_config", f"Provider '{self.config.name}' has no model selected.")
             return None
         payload = {
             "model": name,
@@ -241,18 +282,49 @@ class OpenAICompatProvider:
         try:
             with _client(self.config) as client:
                 resp = client.post("/chat/completions", headers=self._headers(), json=payload)
-                if resp.status_code != 200:
-                    logger.warning(
-                        "OpenAI-compatible %s returned %s for %s",
-                        self.config.name, resp.status_code, name,
-                    )
-                    return None
-                data = resp.json()
-                content = data.get("choices", [{}])[0].get("message", {}).get("content")
-                return str(content).strip() if content else None
+        except httpx.TimeoutException:
+            _record_generate_error(
+                "timeout", f"{self.config.name} did not respond before the timeout."
+            )
+            logger.warning("OpenAI-compatible request to %s timed out", self.config.name)
+            return None
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError) as exc:
+            _record_generate_error(
+                "interrupted", f"The connection to {self.config.name} was interrupted: {exc}"
+            )
+            logger.warning("OpenAI-compatible response interrupted (%s): %s", self.config.name, exc)
+            return None
         except Exception as exc:  # noqa: BLE001 — network layer
+            _record_generate_error("unavailable", f"Could not reach {self.config.name}: {exc}")
             logger.warning("OpenAI-compatible request failed (%s): %s", self.config.name, exc)
             return None
+
+        if resp.status_code != 200:
+            kind, message = _status_error(resp.status_code, self.config.name)
+            _record_generate_error(kind, message)
+            logger.warning(
+                "OpenAI-compatible %s returned %s for %s",
+                self.config.name, resp.status_code, name,
+            )
+            return None
+        try:
+            data = resp.json()
+            choices = data.get("choices") if isinstance(data, dict) else None
+            first = choices[0] if isinstance(choices, list) and choices else None
+            message = first.get("message") if isinstance(first, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+        except (ValueError, TypeError) as exc:
+            _record_generate_error(
+                "malformed_output", f"{self.config.name} returned an unreadable response: {exc}"
+            )
+            logger.warning("OpenAI-compatible response was not valid JSON (%s)", self.config.name)
+            return None
+        if not isinstance(content, str) or not content.strip():
+            _record_generate_error(
+                "empty_output", f"{self.config.name} returned an empty response."
+            )
+            return None
+        return content.strip()
 
     def generate_stream(
         self,
@@ -378,6 +450,7 @@ class AnthropicProvider:
     ) -> str | None:
         name = model or self.config.model
         if not name:
+            _record_generate_error("invalid_config", f"Provider '{self.config.name}' has no model selected.")
             return None
         headers = {
             "x-api-key": self.config.api_key or "",
@@ -392,16 +465,39 @@ class AnthropicProvider:
         try:
             with _client(self.config) as client:
                 resp = client.post("/v1/messages", headers=headers, json=payload)
-                if resp.status_code != 200:
-                    logger.warning("Anthropic returned %s for %s", resp.status_code, name)
-                    return None
-                data = resp.json()
-                blocks = data.get("content") or []
-                text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
-                return text.strip() or None
+        except httpx.TimeoutException:
+            _record_generate_error("timeout", f"{self.config.name} did not respond before the timeout.")
+            logger.warning("Anthropic request to %s timed out", self.config.name)
+            return None
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError) as exc:
+            _record_generate_error("interrupted", f"The connection to {self.config.name} was interrupted: {exc}")
+            logger.warning("Anthropic response interrupted (%s): %s", self.config.name, exc)
+            return None
         except Exception as exc:  # noqa: BLE001
+            _record_generate_error("unavailable", f"Could not reach {self.config.name}: {exc}")
             logger.warning("Anthropic request failed (%s): %s", self.config.name, exc)
             return None
+
+        if resp.status_code != 200:
+            kind, message = _status_error(resp.status_code, self.config.name)
+            _record_generate_error(kind, message)
+            logger.warning("Anthropic returned %s for %s", resp.status_code, name)
+            return None
+        try:
+            data = resp.json()
+            blocks = data.get("content") if isinstance(data, dict) else None
+            text = "".join(
+                b.get("text", "")
+                for b in (blocks or [])
+                if isinstance(b, dict) and b.get("type") == "text"
+            )
+        except (ValueError, TypeError) as exc:
+            _record_generate_error("malformed_output", f"{self.config.name} returned an unreadable response: {exc}")
+            return None
+        if not text.strip():
+            _record_generate_error("empty_output", f"{self.config.name} returned an empty response.")
+            return None
+        return text.strip()
 
     def test_connection(self) -> dict:
         if not self.config.api_key:
@@ -470,6 +566,10 @@ class GoogleProvider:
     ) -> str | None:
         name = model or self.config.model
         if not name or not self.config.api_key:
+            _record_generate_error(
+                "invalid_config",
+                f"Provider '{self.config.name}' needs a model and an API key.",
+            )
             return None
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -482,19 +582,40 @@ class GoogleProvider:
                     params={"key": self.config.api_key},
                     json=payload,
                 )
-                if resp.status_code != 200:
-                    logger.warning("Google returned %s for %s", resp.status_code, name)
-                    return None
-                data = resp.json()
-                candidates = data.get("candidates") or []
-                if not candidates:
-                    return None
-                parts = candidates[0].get("content", {}).get("parts") or []
-                text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
-                return text.strip() or None
+        except httpx.TimeoutException:
+            _record_generate_error("timeout", f"{self.config.name} did not respond before the timeout.")
+            logger.warning("Google request to %s timed out", self.config.name)
+            return None
+        except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError) as exc:
+            _record_generate_error("interrupted", f"The connection to {self.config.name} was interrupted: {exc}")
+            logger.warning("Google response interrupted (%s): %s", self.config.name, exc)
+            return None
         except Exception as exc:  # noqa: BLE001
+            _record_generate_error("unavailable", f"Could not reach {self.config.name}: {exc}")
             logger.warning("Google request failed (%s): %s", self.config.name, exc)
             return None
+
+        if resp.status_code != 200:
+            kind, message = _status_error(resp.status_code, self.config.name)
+            _record_generate_error(kind, message)
+            logger.warning("Google returned %s for %s", resp.status_code, name)
+            return None
+        try:
+            data = resp.json()
+            candidates = data.get("candidates") if isinstance(data, dict) else None
+            first = candidates[0] if isinstance(candidates, list) and candidates else None
+            content = first.get("content") if isinstance(first, dict) else None
+            parts = content.get("parts") if isinstance(content, dict) else None
+            text = "".join(
+                p.get("text", "") for p in (parts or []) if isinstance(p, dict)
+            )
+        except (ValueError, TypeError) as exc:
+            _record_generate_error("malformed_output", f"{self.config.name} returned an unreadable response: {exc}")
+            return None
+        if not text.strip():
+            _record_generate_error("empty_output", f"{self.config.name} returned an empty response.")
+            return None
+        return text.strip()
 
     def test_connection(self) -> dict:
         start = time.monotonic()
@@ -749,8 +870,10 @@ class ProviderRegistry:
         temperature: float = 0.7,
         model: str | None = None,
     ) -> str | None:
+        clear_generate_error()
         config = self.active()
         if config is None:
+            _record_generate_error("invalid_config", "No AI provider is configured.")
             return None
         provider = build_provider(config)
         # Explicit model → configured model → first known model.
@@ -758,6 +881,7 @@ class ProviderRegistry:
         for name in candidates:
             text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name)
             if text:
+                clear_generate_error()
                 return text
         # Last resort: the legacy env fallback list — only meaningful when the
         # active provider IS the env provider (it owns those model names).
@@ -767,6 +891,7 @@ class ProviderRegistry:
                     continue
                 text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name)
                 if text:
+                    clear_generate_error()
                     return text
         return None
 

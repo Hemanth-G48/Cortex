@@ -62,6 +62,7 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 const Reading = lazy(() => import('./pages/Reading').then((m) => ({ default: m.Reading })));
 const BookGapReader = lazy(() => import('./pages/BookGapReader').then((m) => ({ default: m.BookGapReader })));
 const KnowledgeBase = lazy(() => import('./pages/KnowledgeBase').then((m) => ({ default: m.KnowledgeBase })));
+const Writer = lazy(() => import('./pages/Writer').then((m) => ({ default: m.Writer })));
 const Today = lazy(() => import('./pages/Today').then((m) => ({ default: m.Today })));
 const WeeklyReview = lazy(() => import('./pages/WeeklyReview').then((m) => ({ default: m.WeeklyReview })));
 const LearningPlanner = lazy(() => import('./pages/LearningPlanner').then((m) => ({ default: m.LearningPlanner })));
@@ -198,6 +199,7 @@ function AppShell() {
               <Route path="/book-gaps" element={<BookGapReader />} />
               <Route path="/book-gaps/:bookId" element={<BookGapReader />} />
               <Route path="/knowledge-base" element={<KnowledgeBase />} />
+              <Route path="/writer" element={<Writer />} />
               <Route path="/knowledge-graph" element={<KnowledgeGraph />} />
               <Route path="/vault-search" element={<VaultSearch />} />
               <Route path="/kb-insights" element={<KbInsights />} />

@@ -216,6 +216,43 @@ def approved_for_topic(db: Session, user_id: int, topic_id: int) -> list[Practic
     )
 
 
+def ordered_approved_for_topic(
+    db: Session,
+    user_id: int,
+    topic_id: int,
+    *,
+    difficulty: str | None = None,
+) -> list[PracticeQuestion]:
+    """Approved questions for a topic in stable id order (H2 rotation pool)."""
+    q = db.query(PracticeQuestion).filter(
+        PracticeQuestion.user_id == user_id,
+        PracticeQuestion.topic_id == topic_id,
+        PracticeQuestion.status == APPROVED,
+    )
+    if difficulty is not None:
+        q = q.filter(PracticeQuestion.difficulty == difficulty)
+    return q.order_by(PracticeQuestion.id.asc()).all()
+
+
+def next_in_rotation(
+    pool: list[PracticeQuestion],
+    last_question_id: int | None = None,
+) -> PracticeQuestion | None:
+    """Pick the next question after ``last_question_id``, wrapping at the end.
+
+    A single-question pool repeats that question; once the pool is exhausted
+    the rotation wraps around and asks the first question again.
+    """
+    if not pool:
+        return None
+    ordered = sorted(pool, key=lambda item: item.id)
+    if last_question_id is not None:
+        for row in ordered:
+            if row.id > last_question_id:
+                return row
+    return ordered[0]
+
+
 __all__ = [
     "generate_for_topic",
     "approve_question",
@@ -223,5 +260,7 @@ __all__ = [
     "list_questions",
     "question_dict",
     "approved_for_topic",
+    "ordered_approved_for_topic",
+    "next_in_rotation",
     "question_hash",
 ]

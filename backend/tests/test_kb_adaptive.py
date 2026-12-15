@@ -77,6 +77,45 @@ def _seed_bank(db_session, token, topic_id, difficulties=("E", "M", "H")):
     db_session.commit()
 
 
+def _seed_questions(db_session, token, topic_id, *, difficulty="M", count=3, tag=""):
+    """Insert + approve ``count`` distinct questions at one tier; return ids."""
+    from app.models import PracticeQuestion
+    from app.services.kb import KbService
+    from app.services.kb.questions import question_hash
+    from app.services.security import decode_bearer_token
+
+    user_id = decode_bearer_token(token)["user_id"]
+    ids: list[int] = []
+    for i in range(count):
+        text = f"Rotation {tag} {difficulty} t{topic_id} question {i}"
+        row = PracticeQuestion(
+            user_id=user_id,
+            topic_id=topic_id,
+            question=text,
+            options=KbService.json_dumps([f"A {tag} {i}", f"B {tag} {i}", f"C {tag} {i}", f"D {tag} {i}"]),
+            answer=f"A {tag} {i}",
+            explanation="Explanation",
+            bloom_level="Understand",
+            difficulty=difficulty,
+            status="approved",
+            question_hash=question_hash(text),
+        )
+        db_session.add(row)
+        db_session.flush()
+        ids.append(row.id)
+    db_session.commit()
+    return ids
+
+
+def _topic_list(client, token):
+    r = client.post("/api/subjects/import", json={"text": SYLLABUS}, headers=_auth(token))
+    profile = r.json()["profile"]
+    client.post(f"/api/subjects/{profile['id']}/confirm", json={}, headers=_auth(token))
+    client.post(f"/api/subjects/{profile['id']}/topics/generate", headers=_auth(token))
+    topics = client.get(f"/api/subjects/{profile['id']}/topics", headers=_auth(token)).json()["items"]
+    return profile, topics
+
+
 class TestSelectTier:
     def test_unknown_mastery_starts_medium(self, client, db_session):
         token = _signup(client)
@@ -228,3 +267,63 @@ class TestRecordAnswer:
             headers=_auth(t_b),
         )
         assert r.status_code == 404
+
+
+class TestQuestionRotation:
+    def _session(self, client, token, topic_id):
+        r = client.post(
+            "/api/kb/practice/session",
+            json={"topic_id": topic_id},
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def test_consecutive_sessions_rotate_until_pool_exhausted(self, client, db_session):
+        token = _signup(client, "rot-a", "rota@test.com")
+        _, topic = _first_topic(client, token)
+        ids = _seed_questions(db_session, token, topic["id"], count=3, tag="a")
+        seen = [self._session(client, token, topic["id"])["question"]["id"] for _ in range(4)]
+        assert seen[:3] == ids
+        assert len(set(seen[:3])) == 3
+        # After exhausting the pool, rotation wraps around and repeats.
+        assert seen[3] == seen[0]
+
+    def test_answer_between_sessions_keeps_rotating(self, client, db_session):
+        token = _signup(client, "rot-b", "rotb@test.com")
+        _, topic = _first_topic(client, token)
+        _seed_questions(db_session, token, topic["id"], count=3, tag="b")
+        first = self._session(client, token, topic["id"])
+        r = client.post(
+            "/api/kb/practice/answer",
+            json={"topic_id": topic["id"], "tier": first["session"]["tier"], "correct": True},
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+        second = self._session(client, token, topic["id"])
+        assert second["question"]["id"] != first["question"]["id"]
+
+    def test_single_question_pool_repeats_same_question(self, client, db_session):
+        token = _signup(client, "rot-c", "rotc@test.com")
+        _, topic = _first_topic(client, token)
+        ids = _seed_questions(db_session, token, topic["id"], count=1, tag="c")
+        first = self._session(client, token, topic["id"])["question"]["id"]
+        second = self._session(client, token, topic["id"])["question"]["id"]
+        assert first == second == ids[0]
+
+    def test_rotation_is_scoped_per_topic(self, client, db_session):
+        token = _signup(client, "rot-d", "rotd@test.com")
+        _, topics = _topic_list(client, token)
+        assert len(topics) >= 2
+        t1, t2 = topics[0]["id"], topics[1]["id"]
+        ids1 = _seed_questions(db_session, token, t1, count=3, tag="t1")
+        ids2 = _seed_questions(db_session, token, t2, count=3, tag="t2")
+
+        a1 = self._session(client, token, t1)["question"]["id"]
+        a2 = self._session(client, token, t1)["question"]["id"]
+        b1 = self._session(client, token, t2)["question"]["id"]
+        b2 = self._session(client, token, t2)["question"]["id"]
+        assert a1 != a2 and a1 in ids1 and a2 in ids1
+        assert b1 != b2 and b1 in ids2 and b2 in ids2
+        # Each topic's rotation starts at its own pool, unaffected by the other's cursor.
+        assert b1 == ids2[0]

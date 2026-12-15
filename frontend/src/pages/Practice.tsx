@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import {
@@ -16,12 +16,21 @@ type Tab = 'bank' | 'adaptive' | 'mistakes';
 const difficultyColor = (d: string) =>
   d === 'E' ? '#10b981' : d === 'H' ? '#ef4444' : '#f59e0b';
 
+const readDeepLinkTopic = (): number | null => {
+  if (typeof window === 'undefined') return null;
+  const param = new URLSearchParams(window.location.search).get('topic');
+  if (!param) return null;
+  const tid = Number(param);
+  return Number.isInteger(tid) && tid > 0 ? tid : null;
+};
+
 export const Practice = () => {
+  const deepLinkTopicRef = useRef<number | null>(readDeepLinkTopic());
   const [subjects, setSubjects] = useState<SubjectProfile[]>([]);
   const [subjectId, setSubjectId] = useState<number | null>(null);
   const [topics, setTopics] = useState<TopicItem[]>([]);
-  const [topicId, setTopicId] = useState<number | null>(null);
-  const [tab, setTab] = useState<Tab>('bank');
+  const [topicId, setTopicId] = useState<number | null>(deepLinkTopicRef.current);
+  const [tab, setTab] = useState<Tab>(deepLinkTopicRef.current != null ? 'adaptive' : 'bank');
 
   // Bank state
   const [bank, setBank] = useState<PracticeQuestionItem[]>([]);
@@ -30,6 +39,7 @@ export const Practice = () => {
   // Adaptive state
   const [session, setSession] = useState<AdaptiveSession | null>(null);
   const [currentQ, setCurrentQ] = useState<PracticeQuestionItem | null>(null);
+  const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [lastResult, setLastResult] = useState<PracticeAnswerResponse | null>(null);
   const [selected, setSelected] = useState<string>('');
   // Defect #90: vault-graded answers — the expected span + the AI verdict.
@@ -69,9 +79,12 @@ export const Practice = () => {
       const confirmed = (res.items ?? []).filter((t) => t.status === 'confirmed');
       setTopics(confirmed);
       // Keep a deep-linked (or user-chosen) topic when it's still available;
-      // otherwise fall back to the first confirmed topic.
+      // a URL deep link (M8) is preserved even when the default subject's
+      // topic list does not include it.
       setTopicId((prev) => {
-        if (prev != null && confirmed.some((t) => t.id === prev)) return prev;
+        if (prev != null && (confirmed.some((t) => t.id === prev) || prev === deepLinkTopicRef.current)) {
+          return prev;
+        }
         return confirmed.length ? confirmed[0].id : null;
       });
     } catch (e) {
@@ -82,17 +95,6 @@ export const Practice = () => {
   useEffect(() => {
     if (subjectId != null) void loadTopics(subjectId);
   }, [subjectId, loadTopics]);
-
-  // Phase 8 (Idea 75): deep link from the Dashboard "Next up" card —
-  // /practice?topic=<id> preselects the topic and opens the adaptive tab.
-  useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get('topic');
-    const tid = Number(param);
-    if (param && Number.isInteger(tid) && tid > 0) {
-      setTopicId(tid);
-      setTab('adaptive');
-    }
-  }, []);
 
   const loadBank = useCallback(async (tid: number) => {
     try {
@@ -134,6 +136,7 @@ export const Practice = () => {
   const startAdaptive = async () => {
     if (topicId == null) return;
     setBusy(true);
+    setLoadingQuestion(true);
     setError(null);
     setLastResult(null);
     setSelected('');
@@ -147,6 +150,7 @@ export const Practice = () => {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setLoadingQuestion(false);
       setBusy(false);
     }
   };
@@ -260,7 +264,14 @@ export const Practice = () => {
       <div className="card" style={{ padding: '0.9rem', marginBottom: '1rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
         <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
           Subject
-          <select value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ display: 'block', marginTop: '0.25rem', minWidth: 220 }}>
+          <select
+            value={subjectId ?? ''}
+            onChange={(e) => {
+              deepLinkTopicRef.current = null;
+              setSubjectId(Number(e.target.value) || null);
+            }}
+            style={{ display: 'block', marginTop: '0.25rem', minWidth: 220 }}
+          >
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.parsed?.title ?? `Subject #${s.id}`}
@@ -270,12 +281,22 @@ export const Practice = () => {
         </label>
         <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
           Topic
-          <select value={topicId ?? ''} onChange={(e) => setTopicId(Number(e.target.value) || null)} style={{ display: 'block', marginTop: '0.25rem', minWidth: 240 }}>
+          <select
+            value={topicId ?? ''}
+            onChange={(e) => {
+              deepLinkTopicRef.current = null;
+              setTopicId(Number(e.target.value) || null);
+            }}
+            style={{ display: 'block', marginTop: '0.25rem', minWidth: 240 }}
+          >
             {topics.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
+            {topicId != null && !topics.some((t) => t.id === topicId) && (
+              <option value={topicId}>Topic #{topicId}</option>
+            )}
           </select>
         </label>
       </div>
@@ -430,7 +451,7 @@ export const Practice = () => {
                   ✗ I got it wrong
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void startAdaptive()} disabled={busy} style={{ marginLeft: 'auto' }}>
-                  ↻ New question
+                  {loadingQuestion ? 'Loading…' : '↻ New question'}
                 </button>
               </div>
             </div>
@@ -458,7 +479,7 @@ export const Practice = () => {
                 </div>
               )}
               <button type="button" className="btn btn-primary" onClick={() => void startAdaptive()} disabled={busy}>
-                ▶ Next question
+                {loadingQuestion ? 'Loading…' : '▶ Next question'}
               </button>
             </div>
           )}

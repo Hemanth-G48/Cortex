@@ -41,6 +41,18 @@ def _save_attempts(row: AdaptiveState, attempts: dict) -> None:
     row.attempts_json = KbService.json_dumps(attempts)
 
 
+def _last_result(row: AdaptiveState) -> dict:
+    return KbService.json_loads(row.last_result) or {}
+
+
+def _save_last_result(row: AdaptiveState, payload: dict) -> None:
+    # Preserve rotation bookkeeping (``last_question_id``) alongside the
+    # answer outcome — the column already exists, no schema change needed.
+    merged = _last_result(row)
+    merged.update(payload)
+    row.last_result = KbService.json_dumps(merged)
+
+
 def _available_tiers(db: Session, user_id: int, topic_id: int) -> list[str]:
     """Distinct difficulty tiers among approved questions (phrase 67)."""
     rows = (
@@ -101,6 +113,45 @@ def select_tier(db: Session, user_id: int, topic_id: int) -> dict:
     }
 
 
+def select_question(
+    db: Session,
+    user_id: int,
+    topic_id: int,
+    tier: str,
+) -> PracticeQuestion | None:
+    """Return the next approved question for the topic at ``tier`` (H2).
+
+    Selection rotates through the approved pool in stable id order and
+    persists the rotation cursor in the existing ``last_result`` JSON so
+    consecutive session calls at the same tier advance instead of repeating
+    ``pool[0]``. The cursor is scoped per (user, topic) by AdaptiveState.
+    """
+    from app.services.kb import questions as questions_service
+
+    pool = questions_service.ordered_approved_for_topic(
+        db, user_id, topic_id, difficulty=tier
+    )
+    if not pool:
+        pool = questions_service.ordered_approved_for_topic(db, user_id, topic_id)
+    if not pool:
+        return None
+
+    state = _state(db, user_id, topic_id)
+    last = _last_result(state)
+    cursor = last.get("last_question_id")
+    try:
+        last_id = int(cursor) if cursor is not None else None
+    except (TypeError, ValueError):
+        last_id = None
+    question = questions_service.next_in_rotation(pool, last_id)
+    if question is None:
+        return None
+    last["last_question_id"] = question.id
+    state.last_result = KbService.json_dumps(last)
+    db.flush()
+    return question
+
+
 def record_answer(db: Session, user_id: int, topic_id: int, tier: str, correct: bool) -> dict:
     """Record one answer and apply the IRT-lite tier update (phrases 63–65)."""
     topic = db.get(Topic, topic_id)
@@ -130,8 +181,14 @@ def record_answer(db: Session, user_id: int, topic_id: int, tier: str, correct: 
         new_tier = TIERS[_ORDER[tier] - 1]
         moved = True
     state.tier = _clamp(new_tier, _available_tiers(db, user_id, topic_id))
-    state.last_result = KbService.json_dumps(
-        {"last_correct": bool(correct), "last_tier": tier, "accuracy": round(acc, 3), "tier_moved": moved}
+    _save_last_result(
+        state,
+        {
+            "last_correct": bool(correct),
+            "last_tier": tier,
+            "accuracy": round(acc, 3),
+            "tier_moved": moved,
+        },
     )
 
     # Learning event (phrase 65): value = accuracy-ish correctness signal.
@@ -146,4 +203,4 @@ def record_answer(db: Session, user_id: int, topic_id: int, tier: str, correct: 
     }
 
 
-__all__ = ["select_tier", "record_answer"]
+__all__ = ["select_tier", "select_question", "record_answer"]

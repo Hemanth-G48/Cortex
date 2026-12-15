@@ -225,6 +225,58 @@ def test_refresh_scheduling_failure_is_non_fatal(client, db_session, monkeypatch
     assert embedded == [(doc.user_id, [doc.id])]
 
 
+def test_delete_removes_only_the_owners_mirror_document(client, db_session, mirror_calls):
+    """H7: deleting a note must not remove another user's document at the same path."""
+    from sqlalchemy import func
+
+    from app.models import User
+
+    other = User(name="Other", username="other-mirror", email="other-mirror@test.com", role="student")
+    db_session.add(other)
+    db_session.commit()
+    other_src = KbSource(
+        user_id=other.id,
+        name="Other vault",
+        source_type="vault_folder",
+        root_path="/tmp/other-vault",
+        enabled=True,
+    )
+    db_session.add(other_src)
+    db_session.commit()
+
+    # Another user's document at the path the next note will get. Its id is lower
+    # than the owner's mirror, so an unscoped lookup returns it first.
+    next_note_id = (db_session.query(func.max(Note.id)).scalar() or 0) + 1
+    foreign = KbDocument(
+        user_id=other.id,
+        source_id=other_src.id,
+        path_rel=_mirror_path(next_note_id),
+        title="Foreign",
+        doc_type="md",
+        status="new",
+    )
+    db_session.add(foreign)
+    db_session.commit()
+    foreign_id = foreign.id
+
+    note = _create_note(client)
+    assert note["id"] == next_note_id
+    owner_doc = (
+        db_session.query(KbDocument)
+        .filter(KbDocument.user_id != other.id, KbDocument.path_rel == _mirror_path(note["id"]))
+        .one()
+    )
+    owner_doc_id = owner_doc.id
+    assert owner_doc_id > foreign_id
+
+    resp = client.delete(f"/api/notes/{note['id']}")
+    assert resp.status_code == 200, resp.text
+
+    db_session.expire_all()
+    assert db_session.query(KbDocument).filter(KbDocument.id == owner_doc_id).first() is None
+    assert db_session.query(KbDocument).filter(KbDocument.id == foreign_id).first() is not None
+
+
 def _digest(title: str, content: str) -> str:
     from app.services.kb import KbService
 

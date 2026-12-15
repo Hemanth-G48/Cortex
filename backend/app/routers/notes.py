@@ -39,14 +39,35 @@ def _app_notes_root() -> str:
     return os.path.join(settings.UPLOAD_DIR, "second_brain", "app-notes")
 
 
+def _mirror_source(db: Session) -> KbSource | None:
+    """The owner's existing mirror source. Never creates one."""
+    owner = db.query(User).order_by(User.id).first()
+    if owner is None:
+        return None
+    return (
+        db.query(KbSource)
+        .filter(KbSource.name == APP_NOTES_SOURCE_NAME, KbSource.user_id == owner.id)
+        .first()
+    )
+
+
+def _mirror_document(db: Session, src: KbSource, note_id: int) -> KbDocument | None:
+    """The mirror document for one note, scoped to the mirror source's owner."""
+    return (
+        db.query(KbDocument)
+        .filter(
+            KbDocument.user_id == src.user_id,
+            KbDocument.source_id == src.id,
+            KbDocument.path_rel == f"{APP_NOTES_REL}/{note_id}.md",
+        )
+        .first()
+    )
+
+
 def _app_notes_source(db: Session) -> KbSource | None:
     """The dedicated mirror source, created on first use."""
     root = _app_notes_root()
-    src = (
-        db.query(KbSource)
-        .filter(KbSource.name == APP_NOTES_SOURCE_NAME)
-        .first()
-    )
+    src = _mirror_source(db)
     if src is not None:
         # Normalize an existing legacy CWD-relative source to the settings
         # root so the mirror stays under the configured upload directory.
@@ -87,15 +108,7 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
         body = f"# {note.title}\n\n{note.content or ''}\n"
         digest = KbService.content_hash(body.encode("utf-8"))
 
-        doc = (
-            db.query(KbDocument)
-            .filter(
-                KbDocument.user_id == src.user_id,
-                KbDocument.source_id == src.id,
-                KbDocument.path_rel == rel_path,
-            )
-            .first()
-        )
+        doc = _mirror_document(db, src, note.id)
         if doc is not None and doc.content_hash == digest:
             return  # unchanged
         if doc is None:
@@ -145,11 +158,8 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
 def _remove_note_mirror(db: Session, note_id: int) -> None:
     """Drop the KB mirror document when the DB note is deleted."""
     try:
-        doc = (
-            db.query(KbDocument)
-            .filter(KbDocument.path_rel == f"{APP_NOTES_REL}/{note_id}.md")
-            .first()
-        )
+        src = _mirror_source(db)
+        doc = _mirror_document(db, src, note_id) if src is not None else None
         if doc is not None:
             # Reuse the single KB delete path so chunks, vectors, versions
             # and graph edges go with the mirror document.

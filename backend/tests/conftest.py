@@ -12,22 +12,10 @@ that is deleted at session exit.
 """
 
 import os
-import tempfile
 from pathlib import Path
 
-# ── Hermetic environment (MUST run before any ``app.*`` import) ──
-# ``app.database`` binds the engine at import time using
-# ``settings.DATABASE_URL``; ``main.py`` mounts ``settings.UPLOAD_DIR`` as a
-# static dir and lifespan mkdirs it. Redirect both to a per-session temp
-# location so tests never touch the real files.
-_TMPDIR = tempfile.mkdtemp(prefix="slos-test-")
-os.environ["DATABASE_URL"] = f"sqlite:///{_TMPDIR}/test.db"
-os.environ["CALENDAR_DB_PATH"] = os.path.join(_TMPDIR, "calendar.db")
-os.environ["KB_RERANK_ENABLED"] = "false"  # no model download in tests
-os.environ.setdefault("UPLOAD_DIR", os.path.join(_TMPDIR, "uploads"))
-os.environ.setdefault("KB_WATCH_ENABLED", "false")
-os.environ.setdefault("EMBEDDINGS_BACKEND", "hash")
-
+# The hermetic environment (DB, calendar, uploads, hash embedder) is set in
+# backend/conftest.py, which loads before any ``app`` import.
 import pytest
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -135,10 +123,3 @@ def client(db_session):
     # Clean up overrides so no state leaks between tests (audit M2).
     app.dependency_overrides.pop(get_db, None)
     app.dependency_overrides.pop(_tokenless_current_user, None)
-
-
-def pytest_sessionfinish(session, exitstatus):
-    """Delete the throwaway app-engine DB/uploads at session end."""
-    import shutil
-
-    shutil.rmtree(_TMPDIR, ignore_errors=True)

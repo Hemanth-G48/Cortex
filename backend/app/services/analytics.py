@@ -25,8 +25,8 @@ def _completed_focus(pomos: list[PomodoroSession]) -> list[PomodoroSession]:
     return [p for p in pomos if p.completed]
 
 
-def _focus_entries(db: Session) -> list[tuple[datetime, int]]:
-    """The single definition of earned focus time.
+def _focus_entries(db: Session, user_id: int) -> list[tuple[datetime, int]]:
+    """The single definition of earned focus time, for one user.
 
     Completed Pomodoro sessions and done vault micro-sessions are both real
     focused work; each record contributes its duration once. A completed
@@ -34,12 +34,19 @@ def _focus_entries(db: Session) -> list[tuple[datetime, int]]:
     exactly once here.
     """
     entries: list[tuple[datetime, int]] = []
-    for p in _completed_focus(db.query(PomodoroSession).all()):
+    pomos = (
+        db.query(PomodoroSession).filter(PomodoroSession.user_id == user_id).all()
+    )
+    for p in _completed_focus(pomos):
         if p.start_time is not None:
             entries.append((p.start_time, p.duration_minutes or 0))
     sessions = (
         db.query(MicroSession)
-        .filter(MicroSession.status == "done", MicroSession.completed_at.isnot(None))
+        .filter(
+            MicroSession.user_id == user_id,
+            MicroSession.status == "done",
+            MicroSession.completed_at.isnot(None),
+        )
         .all()
     )
     for s in sessions:
@@ -48,8 +55,8 @@ def _focus_entries(db: Session) -> list[tuple[datetime, int]]:
     return entries
 
 
-def focus_minutes_by_day(db: Session) -> dict[str, int]:
-    """Completed focus minutes per ISO date from EVERY focus source.
+def focus_minutes_by_day(db: Session, user_id: int) -> dict[str, int]:
+    """Completed focus minutes per ISO date from EVERY focus source, for one user.
 
     Pomodoro timers and the vault's own micro-sessions (``POST
     /api/kb/sessions/start`` → ``/complete``) both count as focused work, so the
@@ -57,16 +64,16 @@ def focus_minutes_by_day(db: Session) -> dict[str, int]:
     table (audit defect #69). See ``_focus_entries`` for the shared definition.
     """
     by_date: dict[str, int] = {}
-    for when, minutes in _focus_entries(db):
+    for when, minutes in _focus_entries(db, user_id):
         key = when.date().isoformat()
         by_date[key] = by_date.get(key, 0) + minutes
     return by_date
 
 
-def analytics_summary(db: Session) -> dict:
+def analytics_summary(db: Session, user_id: int) -> dict:
     """Headline stats for the Analytics page stat cards."""
-    user = db.query(User).first()
-    entries = _focus_entries(db)
+    user = db.get(User, user_id)
+    entries = _focus_entries(db, user_id)
     assignments = db.query(Assignment).all()
 
     total_focus_minutes = sum(minutes for _, minutes in entries)
@@ -93,9 +100,9 @@ def analytics_summary(db: Session) -> dict:
     }
 
 
-def weekly_focus(db: Session, weeks: int = 8) -> list[dict]:
+def weekly_focus(db: Session, user_id: int, weeks: int = 8) -> list[dict]:
     """Focus minutes per ISO week for the last ``weeks`` weeks (for the bars)."""
-    by_date = focus_minutes_by_day(db)
+    by_date = focus_minutes_by_day(db, user_id)
     today = date.today()
 
     buckets: list[dict] = []
@@ -115,9 +122,9 @@ def weekly_focus(db: Session, weeks: int = 8) -> list[dict]:
     return buckets
 
 
-def focus_heatmap(db: Session, weeks: int = 52) -> list[dict]:
+def focus_heatmap(db: Session, user_id: int, weeks: int = 52) -> list[dict]:
     """Per-day focus minutes for the last ``weeks``*7 days (GitHub-style)."""
-    by_date = focus_minutes_by_day(db)
+    by_date = focus_minutes_by_day(db, user_id)
 
     today = date.today()
     days: list[dict] = []

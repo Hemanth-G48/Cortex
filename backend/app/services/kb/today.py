@@ -113,7 +113,7 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     )
     # Same definition as Analytics (completed Pomodoro + done vault
     # micro-sessions) so Today and Analytics always agree on the day's focus.
-    focus_minutes = focus_minutes_by_day(db).get(day.isoformat(), 0)
+    focus_minutes = focus_minutes_by_day(db, user_id).get(day.isoformat(), 0)
 
     # ── Morning: what to do today ──
     reviews = due_reviews(db, user_id, on=day)

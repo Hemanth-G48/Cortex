@@ -114,10 +114,10 @@ def test_focus_minutes_sum_pomodoro_and_micro_session_once(db_session):
     )
     db_session.commit()
 
-    by_day = analytics.focus_minutes_by_day(db_session)
+    by_day = analytics.focus_minutes_by_day(db_session, 1)
     assert by_day == {now.date().isoformat(): 40}
 
-    summary = analytics.analytics_summary(db_session)
+    summary = analytics.analytics_summary(db_session, 1)
     assert summary["total_focus_minutes"] == 40
     assert summary["weekly_focus_minutes"] == 40
 
@@ -154,7 +154,7 @@ def test_pomodoro_creation_uses_current_user_and_supplied_start_time(client, db_
     assert db_session.query(MicroSession).count() == 0
     from app.services import analytics
 
-    assert analytics.focus_minutes_by_day(db_session) == {"2026-03-05": 25}
+    assert analytics.focus_minutes_by_day(db_session, user.id) == {"2026-03-05": 25}
 
 
 def test_today_focus_minutes_match_analytics_day_focus(client, db_session):
@@ -192,7 +192,7 @@ def test_today_focus_minutes_match_analytics_day_focus(client, db_session):
     )
     db_session.commit()
 
-    analytics_day = analytics.focus_minutes_by_day(db_session)[day.isoformat()]
+    analytics_day = analytics.focus_minutes_by_day(db_session, 1)[day.isoformat()]
     assert analytics_day == 40
 
     today_resp = client.get(f"/api/kb/today?date={day.isoformat()}")

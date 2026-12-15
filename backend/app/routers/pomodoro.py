@@ -12,8 +12,13 @@ router = APIRouter(prefix="/api", tags=["pomodoro"])
 
 
 @router.get("/pomodoro-sessions", response_model=List[PomodoroSessionResponse])
-def list_sessions(db: Session = Depends(get_db)):
-    return db.query(PomodoroSession).order_by(PomodoroSession.start_time.desc()).all()
+def list_sessions(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(PomodoroSession)
+        .filter(PomodoroSession.user_id == user.id)
+        .order_by(PomodoroSession.start_time.desc())
+        .all()
+    )
 
 
 @router.post("/pomodoro-sessions", response_model=PomodoroSessionResponse)
@@ -33,8 +38,17 @@ def create_session(
 
 
 @router.delete("/pomodoro-sessions/{session_id}")
-def delete_pomodoro_session(session_id: int, db: Session = Depends(get_db)):
-    session = db.query(PomodoroSession).filter(PomodoroSession.id == session_id).first()
+def delete_pomodoro_session(
+    session_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    # Another user's session is reported as not found, not deleted.
+    session = (
+        db.query(PomodoroSession)
+        .filter(PomodoroSession.id == session_id, PomodoroSession.user_id == user.id)
+        .first()
+    )
     if not session:
         raise HTTPException(404, "Pomodoro session not found")
     db.delete(session)

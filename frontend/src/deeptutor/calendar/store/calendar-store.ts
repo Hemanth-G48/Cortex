@@ -48,7 +48,6 @@ export function refreshCalendars(): Promise<void> {
   if (loading) return loading
   const currentGeneration = generation
   loading = (async () => {
-    let received = false
     try {
       const response = await listCalendars()
       if (generation !== currentGeneration) return
@@ -58,7 +57,6 @@ export function refreshCalendars(): Promise<void> {
       calendarsError = false
       loadedRevision = response.revision
       revision = Math.max(revision, response.revision)
-      received = true
     } catch {
       if (generation !== currentGeneration) return
       calendarsError = true
@@ -66,8 +64,12 @@ export function refreshCalendars(): Promise<void> {
       if (generation === currentGeneration) {
         loading = undefined
         emit()
-        // A mutation may have overtaken this in-flight response.
-        if (received && loadedRevision < revision && owners > 0) void refreshCalendars()
+        // A mutation may have overtaken this in-flight response, but the
+        // next focus poll / mutation refetches anyway. Re-invoking here
+        // would spin: if the server revision never reaches the local
+        // counter (mocked transport, lagging replica), each immediate
+        // retry re-renders every subscriber and React aborts with
+        // "Maximum update depth exceeded".
       }
     }
   })()

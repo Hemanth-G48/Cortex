@@ -98,17 +98,22 @@ def _app_notes_source(db: Session) -> KbSource | None:
 
 def _mirror_note_to_kb(db: Session, note: Note) -> None:
     """Create/update the KB mirror document for a DB note. Never raises."""
+    # Read the fields before the try: after a failed flush the ORM object is
+    # expired, and touching it in the handler would raise a second error.
+    note_id, title, content = note.id, note.title, note.content or ""
     try:
         from app.services.kb.auto_sync import _stage
 
         src = _app_notes_source(db)
         if src is None:
             return
-        rel_path = f"{APP_NOTES_REL}/{note.id}.md"
-        body = f"# {note.title}\n\n{note.content or ''}\n"
-        digest = KbService.content_hash(body.encode("utf-8"))
+        rel_path = f"{APP_NOTES_REL}/{note_id}.md"
+        body = f"# {title}\n\n{content}\n"
+        # The path is part of the digest so identical notes get distinct hashes:
+        # the KB's (user_id, content_hash) index is unique per user.
+        digest = KbService.content_hash(f"{rel_path}\n{body}".encode("utf-8"))
 
-        doc = _mirror_document(db, src, note.id)
+        doc = _mirror_document(db, src, note_id)
         if doc is not None and doc.content_hash == digest:
             return  # unchanged
         if doc is None:
@@ -116,13 +121,13 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
                 user_id=src.user_id,
                 source_id=src.id,
                 path_rel=rel_path,
-                title=note.title,
+                title=title,
                 doc_type="md",
                 status="new",
             )
         else:
             doc.status = "changed"
-            doc.title = note.title
+            doc.title = title
         # Cleared until ingest and embed succeed, so a failed mirror is retried
         # by the next save of the same body instead of matching the early return.
         doc.content_hash = None
@@ -151,8 +156,10 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
                 db.add(doc)
                 db.commit()
     except Exception:  # noqa: BLE001 — mirroring must never break note CRUD
-        logger.exception("Could not mirror note %s to the KB", note.id)
+        # Roll back first: logging needs a usable session. The note row was
+        # committed before the mirror ran, so it is not affected.
         db.rollback()
+        logger.exception("Could not mirror note %s to the KB", note_id)
 
 
 def _remove_note_mirror(db: Session, note_id: int) -> None:

@@ -277,10 +277,30 @@ def test_delete_removes_only_the_owners_mirror_document(client, db_session, mirr
     assert db_session.query(KbDocument).filter(KbDocument.id == foreign_id).first() is not None
 
 
-def _digest(title: str, content: str) -> str:
+def _digest(note_id: int, title: str, content: str) -> str:
+    """The mirror digest: the note's document path plus its markdown body."""
     from app.services.kb import KbService
 
-    return KbService.content_hash(f"# {title}\n\n{content}\n".encode("utf-8"))
+    body = f"{notes_router.APP_NOTES_REL}/{note_id}.md\n# {title}\n\n{content}\n"
+    return KbService.content_hash(body.encode("utf-8"))
+
+
+def test_two_notes_with_identical_title_and_body_both_mirror(client, db_session, mirror_calls):
+    """Two notes with the same title and body must both save and both mirror."""
+    first = _create_note(client, title="Untitled", content="Same body")
+    second = _create_note(client, title="Untitled", content="Same body")
+
+    assert first["id"] != second["id"]
+    db_session.expire_all()
+    for note in (first, second):
+        assert db_session.get(Note, note["id"]) is not None
+        doc = (
+            db_session.query(KbDocument)
+            .filter(KbDocument.path_rel == _mirror_path(note["id"]))
+            .one()
+        )
+        assert "Same body" in (doc.extracted_text or "")
+        assert doc.content_hash == _digest(note["id"], "Untitled", "Same body")
 
 
 def test_failed_ingest_is_retried_by_next_save_of_unchanged_note(
@@ -305,7 +325,7 @@ def test_failed_ingest_is_retried_by_next_save_of_unchanged_note(
     assert len(ingest_calls) == 2, "unchanged save must retry the failed mirror"
     db_session.expire_all()
     doc = db_session.query(KbDocument).filter(KbDocument.path_rel == _mirror_path(note["id"])).one()
-    assert doc.content_hash == _digest("Retry me", "Keep this body")
+    assert doc.content_hash == _digest(note["id"], "Retry me", "Keep this body")
     assert embedded == [(doc.user_id, [doc.id])]
     saved = db_session.query(Note).filter(Note.id == note["id"]).one()
     assert saved.title == "Retry me" and saved.content == "Keep this body"
@@ -335,6 +355,6 @@ def test_failed_embed_is_retried_by_next_save_of_unchanged_note(
     assert len(embed_calls) == 2, "unchanged save must re-embed after a failed embed"
     db_session.expire_all()
     doc = db_session.query(KbDocument).filter(KbDocument.path_rel == _mirror_path(note["id"])).one()
-    assert doc.content_hash == _digest("Embed retry", "Body text")
+    assert doc.content_hash == _digest(note["id"], "Embed retry", "Body text")
     saved = db_session.query(Note).filter(Note.id == note["id"]).one()
     assert saved.content == "Body text"

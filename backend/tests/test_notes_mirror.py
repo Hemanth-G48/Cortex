@@ -223,3 +223,66 @@ def test_refresh_scheduling_failure_is_non_fatal(client, db_session, monkeypatch
         .one()
     )
     assert embedded == [(doc.user_id, [doc.id])]
+
+
+def _digest(title: str, content: str) -> str:
+    from app.services.kb import KbService
+
+    return KbService.content_hash(f"# {title}\n\n{content}\n".encode("utf-8"))
+
+
+def test_failed_ingest_is_retried_by_next_save_of_unchanged_note(
+    client, db_session, mirror_calls, monkeypatch
+):
+    """H7: a failed mirror ingest must not be remembered as up to date."""
+    embedded, _ = mirror_calls
+    real_ingest = notes_router.ingest_document
+    ingest_calls: list[int] = []
+
+    def flaky_ingest(db, doc):
+        ingest_calls.append(doc.id)
+        if len(ingest_calls) == 1:
+            return {"status": "failed", "chunks": 0}
+        return real_ingest(db, doc)
+
+    monkeypatch.setattr(notes_router, "ingest_document", flaky_ingest)
+
+    note = _create_note(client, title="Retry me", content="Keep this body")
+    _update_note(client, note["id"], title="Retry me", content="Keep this body")
+
+    assert len(ingest_calls) == 2, "unchanged save must retry the failed mirror"
+    db_session.expire_all()
+    doc = db_session.query(KbDocument).filter(KbDocument.path_rel == _mirror_path(note["id"])).one()
+    assert doc.content_hash == _digest("Retry me", "Keep this body")
+    assert embedded == [(doc.user_id, [doc.id])]
+    saved = db_session.query(Note).filter(Note.id == note["id"]).one()
+    assert saved.title == "Retry me" and saved.content == "Keep this body"
+
+
+@pytest.mark.parametrize("failure", ["returns_error", "raises"])
+def test_failed_embed_is_retried_by_next_save_of_unchanged_note(
+    client, db_session, monkeypatch, failure
+):
+    """H7: a failed embed leaves the mirror unrecorded so the next save retries it."""
+    monkeypatch.setattr(notes_router.lifecycle, "schedule_refresh", lambda *a, **k: None)
+    embed_calls: list[list[int]] = []
+
+    def flaky_embed(db, user_id, doc_ids):
+        embed_calls.append(list(doc_ids))
+        if len(embed_calls) == 1:
+            if failure == "raises":
+                raise RuntimeError("embedding offline")
+            return {"error": "embedding offline"}
+        return {}
+
+    monkeypatch.setattr(notes_router, "embed_after_ingest", flaky_embed)
+
+    note = _create_note(client, title="Embed retry", content="Body text")
+    _update_note(client, note["id"], title="Embed retry", content="Body text")
+
+    assert len(embed_calls) == 2, "unchanged save must re-embed after a failed embed"
+    db_session.expire_all()
+    doc = db_session.query(KbDocument).filter(KbDocument.path_rel == _mirror_path(note["id"])).one()
+    assert doc.content_hash == _digest("Embed retry", "Body text")
+    saved = db_session.query(Note).filter(Note.id == note["id"]).one()
+    assert saved.content == "Body text"

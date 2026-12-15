@@ -108,10 +108,11 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
                 status="new",
             )
         else:
-            doc.content_hash = digest
             doc.status = "changed"
             doc.title = note.title
-        doc.content_hash = digest
+        # Cleared until ingest and embed succeed, so a failed mirror is retried
+        # by the next save of the same body instead of matching the early return.
+        doc.content_hash = None
         doc.file_path = _stage(src, rel_path, body)
         db.add(doc)
         db.commit()
@@ -121,7 +122,7 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
             # The mirror is a normal KB document: embed its chunks (re_chunk
             # cleared stale vectors on update) and queue the background
             # tag/graph refresh, matching the upload and web-clip flows.
-            embed_after_ingest(db, src.user_id, [doc.id])
+            embedded = embed_after_ingest(db, src.user_id, [doc.id])
             try:
                 lifecycle.schedule_refresh(db, src.user_id, [doc.id])
             except Exception:  # noqa: BLE001 — the mirror itself has succeeded
@@ -131,6 +132,11 @@ def _mirror_note_to_kb(db: Session, note: Note) -> None:
                 )
                 db.rollback()
             db.refresh(doc)
+            # embed_after_ingest reports its own failures as an "error" key.
+            if not embedded.get("error"):
+                doc.content_hash = digest
+                db.add(doc)
+                db.commit()
     except Exception:  # noqa: BLE001 — mirroring must never break note CRUD
         logger.exception("Could not mirror note %s to the KB", note.id)
         db.rollback()

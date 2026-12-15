@@ -40,6 +40,10 @@ def tutor_chat(
 class TutorDoubtRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     step_where_stuck: str | None = Field(default=None, max_length=2000)
+    # W1-7 / H8: continue an existing tutor thread and optionally attribute
+    # the doubt to an owned topic explicitly.
+    session_id: int | None = None
+    topic_id: int | None = None
 
 
 @router.post("/tutor/doubt")
@@ -48,7 +52,14 @@ def tutor_doubt(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    result = tutor_service.tutor_doubt(db, current_user.id, body.question, body.step_where_stuck)
+    result = tutor_service.tutor_doubt(
+        db,
+        current_user.id,
+        body.question,
+        body.step_where_stuck,
+        session_id=body.session_id,
+        topic_id=body.topic_id,
+    )
     db.commit()
     return result
 

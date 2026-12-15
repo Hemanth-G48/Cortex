@@ -3,32 +3,29 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Quiz } from '../pages/Quiz';
 import { endpoints } from '../services/api';
-import { api } from '../services/api/core';
 
 vi.mock('../services/api', () => ({
   endpoints: {
-    notes: { list: vi.fn().mockResolvedValue([]) },
-    ai: {
-      health: vi.fn().mockResolvedValue({ available: false, model: null }),
-      quiz: vi.fn().mockResolvedValue({ questions: [] }),
+    kb: {
+      documents: { list: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 50 }) },
+      quizzes: { generate: vi.fn() },
     },
     quizzes: {
+      get: vi.fn(),
       history: vi.fn().mockResolvedValue([]),
-      historyCreate: vi.fn().mockResolvedValue(null),
       attempt: vi.fn(),
     },
-    kb: { stats: vi.fn().mockResolvedValue({ document_count: 0 }) },
+    ai: {
+      health: vi.fn().mockResolvedValue({ available: false, mode: 'Offline', model: null, models: [] }),
+    },
   },
-}));
-
-vi.mock('../services/api/core', () => ({
-  api: { get: vi.fn() },
 }));
 
 const LOADED_QUIZ = {
   id: 7,
   unit_id: null,
   difficulty: 'easy',
+  generation_source: 'ai',
   created_at: '2026-01-01T00:00:00',
   questions: [
     {
@@ -48,8 +45,8 @@ const LOADED_QUIZ = {
 };
 
 describe('Quiz page with ?id (reading quiz)', () => {
-  it('loads the quiz by id and submits an attempt', async () => {
-    vi.mocked(api.get).mockResolvedValue(LOADED_QUIZ);
+  it('loads the grounded quiz by id and submits an attempt', async () => {
+    vi.mocked(endpoints.quizzes.get).mockResolvedValue(LOADED_QUIZ as never);
     vi.mocked(endpoints.quizzes.attempt).mockResolvedValue({
       score: 1,
       total: 1,
@@ -74,7 +71,7 @@ describe('Quiz page with ?id (reading quiz)', () => {
     );
 
     expect(await screen.findByText('What do plants do with sunlight?')).toBeInTheDocument();
-    expect(api.get).toHaveBeenCalledWith('/quizzes/7');
+    expect(endpoints.quizzes.get).toHaveBeenCalledWith(7);
 
     fireEvent.click(
       screen.getByRole('radio', { name: /Convert it to chemical energy/ }),
@@ -86,5 +83,18 @@ describe('Quiz page with ?id (reading quiz)', () => {
     );
     expect(await screen.findByText(/You scored 1 \/ 1/)).toBeInTheDocument();
     expect(screen.getByText(/Source: "Plants convert sunlight/)).toBeInTheDocument();
+  });
+
+  it('shows load failures for a missing quiz', async () => {
+    vi.mocked(endpoints.quizzes.get).mockRejectedValue(new Error('API 404: Quiz not found'));
+
+    render(
+      <MemoryRouter initialEntries={['/quiz?id=404']}>
+        <Quiz />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Could not load this quiz')).toBeInTheDocument();
+    expect(screen.getByText(/API 404: Quiz not found/)).toBeInTheDocument();
   });
 });

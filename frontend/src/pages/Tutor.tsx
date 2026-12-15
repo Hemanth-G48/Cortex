@@ -3,8 +3,6 @@ import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import {
   endpoints,
-  kbSearchApi,
-  type KbSearchResponse,
   type TutorChatResponse,
   type TutorSource,
   type TutorDoubtResponse,
@@ -133,7 +131,7 @@ export const Tutor = () => {
   }, [loadSessions]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [turns]);
 
   const submit = async () => {
@@ -143,31 +141,19 @@ export const Tutor = () => {
     setError(null);
     try {
       if (mode === 'chat') {
-        // Defect #89 fix: before sending to the tutor, retrieve the top KB
-        // chunks for the user's query so the tutor can ground its answer in
-        // the vault, not just the message text.
-        let grounded = text;
-        let sources: KbSearchResponse | null = null;
-        try {
-          sources = await kbSearchApi.query(text, 'hybrid', 1, 3);
-          if (sources.items.length > 0) {
-            const ctx = sources.items
-              .map((i) => `[${i.title}](${i.source_path || ''})\n${i.snippet}`)
-              .join('\n\n');
-            grounded = `Context from your knowledge base:\n${ctx}\n\n---
-User question: ${text}`;
-          }
-        } catch {
-          /* KB search is non-critical — fall back to ungrounded chat */
-        }
-        const res = await endpoints.kb.tutor.chat({ message: grounded, session_id: sessionId });
+        // W1-5 / H6: send the exact user text — the backend performs its own
+        // vault retrieval and stores the real message in session history.
+        const res = await endpoints.kb.tutor.chat({ message: text, session_id: sessionId });
         setSessionId(res.session_id);
         setTurns((t) => [...t, { kind: 'chat', message: text, response: res }]);
       } else {
+        // W1-7 / H8: doubt continues the same tutor session.
         const res = await endpoints.kb.tutor.doubt({
           question: text,
           step_where_stuck: step.trim() || null,
+          session_id: sessionId,
         });
+        setSessionId(res.session_id);
         setTurns((t) => [...t, { kind: 'doubt', message: text, step: step.trim(), response: res }]);
       }
       setMessage('');
@@ -236,7 +222,7 @@ User question: ${text}`;
       </div>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}

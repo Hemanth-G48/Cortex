@@ -74,12 +74,13 @@ export const endpoints = {
   quizzes: {
     generate: (unitId: number, numQuestions = 10, difficulty = 'medium') =>
       api.post<Quiz>('/quizzes', { unit_id: unitId, num_questions: numQuestions, difficulty }),
+    get: (quizId: number) => api.get<Quiz>(`/quizzes/${quizId}`),
     attempt: (quizId: number, answers: (number | null)[]) =>
       api.post<QuizAttemptResult>(`/quizzes/${quizId}/attempt`, { answers }),
     history: () => api.get<QuizHistoryItem[]>('/quizzes/history'),
     // Defect #77 fix: persist a quiz attempt summary to the server (the
     // history page is the server truth; localStorage is only a cache).
-    historyCreate: (d: { score: number; total_questions: number }) =>
+    historyCreate: (d: { quiz_id: number; score: number; total_questions: number }) =>
       api.post<QuizHistoryItem | null>('/quizzes/history', d),
     analytics: () => api.get<QuizAnalytics>('/quizzes/analytics'),
   },
@@ -858,8 +859,12 @@ export const endpoints = {
     tutor: {
       chat: (d: { message: string; session_id?: number | null }) =>
         api.post<TutorChatResponse>('/kb/tutor/chat', d),
-      doubt: (d: { question: string; step_where_stuck?: string | null }) =>
-        api.post<TutorDoubtResponse>('/kb/tutor/doubt', d),
+      doubt: (d: {
+        question: string;
+        step_where_stuck?: string | null;
+        session_id?: number | null;
+        topic_id?: number | null;
+      }) => api.post<TutorDoubtResponse>('/kb/tutor/doubt', d),
       sessions: () => api.get<{ items: TutorSessionItem[] }>('/kb/tutor/sessions'),
     },
     practice: {

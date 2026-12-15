@@ -14,6 +14,8 @@ export interface Quiz {
   unit_id: number | null;
   questions: QuizQuestion[];
   difficulty: string;
+  // W1-4 / H4: provenance — "ai" or the labelled AI-disabled "demo".
+  generation_source?: string;
   created_at?: string | null;
 }
 

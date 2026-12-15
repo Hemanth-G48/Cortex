@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from app.models import KbQuizLink, Quiz
+from app.models import KbQuizLink, Quiz, QuizAttempt
 
 NOTE_TEXT = (
     "# Photosynthesis\n\n"
@@ -201,6 +201,7 @@ class TestGetQuizById:
         data = r.json()
         assert data["id"] == quiz_id
         assert data["unit_id"] is None
+        assert data["generation_source"] == "ai"
         assert len(data["questions"]) == 1
         assert data["questions"][0]["evidence"] == REAL_EVIDENCE
 
@@ -220,3 +221,33 @@ class TestGetQuizById:
         )
         assert r.status_code == 200, r.text
         assert isinstance(r.json(), list)
+
+    def test_history_create_requires_existing_quiz_id(self, client, db_session):
+        token = _signup(client)
+        for payload in (
+            {"score": 1, "total_questions": 2},
+            {"quiz_id": 0, "score": 1, "total_questions": 2},
+            {"quiz_id": 999999, "score": 1, "total_questions": 2},
+        ):
+            r = client.post(
+                "/api/quizzes/history",
+                json=payload,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert r.status_code == 422, payload
+        assert db_session.query(QuizAttempt).count() == 0
+
+        doc_id = _upload(client, token, NOTE_TEXT.encode())
+        mock = {"questions": [_question(REAL_EVIDENCE)]}
+        with patch("app.services.ai_client.generate_json", return_value=mock):
+            created = _generate(client, token, doc_id)
+        assert created.status_code == 200, created.text
+        quiz_id = created.json()["id"]
+        ok = client.post(
+            "/api/quizzes/history",
+            json={"quiz_id": quiz_id, "score": 1, "total_questions": 1},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["quiz_id"] == quiz_id
+        assert db_session.query(QuizAttempt).filter_by(quiz_id=quiz_id).count() == 1

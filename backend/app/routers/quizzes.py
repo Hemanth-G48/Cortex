@@ -21,18 +21,25 @@ from app.services.quiz_stats import grant_quiz_xp, reviewer_summary
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
 
 
-@router.post("")
+class QuizResponseWithSource(QuizResponse):
+    """QuizResponse plus provenance label (Wave 1 W1-4, additive field)."""
+
+    generation_source: str = "ai"
+
+
+@router.post("", response_model=QuizResponseWithSource)
 def create_quiz(
     data: QuizCreate,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> QuizResponse:
+) -> QuizResponseWithSource:
     quiz = generate_quiz(db, data.unit_id, data.num_questions, data.difficulty)
-    return QuizResponse(
+    return QuizResponseWithSource(
         id=quiz.id,
         unit_id=quiz.unit_id,
         questions=quiz.questions,
         difficulty=quiz.difficulty,
+        generation_source=str(quiz.generation_source or "ai"),
         created_at=quiz.created_at,
     )
 
@@ -92,20 +99,21 @@ def quiz_analytics(
     return reviewer_summary(db, current_user.id)
 
 
-@router.get("/{quiz_id}", response_model=QuizResponse)
+@router.get("/{quiz_id}", response_model=QuizResponseWithSource)
 def get_quiz(
     quiz_id: int,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> QuizResponse:
+) -> QuizResponseWithSource:
     quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
     if quiz is None:
         raise HTTPException(404, "Quiz not found")
-    return QuizResponse(
+    return QuizResponseWithSource(
         id=quiz.id,
         unit_id=quiz.unit_id,
         questions=quiz.questions,
         difficulty=quiz.difficulty,
+        generation_source=str(quiz.generation_source or "ai"),
         created_at=quiz.created_at,
     )
 
@@ -116,6 +124,8 @@ def get_quiz(
 # quiz history page is the server truth, not localStorage.
 
 class QuizHistoryCreateRequest(BaseModel):
+    # W1-4 / H5: a history row must reference a real quiz — never quiz_id=0.
+    quiz_id: int = Field(gt=0)
     score: int = Field(ge=0)
     total_questions: int = Field(ge=1, le=200)
 
@@ -128,12 +138,14 @@ def create_quiz_history(
 ) -> HistoryItem | None:
     """Persist a quiz attempt summary (defect #77 fix).
 
-    Returns the created HistoryItem, or None when the DB is unavailable.
-    The frontend falls back to localStorage when this endpoint 404s/500s.
+    Requires a ``quiz_id`` that references an existing quiz (422 otherwise);
+    rows can never be orphaned with ``quiz_id=0``.
     """
+    if db.get(Quiz, body.quiz_id) is None:
+        raise HTTPException(422, "quiz_id does not reference an existing quiz")
     attempt = QuizAttempt(
         user_id=current_user.id,
-        quiz_id=body.quiz_id if hasattr(body, "quiz_id") else 0,
+        quiz_id=body.quiz_id,
         answers=[],
         score=body.score,
         total_questions=body.total_questions,

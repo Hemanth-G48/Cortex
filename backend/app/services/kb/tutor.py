@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import re
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -446,21 +447,36 @@ def blocking_concepts(db: Session, user_id: int, items: list[dict]) -> list[dict
 
 
 def tutor_doubt(
-    db: Session, user_id: int, question: str, step_where_stuck: str | None = None
+    db: Session,
+    user_id: int,
+    question: str,
+    step_where_stuck: str | None = None,
+    session_id: int | None = None,
+    topic_id: int | None = None,
 ) -> dict:
     """Gap-first doubt resolution (phrases 11–17)."""
+    # An explicit topic attribution must reference a topic the caller owns.
+    if topic_id is not None:
+        topic = db.get(Topic, topic_id)
+        if topic is None or topic.user_id != user_id:
+            raise HTTPException(404, "Topic not found")
+
     items = retrieve_chunks(db, user_id, f"{question} {step_where_stuck or ''}")
     blocking = blocking_concepts(db, user_id, items)
-    session = get_or_create_session(db, user_id, None)
+    session = get_or_create_session(db, user_id, session_id)
     used_ai = False
 
     if not items:
+        answer = (
+            "I don't have notes on this yet — add them to your Second Brain "
+            "and I can help you through the stuck step."
+        )
+        save_message(db, user_id, session, "user", question)
+        save_message(db, user_id, session, "assistant", answer, sources=[])
+        db.flush()
         return {
             "session_id": session.id,
-            "answer": (
-                "I don't have notes on this yet — add them to your Second Brain "
-                "and I can help you through the stuck step."
-            ),
+            "answer": answer,
             "sources": [],
             "blocking_concepts": [],
             "ai_used": False,
@@ -486,12 +502,14 @@ def tutor_doubt(
     else:
         answer = _doubt_fallback(question, items, blocking)
 
-    # Log the doubt event on the first matched topic (phrase 15) — feeds mastery.
-    if matched := db.query(Topic).filter(Topic.user_id == user_id).first():
-        matched_id = None
-        if blocking:
-            matched_id = blocking[0].get("topic_id")
-        log_event(db, user_id, event_type="doubt", topic_id=matched_id or matched.id, value=0.5)
+    # Log a doubt event only for a genuinely resolved, owned topic: the
+    # explicit request topic, else the first blocking concept's topic. Never
+    # attribute to an arbitrary first topic of the user.
+    resolved_topic_id = topic_id
+    if resolved_topic_id is None and blocking:
+        resolved_topic_id = blocking[0].get("topic_id")
+    if resolved_topic_id is not None:
+        log_event(db, user_id, event_type="doubt", topic_id=resolved_topic_id, value=0.5)
         db.flush()
 
     sources = _sources_dict(items)

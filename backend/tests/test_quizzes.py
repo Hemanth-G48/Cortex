@@ -61,7 +61,10 @@ class TestQuizzesCreate:
             }
         ]
 
-        with patch("app.services.ai_client.generate_json", return_value={"questions": mock_questions}):
+        import json
+
+        checked = (json.dumps({"questions": mock_questions}), None, None)
+        with patch("app.services.ai_client.generate_checked", return_value=checked):
             resp = client.post(
                 "/api/quizzes",
                 json={"unit_id": unit.id, "num_questions": 1, "difficulty": "easy"},
@@ -75,15 +78,23 @@ class TestQuizzesCreate:
         assert data["difficulty"] == "easy"
         assert len(data["questions"]) == 1
 
-    def test_ai_enabled_no_usable_questions_is_422_and_nothing_saved(
-        self, client, db_session, monkeypatch
+    @pytest.mark.parametrize(
+        "checked",
+        [
+            (None, "empty_output", "The AI provider returned no output."),
+            (None, "malformed_output", "The AI provider returned malformed output."),
+            ("not json at all", None, None),
+        ],
+    )
+    def test_ai_enabled_unusable_output_is_422_and_nothing_saved(
+        self, client, db_session, monkeypatch, checked
     ):
         """H4: AI enabled but unusable output must not save or serve demo questions."""
         monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
         unit = _make_unit(db_session)
         token = client.post("/api/auth/login", json={}).json()["token"]
 
-        with patch("app.services.ai_client.generate_json", return_value=None):
+        with patch("app.services.ai_client.generate_checked", return_value=checked):
             resp = client.post(
                 "/api/quizzes",
                 json={"unit_id": unit.id, "num_questions": 3, "difficulty": "medium"},
@@ -94,16 +105,42 @@ class TestQuizzesCreate:
         from app.models import Quiz
         assert db_session.query(Quiz).count() == 0
 
-    def test_ai_enabled_provider_error_is_503_and_nothing_saved(
-        self, client, db_session, monkeypatch
+    @pytest.mark.parametrize(
+        "kind", ["unavailable", "timeout", "rate_limit", "auth", "http_error", "interrupted"]
+    )
+    def test_ai_provider_outage_is_503_and_nothing_saved(
+        self, client, db_session, monkeypatch, kind
     ):
-        """H4: a provider exception surfaces as 503 (as the note path does), not a 500."""
+        """H4: a model outage is a 503 as on the note-quiz path, never a 422."""
         monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
         unit = _make_unit(db_session)
         token = client.post("/api/auth/login", json={}).json()["token"]
 
         with patch(
-            "app.services.ai_client.generate_json",
+            "app.services.ai_client.generate_checked",
+            return_value=(None, kind, "The AI provider could not be reached."),
+        ):
+            resp = client.post(
+                "/api/quizzes",
+                json={"unit_id": unit.id, "num_questions": 3, "difficulty": "medium"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        assert resp.status_code == 503, resp.text
+        assert "no quiz was saved" in resp.text
+        from app.models import Quiz
+        assert db_session.query(Quiz).count() == 0
+
+    def test_ai_generation_exception_is_503_and_nothing_saved(
+        self, client, db_session, monkeypatch
+    ):
+        """H4: an unexpected exception surfaces as 503 (as the note path does), not a 500."""
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        unit = _make_unit(db_session)
+        token = client.post("/api/auth/login", json={}).json()["token"]
+
+        with patch(
+            "app.services.ai_client.generate_checked",
             side_effect=RuntimeError("provider timeout"),
         ):
             resp = client.post(

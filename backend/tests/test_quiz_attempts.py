@@ -1,6 +1,8 @@
 """Tests for quiz attempt scoring."""
 from __future__ import annotations
 
+import json
+
 import pytest
 from unittest.mock import patch
 
@@ -66,7 +68,7 @@ class TestQuizAttempts:
             },
         ]
 
-        with patch("app.services.ai_client.generate_json", return_value={"questions": mock_questions}):
+        with patch("app.services.ai_client.generate_checked", return_value=(json.dumps({"questions": mock_questions}), None, None)):
             resp = client.post(
                 "/api/quizzes",
                 json={"unit_id": unit.id, "num_questions": 2, "difficulty": "medium"},
@@ -110,7 +112,7 @@ class TestQuizAttempts:
             },
         ]
 
-        with patch("app.services.ai_client.generate_json", return_value={"questions": mock_questions}):
+        with patch("app.services.ai_client.generate_checked", return_value=(json.dumps({"questions": mock_questions}), None, None)):
             resp = client.post(
                 "/api/quizzes",
                 json={"unit_id": unit.id, "num_questions": 1, "difficulty": "easy"},
@@ -143,7 +145,7 @@ class TestQuizAttempts:
             },
         ]
 
-        with patch("app.services.ai_client.generate_json", return_value={"questions": mock_questions}):
+        with patch("app.services.ai_client.generate_checked", return_value=(json.dumps({"questions": mock_questions}), None, None)):
             resp = client.post(
                 "/api/quizzes",
                 json={"unit_id": unit.id, "num_questions": 1, "difficulty": "easy"},

@@ -10,6 +10,10 @@ from app.models import Quiz
 
 logger = logging.getLogger(__name__)
 
+# Provider answers that arrived but are unusable (422). Any other failure kind
+# from ai_client.generate_checked is an outage (503).
+_UNUSABLE_OUTPUT_KINDS = frozenset({"empty_output", "malformed_output"})
+
 
 def generate_quiz(
     db: Session,
@@ -20,11 +24,11 @@ def generate_quiz(
     """Generate a quiz for a curriculum unit.
 
     AI enabled: the model's questions are saved, or nothing is saved and the
-    request fails (503 on provider error, 422 when nothing usable came back).
-    AI disabled: the deterministic demo quiz is saved, labelled "demo".
+    request fails: 503 when the provider is down or errors, 422 when it answered
+    with nothing usable. AI disabled: the demo quiz is saved, labelled "demo".
     """
     from app.services.ingestion import extract_text_for_units
-    from app.services.ai_client import ai_available, generate_json
+    from app.services.ai_client import ai_available, extract_json, generate_checked
     from app.services.ai_fallback import demo_quiz
     from app.services.prompts import quiz_prompt
 
@@ -40,13 +44,26 @@ def generate_quiz(
     else:
         prompt = quiz_prompt(content, num_questions, difficulty)
         try:
-            parsed = generate_json(prompt, max_tokens=4000, temperature=0.7)
+            text, error_kind, error_detail = generate_checked(
+                prompt, max_tokens=4000, temperature=0.7
+            )
         except Exception as exc:  # noqa: BLE001
             logger.warning("Unit-quiz generation failed for unit %s: %s", unit_id, exc)
             raise HTTPException(
                 503, "Quiz generation failed — no quiz was saved. Try again."
             ) from exc
-        questions = _usable_questions(parsed)
+        if text is None and error_kind not in _UNUSABLE_OUTPUT_KINDS:
+            # The provider failed (outage, timeout, auth, ...): not unusable output.
+            logger.warning(
+                "Unit-quiz provider failure for unit %s (%s): %s",
+                unit_id,
+                error_kind,
+                error_detail,
+            )
+            raise HTTPException(
+                503, "Quiz generation failed — no quiz was saved. Try again."
+            )
+        questions = _usable_questions(extract_json(text))
         if not questions:
             raise HTTPException(422, "No usable questions were generated. Try again.")
 

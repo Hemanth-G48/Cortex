@@ -23,6 +23,13 @@ vi.mock('../services/api/endpoints/writer', () => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    proposeEdit: vi.fn(),
+    getEdit: vi.fn(),
+    acceptEdit: vi.fn(),
+    rejectEdit: vi.fn(),
+    revisions: vi.fn(),
+    revision: vi.fn(),
+    restoreRevision: vi.fn(),
   },
 }));
 
@@ -49,6 +56,16 @@ const OPTIONS: WriterOptions = {
   max_sources: 10,
   max_source_chars: 60000,
   max_instructions: 2000,
+  edit_presets: [
+    { key: 'clarity', label: 'Clarity', description: 'Clarify.' },
+    { key: 'grammar', label: 'Grammar', description: 'Fix grammar.' },
+    { key: 'shorten', label: 'Shorten', description: 'Shorten.' },
+    { key: 'expand', label: 'Expand', description: 'Expand.' },
+    { key: 'simplify', label: 'Simplify', description: 'Simplify.' },
+    { key: 'structure', label: 'Structure', description: 'Restructure.' },
+    { key: 'tone', label: 'Tone', description: 'Adjust tone.' },
+    { key: 'technical_precision', label: 'Technical precision', description: 'Precise terms.' },
+  ],
 };
 
 const DOCS = [
@@ -58,6 +75,7 @@ const DOCS = [
 
 const makeDraft = (overrides: Partial<WriterDraft> = {}): WriterDraft => ({
   id: 1,
+  content_hash: 'hash-cell-draft',
   title: 'Cell draft',
   purpose: 'study_notes',
   length: 'medium',
@@ -87,6 +105,7 @@ const makeSummary = (overrides: Partial<WriterDraftSummary> = {}): WriterDraftSu
   const draft = makeDraft();
   return {
     id: draft.id,
+    content_hash: draft.content_hash,
     title: draft.title,
     purpose: draft.purpose,
     length: draft.length,
@@ -305,7 +324,13 @@ describe('Writer page', () => {
     expect(saveButton).not.toBeDisabled();
     fireEvent.click(saveButton);
 
-    await waitFor(() => expect(api.update).toHaveBeenCalledWith(1, { title: 'Cell draft', content: 'Edited content.' }));
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(1, {
+        title: 'Cell draft',
+        content: 'Edited content.',
+        base_content_hash: makeDraft().content_hash,
+      }),
+    );
     await waitFor(() => expect(screen.getByTestId('writer-notice')).toHaveTextContent('Saved.'));
     expect(screen.getByLabelText('Draft content')).toHaveValue('Edited content.');
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();

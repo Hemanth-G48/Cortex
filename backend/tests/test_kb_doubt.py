@@ -152,15 +152,58 @@ class TestBlockingConcepts:
 
 
 class TestEventsAndFallback:
-    def test_doubt_logs_learning_event(self, client, db_session, tmp_path):
+    def test_doubt_logs_learning_event_on_resolved_blocking_topic(
+        self, client, db_session, tmp_path
+    ):
+        """H8: the event goes to the blocking concept's exact topic id."""
         token = _signup(client, db_session)
         profile, topics = _confirmed(client, token)
+        prereq = _by_name(topics, "Linear algebra review")
+        postreq = _by_name(topics, "Linear regression")
+        from app.models import TopicDependency
+        from app.services.security import decode_bearer_token
+
+        user_id = decode_bearer_token(token)["user_id"]
+        db_session.add(TopicDependency(
+            user_id=user_id, subject_id=profile["curriculum_subject_id"],
+            prereq_topic_id=prereq["id"], postreq_topic_id=postreq["id"],
+            weight=1.0, provenance="test",
+        ))
+        db_session.commit()
         _scan_md(client, token, tmp_path, ["Linear regression predicts targets."])
-        client.post(
+        r = client.post(
             "/api/kb/tutor/doubt",
             json={"question": "linear regression predicts targets"},
             headers=_auth(token),
         )
+        assert r.status_code == 200, r.text
+        assert r.json()["blocking_concepts"][0]["topic_id"] == prereq["id"]
+
+        from app.models import LearningEvent
+
+        events = (
+            db_session.query(LearningEvent)
+            .filter(LearningEvent.user_id == user_id, LearningEvent.event_type == "doubt")
+            .all()
+        )
+        assert len(events) == 1
+        assert events[0].topic_id == prereq["id"]
+
+    def test_doubt_without_resolved_topic_logs_no_event(
+        self, client, db_session, tmp_path
+    ):
+        """H8: no arbitrary first-topic mastery event when nothing is matched."""
+        token = _signup(client, db_session)
+        _confirmed(client, token)
+        _scan_md(client, token, tmp_path, ["Linear regression predicts targets."])
+        r = client.post(
+            "/api/kb/tutor/doubt",
+            json={"question": "linear regression predicts targets"},
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["blocking_concepts"] == []
+
         from app.models import LearningEvent
         from app.services.security import decode_bearer_token
 
@@ -170,7 +213,72 @@ class TestEventsAndFallback:
             .filter(LearningEvent.user_id == user_id, LearningEvent.event_type == "doubt")
             .all()
         )
-        assert len(events) >= 1
+        assert events == []
+
+    def test_owned_request_topic_is_attributed(self, client, db_session, tmp_path):
+        """An explicit, owned topic_id attributes the doubt even without blockers."""
+        token = _signup(client, db_session)
+        _profile, topics = _confirmed(client, token)
+        target = _by_name(topics, "Probability review")
+        _scan_md(client, token, tmp_path, ["Linear regression predicts targets."])
+        r = client.post(
+            "/api/kb/tutor/doubt",
+            json={
+                "question": "linear regression predicts targets",
+                "topic_id": target["id"],
+            },
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+
+        from app.models import LearningEvent
+        from app.services.security import decode_bearer_token
+
+        user_id = decode_bearer_token(token)["user_id"]
+        events = (
+            db_session.query(LearningEvent)
+            .filter(LearningEvent.user_id == user_id, LearningEvent.event_type == "doubt")
+            .all()
+        )
+        assert len(events) == 1
+        assert events[0].topic_id == target["id"]
+
+    def test_doubt_reuses_session_and_persists_messages(
+        self, client, db_session, tmp_path
+    ):
+        token = _signup(client, db_session)
+        _scan_md(client, token, tmp_path, ["Linear regression predicts targets."])
+        first = client.post(
+            "/api/kb/tutor/chat",
+            json={"message": "What is regression?"},
+            headers=_auth(token),
+        )
+        assert first.status_code == 200
+        session_id = first.json()["session_id"]
+        second = client.post(
+            "/api/kb/tutor/doubt",
+            json={
+                "question": "linear regression predicts targets",
+                "session_id": session_id,
+            },
+            headers=_auth(token),
+        )
+        assert second.status_code == 200, second.text
+        assert second.json()["session_id"] == session_id
+
+        from app.models import TutorMessage, TutorSession
+        from app.services.security import decode_bearer_token
+
+        user_id = decode_bearer_token(token)["user_id"]
+        assert db_session.query(TutorSession).filter_by(user_id=user_id).count() == 1
+        messages = (
+            db_session.query(TutorMessage)
+            .filter(TutorMessage.session_id == session_id)
+            .order_by(TutorMessage.id)
+            .all()
+        )
+        assert [m.role for m in messages] == ["user", "assistant", "user", "assistant"]
+        assert messages[2].content == "linear regression predicts targets"
 
     def test_deterministic_fallback_shape(self, client, tmp_path):
         # AI disabled (autouse) → the deterministic walkthrough lists the
@@ -222,3 +330,35 @@ class TestIsolation:
             .all()
         )
         assert events_b == []
+
+    def test_foreign_topic_id_is_404_and_writes_nothing(
+        self, client, db_session, tmp_path
+    ):
+        """H8: a topic owned by another user cannot be attributed or logged."""
+        from app.models import LearningEvent, TutorSession
+        from app.services.security import decode_bearer_token
+
+        t_a = _signup(client, db_session, "dbt-a2", "dbta2@test.com")
+        t_b = _signup(client, db_session, "dbt-b2", "dbtb2@test.com")
+        _profile, topics = _confirmed(client, t_a)
+        foreign_topic = topics[0]
+        _scan_md(client, t_a, tmp_path, ["Linear regression predicts targets."])
+
+        r = client.post(
+            "/api/kb/tutor/doubt",
+            json={
+                "question": "linear regression predicts targets",
+                "topic_id": foreign_topic["id"],
+            },
+            headers=_auth(t_b),
+        )
+        assert r.status_code == 404
+
+        user_b = decode_bearer_token(t_b)["user_id"]
+        assert (
+            db_session.query(LearningEvent)
+            .filter(LearningEvent.user_id == user_b, LearningEvent.event_type == "doubt")
+            .count()
+            == 0
+        )
+        assert db_session.query(TutorSession).filter_by(user_id=user_b).count() == 0

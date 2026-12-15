@@ -47,6 +47,19 @@ function DocumentRow({ doc: d, actions }: { doc: KbDocument; actions: RowActions
           {d.doc_type.toUpperCase()} · {d.char_count.toLocaleString()} chars · {d.chunk_count} chunks
           {d.path_rel ? ` · ${d.path_rel}` : ''}
         </div>
+        {d.source_url && (
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
+            🔗{' '}
+            <a
+              href={d.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {d.source_url}
+            </a>
+          </div>
+        )}
         {d.status === 'failed' && (
           <div style={{ fontSize: '0.72rem', color: '#ef4444' }}>
             Couldn’t index: {d.last_error ?? 'no reason recorded — press ⟳ to retry'}
@@ -105,6 +118,11 @@ function HitRow({ row, onOpenById }: { row: Extract<KbLibraryRow, { kind: 'hit' 
           {row.docType.toUpperCase()}
           {row.path ? ` · ${row.path}` : ''}
         </div>
+        {row.sourceUrl && (
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
+            🔗 {row.sourceUrl}
+          </div>
+        )}
         {row.snippet && (
           <div style={{ fontSize: '0.75rem', opacity: 0.85, marginTop: '0.15rem' }}>
             {row.snippet.slice(0, 220)}

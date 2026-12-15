@@ -24,6 +24,23 @@ function DocumentHeader({ doc }: { doc: KbDocument }) {
         {doc.content_hash ? ` · hash ${doc.content_hash.slice(0, 10)}…` : ''}
       </p>
 
+      {doc.source_url && (
+        <p
+          style={{
+            fontSize: '0.75rem',
+            marginBottom: '0.75rem',
+            overflowWrap: 'anywhere',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          🔗{' '}
+          <a href={doc.source_url} target="_blank" rel="noopener noreferrer">
+            {doc.source_url}
+          </a>
+          {doc.metadata?.retrieved_at ? ` · retrieved ${doc.metadata.retrieved_at}` : ''}
+        </p>
+      )}
+
       {tags.length > 0 && (
         <div style={{ marginBottom: '0.75rem' }}>
           {tags.map((t) => (

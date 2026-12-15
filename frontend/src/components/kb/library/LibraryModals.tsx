@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
 import { pathIsUsable, useSourcePathCheck } from '../../../hooks/kb/useKbSources';
+import { clipApi } from '../../../services/api/endpoints/clip';
+import type { KbClipPreview } from '../../../services/api/types/kb';
 import { Modal } from './primitives';
 
 const intro = { fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' } as const;
@@ -191,6 +193,265 @@ export function ImportPaperModal({ busy, onClose, onImport }: ImportPaperModalPr
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+// ── Feature 5: Clip Web Page ─────────────────────────────────────────────
+
+interface ClipWebPageModalProps {
+  onClose: () => void;
+  /** Called after a clip is saved or found as a duplicate, to refresh lists. */
+  onSaved: () => void;
+  flash: (message: string) => void;
+}
+
+/** Client-side URL check mirroring the backend's scheme/host requirements. */
+export function validateClipUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return 'Enter a URL to clip.';
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return 'Enter a complete http:// or https:// URL.';
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return 'Only http:// and https:// pages can be clipped.';
+  }
+  if (!parsed.hostname) return 'Enter a complete http:// or https:// URL.';
+  return null;
+}
+
+const errorText = (e: unknown): string => {
+  const message = e instanceof Error && e.message ? e.message : 'Request failed';
+  return message.replace(/^API \d+:\s*/, '') || 'Request failed';
+};
+
+export function ClipWebPageModal({ onClose, onSaved, flash }: ClipWebPageModalProps) {
+  const [url, setUrl] = useState('');
+  const [preview, setPreview] = useState<KbClipPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<'preview' | 'confirm' | null>(null);
+  const inputId = useId();
+  const errorId = useId();
+  const busy = loading !== null;
+
+  const runPreview = async () => {
+    const validation = validateClipUrl(url);
+    if (validation) {
+      setPreview(null);
+      setError(validation);
+      return;
+    }
+    setLoading('preview');
+    setError(null);
+    try {
+      const result = await clipApi.preview(url.trim());
+      setPreview(result);
+    } catch (e) {
+      setPreview(null);
+      setError(errorText(e));
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const confirm = async () => {
+    if (!preview) return;
+    setLoading('confirm');
+    setError(null);
+    try {
+      const result = await clipApi.confirm({
+        source_url: preview.source_url,
+        canonical_url: preview.canonical_url,
+        title: preview.title,
+        content: preview.content,
+        retrieved_at: preview.retrieved_at,
+        language: preview.language,
+      });
+      if (result.deduped) {
+        const id = result.duplicate_of_id ?? preview.duplicate_of_id;
+        flash(
+          id
+            ? `Duplicate detected — linked to document #${id} (not saved again)`
+            : 'Duplicate detected — this page is already in your library',
+        );
+      } else {
+        flash(`Clipped “${result.document?.title ?? preview.title}” ✓`);
+      }
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  return (
+    <Modal
+      title="Clip Web Page"
+      onClose={onClose}
+      locked={busy}
+      style={{ maxWidth: 'min(640px, 94vw)' }}
+    >
+      <p style={intro}>
+        Paste a public http:// or https:// page. Cortex fetches it safely, extracts the readable
+        article, and lets you preview before saving it to your Second Brain.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runPreview();
+        }}
+      >
+        <label className="form-label" htmlFor={inputId}>
+          Page URL
+        </label>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <input
+            id={inputId}
+            className="form-input"
+            style={{ flex: '1 1 260px', minWidth: 0 }}
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="https://example.com/article"
+            disabled={busy}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            autoFocus
+          />
+          <button type="submit" className="btn btn-primary" disabled={busy || !url.trim()}>
+            {loading === 'preview' ? 'Fetching…' : 'Preview'}
+          </button>
+        </div>
+      </form>
+
+      {error && (
+        <div
+          id={errorId}
+          role="alert"
+          style={{
+            marginTop: '0.75rem',
+            padding: '0.6rem 0.8rem',
+            borderRadius: 8,
+            border: '1px solid #ef444455',
+            background: '#ef444411',
+            fontSize: '0.82rem',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {error}
+        </div>
+      )}
+
+      {loading === 'preview' && (
+        <p role="status" style={intro}>
+          Fetching and extracting the page…
+        </p>
+      )}
+
+      {preview && (
+        <section
+          aria-label="Clip preview"
+          style={{
+            marginTop: '1rem',
+            padding: '0.85rem',
+            borderRadius: 10,
+            border: '1px solid var(--border, #e5e7eb)',
+            maxHeight: '55vh',
+            overflow: 'auto',
+          }}
+        >
+          <h3 style={{ margin: '0 0 0.25rem', fontSize: '1rem', overflowWrap: 'anywhere' }}>
+            {preview.title}
+          </h3>
+          <div
+            style={{
+              fontSize: '0.75rem',
+              color: 'var(--text-secondary)',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            <a href={preview.source_url} target="_blank" rel="noopener noreferrer">
+              {preview.source_url}
+            </a>
+          </div>
+          {preview.canonical_url && preview.canonical_url !== preview.source_url && (
+            <div
+              style={{
+                fontSize: '0.72rem',
+                color: 'var(--text-secondary)',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              Canonical: {preview.canonical_url}
+            </div>
+          )}
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+            {preview.length.toLocaleString()} characters
+            {preview.language ? ` · ${preview.language}` : ''} · retrieved {preview.retrieved_at}
+          </div>
+
+          {preview.warnings.length > 0 && (
+            <ul
+              style={{
+                margin: '0.5rem 0',
+                paddingLeft: '1.1rem',
+                fontSize: '0.78rem',
+                color: '#b45309',
+              }}
+            >
+              {preview.warnings.map((warning) => (
+                <li key={warning} style={{ overflowWrap: 'anywhere' }}>
+                  {warning}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div
+            style={{
+              marginTop: '0.6rem',
+              padding: '0.65rem',
+              borderRadius: 8,
+              background: 'var(--surface-2, #f8fafc)',
+              fontSize: '0.8rem',
+              whiteSpace: 'pre-wrap',
+              overflowWrap: 'anywhere',
+              lineHeight: 1.5,
+            }}
+          >
+            {preview.content_preview}
+          </div>
+
+          <div className="modal-actions" style={{ marginTop: '0.85rem' }}>
+            <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void confirm()}
+              disabled={busy}
+            >
+              {loading === 'confirm' ? 'Saving…' : 'Confirm & Save'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {!preview && (
+        <div className="modal-actions">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }

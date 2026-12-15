@@ -46,6 +46,8 @@ class SearchResult:
     char_start: int
     char_end: int
     sources: list[str] | None = None
+    # Source attribution for clipped web pages (Feature 5).
+    source_url: str | None = None
     # Full chunk text; only populated when the caller asks for it.
     content: str | None = None
     # ``score`` is the fused (keyword/semantic) score and is NOT final
@@ -273,6 +275,7 @@ def _resolve_chunks(
                 "seq": chunk.seq,
                 "title": doc.title or doc.path_rel or f"doc {doc.id}",
                 "source_path": doc.path_rel,
+                "source_url": doc.source_url,
                 "heading_path": chunk.heading_path,
                 "doc_type": doc.doc_type,
                 "doc_date": doc.doc_date.isoformat() if doc.doc_date else None,
@@ -432,6 +435,7 @@ class KbSearcher:
                     score=round(f.get("score", 0.0), 6),
                     mode=mode,
                     source_path=meta["source_path"],
+                    source_url=meta.get("source_url"),
                     heading_path=meta["heading_path"],
                     doc_type=meta["doc_type"],
                     doc_date=meta["doc_date"],
@@ -476,6 +480,7 @@ class KbSearcher:
             "score": r.score,
             "mode": r.mode,
             "source_path": r.source_path,
+            "source_url": r.source_url,
             "heading_path": r.heading_path,
             "doc_type": r.doc_type,
             "doc_date": r.doc_date,

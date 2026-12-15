@@ -151,3 +151,20 @@ Reading quiz source check
      grounding_context, grounded_prompt) is NOT copied; the note-quiz source
      check needs containment only.
    - Header added to the file.
+Web page clipping
+-----------------
+Files adapted (each carries an attribution header):
+  8. deeptutor/services/web_source/html_extractor.py ->
+     app/services/kb/web_extract.py
+     - Reduced to the article extraction path used by clipping: content-root
+       scoring, chrome removal, markdown conversion (headings, lists, code,
+       tables, links, images) and the malformed-HTML fallback.
+     - Added og:title / <title> / h1 title resolution, language detection and
+       canonical URL capture; navigation/sidebar extraction was NOT copied.
+     - Exposed one entry point, extract_article(), returning ExtractedArticle.
+  9. deeptutor/tools/web_fetch.py (charset detection helpers only) ->
+     app/services/kb/web_clip.py
+     - Reused the BOM / HTTP header / <meta> charset detection and superset
+       mapping. The fetch loop, SSRF policy, redirect handling and size caps
+       are Cortex's own (pinned-IP transport, manual redirect validation,
+       streaming wire + decompressed bounds), not DeepTutor's.

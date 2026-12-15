@@ -230,6 +230,45 @@ class KbPaperImportResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Feature 5 — Web page clipping (secure ingestion)
+# ---------------------------------------------------------------------------
+
+class KbClipPreviewRequest(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2048)
+
+
+class KbClipPreviewResponse(BaseModel):
+    title: str
+    source_url: str
+    canonical_url: str | None = None
+    retrieved_at: str
+    content: str
+    content_preview: str
+    length: int
+    language: str | None = None
+    warnings: list[str] = []
+    duplicate_of_id: int | None = None
+
+
+class KbClipConfirmRequest(BaseModel):
+    source_url: str
+    title: str | None = None
+    canonical_url: str | None = None
+    content: str
+    retrieved_at: str | None = None
+    language: str | None = None
+    source_id: int | None = None
+
+
+class KbClipConfirmResponse(BaseModel):
+    document: KbDocumentResponse | None = None
+    deduped: bool = False
+    duplicate_of_id: int | None = None
+    duplicate_reason: str | None = None
+    warnings: list[str] = []
+
+
+# ---------------------------------------------------------------------------
 # Phase 2 — Embeddings, Indexing & Knowledge Graph
 # ---------------------------------------------------------------------------
 
@@ -420,6 +459,8 @@ class KbSearchItem(BaseModel):
     score: float = 0.0
     mode: str = "hybrid"
     source_path: str | None = None
+    # Source URL for clipped web pages (Feature 5 attribution).
+    source_url: str | None = None
     heading_path: str | None = None
     doc_type: str = ""
     doc_date: str | None = None

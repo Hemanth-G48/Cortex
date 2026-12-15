@@ -48,6 +48,9 @@ export interface KbDocument {
     arxiv_id?: string;
     authors?: string[];
     abstract?: string;
+    clipped?: boolean;
+    canonical_url?: string | null;
+    retrieved_at?: string;
   } | null;
   ocr_used: boolean;
   needs_ocr: boolean;
@@ -219,6 +222,39 @@ export interface KbUploadResult {
   duplicate_of_id: number | null;
 }
 
+// ----- Feature 5: web page clipping -----
+
+export interface KbClipPreview {
+  title: string;
+  source_url: string;
+  canonical_url: string | null;
+  retrieved_at: string;
+  content: string;
+  content_preview: string;
+  length: number;
+  language: string | null;
+  warnings: string[];
+  duplicate_of_id: number | null;
+}
+
+export interface KbClipConfirmInput {
+  source_url: string;
+  title?: string | null;
+  canonical_url?: string | null;
+  content: string;
+  retrieved_at?: string | null;
+  language?: string | null;
+  source_id?: number | null;
+}
+
+export interface KbClipConfirmResult {
+  document: KbDocument | null;
+  deduped: boolean;
+  duplicate_of_id: number | null;
+  duplicate_reason: string | null;
+  warnings: string[];
+}
+
 export interface KbVersion {
   id: number;
   document_id: number;
@@ -361,6 +397,8 @@ export interface KbSearchItem {
   score: number;
   mode: string;
   source_path: string | null;
+  /** Source URL for a clipped web page (Feature 5 attribution). */
+  source_url?: string | null;
   heading_path: string | null;
   doc_type: string;
   doc_date: string | null;

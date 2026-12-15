@@ -21,7 +21,7 @@ from app.routers import (
     mood, sleep,
     books, braindumps, daily_schedule, day, notifications,
     enrollment,
-    kb_sources, kb_documents, kb_papers, kb_jobs,
+    kb_sources, kb_documents, kb_papers, kb_clip, kb_jobs,
     kb_stats, kb_metadata, kb_tags, kb_concepts,
     kb_graph, kb_related, kb_duplicates, kb_reindex,
     kb_search, kb_health, kb_embedding_spaces,
@@ -172,6 +172,7 @@ app.include_router(enrollment.router)
 app.include_router(kb_sources.router)
 app.include_router(kb_documents.router)
 app.include_router(kb_papers.router)
+app.include_router(kb_clip.router)
 app.include_router(kb_jobs.router)
 app.include_router(kb_stats.router)
 app.include_router(kb_metadata.router)

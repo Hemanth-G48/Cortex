@@ -12,7 +12,15 @@ import { attempt, errorMessage, type Flash } from './useNotice';
 /** A line in the documents list: a stored document, or a search hit. */
 export type KbLibraryRow =
   | { kind: 'document'; id: number; doc: KbDocument }
-  | { kind: 'hit'; id: number; title: string; docType: string; path: string | null; snippet: string };
+  | {
+      kind: 'hit';
+      id: number;
+      title: string;
+      docType: string;
+      path: string | null;
+      sourceUrl: string | null;
+      snippet: string;
+    };
 
 export const LIBRARY_PAGE_SIZE = 100;
 const JOB_POLL_MS = 1500;
@@ -108,6 +116,7 @@ export function useKbLibrary({ source, status, query }: Filters, flash: Flash) {
               title: item.title ?? item.source_path ?? `Document #${item.document_id}`,
               docType: item.doc_type,
               path: item.source_path ?? null,
+              sourceUrl: item.source_url ?? null,
               snippet: stripMarks(item.snippet ?? ''),
             });
           }

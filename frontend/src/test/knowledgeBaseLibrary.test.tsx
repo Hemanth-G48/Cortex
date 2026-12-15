@@ -479,4 +479,15 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
     await waitFor(() => expect(api.scan).toHaveBeenCalledWith(1, 'security'));
     expect(await screen.findByText(/Scan of “security” — 2 added, 1 changed/)).toBeInTheDocument();
   });
+
+  it('opens the Clip Web Page dialog from the toolbar and cancels it', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /Clip Web Page/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Clip Web Page' });
+    expect(within(dialog).getByLabelText('Page URL')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

@@ -4,7 +4,7 @@ import { Header } from '../components/layout/Header';
 import { Phase10Panel } from '../components/kb/Phase10Panel';
 import { DocumentDrawer } from '../components/kb/library/DocumentDrawer';
 import { DocumentsSection } from '../components/kb/library/DocumentsSection';
-import { AddSourceModal, ImportPaperModal, UploadModal } from '../components/kb/library/LibraryModals';
+import { AddSourceModal, ClipWebPageModal, ImportPaperModal, UploadModal } from '../components/kb/library/LibraryModals';
 import { AutomationSection, DuplicatesSection, JobsSection } from '../components/kb/library/MaintenanceSections';
 import { SourcesSection } from '../components/kb/library/SourcesSection';
 import { StatsStrip } from '../components/kb/library/StatsStrip';
@@ -15,7 +15,7 @@ import { useKbMaintenance } from '../hooks/kb/useKbMaintenance';
 import { useKbSources } from '../hooks/kb/useKbSources';
 import { useNotice } from '../hooks/kb/useNotice';
 
-type OpenModal = 'source' | 'upload' | 'paper' | null;
+type OpenModal = 'source' | 'upload' | 'paper' | 'clip' | null;
 
 /**
  * Second Brain library: sources, documents, maintenance queues and jobs.
@@ -79,6 +79,9 @@ export const KnowledgeBase = () => {
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => setModal('paper')}>
           📄 Import arXiv Paper
+        </button>
+        <button type="button" className="btn btn-ghost" onClick={() => setModal('clip')}>
+          ✂️ Clip Web Page
         </button>
         <button
           type="button"
@@ -170,6 +173,9 @@ export const KnowledgeBase = () => {
       )}
       {modal === 'paper' && (
         <ImportPaperModal busy={library.busy === 'paper'} onClose={closeModal} onImport={library.importPaper} />
+      )}
+      {modal === 'clip' && (
+        <ClipWebPageModal onClose={closeModal} onSaved={() => void library.refresh()} flash={flash} />
       )}
     </div>
   );

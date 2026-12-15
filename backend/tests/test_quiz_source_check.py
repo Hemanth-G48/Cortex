@@ -227,7 +227,6 @@ class TestGetQuizById:
         for payload in (
             {"score": 1, "total_questions": 2},
             {"quiz_id": 0, "score": 1, "total_questions": 2},
-            {"quiz_id": 999999, "score": 1, "total_questions": 2},
         ):
             r = client.post(
                 "/api/quizzes/history",
@@ -235,6 +234,13 @@ class TestGetQuizById:
                 headers={"Authorization": f"Bearer {token}"},
             )
             assert r.status_code == 422, payload
+        # A well-formed id that names no quiz is 404 (H5: matches the attempt endpoint).
+        r = client.post(
+            "/api/quizzes/history",
+            json={"quiz_id": 999999, "score": 1, "total_questions": 2},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert r.status_code == 404, r.text
         assert db_session.query(QuizAttempt).count() == 0
 
         doc_id = _upload(client, token, NOTE_TEXT.encode())

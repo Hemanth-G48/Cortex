@@ -233,7 +233,7 @@ class TestQuizHistoryValidation:
         assert r.status_code == 422
         assert db_session.query(QuizAttempt).count() == 0
 
-    def test_history_nonexistent_quiz_id_is_422_and_inserts_nothing(
+    def test_history_nonexistent_quiz_id_is_404_and_inserts_nothing(
         self, client, db_session
     ):
         from app.models import QuizAttempt
@@ -244,5 +244,5 @@ class TestQuizHistoryValidation:
             json={"quiz_id": 999999, "score": 2, "total_questions": 3},
             headers={"Authorization": f"Bearer {token}"},
         )
-        assert r.status_code == 422
+        assert r.status_code == 404
         assert db_session.query(QuizAttempt).count() == 0

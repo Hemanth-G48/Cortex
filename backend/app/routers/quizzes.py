@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -129,6 +129,13 @@ class QuizHistoryCreateRequest(BaseModel):
     score: int = Field(ge=0)
     total_questions: int = Field(ge=1, le=200)
 
+    @model_validator(mode="after")
+    def _score_within_total(self):
+        # H5: a score cannot exceed the number of questions it was out of.
+        if self.score > self.total_questions:
+            raise ValueError("score cannot exceed total_questions")
+        return self
+
 
 @router.post("/history", response_model=HistoryItem | None)
 def create_quiz_history(
@@ -138,11 +145,11 @@ def create_quiz_history(
 ) -> HistoryItem | None:
     """Persist a quiz attempt summary (defect #77 fix).
 
-    Requires a ``quiz_id`` that references an existing quiz (422 otherwise);
-    rows can never be orphaned with ``quiz_id=0``.
+    A ``quiz_id`` that names no quiz is 404, as on the attempt endpoint; rows
+    can never be orphaned with ``quiz_id=0`` (rejected as 422 by validation).
     """
     if db.get(Quiz, body.quiz_id) is None:
-        raise HTTPException(422, "quiz_id does not reference an existing quiz")
+        raise HTTPException(404, "Quiz not found")
     attempt = QuizAttempt(
         user_id=current_user.id,
         quiz_id=body.quiz_id,

@@ -26,6 +26,8 @@ class WriterDraftUpdate(BaseModel):
     purpose: str | None = None
     length: str | None = None
     instructions: str | None = Field(default=None, max_length=MAX_INSTRUCTIONS)
+    # Optional stale-revision guard; omitting it keeps the Feature 4a behavior.
+    base_content_hash: str | None = Field(default=None, max_length=64)
 
 
 class WriterSourceRef(BaseModel):
@@ -37,6 +39,7 @@ class WriterSourceRef(BaseModel):
 
 class WriterDraftSummary(BaseModel):
     id: int
+    content_hash: str
     title: str
     purpose: str
     length: str
@@ -54,3 +57,84 @@ class WriterDraftSummary(BaseModel):
 class WriterDraftResponse(WriterDraftSummary):
     content: str
     previous_content: str | None = None
+
+
+class WriterHunk(BaseModel):
+    id: str
+    kind: str
+    old_start_line: int
+    old_end_line: int
+    new_start_line: int
+    new_end_line: int
+    old_lines: list[str] = []
+    new_lines: list[str] = []
+    old_text: str
+    new_text: str
+    context_before: list[str] = []
+    context_after: list[str] = []
+    removed_citations: list[int] = []
+    added_citations: list[int] = []
+    removes_elaboration: bool = False
+    qualifier_warnings: list[str] = []
+
+
+class WriterEditRequest(BaseModel):
+    instruction: str | None = Field(default=None, max_length=MAX_INSTRUCTIONS)
+    preset: str | None = None
+    scope: str = "document"
+    selection_start: int | None = None
+    selection_end: int | None = None
+    selected_text: str | None = None
+    base_content_hash: str = Field(min_length=1, max_length=64)
+
+
+class WriterEditProposalResponse(BaseModel):
+    id: int | None
+    draft_id: int
+    status: str
+    scope: str
+    selection_start: int | None = None
+    selection_end: int | None = None
+    base_content_hash: str
+    proposed_content_hash: str | None = None
+    instruction: str | None = None
+    preset: str | None = None
+    changed: bool
+    hunks: list[WriterHunk] = []
+    warnings: list[str] = []
+    created_at: datetime | None = None
+
+
+class WriterEditAcceptRequest(BaseModel):
+    hunk_ids: list[str] = Field(min_length=1)
+    acknowledge_attribution_removal: bool = False
+
+
+class WriterEditAcceptResponse(BaseModel):
+    draft: WriterDraftResponse
+    applied_hunk_ids: list[str]
+    warnings: list[str] = []
+    revision_id: int | None = None
+
+
+class WriterEditRejectResponse(BaseModel):
+    ok: bool
+    status: str
+
+
+class WriterRevisionSummary(BaseModel):
+    id: int
+    draft_id: int
+    origin: str
+    content_hash: str
+    char_count: int
+    proposal_id: int | None = None
+    created_at: datetime | None = None
+
+
+class WriterRevisionDetail(WriterRevisionSummary):
+    content: str
+
+
+class WriterRevisionRestoreRequest(BaseModel):
+    base_content_hash: str | None = Field(default=None, max_length=64)

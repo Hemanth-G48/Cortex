@@ -15,19 +15,29 @@ caller gets an actionable error and nothing is stored.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import KbDocument, WriterDraft
+from app.models import KbDocument, WriterDraft, WriterDraftRevision, WriterEditProposal
 from app.services import ai_client
 from app.services.kb import KbService, utcnow
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.summarize import document_content
 
 logger = logging.getLogger(__name__)
+
+STALE_CONTENT_MESSAGE = (
+    "This draft changed since you loaded it. Reload the latest version and try again."
+)
+
+
+def content_hash(text: str | None) -> str:
+    """Stable sha256 hex digest of draft content (used for stale-revision guards)."""
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 # ---------------------------------------------------------------------------
 # Configurable purpose / length mappings
@@ -411,9 +421,52 @@ def validate_grounding(content: str, selected_ids: list[int]) -> tuple[str, dict
 # ---------------------------------------------------------------------------
 
 
-def _ai_error(kind: str, detail: str | None) -> HTTPException:
+def ai_error(kind: str, detail: str | None) -> HTTPException:
     status, template = _AI_ERRORS.get(kind, _AI_ERRORS["unavailable"])
     return HTTPException(status, template.format(detail=(detail or "no further detail").rstrip(".")))
+
+
+# Backwards-compatible private alias used by Feature 4a call sites.
+_ai_error = ai_error
+
+
+def record_revision(
+    db: Session,
+    user_id: int,
+    draft_id: int,
+    content: str | None,
+    origin: str,
+    proposal_id: int | None = None,
+) -> WriterDraftRevision | None:
+    """Append a content snapshot unless the latest revision has the same hash.
+
+    Returns the new revision, or None when it was deduplicated. The caller owns
+    the transaction (``flush``/``commit``) so snapshots stay atomic with the
+    draft change they preserve.
+    """
+    text = content or ""
+    digest = content_hash(text)
+    latest = (
+        db.query(WriterDraftRevision)
+        .filter(
+            WriterDraftRevision.user_id == user_id,
+            WriterDraftRevision.draft_id == draft_id,
+        )
+        .order_by(WriterDraftRevision.created_at.desc(), WriterDraftRevision.id.desc())
+        .first()
+    )
+    if latest is not None and latest.content_hash == digest:
+        return None
+    revision = WriterDraftRevision(
+        user_id=user_id,
+        draft_id=draft_id,
+        content=text,
+        content_hash=digest,
+        origin=origin,
+        proposal_id=proposal_id,
+    )
+    db.add(revision)
+    return revision
 
 
 def _existing_by_request(db: Session, user_id: int, client_request_id: str | None) -> WriterDraft | None:
@@ -553,6 +606,10 @@ def create_draft(
     )
     db.add(draft)
     try:
+        db.flush()
+        # Initial-content snapshot in the same transaction as the draft row.
+        if draft.id is not None:
+            record_revision(db, user_id, draft.id, draft.content, "initial")
         db.commit()
     except Exception as exc:  # noqa: BLE001 — a failed save must not leave a half-draft
         db.rollback()
@@ -605,6 +662,7 @@ def update_draft(
     purpose: str | None = None,
     length: str | None = None,
     instructions: str | None = None,
+    base_content_hash: str | None = None,
 ) -> WriterDraft:
     draft = get_draft(db, user_id, draft_id)
     if (
@@ -615,6 +673,8 @@ def update_draft(
         and instructions is None
     ):
         raise HTTPException(422, "No fields to update.")
+    if base_content_hash is not None and content_hash(draft.content) != base_content_hash:
+        raise HTTPException(409, STALE_CONTENT_MESSAGE)
     if title is not None:
         title = title.strip()
         if not title:
@@ -626,6 +686,7 @@ def update_draft(
         if len(content) > MAX_CONTENT:
             raise HTTPException(422, f"A draft can be at most {MAX_CONTENT} characters.")
         if content != draft.content:
+            record_revision(db, user_id, draft.id, draft.content, "manual_edit")
             draft.previous_content = draft.content
             draft.content = content
     if purpose is not None:
@@ -656,6 +717,18 @@ def update_draft(
 
 def delete_draft(db: Session, user_id: int, draft_id: int) -> None:
     draft = get_draft(db, user_id, draft_id)
+    # SQLite foreign keys are off in this app, so related rows are deleted
+    # explicitly alongside the draft.
+    (
+        db.query(WriterEditProposal)
+        .filter(WriterEditProposal.user_id == user_id, WriterEditProposal.draft_id == draft_id)
+        .delete(synchronize_session=False)
+    )
+    (
+        db.query(WriterDraftRevision)
+        .filter(WriterDraftRevision.user_id == user_id, WriterDraftRevision.draft_id == draft_id)
+        .delete(synchronize_session=False)
+    )
     db.delete(draft)
     db.commit()
 
@@ -667,6 +740,7 @@ def draft_payload(draft: WriterDraft, *, include_content: bool = True) -> dict:
     grounding = KbService.json_loads(draft.grounding_json) or {}
     payload: dict = {
         "id": draft.id,
+        "content_hash": content_hash(draft.content),
         "title": draft.title,
         "purpose": draft.purpose,
         "length": draft.length,
@@ -704,8 +778,11 @@ __all__ = [
     "MAX_SOURCES",
     "MAX_TITLE",
     "PURPOSES",
+    "STALE_CONTENT_MESSAGE",
+    "ai_error",
     "build_fallback_content",
     "build_prompt",
+    "content_hash",
     "create_draft",
     "delete_draft",
     "draft_payload",
@@ -713,6 +790,7 @@ __all__ = [
     "list_drafts",
     "load_sources",
     "markdown_export",
+    "record_revision",
     "update_draft",
     "validate_grounding",
 ]

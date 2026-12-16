@@ -1028,6 +1028,28 @@ class TestClipApi:
         assert resp.status_code == 409, resp.text
         assert db_session.query(KbDocument).count() == 0
 
+    def test_confirm_refuses_rebinding_between_check_and_refetch(self, client, db_session, monkeypatch):
+        # R7: the re-fetch resolves again. A name that answers public for the confirm check and
+        # private for the re-fetch must be refused by the real fetch path, not the test double.
+        from app.services.security import decode_bearer_token
+
+        uid = decode_bearer_token(_signup(client, "rebind-user", "rebind@test.com"))["user_id"]
+        answers = [[PUBLIC_IP], ["10.0.0.5"]]
+
+        def rebinding_resolver(host, port):
+            return answers.pop(0) if len(answers) > 1 else answers[0]
+
+        monkeypatch.setattr(web_clip, "DEFAULT_TRANSPORT", FakeTransport([]))
+        content = "A sufficiently long excerpt about zygomorphic flowers. " * 4
+        with pytest.raises(web_clip.ClipError) as exc:
+            web_clip.confirm_clip(
+                db_session, uid,
+                {"source_url": "https://example.com/article", "content": content, "title": "T"},
+                resolver=rebinding_resolver,
+            )
+        assert exc.value.code == "blocked_destination"
+        assert db_session.query(KbDocument).count() == 0
+
     def test_confirm_is_owner_scoped(self, client, db_session, net, monkeypatch):
         net(
             FakeResolver({"example.com": [PUBLIC_IP]}),

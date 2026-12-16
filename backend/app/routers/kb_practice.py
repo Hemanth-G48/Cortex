@@ -120,7 +120,7 @@ def practice_session(
     selected = adaptive_service.select_question(
         db, current_user.id, body.topic_id, tier["tier"]
     )
-    question = questions_service.question_dict(selected, topic) if selected else None
+    question = questions_service.public_question_dict(selected, topic) if selected else None
     interaction_id = None
     if selected:
         interaction_id = assessment_service.open_interaction(
@@ -130,16 +130,30 @@ def practice_session(
     return {"session": tier, "question": question, "interaction_id": interaction_id}
 
 
+class PracticeAnswerRequest(BaseModel):
+    """A learner's answer to a served interaction. Grading happens on the server."""
+
+    interaction_id: int = Field(gt=0)
+    answer: str = Field(min_length=1, max_length=2000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=64)
+
+
 @router.post("/practice/answer")
 def practice_answer(
-    body: dict,
+    body: PracticeAnswerRequest,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    topic_id = int(body.get("topic_id") or 0)
-    tier = str(body.get("tier") or "M")
-    correct = bool(body.get("correct"))
-    result = adaptive_service.record_answer(db, current_user.id, topic_id, tier, correct)
+    try:
+        result = assessment_service.grade_interaction(
+            db, current_user.id, body.interaction_id, body.answer, body.idempotency_key
+        )
+    except assessment_service.AssessmentRejected as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    except assessment_service.AssessmentUnavailable as exc:
+        db.rollback()
+        raise HTTPException(503, str(exc)) from exc
     db.commit()
     return result
 

@@ -204,6 +204,15 @@ def question_dict(row: PracticeQuestion, topic: Topic | None = None) -> dict:
     }
 
 
+def public_question_dict(row: PracticeQuestion, topic: Topic | None = None) -> dict:
+    """What a learner may see while answering: no answer key, no explanation (GAP-04)."""
+    d = question_dict(row, topic)
+    d.pop("answer", None)
+    d.pop("explanation", None)
+    d.pop("status", None)
+    return d
+
+
 def approved_for_topic(db: Session, user_id: int, topic_id: int) -> list[PracticeQuestion]:
     return (
         db.query(PracticeQuestion)
@@ -259,6 +268,7 @@ __all__ = [
     "reject_question",
     "list_questions",
     "question_dict",
+    "public_question_dict",
     "approved_for_topic",
     "ordered_approved_for_topic",
     "next_in_rotation",

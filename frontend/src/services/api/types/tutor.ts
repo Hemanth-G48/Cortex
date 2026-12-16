@@ -65,12 +65,28 @@ export interface AdaptiveSession {
   streak: number;
 }
 
+/** A served practice question: no answer key or explanation until it is answered (GAP-04). */
+export type PublicPracticeQuestion = Omit<PracticeQuestionItem, 'answer' | 'explanation' | 'status' | 'created_at'>;
+
 export interface PracticeSessionResponse {
   session: AdaptiveSession;
-  question: PracticeQuestionItem | null;
+  question: PublicPracticeQuestion | null;
+  interaction_id: number | null;
 }
 
+export interface PracticeVerdict {
+  correct: boolean;
+  source: 'deterministic' | 'judge';
+  feedback: string;
+}
+
+/** Server-graded result of one answer (GAP-04). */
 export interface PracticeAnswerResponse {
+  interaction_id: number;
+  status: string;
+  verdict: PracticeVerdict;
+  correct_answer: string;
+  explanation: string;
   topic_id: number;
   tier: string;
   streak: number;

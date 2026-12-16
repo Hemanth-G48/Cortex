@@ -75,10 +75,11 @@ class TestSourceCheck:
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
         assert len(questions) == 1
-        assert questions[0]["evidence"] == REAL_EVIDENCE
-        assert f'Source: "{REAL_EVIDENCE}"' in questions[0]["explanation"]
+        # GAP-04: the served question has no evidence or explanation; the stored quiz keeps both.
+        assert set(questions[0]) == {"question", "options"}
         quiz = db_session.query(Quiz).get(r.json()["id"])
         assert quiz.questions[0]["evidence"] == REAL_EVIDENCE
+        assert f'Source: "{REAL_EVIDENCE}"' in quiz.questions[0]["explanation"]
 
     def test_invented_quote_dropped(self, client, db_session):
         token = _signup(client)
@@ -99,7 +100,7 @@ class TestSourceCheck:
         questions = r.json()["questions"]
         assert len(questions) == 1
         assert questions[0]["question"] == "Which pigment absorbs light?"
-        assert questions[0]["evidence"] == REAL_EVIDENCE
+        assert set(questions[0]) == {"question", "options"}
 
     def test_bad_correct_index_dropped(self, client, db_session):
         token = _signup(client)
@@ -203,7 +204,7 @@ class TestGetQuizById:
         assert data["unit_id"] is None
         assert data["generation_source"] == "ai"
         assert len(data["questions"]) == 1
-        assert data["questions"][0]["evidence"] == REAL_EVIDENCE
+        assert set(data["questions"][0]) == {"question", "options"}
 
     def test_get_missing_quiz_404(self, client):
         token = _signup(client)

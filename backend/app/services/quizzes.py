@@ -131,6 +131,17 @@ def _usable_questions(parsed: object) -> list[dict]:
     return questions
 
 
+def public_questions(questions: list[dict] | None) -> list[dict]:
+    """Questions as a learner sees them before submitting: no key, explanation or evidence.
+
+    Order is kept so answer indexes still line up with the stored quiz.
+    """
+    return [
+        {"question": (q or {}).get("question", ""), "options": list((q or {}).get("options") or [])}
+        for q in questions or []
+    ]
+
+
 def score_attempt(db: Session, quiz: Quiz, answers: list[int]) -> dict:
     """Score a quiz attempt and return detailed results."""
     questions = quiz.questions or []
@@ -151,6 +162,7 @@ def score_attempt(db: Session, quiz: Quiz, answers: list[int]) -> dict:
                 "correct": correct,
                 "correct_index": correct_index,
                 "explanation": q.get("explanation", ""),
+                "evidence": q.get("evidence") or "",
             }
         )
 

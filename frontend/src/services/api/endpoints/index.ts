@@ -881,7 +881,7 @@ export const endpoints = {
       reject: (id: number) => api.post<{ ok: boolean; question: PracticeQuestionItem }>(`/kb/practice/${id}/reject`),
       session: (topicId: number) =>
         api.post<PracticeSessionResponse>('/kb/practice/session', { topic_id: topicId }),
-      answer: (d: { topic_id: number; tier: string; correct: boolean }) =>
+      answer: (d: { interaction_id: number; answer: string; idempotency_key?: string }) =>
         api.post<PracticeAnswerResponse>('/kb/practice/answer', d),
       mistakeAnalysis: (d: { question_id: number; student_answer: string }) =>
         api.post<MistakeAnalysisResponse>('/kb/practice/mistake-analysis', d),

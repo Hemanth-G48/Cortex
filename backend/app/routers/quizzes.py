@@ -15,7 +15,7 @@ from app.schemas.quiz import (
     HistoryItem,
 )
 from app.services.users import current_user
-from app.services.quizzes import generate_quiz, score_attempt
+from app.services.quizzes import generate_quiz, public_questions, score_attempt
 from app.services.quiz_stats import grant_quiz_xp, reviewer_summary
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
@@ -37,7 +37,7 @@ def create_quiz(
     return QuizResponseWithSource(
         id=quiz.id,
         unit_id=quiz.unit_id,
-        questions=quiz.questions,
+        questions=public_questions(quiz.questions),
         difficulty=quiz.difficulty,
         generation_source=str(quiz.generation_source or "ai"),
         created_at=quiz.created_at,
@@ -111,7 +111,7 @@ def get_quiz(
     return QuizResponseWithSource(
         id=quiz.id,
         unit_id=quiz.unit_id,
-        questions=quiz.questions,
+        questions=public_questions(quiz.questions),
         difficulty=quiz.difficulty,
         generation_source=str(quiz.generation_source or "ai"),
         created_at=quiz.created_at,

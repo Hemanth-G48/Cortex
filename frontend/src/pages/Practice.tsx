@@ -6,6 +6,7 @@ import {
   type SubjectProfile,
   type TopicItem,
   type PracticeQuestionItem,
+  type PublicPracticeQuestion,
   type AdaptiveSession,
   type PracticeAnswerResponse,
   type MistakeAnalysisResponse,
@@ -38,14 +39,13 @@ export const Practice = () => {
 
   // Adaptive state
   const [session, setSession] = useState<AdaptiveSession | null>(null);
-  const [currentQ, setCurrentQ] = useState<PracticeQuestionItem | null>(null);
+  const [currentQ, setCurrentQ] = useState<PublicPracticeQuestion | null>(null);
+  // The server-issued interaction that owns the served question (GAP-03/04).
+  const [interactionId, setInteractionId] = useState<number | null>(null);
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [lastResult, setLastResult] = useState<PracticeAnswerResponse | null>(null);
   const [selected, setSelected] = useState<string>('');
-  // Defect #90: vault-graded answers — the expected span + the AI verdict.
   const [typedAnswer, setTypedAnswer] = useState('');
-  const [vaultExpected, setVaultExpected] = useState<string | null>(null);
-  const [gradeNote, setGradeNote] = useState<string | null>(null);
   const [grading, setGrading] = useState(false);
 
   // Mistakes state
@@ -141,12 +141,12 @@ export const Practice = () => {
     setLastResult(null);
     setSelected('');
     setTypedAnswer('');
-    setVaultExpected(null);
-    setGradeNote(null);
+    setInteractionId(null);
     try {
       const res = await endpoints.kb.practice.session(topicId);
       setSession(res.session);
       setCurrentQ(res.question);
+      setInteractionId(res.interaction_id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -155,70 +155,27 @@ export const Practice = () => {
     }
   };
 
-  const checkAnswer = async (correct: boolean) => {
-    if (topicId == null || session == null || currentQ == null) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await endpoints.kb.practice.answer({
-        topic_id: topicId,
-        tier: session.tier,
-        correct,
-      });
-      setLastResult(res);
-      setSession((s) => (s ? { ...s, tier: res.tier, streak: res.streak } : s));
-      setCurrentQ(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /**
-   * Defect #90: pull the authoritative answer span for a question from the
-   * vault — the top hybrid-search chunk (which carries the note + heading it
-   * came from) — falling back to the question bank's own answer when the vault
-   * has nothing on the topic.
-   */
-  const resolveVaultExpected = async (q: PracticeQuestionItem): Promise<string> => {
-    // Multiple choice: grade against the stored option. Grading an option
-    // letter/text against a vault snippet makes the offline (AI-off) grader
-    // — which compares expected === answer — always mark it wrong.
-    if (q.options && q.options.length > 0) return q.answer;
-    try {
-      const hits = await endpoints.kb.search.run(q.question, { mode: 'hybrid', page_size: 1 });
-      const top = hits.items?.[0];
-      if (top?.snippet) return top.snippet;
-    } catch {
-      /* vault unavailable — fall through to the bank answer */
-    }
-    return q.answer;
-  };
-
-  /** Defect #90: grade the response against the vault answer instead of self-report. */
-  const gradeFromVault = async () => {
-    if (!currentQ) return;
-    const answer = selected || typedAnswer;
-    if (!answer.trim()) {
+  /** Submit the learner's answer; the server grades it and returns the verdict (GAP-04). */
+  const submitAnswer = async () => {
+    if (interactionId == null || currentQ == null) return;
+    const answer = (selected || typedAnswer).trim();
+    if (!answer) {
       setError('Type or select an answer first.');
       return;
     }
     setGrading(true);
     setError(null);
-    setGradeNote(null);
     try {
-      const expected = await resolveVaultExpected(currentQ);
-      setVaultExpected(expected);
-      const grade = await endpoints.ai.gradeAnswer({
-        question: currentQ.question,
-        expected,
+      // One key per served question: a double-click or a retry replays the same result.
+      const res = await endpoints.kb.practice.answer({
+        interaction_id: interactionId,
         answer,
+        idempotency_key: `q${interactionId}`,
       });
-      setGradeNote(
-        `${grade.correct ? '✅' : '❌'} ${grade.explanation}${grade.ai_used ? '' : ' (offline heuristic)'}`,
-      );
-      await checkAnswer(grade.correct);
+      setLastResult(res);
+      setSession((s) => (s ? { ...s, tier: res.tier, streak: res.streak } : s));
+      setCurrentQ(null);
+      setInteractionId(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -426,29 +383,13 @@ export const Practice = () => {
                   value={typedAnswer}
                   onChange={(e) => setTypedAnswer(e.target.value)}
                   rows={3}
-                  placeholder="Write your answer — it will be graded against your vault notes"
+                  placeholder="Write your answer — it is checked on the server against your notes"
                   style={{ width: '100%', fontSize: '0.8rem', marginBottom: '0.6rem' }}
                 />
               )}
-              {gradeNote && (
-                <div style={{ fontSize: '0.78rem', marginBottom: '0.6rem', color: 'var(--text-secondary)' }}>
-                  {gradeNote}
-                  {vaultExpected && (
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                      Expected (vault): {vaultExpected.slice(0, 240)}
-                    </div>
-                  )}
-                </div>
-              )}
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-primary" onClick={() => void gradeFromVault()} disabled={busy || grading}>
-                  {grading ? 'Grading…' : '🔍 Grade from vault'}
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={() => void checkAnswer(true)} disabled={busy}>
-                  ✓ I got it right
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={() => void checkAnswer(false)} disabled={busy}>
-                  ✗ I got it wrong
+                <button type="button" className="btn btn-primary" onClick={() => void submitAnswer()} disabled={busy || grading}>
+                  {grading ? 'Checking…' : 'Submit answer'}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => void startAdaptive()} disabled={busy} style={{ marginLeft: 'auto' }}>
                   {loadingQuestion ? 'Loading…' : '↻ New question'}
@@ -473,6 +414,16 @@ export const Practice = () => {
                     border: `1px solid ${lastResult.tier_moved ? 'rgba(16,185,129,0.3)' : 'var(--border)'}`,
                   }}
                 >
+                  <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
+                    {lastResult.verdict.correct ? '✅ Correct' : '❌ Not quite'}
+                  </div>
+                  {lastResult.verdict.feedback && <div style={{ marginBottom: '0.25rem' }}>{lastResult.verdict.feedback}</div>}
+                  <div style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>
+                    Correct answer: <strong>{lastResult.correct_answer}</strong>
+                  </div>
+                  {lastResult.explanation && (
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>{lastResult.explanation}</div>
+                  )}
                   {lastResult.tier_moved
                     ? `🎉 Tier moved up! Accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`
                     : `Recorded — accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`}

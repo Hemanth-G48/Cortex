@@ -42,6 +42,17 @@ def _auth(token):
     return {"Authorization": f"Bearer {token}"}
 
 
+def _answer(client, token, topic_id, correct: bool):
+    """Serve a question, then answer it on the server (options[0] is the key in these seeds)."""
+    served = client.post("/api/kb/practice/session", json={"topic_id": topic_id}, headers=_auth(token)).json()
+    options = served["question"]["options"]
+    return client.post(
+        "/api/kb/practice/answer",
+        json={"interaction_id": served["interaction_id"], "answer": options[0] if correct else options[1]},
+        headers=_auth(token),
+    )
+
+
 def _first_topic(client, token):
     r = client.post("/api/subjects/import", json={"text": SYLLABUS}, headers=_auth(token))
     profile = r.json()["profile"]
@@ -184,11 +195,7 @@ class TestRecordAnswer:
         # Start at M. Three perfect answers push accuracy ≥ 0.7 → raise to H.
         tier = "M"
         for _ in range(3):
-            r = client.post(
-                "/api/kb/practice/answer",
-                json={"topic_id": topic_id, "tier": tier, "correct": True},
-                headers=_auth(token),
-            )
+            r = _answer(client, token, topic_id, True)
             assert r.status_code == 200, r.text
             data = r.json()
             tier = data["tier"]
@@ -201,16 +208,8 @@ class TestRecordAnswer:
         _seed_bank(db_session, token, topic["id"])
         topic_id = topic["id"]
 
-        client.post(
-            "/api/kb/practice/answer",
-            json={"topic_id": topic_id, "tier": "M", "correct": True},
-            headers=_auth(token),
-        )
-        r = client.post(
-            "/api/kb/practice/answer",
-            json={"topic_id": topic_id, "tier": "M", "correct": False},
-            headers=_auth(token),
-        )
+        _answer(client, token, topic_id, True)
+        r = _answer(client, token, topic_id, False)
         data = r.json()
         assert data["streak"] == 0
 
@@ -222,11 +221,7 @@ class TestRecordAnswer:
         _, topic = _first_topic(client, token)
         _seed_bank(db_session, token, topic["id"])
         user_id = decode_bearer_token(token)["user_id"]
-        client.post(
-            "/api/kb/practice/answer",
-            json={"topic_id": topic["id"], "tier": "M", "correct": True},
-            headers=_auth(token),
-        )
+        _answer(client, token, topic["id"], True)
         row = (
             db_session.query(AdaptiveState)
             .filter(AdaptiveState.user_id == user_id, AdaptiveState.topic_id == topic["id"])
@@ -243,11 +238,7 @@ class TestRecordAnswer:
         _, topic = _first_topic(client, token)
         _seed_bank(db_session, token, topic["id"])
         user_id = decode_bearer_token(token)["user_id"]
-        client.post(
-            "/api/kb/practice/answer",
-            json={"topic_id": topic["id"], "tier": "M", "correct": True},
-            headers=_auth(token),
-        )
+        _answer(client, token, topic["id"], True)
         events = (
             db_session.query(LearningEvent)
             .filter(LearningEvent.user_id == user_id, LearningEvent.event_type == "practice")
@@ -260,10 +251,12 @@ class TestRecordAnswer:
         t_b = _signup(client, "adp-b", "adpb@test.com")
         _, topic = _first_topic(client, t_a)
         _seed_bank(db_session, t_a, topic["id"])
-        # B cannot record answers on A's topic.
+        served = client.post("/api/kb/practice/session", json={"topic_id": topic["id"]},
+                             headers=_auth(t_a)).json()
+        # B cannot record answers on A's interaction.
         r = client.post(
             "/api/kb/practice/answer",
-            json={"topic_id": topic["id"], "tier": "M", "correct": True},
+            json={"interaction_id": served["interaction_id"], "answer": "Option A 0"},
             headers=_auth(t_b),
         )
         assert r.status_code == 404
@@ -294,11 +287,7 @@ class TestQuestionRotation:
         _, topic = _first_topic(client, token)
         _seed_questions(db_session, token, topic["id"], count=3, tag="b")
         first = self._session(client, token, topic["id"])
-        r = client.post(
-            "/api/kb/practice/answer",
-            json={"topic_id": topic["id"], "tier": first["session"]["tier"], "correct": True},
-            headers=_auth(token),
-        )
+        r = _answer(client, token, topic["id"], True)
         assert r.status_code == 200, r.text
         second = self._session(client, token, topic["id"])
         assert second["question"]["id"] != first["question"]["id"]

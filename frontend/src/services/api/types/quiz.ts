@@ -2,11 +2,12 @@
 // Extracted from services/api.ts (F8 split).
 
 // ----- SyllabusAI quizzes -----
+// Served questions carry no answer key: correct_index/explanation arrive only in attempt results (GAP-04).
 export interface QuizQuestion {
   question: string;
   options: string[];
-  correct_index: number;
-  explanation: string;
+  correct_index?: number;
+  explanation?: string;
 }
 
 export interface Quiz {
@@ -25,6 +26,8 @@ export interface QuizAttemptResultItem {
   correct: boolean;
   correct_index: number;
   explanation: string;
+  // GAP-07: the note passage that supports the answer, for generated note quizzes.
+  evidence?: string;
 }
 
 export interface QuizAttemptResult {

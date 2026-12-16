@@ -66,7 +66,8 @@ def _resolve_loopback(host: str, port: int) -> str:
     addresses = [info[4][0] for info in infos]
     if not addresses or not all(_loopback_ip(a) for a in addresses):
         raise LocalOnlyRefused("KB_LOCAL_ONLY is on: destination is not loopback")
-    return addresses[0]
+    # Pin one address. IPv4 first: local runners listen on 127.0.0.1 more often than ::1.
+    return min(addresses, key=lambda a: ":" in a)
 
 
 def check_destination(url: str) -> str | None:

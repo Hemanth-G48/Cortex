@@ -378,3 +378,9 @@ def test_model_list_to_remote_provider_is_refused_and_sends_nothing(local_only, 
     dns["api.example.test"] = [PUBLIC]
     assert ai_providers.build_provider(REMOTE_OPENAI).list_models() == []
     assert recorder.requests == [] and recorder.opened.requests == []
+
+
+def test_name_with_ipv4_and_ipv6_loopback_pins_ipv4(local_only, dns, recorder):
+    dns["localhost"] = ["::1", "127.0.0.1"]
+    outbound.client("http://localhost:11434/v1").get("/models")
+    assert [r.url.host for r in recorder.requests] == ["127.0.0.1"]

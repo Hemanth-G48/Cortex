@@ -55,6 +55,8 @@ export interface PracticeQuestionItem {
 /** GAP-06: how the question set was produced. ``fallback`` means template questions, not the model. */
 export interface PracticePipelineMeta {
   mode: 'ai' | 'fallback';
+  /** True when the template fallback was used instead of model-written questions. */
+  fallback: boolean;
   fallback_reason: string | null;
   stopped_early: string | null;
   explored_chunks: number;

@@ -119,8 +119,16 @@ def ai_on(monkeypatch):
     monkeypatch.setattr("app.services.kb.question_pipeline.record_generation", lambda *a, **k: None)
 
 
+EXPLORE_REPLY = {"ideas": ["Organelles", "Energy"]}  # explore phase: opaque JSON, only its text is read
+PLAN_REPLY = {"items": [{"type": "choice", "idea": "Organelles"}]}  # plan phase: opaque JSON
+
+
 def _replies(monkeypatch, replies):
-    """Feed one reply per model call, in order; record the prompts."""
+    """Feed one reply per model call, in order; record the prompts.
+
+    A run makes explore and plan calls first, then one call per question, so
+    scripted replies start with EXPLORE_REPLY, PLAN_REPLY.
+    """
     prompts: list[str] = []
     queue = list(replies)
 
@@ -133,22 +141,38 @@ def _replies(monkeypatch, replies):
 
 
 class TestRun:
-    def test_three_questions_one_call_each_and_mode_is_ai(self, client, db_session, monkeypatch, ai_on):
+    def test_three_questions_explore_plan_then_one_call_each_and_mode_is_ai(
+        self, client, db_session, monkeypatch, ai_on
+    ):
         token = _signup(client)
         topic = _topic(client, token)
         from app.models import Topic
 
         topic_row = db_session.get(Topic, topic["id"])
         user_id = topic_row.user_id
-        prompts = _replies(monkeypatch, [_mcq("Q one?"), _numeric("Q two?"), _mcq("Q three?")])
+        prompts = _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY,
+                                         _mcq("Q one?"), _numeric("Q two?"), _mcq("Q three?")])
 
         cands, meta = P.run(db_session, user_id, topic_row, count=3, difficulty="M",
                             question_types=["choice", "numeric"], existing_hashes=set())
         assert [c["question"] for c in cands] == ["Q one?", "Q two?", "Q three?"]
         assert [c["question_type"] for c in cands] == ["choice", "numeric", "choice"]
-        assert len(prompts) == 3
-        assert meta["mode"] == "ai" and meta["fallback_reason"] is None
-        assert meta["calls"] == 3 and meta["repaired"] == 0
+        assert len(prompts) == 5  # explore + plan + one per question (N + 2)
+        assert meta["mode"] == "ai" and meta["fallback_reason"] is None and meta["fallback"] is False
+        assert meta["calls"] == 5 and meta["repaired"] == 0
+
+    def test_explore_and_plan_outputs_reach_the_question_prompts(self, client, db_session, monkeypatch, ai_on):
+        token = _signup(client, "gap6-ctx", "gap6c@test.com")
+        topic = _topic(client, token)
+        from app.models import Topic
+
+        topic_row = db_session.get(Topic, topic["id"])
+        explore = {"ideas": ["ideas-marker-7731"]}
+        prompts = _replies(monkeypatch, [explore, PLAN_REPLY, _mcq("Q ctx?")])
+
+        P.run(db_session, topic_row.user_id, topic_row, count=1, difficulty="M",
+              question_types=["choice"], existing_hashes=set())
+        assert "ideas-marker-7731" in prompts[2]
 
     def test_invalid_reply_gets_one_repair_attempt(self, client, db_session, monkeypatch, ai_on):
         token = _signup(client, "gap6-repair", "gap6r@test.com")
@@ -157,14 +181,14 @@ class TestRun:
 
         topic_row = db_session.get(Topic, topic["id"])
         bad = _mcq("Q fixed?", answer="Not an option")
-        prompts = _replies(monkeypatch, [bad, _mcq("Q fixed?")])
+        prompts = _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY, bad, _mcq("Q fixed?")])
 
         cands, meta = P.run(db_session, topic_row.user_id, topic_row, count=1, difficulty="M",
                             question_types=["choice"], existing_hashes=set())
         assert [c["question"] for c in cands] == ["Q fixed?"]
-        assert len(prompts) == 2
-        assert "rejected" in prompts[1].lower()  # the repair prompt names the rejection
-        assert meta["repaired"] == 1 and meta["calls"] == 2
+        assert len(prompts) == 4
+        assert "rejected" in prompts[3].lower()  # the repair prompt names the rejection
+        assert meta["repaired"] == 1 and meta["calls"] == 4
 
     def test_still_invalid_after_repair_is_dropped_and_falls_back_when_nothing_is_left(
         self, client, db_session, monkeypatch, ai_on
@@ -175,12 +199,13 @@ class TestRun:
 
         topic_row = db_session.get(Topic, topic["id"])
         bad = _mcq("Never valid?", answer="Nope")
-        _replies(monkeypatch, [bad, bad])
+        _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY, bad, bad])
 
         cands, meta = P.run(db_session, topic_row.user_id, topic_row, count=1, difficulty="M",
                             question_types=["choice"], existing_hashes=set())
         assert meta["rejected"] == 1
         assert meta["mode"] == "fallback" and meta["fallback_reason"] == "no_valid_output"
+        assert meta["fallback"] is True
         assert cands and all(c["question_type"] == "choice" for c in cands)
 
     def test_existing_questions_are_not_generated_again_and_are_shown_to_the_model(
@@ -193,7 +218,7 @@ class TestRun:
 
         topic_row = db_session.get(Topic, topic["id"])
         known = "Which loss is used for regression?"
-        prompts = _replies(monkeypatch, [_mcq(known), _mcq("A fresh one?")])
+        prompts = _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY, _mcq(known), _mcq("A fresh one?")])
 
         cands, meta = P.run(db_session, topic_row.user_id, topic_row, count=1, difficulty="M",
                             question_types=["choice"], existing_hashes={question_hash(known)},
@@ -201,8 +226,8 @@ class TestRun:
         # The duplicate is never kept: the slot asks again and the fresh question is used.
         assert [c["question"] for c in cands] == ["A fresh one?"]
         assert meta["duplicates"] == 1 and meta["repaired"] == 1
-        assert known in prompts[0]
-        assert "repeats a question" in prompts[1]
+        assert known in prompts[2]
+        assert "repeats a question" in prompts[3]
 
     def test_budget_exhaustion_makes_no_call_and_falls_back(self, client, db_session, monkeypatch):
         token = _signup(client, "gap6-budget", "gap6b@test.com")
@@ -218,6 +243,7 @@ class TestRun:
                             question_types=["choice"], existing_hashes=set())
         assert prompts == []
         assert meta["mode"] == "fallback" and meta["fallback_reason"] == "budget"
+        assert meta["fallback"] is True
         assert cands
 
     def test_ai_unavailable_is_labelled_fallback_with_no_calls(self, client, db_session, monkeypatch):
@@ -250,7 +276,8 @@ class TestGenerateEndpoint:
         monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
         monkeypatch.setattr("app.services.kb.question_pipeline.budget_allows", lambda *a, **k: True)
         monkeypatch.setattr("app.services.kb.question_pipeline.record_generation", lambda *a, **k: None)
-        _replies(monkeypatch, [_short("Name the optimiser.", answer="gradient descent",
+        _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY,
+                               _short("Name the optimiser.", answer="gradient descent",
                                       accepted=["gradient descent method"])])
 
         r = client.post(

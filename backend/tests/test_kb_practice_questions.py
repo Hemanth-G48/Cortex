@@ -99,8 +99,10 @@ class TestGenerate:
         token = _signup(client)
         _, topic = _first_topic(client, token)
 
-        # GAP-06: one question per model call, in order.
+        # GAP-06: explore and plan calls, then one question per model call, in order.
         replies = [
+            {"ideas": ["Loss functions"]},
+            {"items": [{"type": "choice"}, {"type": "choice"}]},
             {"question": "Which loss is used for regression?", "options": [
                 "MSE", "Cross-entropy", "Hinge", "Focal"],
              "answer": "MSE", "explanation": "Regression targets are continuous.",

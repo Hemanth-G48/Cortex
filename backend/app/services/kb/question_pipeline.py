@@ -1,18 +1,20 @@
 """Three-phase practice-question pipeline (GAP-06).
 
-explore -> plan -> generate. Explore gathers the topic's notes and outcomes
-(deterministic, no model call). Plan spreads the requested count over the
-requested question types (deterministic). Generate asks the model for one
-question at a time, validates it strictly, allows one repair attempt for an
-invalid reply, and skips duplicates. Each model call is budget-checked first
-and recorded after. When no valid question comes back the labelled template
-fallback is used and the metadata says why.
+explore -> plan -> generate. Explore reads the topic's notes and outcomes and
+asks the model for the ideas a test should cover (one call). Plan asks the
+model how to cover the requested count over the requested question types (one
+call). Generate asks the model for one question at a time, validates it
+strictly, allows one repair attempt for an invalid reply, and skips duplicates.
+A run with every reply valid therefore makes N + 2 calls. Each model call is
+budget-checked first and recorded after. When no valid question comes back the
+labelled template fallback is used and the metadata says why.
 
 The prompts are written for this module; no DeepTutor prompt or code is copied.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 
 from sqlalchemy.orm import Session
@@ -117,8 +119,9 @@ def question_prompt(
     difficulty: str,
     recent: list[str],
     rejection: str | None = None,
+    context: str = "",
 ) -> str:
-    """One per-question prompt: the type's contract, the notes, what not to repeat, any rejection."""
+    """One per-question prompt: the type's contract, the notes, the explore/plan context, what not to repeat, any rejection."""
     kind, keys = _TYPE_SPEC[question_type]
     outcome_line = "; ".join(outcomes) or "none listed"
     parts = [
@@ -127,6 +130,8 @@ def question_prompt(
         f"Return STRICT JSON only, one object. {keys}",
         f"Topic: {topic_name}\nOutcomes: {outcome_line}\n\nNotes:\n{chunks}",
     ]
+    if context:
+        parts.append(f"Explore and plan for this run (guidance only):\n{context}")
     if recent:
         parts.append("Do not repeat these questions:\n- " + "\n- ".join(recent[-RECENT_LIMIT:]))
     if rejection:
@@ -135,7 +140,7 @@ def question_prompt(
 
 
 def _explore(db: Session, user_id: int, topic: Topic) -> tuple[str, list[str], int]:
-    """Phase 1: notes and outcomes for the topic. Deterministic; no model call."""
+    """Phase 1 input: the topic's note snippets and outcomes (retrieval only, no model call)."""
     items = retrieve_chunks(db, user_id, topic.name, limit=4)
     snippets = [(i.get("snippet") or "")[:300] for i in items if i.get("snippet")]
     outcomes = [o.get("text", "") for o in (KbService.json_loads(topic.outcomes) or []) if isinstance(o, dict)]
@@ -144,6 +149,43 @@ def _explore(db: Session, user_id: int, topic: Topic) -> tuple[str, list[str], i
     else:
         chunks = "\n".join(f"- {o}" for o in outcomes) or f"- Study topic: {topic.name}"
     return chunks, outcomes, len(snippets)
+
+
+def explore_prompt(topic_name: str, outcomes: list[str], chunks: str) -> str:
+    """Phase 1 prompt: the ideas a test on this topic should cover, from the notes."""
+    outcome_line = "; ".join(outcomes) or "none listed"
+    return "\n\n".join([
+        f'Read the notes on "{topic_name}" and list the ideas a practice test should cover. '
+        "Use only what the notes say.",
+        'Return STRICT JSON only, one object: {"ideas": [short strings]}.',
+        f"Outcomes: {outcome_line}\n\nNotes:\n{chunks}",
+    ])
+
+
+def plan_prompt(topic_name: str, count: int, question_types: list[str], explored: object | None) -> str:
+    """Phase 2 prompt: how to spread the count over the types, given what phase 1 found."""
+    ideas = json.dumps(explored, ensure_ascii=False)[:1500] if explored is not None else "none"
+    return "\n\n".join([
+        f'Plan {count} practice questions about "{topic_name}". Use these question types in turn: '
+        f"{', '.join(question_types)}. Each question tests one idea.",
+        'Return STRICT JSON only, one object: {"items": [{"type": one of the types, "idea": short string}]}.',
+        f"Ideas from the notes: {ideas}",
+    ])
+
+
+def _phase(db: Session, user_id: int, prompt: str, meta: dict) -> object | None:
+    """One explore or plan model call: budget-checked first, recorded after. None if unusable."""
+    if not budget_allows(db, user_id):
+        meta["stopped_early"] = "budget"
+        return None
+    try:
+        parsed = ai_client.generate_json(prompt, max_tokens=800, temperature=0.4)
+    except Exception as exc:  # noqa: BLE001 - a failed phase call just gives no context
+        logger.warning("Practice pipeline phase call failed: %s", exc)
+        parsed = None
+    meta["calls"] += 1
+    record_generation(db, user_id, "practice")
+    return parsed if parsed else None
 
 
 def _recent_questions(db: Session, user_id: int, topic_id: int) -> list[str]:
@@ -210,12 +252,25 @@ def run(
     candidates: list[dict] = []
 
     if not ai_client.ai_available():
-        # No explore, budget or model work when AI is off: the template fallback is all we need.
+        # No explore, plan, budget or model work when AI is off: the template fallback is all we need.
         meta["fallback_reason"] = "ai_unavailable"
     else:
-        # Phase 1 runs only when a model will read it (keeps the AI-off path free of retrieval writes).
+        # Phase 1 reads notes and asks for ideas; phase 2 plans the run. Both are model calls.
+        # Retrieval writes nothing, so the AI-off path above stays free of it.
         chunks, outcomes, meta["explored_chunks"] = _explore(db, user_id, topic)
+        explored = _phase(db, user_id, explore_prompt(topic.name, outcomes, chunks), meta)
+        planned = None
+        if meta["stopped_early"] is None:
+            planned = _phase(db, user_id, plan_prompt(topic.name, count, plan, explored), meta)
+        context = "\n".join(
+            part for part in (
+                "Ideas: " + json.dumps(explored, ensure_ascii=False)[:800] if explored is not None else "",
+                "Plan: " + json.dumps(planned, ensure_ascii=False)[:800] if planned is not None else "",
+            ) if part
+        )
         for question_type in plan:
+            if meta["stopped_early"]:
+                break
             if not budget_allows(db, user_id):
                 meta["stopped_early"] = "budget"
                 break
@@ -226,7 +281,7 @@ def run(
                     meta["stopped_early"] = "budget"
                     break
                 prompt = question_prompt(topic.name, outcomes, chunks, question_type, difficulty,
-                                         recent_questions, rejection)
+                                         recent_questions, rejection, context)
                 try:
                     parsed = ai_client.generate_json(prompt, max_tokens=600, temperature=0.6)
                 except Exception as exc:  # noqa: BLE001 - a failed call is a rejected reply
@@ -257,6 +312,7 @@ def run(
             meta["fallback_reason"] = meta["stopped_early"] or "no_valid_output"
         meta["mode"] = "fallback"
         candidates = _fallback(topic, count, difficulty)
+    meta["fallback"] = meta["mode"] == "fallback"
     meta["generated"] = len(candidates)
     return candidates, meta
 

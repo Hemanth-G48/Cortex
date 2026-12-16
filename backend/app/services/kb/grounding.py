@@ -62,7 +62,6 @@ def source_label(item: dict) -> str:
     return path or f"doc {item.get('document_id')}"
 
 
-
 def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:
     """Numbered context blocks: ``[n] [source: path] (heading) passage``."""
     blocks = []
@@ -75,14 +74,40 @@ def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:
     return "\n\n".join(blocks)
 
 
+def _words(text: str) -> set[str]:
+    return set(_WORD_RE.findall((text or "").lower()))
+
+
+def _path_block(label: str, answer: str, items: list[dict]) -> int | None:
+    """The block a ``[source: label]`` marker credits: one block, or none.
+
+    Blocks sharing the label are told apart by a heading or snippet the answer
+    names; if none is named, by the most words shared with the answer.
+    """
+    candidates = [pos for pos, item in enumerate(items, start=1) if source_label(item) == label]
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else None
+    low = answer.lower()
+
+    def named(pos: int) -> bool:
+        item = items[pos - 1]
+        heading = (item.get("heading_path") or "").strip().lower()
+        snippet = strip_marks(item.get("snippet")).strip().lower()[:40]
+        return bool(heading and heading in low) or bool(snippet and snippet in low)
+
+    pool = [pos for pos in candidates if named(pos)] or candidates
+    words = _words(answer)
+    return max(pool, key=lambda pos: len(words & _words(passage_text(items[pos - 1]))))
+
+
 def map_citations(answer: str | None, items: list[dict]) -> dict:
     """Map the citation markers in ``answer`` to the context blocks they cite.
 
     Two marker styles are recognised, matching what the prompts ask for:
-    ``[n]`` (the n-th block; a number outside the block range that equals a
-    supplied chunk id is accepted as that chunk) and ``[source: path]``
-    (every supplied block from that path; one document can contribute
-    several blocks and the marker does not say which).
+    ``[n]`` (the n-th block only; a number outside the block range cites
+    nothing) and ``[source: path]`` (one block: the only block from that path,
+    or, when several blocks share the path, the one whose heading or words the
+    answer names).
 
     Returns ``{citations, cited_chunk_ids, missing}`` where ``citations`` lists
     each cited block once (in order of block number) and ``missing`` holds up
@@ -91,7 +116,6 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
     if not items:
         return {"citations": [], "missing": [], "cited_chunk_ids": []}
     answer = answer or ""
-    by_chunk_id = {i.get("chunk_id"): pos for pos, i in enumerate(items, start=1)}
 
     # Block positions cited, by either marker style the prompts allow.
     positions: set[int] = set()
@@ -99,14 +123,10 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
         n = int(match.group(1))
         if 1 <= n <= len(items):
             positions.add(n)  # ``[n]`` = the n-th context block
-        elif n in by_chunk_id:
-            positions.add(by_chunk_id[n])  # a caller that numbers by chunk id
-        # anything else: the model cited a block that was never supplied
     for match in _CITE_SOURCE_RE.finditer(answer):
-        cited_path = match.group(1).strip()
-        for pos, item in enumerate(items, start=1):
-            if source_label(item) == cited_path:
-                positions.add(pos)
+        pos = _path_block(match.group(1).strip(), answer, items)
+        if pos is not None:
+            positions.add(pos)
 
     citations = []
     for n in sorted(positions):

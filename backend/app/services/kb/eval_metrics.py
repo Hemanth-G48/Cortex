@@ -23,14 +23,39 @@ def recall_at_k(retrieved: Iterable[int], relevant: set[int], k: int | None = No
 
 
 def precision_at_k(retrieved: Iterable[int], relevant: set[int], k: int | None = None) -> float:
-    """Fraction of the top-k retrieved chunks that are relevant."""
+    """Relevant items in the top k, divided by k (the standard definition).
+
+    Dividing by ``len(ranked)`` instead would reward systems that return fewer
+    results (RETRIEVAL_EVALUATION RE-6). With ``k=None`` the denominator is the
+    length of the list.
+    """
     ranked = list(retrieved)
     if k is not None:
         ranked = ranked[:k]
-    if not ranked:
+    denom = k if k is not None else len(ranked)
+    if not denom:
         return 0.0
     hits = sum(1 for cid in ranked if cid in relevant)
-    return hits / len(ranked)
+    return hits / denom
+
+
+def hit_at_k(retrieved: Iterable[int], relevant: set[int], k: int) -> float:
+    """1.0 when any relevant item is in the top k, else 0.0 (hit rate per query)."""
+    return 1.0 if any(cid in relevant for cid in list(retrieved)[:k]) else 0.0
+
+
+def bootstrap_ci(values: list[float], n_boot: int = 1000, seed: int = 0, alpha: float = 0.05) -> tuple[float, float]:
+    """Percentile bootstrap CI of the mean. Seeded, so reruns give the same interval."""
+    import random
+
+    if not values:
+        return 0.0, 0.0
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(n_boot))
+    lo = means[int(alpha / 2 * n_boot)]
+    hi = means[min(n_boot - 1, int((1 - alpha / 2) * n_boot))]
+    return lo, hi
 
 
 def reciprocal_rank(retrieved: Iterable[int], relevant: set[int]) -> float:
@@ -97,6 +122,8 @@ def evaluate(
 __all__ = [
     "recall_at_k",
     "precision_at_k",
+    "hit_at_k",
+    "bootstrap_ci",
     "reciprocal_rank",
     "ndcg_at_k",
     "percentile",

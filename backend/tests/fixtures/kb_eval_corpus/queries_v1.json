@@ -1,0 +1,2013 @@
+{
+  "name": "kb_eval_corpus_synthetic",
+  "version": "1",
+  "basis": "Author-labelled (single annotator). Relevance is per document; a duplicate note inherits its original's grade.",
+  "concepts": [
+    {
+      "canonical": "stochastic gradient descent",
+      "aliases": [
+        "sgd"
+      ]
+    },
+    {
+      "canonical": "retrieval augmented generation",
+      "aliases": [
+        "rag"
+      ]
+    },
+    {
+      "canonical": "domain name system",
+      "aliases": [
+        "dns"
+      ]
+    },
+    {
+      "canonical": "transport layer security",
+      "aliases": [
+        "tls"
+      ]
+    },
+    {
+      "canonical": "time to live",
+      "aliases": [
+        "ttl"
+      ]
+    }
+  ],
+  "category_counts": {
+    "factual": 20,
+    "paraphrase": 20,
+    "abbreviation_synonym": 20,
+    "natural_question": 20,
+    "multi_doc": 20,
+    "ambiguous": 20,
+    "typo": 20,
+    "off_topic": 20
+  },
+  "queries": [
+    {
+      "id": "factual-01",
+      "category": "factual",
+      "query": "What does gradient descent update during training?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-02",
+      "category": "factual",
+      "query": "When does overfitting happen in a model?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-03",
+      "category": "factual",
+      "query": "How does a decision tree choose a split?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-04",
+      "category": "factual",
+      "query": "What is k-fold cross-validation?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/cross-validation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-05",
+      "category": "factual",
+      "query": "What does L2 regularisation add to the loss?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/regularisation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-06",
+      "category": "factual",
+      "query": "What does tokenization do to raw text?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-07",
+      "category": "factual",
+      "query": "What are word embeddings?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-08",
+      "category": "factual",
+      "query": "What does stemming do to words?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/stemming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-09",
+      "category": "factual",
+      "query": "What is database normalization for?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-10",
+      "category": "factual",
+      "query": "How does a B-tree index find a row?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-11",
+      "category": "factual",
+      "query": "What guarantees do ACID transactions give?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-12",
+      "category": "factual",
+      "query": "What does virtual memory map?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-13",
+      "category": "factual",
+      "query": "How does round-robin scheduling work?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/round-robin.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-14",
+      "category": "factual",
+      "query": "What four conditions cause a deadlock?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-15",
+      "category": "factual",
+      "query": "What does Dijkstra's algorithm compute?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-16",
+      "category": "factual",
+      "query": "How many steps does binary search need?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/binary-search.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-17",
+      "category": "factual",
+      "query": "What is dynamic programming?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dynamic-programming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-18",
+      "category": "factual",
+      "query": "What does Bayes theorem update?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/bayes-theorem.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-19",
+      "category": "factual",
+      "query": "What does a 95 percent confidence interval mean?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "factual-20",
+      "category": "factual",
+      "query": "How does the TCP three-way handshake work?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-01",
+      "category": "paraphrase",
+      "query": "In which direction are the model parameters adjusted to lower the loss during training?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-02",
+      "category": "paraphrase",
+      "query": "Why does a model that studies noise in its training examples perform badly on new data?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-03",
+      "category": "paraphrase",
+      "query": "How are the branches of a classification tree chosen so they separate classes best?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-04",
+      "category": "paraphrase",
+      "query": "How can you estimate a model's performance by rotating which slice of data is held out?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/cross-validation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-05",
+      "category": "paraphrase",
+      "query": "How do you penalise large coefficients to keep a model simpler?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/regularisation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-06",
+      "category": "paraphrase",
+      "query": "How is running text cut into pieces before a language model reads it?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-07",
+      "category": "paraphrase",
+      "query": "How can each word become a list of numbers that captures its meaning?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-08",
+      "category": "paraphrase",
+      "query": "Why do the words running and runs get treated as the same root?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/stemming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-09",
+      "category": "paraphrase",
+      "query": "How should a schema be split so that no data is stored twice?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-10",
+      "category": "paraphrase",
+      "query": "What structure lets a database jump straight to a key without reading every row?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-11",
+      "category": "paraphrase",
+      "query": "Which properties keep a group of database writes all-or-nothing and durable?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-12",
+      "category": "paraphrase",
+      "query": "How does an operating system give each program its own private address view?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-13",
+      "category": "paraphrase",
+      "query": "How does an OS share the processor fairly using fixed slices of time?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/round-robin.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-14",
+      "category": "paraphrase",
+      "query": "Which four requirements must hold together for processes to get permanently stuck?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-15",
+      "category": "paraphrase",
+      "query": "How do you find the cheapest route from a start node when no road has negative cost?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-16",
+      "category": "paraphrase",
+      "query": "How quickly can you find a value in a sorted list by repeatedly halving the search range?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/binary-search.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-17",
+      "category": "paraphrase",
+      "query": "How can recomputing the same subproblems be avoided by storing their results?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dynamic-programming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-18",
+      "category": "paraphrase",
+      "query": "How should a prior belief change after seeing new evidence?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/bayes-theorem.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-19",
+      "category": "paraphrase",
+      "query": "What does it mean that a 95 percent interval captures the mean in repeated sampling?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "paraphrase-20",
+      "category": "paraphrase",
+      "query": "Which three packets start a TCP connection?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-01",
+      "category": "abbreviation_synonym",
+      "query": "ML gradient descent step size",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-02",
+      "category": "abbreviation_synonym",
+      "query": "NLP tokenization",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-03",
+      "category": "abbreviation_synonym",
+      "query": "DNS name resolution",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/dns.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-04",
+      "category": "abbreviation_synonym",
+      "query": "TLS certificate chain",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/tls.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "sec/tls-lecture.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-05",
+      "category": "abbreviation_synonym",
+      "query": "OS page tables",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-06",
+      "category": "abbreviation_synonym",
+      "query": "DBMS normalization",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-07",
+      "category": "abbreviation_synonym",
+      "query": "RAG grounded answers",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/rag.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ai/rag-draft.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-08",
+      "category": "abbreviation_synonym",
+      "query": "SGD learning rate step",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-09",
+      "category": "abbreviation_synonym",
+      "query": "NN training gradient",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-10",
+      "category": "abbreviation_synonym",
+      "query": "TTL DNS cache",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/dns.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-11",
+      "category": "abbreviation_synonym",
+      "query": "ACID guarantees",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-12",
+      "category": "abbreviation_synonym",
+      "query": "balanced tree index lookup",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-13",
+      "category": "abbreviation_synonym",
+      "query": "process lockup conditions",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-14",
+      "category": "abbreviation_synonym",
+      "query": "shortest route Dijkstra",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-15",
+      "category": "abbreviation_synonym",
+      "query": "word vectors meaning",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-16",
+      "category": "abbreviation_synonym",
+      "query": "fit to unseen data overfit",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-17",
+      "category": "abbreviation_synonym",
+      "query": "splitting words into subword pieces",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-18",
+      "category": "abbreviation_synonym",
+      "query": "keeping a password hash safe",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/password-hashing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-19",
+      "category": "abbreviation_synonym",
+      "query": "flashcard review scheduling",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/spaced-repetition.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abbreviation_synonym-20",
+      "category": "abbreviation_synonym",
+      "query": "window sizing for retrieval chunks",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/chunking.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-01",
+      "category": "natural_question",
+      "query": "I keep reading that my training loss goes down but my test results get worse, what is the name for that problem?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-02",
+      "category": "natural_question",
+      "query": "So in simple terms, when I train a neural net, how does the update step actually use the slope of the loss?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-03",
+      "category": "natural_question",
+      "query": "My teacher asked why we should not store plain passwords, what is the recommended way to store them?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/password-hashing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-04",
+      "category": "natural_question",
+      "query": "Can you explain why a database index makes lookups fast even when the table has millions of rows?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-05",
+      "category": "natural_question",
+      "query": "Two programs each waited for the other's file and everything froze, what conditions cause that kind of stall?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-06",
+      "category": "natural_question",
+      "query": "For my assignment, can you walk through how a tree model decides where to split the data first?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-07",
+      "category": "natural_question",
+      "query": "Why does a question answering model sometimes invent facts, and how does fetching passages first help?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/rag.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ai/rag-draft.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-08",
+      "category": "natural_question",
+      "query": "When people feed a long essay into an AI assistant, how do they cut it into pieces that fit the context window?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/chunking.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-09",
+      "category": "natural_question",
+      "query": "I want to understand in plain language why being 95 percent confident does not mean a 95 percent chance the average is inside my interval.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-10",
+      "category": "natural_question",
+      "query": "What happens behind the scenes when my browser first connects to a website, with the messages exchanged?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-11",
+      "category": "natural_question",
+      "query": "Why does a lookup in a sorted list take logarithmic time instead of reading every entry one by one?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/binary-search.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-12",
+      "category": "natural_question",
+      "query": "When I revise flashcards, why do hard cards come back after a few days instead of tomorrow?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/spaced-repetition.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-13",
+      "category": "natural_question",
+      "query": "How does my operating system let several programs each think they have all of memory to themselves?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-14",
+      "category": "natural_question",
+      "query": "Can you describe the Pomodoro method and its break pattern for a long study session?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/pomodoro.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-15",
+      "category": "natural_question",
+      "query": "Why does the team say we should rebase our feature branch before opening a pull request, and what does that do to history?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/git-rebase.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-16",
+      "category": "natural_question",
+      "query": "I keep hearing that algorithms should be judged by how their running time scales, what is that measure called?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/big-o.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-17",
+      "category": "natural_question",
+      "query": "Could you explain step by step how a tool turns a website name into an address, with caching in between?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/dns.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-18",
+      "category": "natural_question",
+      "query": "How does a dynamic programming table avoid redoing work when the same subproblem shows up many times?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dynamic-programming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-19",
+      "category": "natural_question",
+      "query": "When a unit test passes on my laptop but fails randomly in CI, what property should a good unit test have?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/unit-testing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "natural_question-20",
+      "category": "natural_question",
+      "query": "I want to split my tables so the same customer address is not repeated everywhere; what is the technique called?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-01",
+      "category": "multi_doc",
+      "query": "How do overfitting and regularisation relate?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/regularisation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-02",
+      "category": "multi_doc",
+      "query": "How do cross-validation and overfitting help detect each other?",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/cross-validation.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-03",
+      "category": "multi_doc",
+      "query": "Compare decision trees and gradient descent for learning from data.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 2
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-04",
+      "category": "multi_doc",
+      "query": "Tokenization and word embeddings in a language pipeline.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-05",
+      "category": "multi_doc",
+      "query": "Relate normalization and B-tree indexes in database design.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-06",
+      "category": "multi_doc",
+      "query": "Transactions and deadlock in concurrent database access.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-07",
+      "category": "multi_doc",
+      "query": "Virtual memory and round-robin scheduling in an operating system.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "os/round-robin.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-08",
+      "category": "multi_doc",
+      "query": "Dijkstra and dynamic programming for shortest paths.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "algo/dynamic-programming.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-09",
+      "category": "multi_doc",
+      "query": "Bayes theorem and confidence intervals in statistics.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/bayes-theorem.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-10",
+      "category": "multi_doc",
+      "query": "TCP handshake and DNS lookups when loading a page.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "net/dns.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-11",
+      "category": "multi_doc",
+      "query": "TLS and password hashing for secure logins.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/tls.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "sec/tls-lecture.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "sec/password-hashing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-12",
+      "category": "multi_doc",
+      "query": "Retrieval augmented generation and chunking.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/rag.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ai/rag-draft.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ai/chunking.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-13",
+      "category": "multi_doc",
+      "query": "Spaced repetition and the Pomodoro technique for studying.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/spaced-repetition.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "study/pomodoro.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-14",
+      "category": "multi_doc",
+      "query": "Git rebase and unit testing in a development workflow.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/git-rebase.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "eng/unit-testing.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-15",
+      "category": "multi_doc",
+      "query": "Big O notation and binary search running time.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/big-o.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "algo/binary-search.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-16",
+      "category": "multi_doc",
+      "query": "Stemming and tokenization in search pipelines.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/stemming.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-17",
+      "category": "multi_doc",
+      "query": "Word embeddings and gradient descent training.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 2
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-18",
+      "category": "multi_doc",
+      "query": "Decision trees and overfitting on small datasets.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-19",
+      "category": "multi_doc",
+      "query": "Deadlock conditions and round-robin scheduling.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "os/round-robin.md",
+          "grade": 2
+        }
+      ]
+    },
+    {
+      "id": "multi_doc-20",
+      "category": "multi_doc",
+      "query": "ACID transactions and B-tree indexes in a relational database.",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-01",
+      "category": "ambiguous",
+      "query": "learning rate",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-02",
+      "category": "ambiguous",
+      "query": "split",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/decision-trees.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-03",
+      "category": "ambiguous",
+      "query": "round robin",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/round-robin.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-04",
+      "category": "ambiguous",
+      "query": "index",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-05",
+      "category": "ambiguous",
+      "query": "normal form",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-06",
+      "category": "ambiguous",
+      "query": "fold",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/cross-validation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-07",
+      "category": "ambiguous",
+      "query": "penalty weights",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/regularisation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-08",
+      "category": "ambiguous",
+      "query": "memory pages",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-09",
+      "category": "ambiguous",
+      "query": "heap",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-10",
+      "category": "ambiguous",
+      "query": "handshake",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-11",
+      "category": "ambiguous",
+      "query": "salt",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/password-hashing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-12",
+      "category": "ambiguous",
+      "query": "ease factor",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/spaced-repetition.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-13",
+      "category": "ambiguous",
+      "query": "embedding",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-14",
+      "category": "ambiguous",
+      "query": "overlap windows",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/chunking.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-15",
+      "category": "ambiguous",
+      "query": "rebase",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "eng/git-rebase.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-16",
+      "category": "ambiguous",
+      "query": "shortest path",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-17",
+      "category": "ambiguous",
+      "query": "confidence",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-18",
+      "category": "ambiguous",
+      "query": "atomicity",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-19",
+      "category": "ambiguous",
+      "query": "tokens",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "ambiguous-20",
+      "category": "ambiguous",
+      "query": "stems",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/stemming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-01",
+      "category": "typo",
+      "query": "gradeint descent",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/gradient-descent.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ml/gradient-descent-copy.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-02",
+      "category": "typo",
+      "query": "overfitng",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/overfitting.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-03",
+      "category": "typo",
+      "query": "regularisaton penalty",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/regularisation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-04",
+      "category": "typo",
+      "query": "tokenisation",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/tokenization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-05",
+      "category": "typo",
+      "query": "embeddngs",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "nlp/word-embeddings.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-06",
+      "category": "typo",
+      "query": "normalizaton",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/normalization.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-07",
+      "category": "typo",
+      "query": "b-tre index",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/b-tree-indexes.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-08",
+      "category": "typo",
+      "query": "transacton atomicity",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "db/transactions.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-09",
+      "category": "typo",
+      "query": "virtal memory",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/virtual-memory.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-10",
+      "category": "typo",
+      "query": "deadlok conditions",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "os/deadlock.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-11",
+      "category": "typo",
+      "query": "dijkstr shortest path",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dijkstra.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-12",
+      "category": "typo",
+      "query": "binry search",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/binary-search.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-13",
+      "category": "typo",
+      "query": "dynmic programing",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "algo/dynamic-programming.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-14",
+      "category": "typo",
+      "query": "bayse theorem",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/bayes-theorem.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-15",
+      "category": "typo",
+      "query": "confidnce interval",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "stats/confidence-intervals.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-16",
+      "category": "typo",
+      "query": "TCP hanshake",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "net/tcp-handshake.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-17",
+      "category": "typo",
+      "query": "pasword hashing",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "sec/password-hashing.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-18",
+      "category": "typo",
+      "query": "spaced repitition",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "study/spaced-repetition.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-19",
+      "category": "typo",
+      "query": "retreival augmented generation",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ai/rag.md",
+          "grade": 3
+        },
+        {
+          "path_rel": "ai/rag-draft.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "typo-20",
+      "category": "typo",
+      "query": "cross validaton",
+      "expect_abstain": false,
+      "relevant": [
+        {
+          "path_rel": "ml/cross-validation.md",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "off_topic-01",
+      "category": "off_topic",
+      "query": "best pizza toppings in Naples",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-02",
+      "category": "off_topic",
+      "query": "how many moons does Jupiter have",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-03",
+      "category": "off_topic",
+      "query": "who won the football world cup in 2014",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-04",
+      "category": "off_topic",
+      "query": "recommended running shoes for flat feet",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-05",
+      "category": "off_topic",
+      "query": "how to tune a guitar to open G",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-06",
+      "category": "off_topic",
+      "query": "capital city of Australia",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-07",
+      "category": "off_topic",
+      "query": "symptoms of seasonal allergies",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-08",
+      "category": "off_topic",
+      "query": "best way to learn a new language quickly",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-09",
+      "category": "off_topic",
+      "query": "how do airplanes stay in the air",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-10",
+      "category": "off_topic",
+      "query": "recipe for chocolate chip cookies",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-11",
+      "category": "off_topic",
+      "query": "the plot of Hamlet",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-12",
+      "category": "off_topic",
+      "query": "which planet is closest to the sun",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-13",
+      "category": "off_topic",
+      "query": "how to file taxes as a freelancer",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-14",
+      "category": "off_topic",
+      "query": "how to paint a watercolour sky",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-15",
+      "category": "off_topic",
+      "query": "what is the weather like in Iceland in winter",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-16",
+      "category": "off_topic",
+      "query": "how to brew kombucha at home",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-17",
+      "category": "off_topic",
+      "query": "history of the Eiffel Tower",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-18",
+      "category": "off_topic",
+      "query": "best mattress for back pain",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-19",
+      "category": "off_topic",
+      "query": "how many calories in an avocado",
+      "expect_abstain": true,
+      "relevant": []
+    },
+    {
+      "id": "off_topic-20",
+      "category": "off_topic",
+      "query": "who composed the four seasons",
+      "expect_abstain": true,
+      "relevant": []
+    }
+  ]
+}

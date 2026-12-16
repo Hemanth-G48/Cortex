@@ -63,7 +63,8 @@ def test_graded_eval_metrics_persistence_and_reproducibility(corpus, tmp_path, m
     path = _dataset(tmp_path, docs)
     out = h.run_graded_eval(db, u.id, mode="hybrid", rerank=False, dataset_path=path)
     x = out["metrics"]
-    assert x["scored_queries"] == 1 and x["recall@5"] == 1.0 and x["precision@5"] == 1 / 3 and x["mrr"] == 0.5
+    # precision@5 divides by K=5 (RE-6): one relevant document in the top 5 gives 1/5, not 1/3.
+    assert x["scored_queries"] == 1 and x["recall@5"] == 1.0 and x["precision@5"] == 1 / 5 and x["mrr"] == 0.5
     assert 0 < x["ndcg@10"] < 1                                                   # relevant doc not first
     assert x["off_topic"] == {"queries": 1, "returned_any": 0, "mean_docs_returned": 0.0}
     row = db.get(KbEvalRun, out["run_id"])

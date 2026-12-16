@@ -6,14 +6,48 @@ import {
   type TutorChatResponse,
   type TutorSource,
   type TutorDoubtResponse,
+  type TutorSessionItem,
+  type TutorTranscriptItem,
 } from '../services/api';
+import { streamTutorTurn } from '../hooks/useTutorStream';
+import { SolveSteps } from '../components/tutor/SolveSteps';
 
 interface ChatTurn {
-  kind: 'chat' | 'doubt';
+  kind: 'chat' | 'solve' | 'doubt';
   message: string;
   step?: string;
   response: TutorChatResponse | TutorDoubtResponse;
+  /** Set for turns reopened from a saved transcript: no live budget or provider footer. */
+  reopened?: boolean;
 }
+
+/** Pair saved user and assistant rows into turns, in order. */
+const turnsFromTranscript = (items: TutorTranscriptItem[], sessionId: number): ChatTurn[] => {
+  const out: ChatTurn[] = [];
+  let pending = '';
+  for (const item of items) {
+    if (item.role === 'user') {
+      pending = item.content;
+      continue;
+    }
+    out.push({
+      kind: item.mode === 'solve' ? 'solve' : 'chat',
+      message: pending,
+      reopened: true,
+      response: {
+        session_id: sessionId,
+        answer: item.content,
+        sources: item.sources,
+        empty_retrieval: false,
+        ai_used: false,
+        mode: item.mode,
+        steps: item.steps ?? [],
+      },
+    });
+    pending = '';
+  }
+  return out;
+};
 
 const SourceChips = ({ sources }: { sources: TutorSource[] }) => {
   if (!sources.length) return null;
@@ -97,12 +131,15 @@ const DoubtPanel = ({ response }: { response: TutorDoubtResponse }) => {
 };
 
 export const Tutor = () => {
-  const [mode, setMode] = useState<'chat' | 'doubt'>('chat');
+  const [mode, setMode] = useState<'chat' | 'solve' | 'doubt'>('chat');
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionCount, setSessionCount] = useState(0);
+  const [sessions, setSessions] = useState<TutorSessionItem[]>([]);
+  // GAP-08: the answer text while it streams, before the final reply replaces it.
+  const [streamText, setStreamText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Defect #64 fix: show the daily AI budget meter.
@@ -114,6 +151,7 @@ export const Tutor = () => {
   const loadSessions = useCallback(async () => {
     try {
       const res = await endpoints.kb.tutor.sessions();
+      setSessions(res.items ?? []);
       setSessionCount(res.items?.length ?? 0);
     } catch {
       /* sidebar count is non-critical */
@@ -140,12 +178,17 @@ export const Tutor = () => {
     setBusy(true);
     setError(null);
     try {
-      if (mode === 'chat') {
+      if (mode === 'chat' || mode === 'solve') {
         // W1-5 / H6: send the exact user text — the backend performs its own
         // vault retrieval and stores the real message in session history.
-        const res = await endpoints.kb.tutor.chat({ message: text, session_id: sessionId });
+        // GAP-08: the reply streams in; the final reply replaces the streamed text.
+        setStreamText('');
+        const res = await streamTutorTurn(
+          { message: text, session_id: sessionId, mode },
+          { onToken: (piece) => setStreamText((prev) => (prev ?? '') + piece) },
+        );
         setSessionId(res.session_id);
-        setTurns((t) => [...t, { kind: 'chat', message: text, response: res }]);
+        setTurns((t) => [...t, { kind: mode, message: text, response: res }]);
       } else {
         // W1-7 / H8: doubt continues the same tutor session.
         const res = await endpoints.kb.tutor.doubt({
@@ -170,7 +213,20 @@ export const Tutor = () => {
         setError(msg);
       }
     } finally {
+      setStreamText(null);
       setBusy(false);
+    }
+  };
+
+  // GAP-08: reopen a saved session. Its turns come from the server, not from this page's memory.
+  const openSession = async (id: number) => {
+    setError(null);
+    try {
+      const res = await endpoints.kb.tutor.transcript(id);
+      setSessionId(id);
+      setTurns(turnsFromTranscript(res.items, id));
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
@@ -210,7 +266,7 @@ export const Tutor = () => {
 
       {/* Mode toggle */}
       <div style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
-        {(['chat', 'doubt'] as const).map((m) => (
+        {(['chat', 'solve', 'doubt'] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -224,10 +280,28 @@ export const Tutor = () => {
               color: mode === m ? '#fff' : 'var(--text-secondary)',
             }}
           >
-            {m === 'chat' ? '💬 Ask anything' : '🧩 I’m stuck'}
+            {m === 'chat' ? '💬 Ask anything' : m === 'solve' ? '🧭 Solve step by step' : '🧩 I’m stuck'}
           </button>
         ))}
       </div>
+
+      {sessions.length > 0 && (
+        <div aria-label="Past sessions" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center', marginBottom: '0.9rem' }}>
+          <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Past sessions</span>
+          {sessions.slice(0, 8).map((sess) => (
+            <button
+              key={sess.id}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              aria-current={sessionId === sess.id ? 'true' : undefined}
+              onClick={() => void openSession(sess.id)}
+              title={`${sess.message_count ?? 0} messages`}
+            >
+              {sess.title ?? `Session ${sess.id}`}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
@@ -237,14 +311,16 @@ export const Tutor = () => {
 
       {/* Chat transcript */}
       <div className="card" style={{ padding: '1rem', marginBottom: '1rem', minHeight: 260, maxHeight: 520, overflowY: 'auto' }}>
-        {turns.length === 0 ? (
+        {turns.length === 0 && streamText === null ? (
           <EmptyState
             icon={mode === 'chat' ? '💬' : '🧩'}
-            title={mode === 'chat' ? 'Ask your AI tutor' : 'Describe where you’re stuck'}
+            title={mode === 'doubt' ? 'Describe where you’re stuck' : mode === 'solve' ? 'Work a problem step by step' : 'Ask your AI tutor'}
             message={
-              mode === 'chat'
-                ? 'Ask about any concept in your vault — answers cite the source notes.'
-                : 'Tell us the question and the step where you got stuck — we’ll find the missing prerequisites.'
+              mode === 'doubt'
+                ? 'Tell us the question and the step where you got stuck — we’ll find the missing prerequisites.'
+                : mode === 'solve'
+                  ? 'Describe the problem. The tutor plans the steps, works through them from your notes, and shows each one.'
+                  : 'Ask about any concept in your vault — answers cite the source notes.'
             }
           />
         ) : (
@@ -283,6 +359,9 @@ export const Tutor = () => {
                   }}
                 >
                   <div style={{ whiteSpace: 'pre-wrap' }}>{t.response.answer}</div>
+                  {t.kind === 'solve' && 'steps' in t.response && t.response.steps && (
+                    <SolveSteps steps={t.response.steps} />
+                  )}
                   {t.response.empty_retrieval && (
                     <div style={{ fontSize: '0.68rem', color: '#f59e0b', marginTop: '0.4rem' }}>
                       ⚠ No matching notes in your vault — this answer isn’t grounded. Add notes on this topic to improve it.
@@ -290,7 +369,9 @@ export const Tutor = () => {
                   )}
                   {t.kind === 'doubt' && <DoubtPanel response={t.response as TutorDoubtResponse} />}
                   <SourceChips sources={t.response.sources} />
-                  {t.response.ai_used ? (
+                  {t.reopened ? (
+                    <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.45rem' }}>📜 saved reply</div>
+                  ) : t.response.ai_used ? (
                     <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.45rem' }}>✨ generated by AI</div>
                   ) : (
                     <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', marginTop: '0.45rem' }}>⚙️ offline deterministic mode</div>
@@ -298,6 +379,23 @@ export const Tutor = () => {
                 </div>
               </div>
             ))}
+            {streamText !== null && (
+              <div
+                aria-live="polite"
+                style={{
+                  background: 'var(--bg-hover)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '14px 14px 14px 4px',
+                  padding: '0.6rem 0.85rem',
+                  fontSize: '0.82rem',
+                  lineHeight: 1.5,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {streamText || 'Thinking…'}
+              </div>
+            )}
             <div ref={bottomRef} />
           </div>
         )}
@@ -323,7 +421,7 @@ export const Tutor = () => {
                 void submit();
               }
             }}
-            placeholder={mode === 'chat' ? 'e.g. Explain linear regression and how gradient descent fits it…' : 'e.g. Why does maximum likelihood estimation fail on small samples?'}
+            placeholder={mode === 'doubt' ? 'e.g. Why does maximum likelihood estimation fail on small samples?' : mode === 'solve' ? 'e.g. Find the gradient of the squared loss for linear regression…' : 'e.g. Explain linear regression and how gradient descent fits it…'}
             rows={2}
             style={{ flex: 1, resize: 'vertical', fontSize: '0.85rem' }}
           />

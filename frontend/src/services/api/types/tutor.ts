@@ -11,12 +11,24 @@ export interface TutorSource {
   score: number | null;
 }
 
+/** GAP-08: one step of a Deep Solve plan. ``done`` steps carry their result. */
+export interface SolveStep {
+  goal: string;
+  status: 'pending' | 'done' | 'failed';
+  result: string;
+}
+
 export interface TutorChatResponse {
   session_id: number;
   answer: string;
   sources: TutorSource[];
   empty_retrieval: boolean;
   ai_used: boolean;
+  /** GAP-08: 'solve' when Deep Solve ran; steps are empty for chat turns and for offline solve. */
+  mode?: 'chat' | 'solve';
+  steps?: SolveStep[];
+  /** False when the reply has no [source: ...] marker. */
+  cited?: boolean;
 }
 
 export interface BlockingConcept {
@@ -35,6 +47,25 @@ export interface TutorDoubtResponse extends TutorChatResponse {
 export interface TutorSessionItem {
   id: number;
   created_at: string | null;
+  updated_at?: string | null;
+  title?: string;
+  message_count?: number;
+}
+
+/** GAP-08: a saved turn when a past session is reopened. */
+export interface TutorTranscriptItem {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  sources: TutorSource[];
+  mode: 'chat' | 'solve';
+  steps: SolveStep[] | null;
+  created_at: string | null;
+}
+
+export interface TutorTranscriptResponse {
+  session: { id: number; created_at: string | null; updated_at: string | null };
+  items: TutorTranscriptItem[];
 }
 
 export interface PracticeQuestionItem {

@@ -39,6 +39,14 @@ const DOUBT_RESPONSE = {
   ai_used: false,
 };
 
+// The page streams through the SSE hook; here the hook delegates to the plain chat call.
+vi.mock('../hooks/useTutorStream', async () => {
+  const api = await import('../services/api');
+  return {
+    streamTutorTurn: (body: unknown) => api.endpoints.kb.tutor.chat(body as never),
+  };
+});
+
 vi.mock('../services/api', () => ({
   endpoints: {
     kb: {
@@ -46,6 +54,7 @@ vi.mock('../services/api', () => ({
         chat: vi.fn(),
         doubt: vi.fn(),
         sessions: vi.fn(),
+        transcript: vi.fn(),
       },
       memory: { get: vi.fn() },
     },
@@ -82,6 +91,7 @@ describe('AI Tutor page', () => {
       expect(endpoints.kb.tutor.chat).toHaveBeenCalledWith({
         message: 'Explain gradients',
         session_id: null,
+        mode: 'chat',
       }),
     );
     expect(await screen.findByText('Grounded answer [source: doc0.md]')).toBeInTheDocument();
@@ -161,6 +171,7 @@ describe('AI Tutor page', () => {
       expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith({
         message: 'Second question',
         session_id: null,
+        mode: 'chat',
       }),
     );
   });

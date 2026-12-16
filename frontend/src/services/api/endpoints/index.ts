@@ -26,7 +26,7 @@ import type { StudyPlan, StudyPlanWeek } from '../types/study-plan'
 import type { DependencyGraph, KbConceptGap, RoadmapItem, SubjectProfile, SubjectProfileStatus, TimeBudgetResponse, TopicItem, TopicOutcome, TopicStatus, UnitMatchCandidate, UserPreference } from '../types/subject'
 import type { Summary, SummaryGenerateResponse } from '../types/summary'
 import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
-import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
+import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, TutorTranscriptResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
@@ -857,7 +857,7 @@ export const endpoints = {
     },
     // ----- Phase 7: AI Tutor & Assessment (Ideas 61-70) -----
     tutor: {
-      chat: (d: { message: string; session_id?: number | null }) =>
+      chat: (d: { message: string; session_id?: number | null; mode?: 'chat' | 'solve' }) =>
         api.post<TutorChatResponse>('/kb/tutor/chat', d),
       doubt: (d: {
         question: string;
@@ -866,6 +866,7 @@ export const endpoints = {
         topic_id?: number | null;
       }) => api.post<TutorDoubtResponse>('/kb/tutor/doubt', d),
       sessions: () => api.get<{ items: TutorSessionItem[] }>('/kb/tutor/sessions'),
+      transcript: (sessionId: number) => api.get<TutorTranscriptResponse>(`/kb/tutor/sessions/${sessionId}`),
     },
     practice: {
       generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>

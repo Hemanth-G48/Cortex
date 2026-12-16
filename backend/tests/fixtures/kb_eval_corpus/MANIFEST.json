@@ -9,7 +9,7 @@
       "bytes": 122,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ai/chunking.md",
@@ -17,7 +17,7 @@
       "bytes": 256,
       "key_passage": "Chunking splits long documents into overlapping windows so each retrieved piece fits the model's context budget.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ai/rag-draft.md",
@@ -25,7 +25,7 @@
       "bytes": 238,
       "key_passage": "Retrieval augmented generation fetches relevant passages first and then asks the model to answer from those passages only.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ai/rag.md",
@@ -33,7 +33,7 @@
       "bytes": 346,
       "key_passage": "Retrieval augmented generation fetches relevant passages first and then asks the model to answer from those passages only.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "algo/binary-search.md",
@@ -41,7 +41,7 @@
       "bytes": 246,
       "key_passage": "Binary search halves the sorted range on every comparison, so it needs about log2 n steps.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "algo/dijkstra.md",
@@ -49,7 +49,7 @@
       "bytes": 316,
       "key_passage": "Dijkstra's algorithm finds shortest paths from one source in a graph whose edge weights are non-negative.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "algo/dynamic-programming.md",
@@ -57,7 +57,7 @@
       "bytes": 293,
       "key_passage": "Dynamic programming solves a problem by combining answers to overlapping subproblems and caching them.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "career/cv-tips.md",
@@ -65,7 +65,7 @@
       "bytes": 116,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "career/interview-prep-general.md",
@@ -73,7 +73,7 @@
       "bytes": 157,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "cooking/bread-normal-texture.md",
@@ -81,7 +81,7 @@
       "bytes": 141,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "cooking/dal-recipe.md",
@@ -89,7 +89,7 @@
       "bytes": 117,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "cooking/pancakes.md",
@@ -97,7 +97,7 @@
       "bytes": 149,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "cooking/sourdough.md",
@@ -105,7 +105,7 @@
       "bytes": 157,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "db/b-tree-indexes.md",
@@ -113,7 +113,7 @@
       "bytes": 300,
       "key_passage": "A B-tree index lets the database locate a row by key in logarithmic time instead of scanning the table.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "db/normalization.md",
@@ -121,7 +121,7 @@
       "bytes": 306,
       "key_passage": "Normalization removes redundant data by splitting tables until each non-key column depends only on the key.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "db/transactions.md",
@@ -129,7 +129,7 @@
       "bytes": 283,
       "key_passage": "ACID transactions guarantee atomicity, consistency, isolation and durability for a group of operations.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "eng/big-o.md",
@@ -137,7 +137,7 @@
       "bytes": 269,
       "key_passage": "Big O notation describes how running time grows with input size and ignores constant factors.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "eng/git-rebase.md",
@@ -145,7 +145,7 @@
       "bytes": 242,
       "key_passage": "Git rebase replays your commits on top of another base, giving a linear history without merge commits.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "eng/unit-testing.md",
@@ -153,7 +153,7 @@
       "bytes": 255,
       "key_passage": "A unit test checks one behaviour of a small unit in isolation, and it should run fast and deterministically.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "finance/credit-cards.md",
@@ -161,7 +161,7 @@
       "bytes": 154,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "finance/emergency-fund.md",
@@ -169,7 +169,7 @@
       "bytes": 122,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "finance/index-funds.md",
@@ -177,7 +177,7 @@
       "bytes": 147,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "finance/monthly-budget.md",
@@ -185,7 +185,7 @@
       "bytes": 172,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "fitness/interval-training.md",
@@ -193,7 +193,7 @@
       "bytes": 152,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "fitness/running-plan.md",
@@ -201,7 +201,7 @@
       "bytes": 136,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "fitness/strength-program.md",
@@ -209,7 +209,7 @@
       "bytes": 154,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "fitness/stretching.md",
@@ -217,7 +217,7 @@
       "bytes": 133,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "garden/composting-decomposition.md",
@@ -225,7 +225,7 @@
       "bytes": 170,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "garden/irrigation.md",
@@ -233,7 +233,7 @@
       "bytes": 120,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "garden/seed-catalogue-pdf.pdf",
@@ -242,7 +242,7 @@
       "key_passage": null,
       "doc_type": "pdf",
       "pages": 3,
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "garden/tomato-care.md",
@@ -250,7 +250,7 @@
       "bytes": 135,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "health/hydration.md",
@@ -258,7 +258,7 @@
       "bytes": 127,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "health/sleep-hygiene.md",
@@ -266,7 +266,7 @@
       "bytes": 123,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "history/guild-charter-pdf.pdf",
@@ -275,7 +275,7 @@
       "key_passage": null,
       "doc_type": "pdf",
       "pages": 3,
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "history/industrial-revolution.md",
@@ -283,7 +283,7 @@
       "bytes": 165,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "history/roman-roads.md",
@@ -291,7 +291,7 @@
       "bytes": 152,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "history/round-table-politics.md",
@@ -299,7 +299,7 @@
       "bytes": 154,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "history/silk-road.md",
@@ -307,7 +307,7 @@
       "bytes": 136,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "hobby/chess-openings.md",
@@ -315,7 +315,7 @@
       "bytes": 156,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "hobby/photography-exposure.md",
@@ -323,7 +323,7 @@
       "bytes": 151,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "home/cleaning-schedule.md",
@@ -331,7 +331,7 @@
       "bytes": 158,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "home/laundry-tips.md",
@@ -339,7 +339,7 @@
       "bytes": 131,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/cross-validation.md",
@@ -347,7 +347,7 @@
       "bytes": 304,
       "key_passage": "K-fold cross-validation divides the data into k folds and averages the validation score over all of them.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/decision-trees.md",
@@ -355,7 +355,7 @@
       "bytes": 409,
       "key_passage": "A decision tree picks the split that most reduces node impurity, measured by Gini index or entropy.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/gradient-descent-archived-copy.md",
@@ -363,7 +363,7 @@
       "bytes": 507,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": "archived"
+      "status": "archived"
     },
     {
       "path_rel": "ml/gradient-descent-copy.md",
@@ -371,7 +371,7 @@
       "bytes": 304,
       "key_passage": "Gradient descent updates parameters by stepping against the gradient of the loss, scaled by a learning rate.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/gradient-descent.md",
@@ -379,7 +379,7 @@
       "bytes": 463,
       "key_passage": "Gradient descent updates parameters by stepping against the gradient of the loss, scaled by a learning rate.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/overfitting-archived-copy.md",
@@ -387,7 +387,7 @@
       "bytes": 344,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": "archived"
+      "status": "archived"
     },
     {
       "path_rel": "ml/overfitting.md",
@@ -395,7 +395,7 @@
       "bytes": 300,
       "key_passage": "Overfitting happens when a model memorises training noise instead of the underlying pattern.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "ml/regularisation.md",
@@ -403,7 +403,7 @@
       "bytes": 314,
       "key_passage": "L2 regularisation adds a penalty proportional to the squared size of the weights to the loss.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "music/chord-progressions.md",
@@ -411,7 +411,7 @@
       "bytes": 166,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "music/practice-routine.md",
@@ -419,7 +419,7 @@
       "bytes": 158,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "net/dns.md",
@@ -427,7 +427,7 @@
       "bytes": 242,
       "key_passage": "DNS resolves a domain name to an IP address by asking recursive resolvers that query authoritative servers.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "net/tcp-handshake.md",
@@ -435,7 +435,7 @@
       "bytes": 244,
       "key_passage": "TCP opens a connection with a three-way handshake of SYN, SYN-ACK and ACK.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "nlp/stemming.md",
@@ -443,7 +443,7 @@
       "bytes": 251,
       "key_passage": "Stemming strips word endings with crude rules, so that running and runs both reduce to run.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "nlp/tokenization.md",
@@ -451,7 +451,7 @@
       "bytes": 249,
       "key_passage": "Tokenization breaks raw text into units such as words, subwords or characters before modelling.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "nlp/word-embeddings.md",
@@ -459,7 +459,7 @@
       "bytes": 311,
       "key_passage": "Word embeddings map each word to a dense vector so that words used in similar contexts lie close together.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "os/deadlock.md",
@@ -467,7 +467,7 @@
       "bytes": 270,
       "key_passage": "A deadlock needs four conditions at once: mutual exclusion, hold and wait, no preemption and circular wait.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "os/round-robin.md",
@@ -475,7 +475,7 @@
       "bytes": 263,
       "key_passage": "Round-robin scheduling gives every runnable process a fixed time slice before switching to the next.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "os/virtual-memory.md",
@@ -483,7 +483,7 @@
       "bytes": 265,
       "key_passage": "Virtual memory maps each process's address space onto physical frames through page tables.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "pets/aquarium-setup.md",
@@ -491,7 +491,7 @@
       "bytes": 133,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "pets/dog-training.md",
@@ -499,7 +499,7 @@
       "bytes": 149,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "sec/password-hashing.md",
@@ -507,7 +507,7 @@
       "bytes": 239,
       "key_passage": "Passwords should be stored with a slow, salted hash such as bcrypt or Argon2, never with a plain fast digest.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "sec/tls-lecture.md",
@@ -515,7 +515,7 @@
       "bytes": 278,
       "key_passage": "TLS encrypts a connection and authenticates the server through a certificate chain issued by a trusted authority.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "sec/tls.md",
@@ -523,7 +523,7 @@
       "bytes": 258,
       "key_passage": "TLS encrypts a connection and authenticates the server through a certificate chain issued by a trusted authority.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "stats/bayes-theorem.md",
@@ -531,7 +531,7 @@
       "bytes": 271,
       "key_passage": "Bayes theorem updates the probability of a hypothesis from its prior and the likelihood of the new evidence.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "stats/confidence-intervals.md",
@@ -539,7 +539,7 @@
       "bytes": 279,
       "key_passage": "A 95 percent confidence interval is built by a procedure that covers the true mean in 95 percent of repeated samples.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "study/lab-safety-pdf.pdf",
@@ -548,7 +548,7 @@
       "key_passage": null,
       "doc_type": "pdf",
       "pages": 3,
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "study/old-flashcard-draft.md",
@@ -556,7 +556,7 @@
       "bytes": 144,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": "deleted"
+      "status": "deleted"
     },
     {
       "path_rel": "study/pomodoro.md",
@@ -564,7 +564,7 @@
       "bytes": 248,
       "key_passage": "The Pomodoro technique alternates twenty-five minutes of focused work with short breaks.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "study/spaced-repetition.md",
@@ -572,7 +572,7 @@
       "bytes": 296,
       "key_passage": "Spaced repetition schedules each review just before memory fades, with intervals that grow after every successful recall.",
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "travel/kyoto-itinerary.md",
@@ -580,7 +580,7 @@
       "bytes": 154,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "travel/lisbon-budget.md",
@@ -588,7 +588,7 @@
       "bytes": 161,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     },
     {
       "path_rel": "travel/packing-list.md",
@@ -596,7 +596,7 @@
       "bytes": 132,
       "key_passage": null,
       "doc_type": "md",
-      "lifecycle": null
+      "status": "active"
     }
   ]
 }

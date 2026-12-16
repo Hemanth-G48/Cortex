@@ -372,7 +372,7 @@ def build(out_dir: Path = HERE) -> dict:
             "bytes": len(data),
             "key_passage": key,
             "doc_type": "md",
-            "lifecycle": LIFECYCLE.get(path_rel),
+            "status": LIFECYCLE.get(path_rel, "active"),
         })
     for path_rel, pages in sorted(PDFS.items()):
         target = vault / path_rel
@@ -386,7 +386,7 @@ def build(out_dir: Path = HERE) -> dict:
             "key_passage": None,
             "doc_type": "pdf",
             "pages": len(pages),
-            "lifecycle": LIFECYCLE.get(path_rel),
+            "status": LIFECYCLE.get(path_rel, "active"),
         })
     files.sort(key=lambda f: f["path_rel"])
     manifest = {

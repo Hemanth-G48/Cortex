@@ -396,7 +396,7 @@ def _build_index(workdir: Path, corpus_dir: Path, concepts: list[dict], name: st
     from app.services.kb.neardup import archive_document
 
     manifest = json.loads((corpus_dir / "MANIFEST.json").read_text(encoding="utf-8"))
-    lifecycle = {f["path_rel"]: f["lifecycle"] for f in manifest["files"] if f.get("lifecycle")}
+    lifecycle = {f["path_rel"]: f["status"] for f in manifest["files"] if f.get("status", "active") != "active"}
     ids = dict(db.query(KbDocument.path_rel, KbDocument.id).filter(KbDocument.user_id == user.id).all())
     for path_rel, state in lifecycle.items():
         if state == "archived":
@@ -680,7 +680,7 @@ def run_hermetic_eval(
             "bootstrap_resamples": N_BOOT,
             "database": "temporary SQLite file, deleted after the run",
             "jobs": "run inline (KB_JOBS_SYNC=true for the run)",
-            "environment": _environment(),
+            **_environment(),
         },
         "corpus": {
             "manifest_sha256": manifest["sha256"],

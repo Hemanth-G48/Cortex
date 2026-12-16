@@ -121,7 +121,7 @@ class TestEnvironmentPin:
         import numpy
 
         out = h.run_hermetic_eval(repeats=1, max_queries=5, chunk_variants=())
-        env = out["config"]["environment"]
+        env = out["config"]
         assert env["python"] == platform.python_version()
         assert env["numpy"] == numpy.__version__
         assert env["sqlite"] == sqlite3.sqlite_version
@@ -163,8 +163,8 @@ class TestCorpusFixtures:
         from pathlib import Path
 
         files = h.verify_corpus()["files"]
-        assert len([f for f in files if f["lifecycle"] == "archived"]) == 2
-        assert len([f for f in files if f["lifecycle"] == "deleted"]) == 1
+        assert len([f for f in files if f["status"] == "archived"]) == 2
+        assert len([f for f in files if f["status"] == "deleted"]) == 1
         pdfs = [f for f in files if f["doc_type"] == "pdf"]
         assert len(pdfs) == 3 and all(f["pages"] >= 2 for f in pdfs)
         assert any(re.fullmatch(r"[0-9a-f]{32}\.md", Path(f["path_rel"]).name) for f in files)

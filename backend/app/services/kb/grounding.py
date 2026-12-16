@@ -10,6 +10,7 @@ context blocks, each of which carries its chunk id and source path.
 
 from __future__ import annotations
 
+import os
 import re
 
 # Cap on the passage text of one context block. Chunks are KB_CHUNK_SIZE
@@ -20,6 +21,11 @@ _MARK_RE = re.compile(r"</?mark>")
 _WS_RE = re.compile(r"\s+")
 _CITE_NUM_RE = re.compile(r"\[(\d+)\]")
 _CITE_SOURCE_RE = re.compile(r"\[source:\s*([^\]]+)\]")
+_WORD_RE = re.compile(r"[a-z0-9']+")
+# Uploads and clips are stored under a generated UUID file name.
+_UUID_NAME_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[^.]+)?$", re.IGNORECASE
+)
 
 
 def strip_marks(text: str | None) -> str:
@@ -48,7 +54,13 @@ def passage_text(item: dict, max_chars: int = MAX_PASSAGE_CHARS) -> str:
 
 
 def source_label(item: dict) -> str:
-    return item.get("source_path") or f"doc {item.get('document_id')}"
+    """The name a citation shows: the title for a UUID-named upload, else the path."""
+    path = item.get("source_path") or ""
+    title = (item.get("title") or "").strip()
+    if path and title and _UUID_NAME_RE.match(os.path.basename(path)):
+        return title
+    return path or f"doc {item.get('document_id')}"
+
 
 
 def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:

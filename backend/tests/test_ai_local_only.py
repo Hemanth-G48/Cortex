@@ -83,5 +83,14 @@ def test_local_only_off_keeps_current_behaviour(registry, monkeypatch):
     assert fake.generate_calls == ["hello"]
 
 
+def test_local_only_refuses_even_if_availability_check_is_bypassed(registry, monkeypatch):
+    # The gate is in generate itself, not only in ai_available.
+    monkeypatch.setattr(settings, "KB_LOCAL_ONLY", True)
+    monkeypatch.setattr(ai_client, "ai_available", lambda: True)
+    fake = registry(REMOTE)
+    assert ai_client.generate("hello") is None
+    assert fake.generate_calls == []
+
+
 def test_local_only_defaults_to_off():
     assert settings.KB_LOCAL_ONLY is False

@@ -42,10 +42,17 @@ def ai_available() -> bool:
     active = ai_providers.get_registry().active()
     if active is None:
         return False
-    # KB_LOCAL_ONLY: a remote provider is refused, so callers take their local fallback.
-    if settings.KB_LOCAL_ONLY and not active.is_local:
+    if _local_only_refuses():
         return False
     return bool(active.base_url and (active.model or active.models))
+
+
+def _local_only_refuses() -> bool:
+    """KB_LOCAL_ONLY: True when the active provider is remote or missing, so no request is sent."""
+    if not settings.KB_LOCAL_ONLY:
+        return False
+    active = ai_providers.get_registry().active()
+    return active is None or not active.is_local
 
 
 def ai_models() -> list[str]:
@@ -123,7 +130,7 @@ def generate(
     Callers fall back to deterministic local generators when this returns
     None (AI disabled or unreachable).
     """
-    if not ai_available():
+    if not ai_available() or _local_only_refuses():
         return None
     try:
         return ai_providers.get_registry().generate(
@@ -161,7 +168,7 @@ def generate_stream(
     upstream provider stream. Network/provider failures propagate to the
     caller so the chat route can emit an ``error`` SSE event.
     """
-    if not ai_available():
+    if not ai_available() or _local_only_refuses():
         return
     yield from ai_providers.get_registry().generate_stream(
         prompt, max_tokens=max_tokens, temperature=temperature,

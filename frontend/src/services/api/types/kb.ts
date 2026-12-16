@@ -174,8 +174,8 @@ export interface KbMasteryGateTopic {
   knowledge_type: KbKnowledgeType;
   stage: KbMasteryStage;
   next_action: KbMasteryNextAction;
+  // Observed-evidence score from the gate (derived, not the legacy scorer).
   mastery_score: number;
-  classification: string;
   evidence_count: number;
   gate: { threshold: number | null; cleared: boolean; missing: string[]; reason: string };
   override: KbMasteryOverride | null;

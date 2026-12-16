@@ -180,7 +180,7 @@ class TestMasteryOverviewApi:
 
         assert {t["topic_name"] for t in body["items"]} == {"TCP"}
         row = body["items"][0]
-        for key in ("knowledge_type", "stage", "next_action", "mastery_score", "classification",
+        for key in ("knowledge_type", "stage", "next_action", "mastery_score",
                     "evidence_count", "gate", "override"):
             assert key in row
         assert row["evidence_count"] == 1
@@ -250,3 +250,20 @@ class TestMasteryOverviewApi:
         assert row["stage"] == "explain"
         assert row["gate"]["n_raw"] == 1
         assert row["gate"]["cleared"] is False
+
+    def test_overview_shows_only_the_gate_for_self_rated_or_study_topics(self, client, db_session):
+        # Self-ratings and study time must not show as mastery anywhere in the overview (W4 verification B1).
+        token = _signup(client, "b1-user", "b1@t.com")
+        uid = _uid(db_session, "b1@t.com")
+        topic = _topic(db_session, uid, _subject(db_session, "Ethics").id, name="Duty")
+        for _ in range(2):
+            _event(db_session, uid, topic.id, "revision", 1.0, days_ago=0)
+        for _ in range(10):
+            _event(db_session, uid, topic.id, "session", 45.0, days_ago=0)
+
+        item = client.get("/api/kb/mastery/overview", headers=_auth(token)).json()["items"][0]
+
+        assert item["mastery_score"] == 0.0
+        assert "classification" not in item
+        assert item["gate"]["cleared"] is False
+        assert item["stage"] == "not_started"

@@ -58,7 +58,6 @@ def get_mastery_overview(
     topics = q.order_by(Topic.id).all()
     ids = [t.id for t in topics]
     gates = mastery_service.gates_for_topics(db, current_user.id, topics)
-    scores = mastery_service.mastery_by_topic(db, current_user.id, ids)
     overrides = mastery_service.overrides_for_topics(db, current_user.id, ids)
     items = []
     for t in topics:
@@ -70,8 +69,8 @@ def get_mastery_overview(
             "knowledge_type": t.knowledge_type or mastery_service.DEFAULT_KNOWLEDGE_TYPE,
             "stage": gate["stage"],
             "next_action": gate["next_action"],
-            "mastery_score": scores[t.id]["score"],
-            "classification": scores[t.id]["classification"],
+            # Observed-evidence score from the gate, not the legacy scorer (which also counts self-ratings).
+            "mastery_score": gate["score"],
             "evidence_count": gate["n_raw"],
             "gate": {
                 "threshold": gate["threshold"],

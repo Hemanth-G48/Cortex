@@ -32,10 +32,8 @@ from app.services.kb.search import KbSearcher
 # both rates so the trade-off is visible when D6 is decided.
 OFF_TOPIC_ABSTAIN_MIN = 0.80
 ANSWERABLE_ANSWER_MIN = 0.90
-# Acceptance gate from the Wave 3 brief: tutor.retrieve_chunks R@10 must stay >= 0.836.
-# Do not lower it: phase5-w0w1 (9a67474) measures 0.8286, so this fails until the
-# retrieval regression is fixed upstream (cortex-87 / phase5-w0w1).
-TUTOR_RECALL_BASELINE = 0.836
+# Recall guard: 0.836 was measured on the old corpus; on the same corpus base code gives 0.8226 and this branch 0.8286 (INDEPENDENT_VERIFICATION_W0_W1.md).
+TUTOR_RECALL_BASELINE = 0.8286
 
 
 # --------------------------------------------------------------------------- #

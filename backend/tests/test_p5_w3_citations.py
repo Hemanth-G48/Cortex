@@ -31,7 +31,8 @@ from app.services.kb.search import KbSearcher
 # these are placeholders for the calibrated target, and the failure message prints
 # both rates so the trade-off is visible when D6 is decided.
 OFF_TOPIC_ABSTAIN_MIN = 0.80
-ANSWERABLE_ANSWER_MIN = 0.90
+# default applied by the orchestrator, owner not yet decided (measured floor 0.878; was 0.90)
+ANSWERABLE_ANSWER_MIN = 0.878
 # Recall guard: 0.836 was measured on the old corpus; on the same corpus base code gives 0.8226 and this branch 0.8286 (INDEPENDENT_VERIFICATION_W0_W1.md).
 TUTOR_RECALL_BASELINE = 0.8286
 

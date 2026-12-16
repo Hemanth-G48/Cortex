@@ -42,6 +42,17 @@ _STOPWORDS = frozenset(
 # not a stopword, starting with a letter (avoids pure numbers/punctuation).
 _CANDIDATE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,}")
 
+# LLM output is untrusted. Definitions reach the Tutor prompt, so cap and strip them (W2-3).
+_DEFINITION_MAX = 1000
+_ALIAS_MAX = 100
+_ALIASES_MAX = 20
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _clean_text(value: object, limit: int) -> str:
+    """Strip control characters and cap the length of an LLM-supplied string."""
+    return _CONTROL_RE.sub("", str(value or "")).strip()[:limit]
+
 
 def canonicalize(name: str) -> str:
     """Normalize a raw concept name to its canonical form (phrase 45).
@@ -168,10 +179,10 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
                     canonical = canonicalize(name)
                     if not canonical:
                         continue
-                    definition = item.get("definition") or None
+                    definition = _clean_text(item.get("definition"), _DEFINITION_MAX) or None
                     aliases_raw = item.get("aliases") or []
                     aliases = (
-                        [str(a).strip() for a in aliases_raw if str(a).strip()]
+                        [c for c in (_clean_text(a, _ALIAS_MAX) for a in aliases_raw) if c][:_ALIASES_MAX]
                         if isinstance(aliases_raw, list)
                         else []
                     )
@@ -200,9 +211,10 @@ def create_or_reuse(
 ) -> KbConcept:
     """Find existing concept or create one (phrase 47).
 
-    Match is by (user_id, canonical_name). On hit: merge new aliases into
-    the existing row's alias list (dedup), update definition only if empty.
-    Commits the change.
+    Match is by canonical name, then by an existing alias (W2-4), so "ML"
+    resolves to "machine learning" when that concept lists "ML". On hit: merge
+    new aliases into the existing row's alias list (dedup), update definition
+    only if empty. Commits the change.
     """
     canonical = canonicalize(name)
     if not canonical:

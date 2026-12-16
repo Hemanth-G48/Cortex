@@ -1083,7 +1083,7 @@ def confirm_clip(
     # The claimed URL must still produce this content: re-fetch through the pinned,
     # SSRF-checked path and refuse anything else (tampered payload or changed page).
     refetched = fetch_and_extract(normalized_source, resolver=resolver)
-    if _content_digest(refetched["content"]) != digest:
+    if _content_digest(str(refetched["content"] or "").strip()) != digest:
         raise ClipError("content_mismatch", _MSG_CONTENT_MISMATCH)
 
     title = _clean_title(payload.get("title"), parsed_source.host)

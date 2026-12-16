@@ -566,6 +566,31 @@ def mean_or_zero(xs) -> float:
     return sum(xs) / len(xs) if xs else 0.0
 
 
+def _environment() -> dict:
+    """Library versions that can change retrieval scores (BASELINE §3.3). ``None`` = not installed."""
+    import platform
+    import sqlite3
+    from importlib import metadata
+
+    import numpy
+
+    def version(*names: str) -> str | None:
+        for name in names:
+            try:
+                return metadata.version(name)
+            except metadata.PackageNotFoundError:
+                continue
+        return None
+
+    return {
+        "python": platform.python_version(),
+        "numpy": numpy.__version__,
+        "sqlite": sqlite3.sqlite_version,
+        "fastembed": version("fastembed", "fastembed-gpu"),
+        "onnxruntime": version("onnxruntime", "onnxruntime-gpu"),
+    }
+
+
 def run_hermetic_eval(
     repeats: int = 3,
     max_queries: int | None = None,
@@ -634,6 +659,7 @@ def run_hermetic_eval(
             "bootstrap_resamples": N_BOOT,
             "database": "temporary SQLite file, deleted after the run",
             "jobs": "run inline (KB_JOBS_SYNC=true for the run)",
+            "environment": _environment(),
         },
         "corpus": {
             "manifest_sha256": manifest["sha256"],

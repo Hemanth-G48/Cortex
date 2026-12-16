@@ -111,3 +111,31 @@ class TestHermeticRun:
         assert settings.KB_JOBS_SYNC == before_jobs
         assert app_db.SessionLocal is before_session
         assert kb_jobs.SessionLocal is before_jobs_session
+
+
+class TestEnvironmentPin:
+    def test_eval_config_records_versions(self):
+        import platform
+        import sqlite3
+
+        import numpy
+
+        out = h.run_hermetic_eval(repeats=1, max_queries=5, chunk_variants=())
+        env = out["config"]["environment"]
+        assert env["python"] == platform.python_version()
+        assert env["numpy"] == numpy.__version__
+        assert env["sqlite"] == sqlite3.sqlite_version
+        for key in ("fastembed", "onnxruntime"):
+            assert key in env
+            assert env[key] is None or isinstance(env[key], str)
+
+    def test_eval_rerun_is_identical(self):
+        def stable(out):
+            # Latency and wall time are the only fields allowed to vary between runs.
+            return {n: {k: v for k, v in cfg.items() if k != "latency"} for n, cfg in out["configs"].items()}
+
+        first = h.run_hermetic_eval(repeats=1, max_queries=10, chunk_variants=())
+        second = h.run_hermetic_eval(repeats=1, max_queries=10, chunk_variants=())
+        assert stable(first) == stable(second)
+        assert first["corpus"] == second["corpus"]
+        assert first["config"] == second["config"]

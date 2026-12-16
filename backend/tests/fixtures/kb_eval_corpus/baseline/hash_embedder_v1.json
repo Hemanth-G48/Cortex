@@ -10,7 +10,14 @@
     "relevant_grade": 2,
     "bootstrap_resamples": 1000,
     "database": "temporary SQLite file, deleted after the run",
-    "jobs": "run inline (KB_JOBS_SYNC=true for the run)"
+    "jobs": "run inline (KB_JOBS_SYNC=true for the run)",
+    "environment": {
+      "python": "3.12.12",
+      "numpy": "2.5.1",
+      "sqlite": "3.51.1",
+      "fastembed": "0.8.0",
+      "onnxruntime": "1.28.0"
+    }
   },
   "corpus": {
     "manifest_sha256": "3201144851037579ea821e88cfc8a0c46a2ed74c784add4e9afa4012b36b2d29",
@@ -139,24 +146,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 14.96,
+        "warmup_ms": 18.08,
         "p50_ms_per_repeat": [
-          3.24,
-          3.46,
-          3.35
+          3.02,
+          3.03,
+          3.02
         ],
         "p95_ms_per_repeat": [
-          4.72,
-          5.14,
-          5.71
+          4.49,
+          4.21,
+          3.92
         ],
         "p50_range_ms": [
-          3.24,
-          3.46
+          3.02,
+          3.03
         ],
         "p95_range_ms": [
-          4.72,
-          5.71
+          3.92,
+          4.49
         ]
       },
       "deterministic_across_repeats": true,
@@ -2964,24 +2971,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 3.14,
+        "warmup_ms": 2.99,
         "p50_ms_per_repeat": [
-          2.71,
-          2.69,
-          2.71
+          2.59,
+          2.49,
+          2.63
         ],
         "p95_ms_per_repeat": [
-          3.57,
-          3.61,
-          3.57
+          3.58,
+          3.29,
+          3.51
         ],
         "p50_range_ms": [
-          2.69,
-          2.71
+          2.49,
+          2.63
         ],
         "p95_range_ms": [
-          3.57,
-          3.61
+          3.29,
+          3.58
         ]
       },
       "deterministic_across_repeats": true,
@@ -5790,24 +5797,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 14.24,
+        "warmup_ms": 15.59,
         "p50_ms_per_repeat": [
-          16.34,
-          16.15,
-          17.07
+          16.76,
+          16.69,
+          16.71
         ],
         "p95_ms_per_repeat": [
-          21.09,
-          20.1,
-          25.44
+          20.8,
+          23.19,
+          20.44
         ],
         "p50_range_ms": [
-          16.15,
-          17.07
+          16.69,
+          16.76
         ],
         "p95_range_ms": [
-          20.1,
-          25.44
+          20.44,
+          23.19
         ]
       },
       "deterministic_across_repeats": true,
@@ -8619,24 +8626,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 2.99,
+        "warmup_ms": 3.09,
         "p50_ms_per_repeat": [
-          2.59,
-          3.16,
-          3.07
+          2.63,
+          2.49,
+          2.44
         ],
         "p95_ms_per_repeat": [
-          3.59,
-          5.15,
-          6.9
+          3.64,
+          3.28,
+          3.34
         ],
         "p50_range_ms": [
-          2.59,
-          3.16
+          2.44,
+          2.63
         ],
         "p95_range_ms": [
-          3.59,
-          6.9
+          3.28,
+          3.64
         ]
       },
       "deterministic_across_repeats": true,
@@ -11445,24 +11452,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 0.73,
+        "warmup_ms": 0.76,
         "p50_ms_per_repeat": [
-          0.35,
-          0.35,
-          0.35
+          0.36,
+          0.36,
+          0.36
         ],
         "p95_ms_per_repeat": [
-          0.91,
-          0.86,
+          0.88,
+          0.9,
           0.85
         ],
         "p50_range_ms": [
-          0.35,
-          0.35
+          0.36,
+          0.36
         ],
         "p95_range_ms": [
           0.85,
-          0.91
+          0.9
         ]
       },
       "deterministic_across_repeats": true,
@@ -13746,24 +13753,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 2.36,
+        "warmup_ms": 2.45,
         "p50_ms_per_repeat": [
-          1.91,
-          1.92,
-          1.91
+          1.97,
+          2.18,
+          2.19
         ],
         "p95_ms_per_repeat": [
-          2.69,
-          2.75,
-          2.62
+          2.77,
+          3.14,
+          3.18
         ],
         "p50_range_ms": [
-          1.91,
-          1.92
+          1.97,
+          2.19
         ],
         "p95_range_ms": [
-          2.62,
-          2.75
+          2.77,
+          3.18
         ]
       },
       "deterministic_across_repeats": true,
@@ -16568,24 +16575,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 4.26,
+        "warmup_ms": 8.63,
         "p50_ms_per_repeat": [
-          2.24,
-          2.24,
-          2.31
+          2.26,
+          2.26,
+          2.35
         ],
         "p95_ms_per_repeat": [
-          2.43,
           2.5,
-          2.65
+          2.51,
+          3.51
         ],
         "p50_range_ms": [
-          2.24,
-          2.31
+          2.26,
+          2.35
         ],
         "p95_range_ms": [
-          2.43,
-          2.65
+          2.5,
+          3.51
         ]
       },
       "deterministic_across_repeats": true,
@@ -19396,24 +19403,24 @@
       },
       "latency": {
         "repeats": 3,
-        "warmup_ms": 15.01,
+        "warmup_ms": 13.3,
         "p50_ms_per_repeat": [
-          3.71,
-          3.21,
-          3.33
+          3.3,
+          3.38,
+          3.34
         ],
         "p95_ms_per_repeat": [
-          4.87,
-          4.31,
-          4.68
+          4.73,
+          4.58,
+          5.2
         ],
         "p50_range_ms": [
-          3.21,
-          3.71
+          3.3,
+          3.38
         ],
         "p95_range_ms": [
-          4.31,
-          4.87
+          4.58,
+          5.2
         ]
       },
       "deterministic_across_repeats": true,

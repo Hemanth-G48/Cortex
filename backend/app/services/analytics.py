@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -74,7 +75,8 @@ def analytics_summary(db: Session, user_id: int) -> dict:
     """Headline stats for the Analytics page stat cards."""
     user = db.get(User, user_id)
     entries = _focus_entries(db, user_id)
-    assignments = db.query(Assignment).all()
+    own_course_ids = select(Course.id).where(Course.user_id == user_id)
+    assignments = db.query(Assignment).filter(Assignment.course_id.in_(own_course_ids)).all()
 
     total_focus_minutes = sum(minutes for _, minutes in entries)
     week_ago = datetime.now() - timedelta(days=7)
@@ -85,7 +87,7 @@ def analytics_summary(db: Session, user_id: int) -> dict:
     completed_count = sum(1 for a in assignments if a.status == "Completed")
     completion_rate = round(completed_count / len(assignments) * 100, 1) if assignments else 0.0
 
-    gpa = _cumulative_gpa(db)
+    gpa = _cumulative_gpa(db, user_id)
 
     return {
         "total_focus_minutes": total_focus_minutes,
@@ -135,9 +137,9 @@ def focus_heatmap(db: Session, user_id: int, weeks: int = 52) -> list[dict]:
     return days
 
 
-def _cumulative_gpa(db: Session) -> float | None:
+def _cumulative_gpa(db: Session, user_id: int) -> float | None:
     pairs: list[tuple[float, int]] = []
-    for course in db.query(Course).all():
+    for course in db.query(Course).filter(Course.user_id == user_id).all():
         grades = db.query(Grade).filter(Grade.course_id == course.id).all()
         weights = db.query(CourseWeight).filter(CourseWeight.course_id == course.id).all()
         result = grade_calc.calculate_course_grade(

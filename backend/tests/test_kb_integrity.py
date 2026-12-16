@@ -884,10 +884,11 @@ class TestGrounding:
     def test_context_uses_the_passage_not_the_highlight(self):
         context = grounding.build_context(ITEMS)
 
+        # Passages are fenced so document text cannot pose as a block (W3 injection fix).
         assert context.split("\n\n") == [
-            "[1] [source: bio.md] (Photosynthesis) "
-            "Chlorophyll absorbs sunlight to make glucose in plants.",
-            "[2] [source: fw.md] A stateful firewall tracks connections.",
+            "[1] [source: bio.md] <passage>(Photosynthesis) "
+            "Chlorophyll absorbs sunlight to make glucose in plants.</passage>",
+            "[2] [source: fw.md] <passage>A stateful firewall tracks connections.</passage>",
         ]
         assert "<mark>" not in context
 

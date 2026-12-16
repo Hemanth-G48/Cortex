@@ -23,6 +23,11 @@ _CITE_NUM_RE = re.compile(r"\[(\d+)\]")
 _CITE_SOURCE_RE = re.compile(r"\[source:\s*([^\]]+)\]")
 _WORD_RE = re.compile(r"[a-z0-9']+")
 _SOURCE_MARK_RE = re.compile(r"[ \t]*\[source:\s*([^\]]+)\]")
+# Citation-looking syntax inside document text: [source: x] or [n]. Shown to the model
+# as plain parentheses so an injected marker cannot be mistaken for a real citation.
+_MARKER_LIKE_RE = re.compile(r"\[(source\s*:[^\]]*|\d+)\]", re.IGNORECASE)
+# A fence tag inside document text would close the excerpt block early.
+_FENCE_TAG_RE = re.compile(r"</?\s*passage\b", re.IGNORECASE)
 # Uploads and clips are stored under a generated UUID file name.
 _UUID_NAME_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[^.]+)?$", re.IGNORECASE
@@ -42,16 +47,27 @@ def preview(text: str | None, max_chars: int = 240) -> str:
     return flat[: max_chars - 1].rstrip() + "…"
 
 
+def neutralise(text: str) -> str:
+    """Make document text unable to pose as a citation or close the excerpt fence.
+
+    Same length in characters: ``[source: x]`` and ``[2]`` become ``(source: x)``
+    and ``(2)``; a fence tag's ``<`` becomes ``‹``.
+    """
+    text = _MARKER_LIKE_RE.sub(lambda m: f"({m.group(1)})", text)
+    return _FENCE_TAG_RE.sub(lambda m: m.group(0).replace("<", "‹"), text)
+
+
 def passage_text(item: dict, max_chars: int = MAX_PASSAGE_CHARS) -> str:
     """The text an LLM should read for this hit.
 
     Prefers the full chunk (``content``); falls back to the display snippet
     with highlight tags removed when the hit was resolved without content.
+    Citation syntax inside the text is neutralised (see ``neutralise``).
     """
     content = (item.get("content") or "").strip()
     if not content:
         content = strip_marks(item.get("snippet")).strip()
-    return content[:max_chars]
+    return neutralise(content[:max_chars])
 
 
 def source_label(item: dict) -> str:
@@ -64,14 +80,18 @@ def source_label(item: dict) -> str:
 
 
 def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:
-    """Numbered context blocks: ``[n] [source: path] (heading) passage``."""
+    """Numbered context blocks: ``[n] [source: path] <passage>(heading) text</passage>``.
+
+    The passage is fenced and its text is data, not instructions: the header
+    is the only citation label a block has (see ``neutralise``).
+    """
     blocks = []
     for n, item in enumerate(items, start=1):
         text = passage_text(item, max_chars)
-        heading = item.get("heading_path") or ""
+        heading = neutralise((item.get("heading_path") or "").strip())
         if heading:
             text = f"({heading}) {text}"
-        blocks.append(f"[{n}] [source: {source_label(item)}] {text}")
+        blocks.append(f"[{n}] [source: {source_label(item)}] <passage>{text}</passage>")
     return "\n\n".join(blocks)
 
 

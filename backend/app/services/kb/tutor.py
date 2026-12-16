@@ -424,6 +424,7 @@ def _finish_turn(
         "sources": sources,
         "empty_retrieval": False,
         "ai_used": used_ai,
+        "cited": bool(CITE_RE.search(answer)),
         "mode": mode,
         "steps": (state or {}).get("steps", []),
     }

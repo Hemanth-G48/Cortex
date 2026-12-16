@@ -139,6 +139,7 @@ class TestStreaming:
         done = events[-1][1]
         assert done["answer"] == "Linear regression [source: doc0.md]"
         assert done["ai_used"] is True and done["mode"] == "chat"
+        assert done["cited"] is True
 
     def test_stream_persists_the_turn_once_it_completes(self, client, db_session, tmp_path, monkeypatch):
         from app.models import TutorMessage

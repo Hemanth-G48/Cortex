@@ -95,6 +95,7 @@ def _build(
     rows = (
         db.query(KbEmbedding.chunk_id, KbEmbedding.vector)
         .join(KbChunk, KbChunk.id == KbEmbedding.chunk_id)
+        .join(KbDocument, KbDocument.id == KbChunk.document_id)
         # One index holds one embedding space. A query is embedded with that
         # space's model, and a score against another model's vector is
         # meaningless. Retired documents (deleted, archived) are left out here.
@@ -103,7 +104,9 @@ def _build(
             embedding_space.compatible(space),
             KbChunk.document_id.in_(active_document_ids(user_id)),
         )
-        .order_by(KbEmbedding.chunk_id)
+        # Row order is the tie-break for equal scores (see search): relative
+        # path, then position in the document. Chunk ids follow insertion order.
+        .order_by(KbDocument.path_rel, KbChunk.seq, KbEmbedding.chunk_id)
         .all()
     )
     decoded: list[tuple[int, list[float]]] = []
@@ -238,8 +241,9 @@ def search(
         top = np.argpartition(-sims, want - 1)[:want]
     else:
         top = np.arange(n)
-    # Stable order: similarity desc, then chunk id asc.
-    top = sorted(top, key=lambda i: (-float(sims[i]), int(index.chunk_ids[i])))
+    # Similarity desc, then row position asc: rows are built in relative-path
+    # order, so ties do not depend on where the vault lives.
+    top = sorted(top, key=lambda i: (-float(sims[i]), int(i)))
 
     results: list[tuple[int, float]] = []
     for i in top:

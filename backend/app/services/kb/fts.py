@@ -111,7 +111,9 @@ class SQLiteFtsBackend(FtsBackend):
                   SELECT id FROM kb_documents
                   WHERE user_id = :uid AND status NOT IN ({retired})
               )
-            ORDER BY rank
+            ORDER BY rank,
+                     (SELECT d.path_rel FROM kb_documents d WHERE d.id = kb_fts.document_id),
+                     kb_fts.seq
             LIMIT :limit
             """
         )

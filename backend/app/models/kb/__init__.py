@@ -29,6 +29,7 @@ from app.models.kb.topic_dependency import TopicDependency
 from app.models.kb.revision_schedule import RevisionSchedule
 from app.models.kb.learning_event import LearningEvent
 from app.models.kb.mastery_override import MasteryOverride
+from app.models.kb.review_strategy_binding import ReviewStrategyBinding
 from app.models.kb.lab import Lab
 from app.models.kb.attendance import Attendance
 from app.models.kb.micro_session import MicroSession
@@ -106,6 +107,7 @@ __all__ = [
     "RevisionSchedule",
     "LearningEvent",
     "MasteryOverride",
+    "ReviewStrategyBinding",
     "Lab",
     "Attendance",
     "MicroSession",

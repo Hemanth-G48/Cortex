@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DailyScheduleItem, RevisionSchedule, Topic
-from app.services.kb import utcnow
+from app.services.kb import review_strategies, utcnow
 from app.services.kb.mastery import log_event
 from app.services.srs import (
     card_from_state,
@@ -36,9 +36,17 @@ from app.services.srs import (
 )
 
 
-def _scheduler() -> object:
-    """FSRS scheduler bounded by the configured max interval (deterministic)."""
-    return make_scheduler(settings.revision_max_interval)
+def _scheduler(strategy: dict | None = None) -> object:
+    """FSRS scheduler bounded by the max interval, scaled and retargeted by a strategy.
+
+    With no strategy (or the default preset) this is the pre-GAP-02 scheduler.
+    """
+    if strategy is None:
+        return make_scheduler(settings.revision_max_interval)
+    return make_scheduler(
+        review_strategies.max_interval_days(settings.revision_max_interval, strategy["interval_scale"]),
+        desired_retention=strategy["desired_retention"],
+    )
 
 
 def apply_review(
@@ -87,8 +95,9 @@ def apply_review(
         due=schedule.due_date,
         last_review=schedule.last_reviewed_at,
     )
+    strategy = review_strategies.resolve_strategy(db, user_id, topic)
     rating = grade_to_rating(grade)
-    card, _ = _scheduler().review_card(card, rating, review_datetime=reviewed_at_utc)
+    card, _ = _scheduler(strategy).review_card(card, rating, review_datetime=reviewed_at_utc)
 
     # Persist FSRS state (naive UTC to match the app's storage convention).
     schedule.stability = card.stability
@@ -101,6 +110,10 @@ def apply_review(
     schedule.repetitions = schedule.repetitions + 1 if grade >= 3 else 0
     schedule.due_date = card.due.replace(tzinfo=None)
     schedule.last_reviewed_at = reviewed_at
+    # GAP-02: snapshot the strategy used for this review (later bindings apply from the next review).
+    schedule.desired_retention = strategy["desired_retention"]
+    schedule.strategy_preset = strategy["preset"]
+    schedule.interval_scale = strategy["interval_scale"]
 
     # Mastery event: value = grade/5 so it feeds the score (phrase 72).
     log_event(db, user_id, event_type="revision", topic_id=topic.id, value=grade / 5.0)
@@ -166,6 +179,10 @@ def due_reviews(db: Session, user_id: int, on: date | None = None) -> list[dict]
             "ease": rs.ease,
             "repetitions": rs.repetitions,
             "due_date": rs.due_date.date().isoformat() if rs.due_date else None,
+            # GAP-02 strategy snapshot (additive).
+            "desired_retention": rs.desired_retention,
+            "strategy_preset": rs.strategy_preset,
+            "interval_scale": rs.interval_scale,
         }
         for rs, t in rows
     ]
@@ -228,4 +245,8 @@ def revision_state(db: Session, user_id: int, topic_id: int) -> dict | None:
         "stability": round(rs.stability, 4) if rs.stability is not None else None,
         "difficulty": round(rs.difficulty, 4) if rs.difficulty is not None else None,
         "state": rs.state,
+        # GAP-02 strategy snapshot (additive).
+        "desired_retention": rs.desired_retention,
+        "strategy_preset": rs.strategy_preset,
+        "interval_scale": rs.interval_scale,
     }

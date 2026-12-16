@@ -47,12 +47,16 @@ def grade_to_rating(grade: int) -> Rating:
     return Rating.Easy
 
 
-def make_scheduler(max_interval_days: int) -> Scheduler:
-    """Day-granularity, deterministic FSRS scheduler (empty learn/relearn steps)."""
+def make_scheduler(max_interval_days: int, desired_retention: float = 0.9) -> Scheduler:
+    """Day-granularity, deterministic FSRS scheduler (empty learn/relearn steps).
+
+    ``desired_retention`` is the recall target FSRS schedules toward (GAP-02 strategies).
+    """
     return Scheduler(
         learning_steps=(),
         relearning_steps=(),
         maximum_interval=max(1, int(max_interval_days)),
+        desired_retention=desired_retention,
         enable_fuzzing=False,
     )
 

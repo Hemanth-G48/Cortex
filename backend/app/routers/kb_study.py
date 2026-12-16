@@ -15,6 +15,7 @@ Every endpoint is user-scoped via ``get_current_user``.
 from __future__ import annotations
 
 from datetime import date
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -26,6 +27,7 @@ from app.services.kb import KbService
 from app.services.kb import adapt as adapt_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import plans as plans_service
+from app.services.kb import review_strategies
 from app.services.kb import revision as revision_service
 from app.services.kb import sessions as sessions_service
 from app.services.kb.mastery import mastery_by_topic, progress_payload
@@ -154,6 +156,66 @@ def review_topic(
         "due_date": schedule.due_date.date().isoformat() if schedule.due_date else None,
         "xp_granted": xp_granted,
     }
+
+
+class ReviewStrategyIn(BaseModel):
+    scope: Literal["subject", "topic"]
+    scope_id: int
+    # Keep in step with review_strategies.PRESETS.
+    preset: Literal["daily-long-term", "exam-cramming", "language", "science"]
+    desired_retention: float | None = Field(default=None, ge=0.70, le=0.99)
+    interval_scale: float | None = Field(default=None, ge=0.1, le=3.0)
+
+
+@router.get("/kb/review/strategies")
+def list_review_strategies(current_user: User = Depends(current_user)) -> dict:
+    """The frozen presets, the default and the accepted bounds (GAP-02)."""
+    return {
+        "presets": review_strategies.list_presets(),
+        "default": review_strategies.DEFAULT_PRESET,
+        "bounds": {
+            "desired_retention": [review_strategies.RETENTION_MIN, review_strategies.RETENTION_MAX],
+            "interval_scale": [review_strategies.INTERVAL_SCALE_MIN, review_strategies.INTERVAL_SCALE_MAX],
+        },
+    }
+
+
+@router.get("/kb/review/strategy")
+def get_review_strategy(
+    scope: Literal["subject", "topic"],
+    scope_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """The binding stored for a subject or topic and the strategy that applies to it."""
+    if not review_strategies.owned_scope(db, current_user.id, scope, scope_id):
+        raise HTTPException(404, "Scope not found")
+    return review_strategies.scope_view(db, current_user.id, scope, scope_id)
+
+
+@router.put("/kb/review/strategy")
+def put_review_strategy(
+    body: ReviewStrategyIn,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Bind a strategy to a subject or topic; it applies from the next review."""
+    if not review_strategies.owned_scope(db, current_user.id, body.scope, body.scope_id):
+        raise HTTPException(404, "Scope not found")
+    try:
+        review_strategies.set_binding(
+            db,
+            current_user.id,
+            body.scope,
+            body.scope_id,
+            preset=body.preset,
+            desired_retention=body.desired_retention,
+            interval_scale=body.interval_scale,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    db.commit()
+    return review_strategies.scope_view(db, current_user.id, body.scope, body.scope_id)
 
 
 @router.get("/reviews/due")

@@ -18,6 +18,8 @@ from app.database import Base, migrate_schema
 
 GAP01_TOPIC_COLUMNS = {"knowledge_type", "mastery_stage", "mastery_gate_json", "mastery_updated_at"}
 GAP01_TABLES = {"mastery_overrides"}
+GAP02_REVISION_COLUMNS = {"desired_retention", "strategy_preset", "interval_scale"}
+GAP02_TABLES = {"review_strategy_bindings"}
 
 
 def _columns(engine, table: str) -> set[str]:
@@ -42,33 +44,51 @@ def test_fresh_database_has_wave4_schema(tmp_path, monkeypatch):
 
     assert GAP01_TOPIC_COLUMNS <= _columns(engine, "topics")
     assert GAP01_TABLES <= _tables(engine)
+    assert GAP02_REVISION_COLUMNS <= _columns(engine, "revision_schedule")
+    assert GAP02_TABLES <= _tables(engine)
 
 
 def test_old_schema_database_is_migrated_and_rerun_is_noop(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     Base.metadata.create_all(engine)
-    # Rebuild the pre-Wave-4 shape: drop the new columns and table, keep one old row.
+    # Rebuild the pre-Wave-4 shape: drop the new columns and tables, keep old rows.
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE mastery_overrides"))
+        conn.execute(text("DROP TABLE review_strategy_bindings"))
         for col in sorted(GAP01_TOPIC_COLUMNS):
             conn.execute(text(f"ALTER TABLE topics DROP COLUMN {col}"))
+        for col in sorted(GAP02_REVISION_COLUMNS):
+            conn.execute(text(f"ALTER TABLE revision_schedule DROP COLUMN {col}"))
         conn.execute(text(
             "INSERT INTO topics (id, user_id, subject_id, name, normalized_name, status) "
             "VALUES (1, 1, 1, 'Old topic', 'old topic', 'confirmed')"
         ))
+        conn.execute(text(
+            "INSERT INTO revision_schedule (id, user_id, topic_id, interval_days, ease, repetitions, due_date) "
+            "VALUES (1, 1, 1, 3, 2.5, 1, '2026-12-20 00:00:00')"
+        ))
     assert not (GAP01_TOPIC_COLUMNS & _columns(engine, "topics"))
+    assert not (GAP02_REVISION_COLUMNS & _columns(engine, "revision_schedule"))
 
     _migrate(monkeypatch, engine)
     Base.metadata.create_all(engine)  # startup order: create_all runs alongside migrate
 
     assert GAP01_TOPIC_COLUMNS <= _columns(engine, "topics")
     assert GAP01_TABLES <= _tables(engine)
+    assert GAP02_REVISION_COLUMNS <= _columns(engine, "revision_schedule")
+    assert GAP02_TABLES <= _tables(engine)
     with engine.connect() as conn:
-        row = conn.execute(text(
+        topic = conn.execute(text(
             "SELECT name, knowledge_type, mastery_stage FROM topics WHERE id = 1"
         )).one()
-    assert tuple(row) == ("Old topic", "concept", "diagnostic")
+        schedule = conn.execute(text(
+            "SELECT interval_days, repetitions, desired_retention, strategy_preset, interval_scale "
+            "FROM revision_schedule WHERE id = 1"
+        )).one()
+    assert tuple(topic) == ("Old topic", "concept", "diagnostic")
+    # Old schedule rows keep their values and read the pre-GAP-02 strategy.
+    assert tuple(schedule) == (3, 1, 0.9, "daily-long-term", 1.0)
 
-    before = _columns(engine, "topics")
+    before = (_columns(engine, "topics"), _columns(engine, "revision_schedule"))
     _migrate(monkeypatch, engine)  # second run must not fail or duplicate columns
-    assert _columns(engine, "topics") == before
+    assert (_columns(engine, "topics"), _columns(engine, "revision_schedule")) == before

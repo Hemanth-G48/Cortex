@@ -275,6 +275,10 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("difficulty", "FLOAT"),
         ("state", "INTEGER"),
         ("step", "INTEGER"),
+        # GAP-02 (additive): strategy snapshot; old rows keep the pre-GAP-02 behaviour (0.9 / 1.0).
+        ("desired_retention", "FLOAT DEFAULT 0.9"),
+        ("strategy_preset", "VARCHAR(40) DEFAULT 'daily-long-term'"),
+        ("interval_scale", "FLOAT DEFAULT 1.0"),
     ],
     # FSRS-powered flashcard review flow (Idea 52): per-card scheduler state.
     # ``fsrs_difficulty`` mirrors the model rename (the existing ``difficulty``

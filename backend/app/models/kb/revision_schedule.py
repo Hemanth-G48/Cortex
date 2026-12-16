@@ -14,7 +14,7 @@ into a ``Card`` and handed back to the scheduler on the next review.
 
 from __future__ import annotations
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, UniqueConstraint, func
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func
 
 from app.database import Base
 
@@ -41,6 +41,11 @@ class RevisionSchedule(Base):
     state = Column(Integer, nullable=True)
     # Current learning/relearning step index (None once in Review state).
     step = Column(Integer, nullable=True)
+
+    # ── GAP-02 strategy snapshot: the strategy this schedule was last reviewed under.
+    desired_retention = Column(Float, nullable=False, default=0.9)
+    strategy_preset = Column(String(40), nullable=False, default="daily-long-term")
+    interval_scale = Column(Float, nullable=False, default=1.0)
 
     __table_args__ = (
         UniqueConstraint("user_id", "topic_id", name="uq_revision_user_topic"),

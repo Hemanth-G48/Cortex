@@ -111,6 +111,44 @@ export interface KbScanResult {
   summary: Record<string, number> | null;
 }
 
+// GAP-02 review strategies (GET/PUT /api/kb/review/strategy). A strategy sets the
+// FSRS desired retention and the max-interval scale for future reviews.
+export type KbReviewPresetId = 'daily-long-term' | 'exam-cramming' | 'language' | 'science';
+
+export interface KbReviewPreset {
+  id: KbReviewPresetId;
+  name: string;
+  description: string;
+  desired_retention: number;
+  interval_scale: number;
+}
+
+export interface KbReviewStrategies {
+  presets: KbReviewPreset[];
+  default: KbReviewPresetId;
+  bounds: { desired_retention: [number, number]; interval_scale: [number, number] };
+}
+
+export interface KbReviewStrategyView {
+  scope: 'subject' | 'topic';
+  scope_id: number;
+  binding: { preset: KbReviewPresetId; desired_retention: number; interval_scale: number } | null;
+  effective: {
+    preset: KbReviewPresetId;
+    desired_retention: number;
+    interval_scale: number;
+    source: 'topic' | 'subject' | 'default';
+  };
+}
+
+export interface KbReviewStrategyInput {
+  scope: 'subject' | 'topic';
+  scope_id: number;
+  preset: KbReviewPresetId;
+  desired_retention?: number;
+  interval_scale?: number;
+}
+
 // GAP-01 mastery gate (GET /api/kb/mastery/overview). Evidence is observed
 // results only; overrides and deferrals are learner decisions.
 export type KbKnowledgeType = 'memory' | 'procedure' | 'concept' | 'design';

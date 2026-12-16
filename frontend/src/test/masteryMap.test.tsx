@@ -3,107 +3,123 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MasteryMap } from '../components/mastery/MasteryMap';
 import { endpoints } from '../services/api';
 
+// Assumed contract (see W4_TEST_PLAN.md): the overview payload of
+// GET /api/kb/mastery/overview and the override calls on endpoints.kb.mastery.
 vi.mock('../services/api', () => ({
   endpoints: {
     kb: {
-      masteryOverview: vi.fn(),
-      setMasteryOverride: vi.fn(),
-      clearMasteryOverride: vi.fn(),
-      setKnowledgeType: vi.fn(),
+      mastery: {
+        overview: vi.fn(),
+        override: vi.fn(),
+        clearOverride: vi.fn(),
+      },
     },
   },
 }));
 
-const topic = (overrides: Record<string, unknown> = {}) => ({
-  topic_id: 1,
-  name: 'Parsing',
-  subject_id: 7,
-  knowledge_type: 'concept',
-  threshold: 0.75,
-  score: 0.4,
-  n_raw: 1,
-  n_days: 1,
-  evidence_ok: false,
-  cleared: false,
-  cleared_by: null,
-  override: null,
-  deferred: false,
-  stage: 'explain',
-  next_action: 'teach',
-  reason: '1 observed result(s) on 1 day(s); needs 3 on 2 days.',
-  prereq_unmet_ids: [],
-  ...overrides,
-});
+const overviewPayload = {
+  items: [
+    {
+      topic_id: 1,
+      topic_name: 'Paging',
+      subject_id: 7,
+      knowledge_type: 'memory',
+      stage: 'completed',
+      mastery_score: 0.95,
+      classification: 'strong',
+      evidence_count: 12,
+      gate: { threshold: 0.9, cleared: true, missing: [] },
+      override: null,
+    },
+    {
+      topic_id: 2,
+      topic_name: 'Scheduling',
+      subject_id: 7,
+      knowledge_type: 'procedure',
+      stage: 'practice',
+      mastery_score: 0.42,
+      classification: 'medium',
+      evidence_count: 2,
+      gate: { threshold: 0.9, cleared: false, missing: ['more independent evidence'] },
+      override: null,
+    },
+    {
+      topic_id: 3,
+      topic_name: 'Deadlocks',
+      subject_id: 7,
+      knowledge_type: 'concept',
+      stage: 'explain',
+      mastery_score: 0,
+      classification: 'unknown',
+      evidence_count: 0,
+      gate: { threshold: null, cleared: false, missing: ['qualitative pass'] },
+      override: { action: 'defer', reason: 'exam later', defer_until: '2027-01-10' },
+    },
+  ],
+};
 
-const overview = (topics: unknown[], extra: Record<string, unknown> = {}) => ({
-  summary: {
-    total: topics.length,
-    cleared: 0,
-    deferred: 0,
-    by_stage: { diagnostic: 0, explain: 1, practice: 0, review: 0, completed: 0 },
-  },
-  next_objective: { topic_id: 1, name: 'Parsing', stage: 'explain', next_action: 'teach' },
-  topics,
-  ...extra,
-});
+const mastery = endpoints.kb.mastery as unknown as {
+  overview: ReturnType<typeof vi.fn>;
+  override: ReturnType<typeof vi.fn>;
+  clearOverride: ReturnType<typeof vi.fn>;
+};
 
-describe('MasteryMap (GAP-01)', () => {
+describe('MasteryMap', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mastery.overview.mockResolvedValue(overviewPayload);
+    mastery.override.mockResolvedValue({ ok: true, topic_id: 2, stage: 'completed' });
+    mastery.clearOverride.mockResolvedValue({ ok: true, topic_id: 3 });
   });
 
-  it('shows the summary, the next objective and each stage', async () => {
-    vi.mocked(endpoints.kb.masteryOverview).mockResolvedValue(overview([topic()]) as never);
+  it('loads the overview for the subject and lists every topic', async () => {
     render(<MasteryMap subjectId={7} />);
 
-    expect(await screen.findByText('Mastery map')).toBeInTheDocument();
-    expect(screen.getByText('0 of 1 objectives cleared')).toBeInTheDocument();
-    expect(screen.getByText(/Building evidence/)).toBeInTheDocument();
-    expect(screen.getByText(/Next:/)).toHaveTextContent('Parsing');
-    expect(endpoints.kb.masteryOverview).toHaveBeenCalledWith(7);
+    expect(await screen.findByText('Paging')).toBeInTheDocument();
+    expect(screen.getByText('Scheduling')).toBeInTheDocument();
+    expect(screen.getByText('Deadlocks')).toBeInTheDocument();
+    expect(mastery.overview).toHaveBeenCalledWith(expect.objectContaining({ subject_id: 7 }));
   });
 
-  it('marks an objective mastered through the override endpoint and reloads', async () => {
-    vi.mocked(endpoints.kb.masteryOverview)
-      .mockResolvedValueOnce(overview([topic()]) as never)
-      .mockResolvedValueOnce(overview([topic({ cleared: true, override: 'override', stage: 'completed', cleared_by: 'override' })]) as never);
-    vi.mocked(endpoints.kb.setMasteryOverride).mockResolvedValue({} as never);
-
+  it('marks an uncleared topic as mastered through the override endpoint, then reloads', async () => {
     render(<MasteryMap subjectId={7} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Mark mastered' }));
+    await screen.findByText('Scheduling');
 
-    await waitFor(() => expect(endpoints.kb.setMasteryOverride).toHaveBeenCalledWith(1, 'override'));
-    expect(await screen.findByText(/Mastered/)).toBeInTheDocument();
-  });
+    fireEvent.click(screen.getByRole('button', { name: /mark.*mastered/i }));
 
-  it('sends a knowledge-type change', async () => {
-    vi.mocked(endpoints.kb.masteryOverview).mockResolvedValue(overview([topic()]) as never);
-    vi.mocked(endpoints.kb.setKnowledgeType).mockResolvedValue({} as never);
-
-    render(<MasteryMap subjectId={7} />);
-    const select = await screen.findByRole('combobox');
-    fireEvent.change(select, { target: { value: 'memory' } });
-
-    await waitFor(() => expect(endpoints.kb.setKnowledgeType).toHaveBeenCalledWith(1, 'memory'));
-  });
-
-  it('offers resume instead of mark-mastered for a deferred objective', async () => {
-    vi.mocked(endpoints.kb.masteryOverview).mockResolvedValue(
-      overview([topic({ override: 'defer', deferred: true })], { next_objective: null }) as never,
+    await waitFor(() =>
+      expect(mastery.override).toHaveBeenCalledWith(
+        2,
+        expect.objectContaining({ action: 'master', reason: expect.any(String) }),
+      ),
     );
-    vi.mocked(endpoints.kb.clearMasteryOverride).mockResolvedValue({} as never);
-
-    render(<MasteryMap subjectId={7} />);
-    expect(await screen.findByText(/· deferred/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark mastered' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
-
-    await waitFor(() => expect(endpoints.kb.clearMasteryOverride).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(mastery.overview).toHaveBeenCalledTimes(2));
   });
 
-  it('shows an alert when the overview cannot load', async () => {
-    vi.mocked(endpoints.kb.masteryOverview).mockRejectedValue(new Error('API 500: boom'));
+  it('removes an existing override through clearOverride', async () => {
     render(<MasteryMap subjectId={7} />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('API 500: boom');
+    await screen.findByText('Deadlocks');
+
+    fireEvent.click(screen.getByRole('button', { name: /remove override|clear override/i }));
+
+    await waitFor(() => expect(mastery.clearOverride).toHaveBeenCalledWith(3));
+  });
+
+  it('shows an error with a retry when the overview fails, and retries on click', async () => {
+    mastery.overview.mockRejectedValueOnce(new Error('API 500: boom'));
+    render(<MasteryMap subjectId={7} />);
+
+    expect(await screen.findByText(/failed|error|went wrong/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+
+    expect(await screen.findByText('Paging')).toBeInTheDocument();
+    expect(mastery.overview).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an empty state when the subject has no topics', async () => {
+    mastery.overview.mockResolvedValueOnce({ items: [] });
+    render(<MasteryMap subjectId={7} />);
+
+    expect(await screen.findByText(/no topics/i)).toBeInTheDocument();
   });
 });

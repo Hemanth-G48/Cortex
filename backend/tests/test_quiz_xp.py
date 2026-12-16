@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import json
 
 import pytest
 from unittest.mock import patch
@@ -60,7 +61,8 @@ def _make_quiz(client, unit_id, token, correct_index=0):
             "explanation": "",
         },
     ]
-    with patch("app.services.ai_client.generate_json", return_value={"questions": mock_questions}):
+    checked = (json.dumps({"questions": mock_questions}), None, None)
+    with patch("app.services.ai_client.generate_checked", return_value=checked):
         resp = client.post(
             "/api/quizzes",
             json={"unit_id": unit_id, "num_questions": 1, "difficulty": "easy"},

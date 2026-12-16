@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import MockTest, MockTestAttempt, PracticeQuestion, Topic, User
 from app.services.kb import adaptive as adaptive_service
+from app.services.kb import assessment as assessment_service
 from app.services.kb import interview as interview_service
 from app.services.kb import mistakes as mistakes_service
 from app.services.kb import mocks as mocks_service
@@ -120,8 +121,13 @@ def practice_session(
         db, current_user.id, body.topic_id, tier["tier"]
     )
     question = questions_service.question_dict(selected, topic) if selected else None
+    interaction_id = None
+    if selected:
+        interaction_id = assessment_service.open_interaction(
+            db, current_user.id, selected, tier["tier"]
+        ).id
     db.commit()
-    return {"session": tier, "question": question}
+    return {"session": tier, "question": question, "interaction_id": interaction_id}
 
 
 @router.post("/practice/answer")

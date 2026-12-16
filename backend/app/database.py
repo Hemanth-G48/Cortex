@@ -297,6 +297,11 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("generation_source", "VARCHAR(20) DEFAULT 'ai'"),
     ],
     # GAP-06: typed practice questions (choice | short_answer | fill_in_blank | numeric).
+    # GAP-08: tutor mode and solve state. No default: old rows stay NULL (read as chat).
+    "tutor_messages": [
+        ("mode", "VARCHAR(20)"),
+        ("state_json", "TEXT"),
+    ],
     "practice_questions": [
         ("question_type", "VARCHAR(20) DEFAULT 'choice'"),
         ("accepted_answers_json", "TEXT"),

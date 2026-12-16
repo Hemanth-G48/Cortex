@@ -27,4 +27,8 @@ class TutorMessage(Base):
     content = Column(Text, nullable=False)
     # JSON list of {chunk_id, document_id, title, source_path, snippet}
     sources = Column(Text, nullable=True)
+    # GAP-08: chat | solve. NULL on rows written before this column (read as chat).
+    mode = Column(String(20), nullable=True)
+    # GAP-08: JSON solve state {steps: [{goal, status, result}], replans}; NULL for chat turns.
+    state_json = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=func.now())

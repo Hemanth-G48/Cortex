@@ -1,29 +1,40 @@
-"""Phase 7 — AI Tutor router (Ideas 61–62).
+"""Phase 7 — AI Tutor router (Ideas 61–62, GAP-08).
 
-- ``POST /api/kb/tutor/chat`` — RAG-grounded, cited answers (Idea 61).
+- ``POST /api/kb/tutor/chat`` — RAG-grounded, cited answers (Idea 61); ``mode`` is ``chat`` or ``solve``.
+- ``POST /api/kb/tutor/chat/stream`` — the same turn as server-sent events: ``sources``, ``token``s, ``done``.
 - ``POST /api/kb/tutor/doubt`` — gap-first doubt resolution (Idea 62).
+- ``GET /api/kb/tutor/sessions`` and ``GET /api/kb/tutor/sessions/{id}`` — list and reopen transcripts.
 
-Both are user-scoped and budget-capped; deterministic fallbacks work with
-``AI_ENABLED=false``.
+All are user-scoped and budget-capped; deterministic fallbacks work with ``AI_ENABLED=false``.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+import json
+import logging
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import TutorSession, User
+from app.models import TutorMessage, TutorSession, User
+from app.services.kb import KbService
 from app.services.kb import tutor as tutor_service
 from app.services.users import current_user
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/kb", tags=["kb-tutor"])
 
 
 class TutorChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: int | None = None
+    # GAP-08: "solve" runs the bounded plan/step/replan loop and returns its steps.
+    mode: Literal["chat", "solve"] = "chat"
 
 
 @router.post("/tutor/chat")
@@ -32,9 +43,48 @@ def tutor_chat(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    result = tutor_service.tutor_chat(db, current_user.id, body.message, body.session_id)
+    result = tutor_service.tutor_chat(db, current_user.id, body.message, body.session_id, mode=body.mode)
     db.commit()
     return result
+
+
+def _sse(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _stream_events(body: TutorChatRequest, db: Session, user_id: int):
+    failed = False
+    try:
+        for event, payload in tutor_service.tutor_chat_events(
+            db, user_id, body.message, body.session_id, mode=body.mode
+        ):
+            if event == "error":
+                failed = True
+            yield _sse(event, payload)
+    except Exception:  # noqa: BLE001 — any failure ends the stream with an error event, never a half-saved turn
+        logger.exception("Tutor stream failed")
+        failed = True
+        yield _sse("error", {"message": "The tutor could not finish this reply."})
+    if failed:
+        db.rollback()
+    else:
+        db.commit()
+
+
+@router.post("/tutor/chat/stream")
+def tutor_chat_stream(
+    body: TutorChatRequest,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    # Check an existing session before the stream starts, so an unknown id is a 404, not an error event.
+    if body.session_id is not None:
+        tutor_service.get_or_create_session(db, current_user.id, body.session_id)
+    return StreamingResponse(
+        _stream_events(body, db, current_user.id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 class TutorDoubtRequest(BaseModel):
@@ -76,9 +126,71 @@ def tutor_sessions(
         .limit(50)
         .all()
     )
+    ids = [s.id for s in rows]
+    counts = dict(
+        db.query(TutorMessage.session_id, func.count(TutorMessage.id))
+        .filter(TutorMessage.user_id == current_user.id, TutorMessage.session_id.in_(ids))
+        .group_by(TutorMessage.session_id)
+        .all()
+    )
+    first_ids = [
+        mid for _, mid in db.query(TutorMessage.session_id, func.min(TutorMessage.id))
+        .filter(TutorMessage.user_id == current_user.id, TutorMessage.role == "user",
+                TutorMessage.session_id.in_(ids))
+        .group_by(TutorMessage.session_id)
+        .all()
+    ]
+    first_text = dict(
+        db.query(TutorMessage.session_id, TutorMessage.content).filter(TutorMessage.id.in_(first_ids)).all()
+    ) if first_ids else {}
     return {
         "items": [
-            {"id": s.id, "created_at": s.created_at.isoformat() if s.created_at else None}
+            {
+                "id": s.id,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+                "title": (first_text.get(s.id) or "New conversation")[:80],
+                "message_count": counts.get(s.id, 0),
+            }
             for s in rows
         ]
+    }
+
+
+@router.get("/tutor/sessions/{session_id}")
+def tutor_transcript(
+    session_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    session = db.get(TutorSession, session_id)
+    if session is None or session.user_id != current_user.id:
+        raise HTTPException(404, "Tutor session not found")
+    rows = (
+        db.query(TutorMessage)
+        .filter(TutorMessage.session_id == session_id, TutorMessage.user_id == current_user.id)
+        .order_by(TutorMessage.id.desc())
+        .limit(limit)
+        .all()
+    )
+    rows.reverse()
+    return {
+        "session": {
+            "id": session.id,
+            "created_at": session.created_at.isoformat() if session.created_at else None,
+            "updated_at": session.updated_at.isoformat() if session.updated_at else None,
+        },
+        "items": [
+            {
+                "id": m.id,
+                "role": m.role,
+                "content": m.content,
+                "sources": KbService.json_loads(m.sources) or [],
+                "mode": m.mode or "chat",
+                "steps": (KbService.json_loads(m.state_json) or {}).get("steps") if m.state_json else None,
+                "created_at": m.created_at.isoformat() if m.created_at else None,
+            }
+            for m in rows
+        ],
     }

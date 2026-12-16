@@ -18,8 +18,10 @@ until then it returns None and the prompt omits the block gracefully.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+from dataclasses import dataclass, field
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -32,6 +34,7 @@ from app.services.kb import grounding
 from app.services.kb import memory as memory_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
+from app.services.kb import solve as solve_service
 from app.services.kb.search import KbSearcher
 
 logger = logging.getLogger(__name__)
@@ -248,7 +251,15 @@ def _history_turns(db: Session, user_id: int, session_id: int, limit: int | None
 
 
 def save_message(
-    db: Session, user_id: int, session: TutorSession, role: str, content: str, sources: list[dict] | None = None
+    db: Session,
+    user_id: int,
+    session: TutorSession,
+    role: str,
+    content: str,
+    sources: list[dict] | None = None,
+    *,
+    mode: str = "chat",
+    state: dict | None = None,
 ) -> TutorMessage:
     msg = TutorMessage(
         session_id=session.id,
@@ -256,86 +267,142 @@ def save_message(
         role=role,
         content=content,
         sources=KbService.json_dumps(sources),
+        mode=mode,
+        state_json=KbService.json_dumps(state) if state else None,
     )
     db.add(msg)
     db.flush()
     return msg
 
 
-def tutor_chat(db: Session, user_id: int, message: str, session_id: int | None = None) -> dict:
-    """Full RAG chat turn (phrases 3–9)."""
+EMPTY_ANSWER = (
+    "I don't have this in your Second Brain yet. I can only answer from "
+    "your own notes and materials — add a note about it (or link a source) "
+    "and I'll be able to help. Want to capture this now?"
+)
+_WORD_PIECES = re.compile(r"(\s+)")
+
+
+@dataclass
+class _Turn:
+    """Everything one chat turn needs, gathered before any model call."""
+
+    message: str
+    session: TutorSession
+    items: list[dict]
+    blocks: str = ""
+    memory: object = None
+    history: str = ""
+    known_context: list = field(default_factory=list)
+    known_set: set = field(default_factory=set)
+    durable_facts: str = ""
+    learner_context: str = ""
+
+
+def _start_turn(db: Session, user_id: int, message: str, session_id: int | None) -> _Turn:
+    """Retrieve the notes and open the session. Writes nothing yet."""
     items = retrieve_chunks(db, user_id, message)
     session = get_or_create_session(db, user_id, session_id)
-    used_ai = False
-
     if not items:
-        # Rule A — empty retrieval: never hallucinate (phrase 6).
-        answer = (
-            "I don't have this in your Second Brain yet. I can only answer from "
-            "your own notes and materials — add a note about it (or link a source) "
-            "and I'll be able to help. Want to capture this now?"
-        )
-        save_message(db, user_id, session, "user", message)
-        save_message(db, user_id, session, "assistant", answer, sources=[])
-        db.flush()
-        return {
-            "session_id": session.id,
-            "answer": answer,
-            "sources": [],
-            "empty_retrieval": True,
-            "ai_used": False,
-        }
-
-    blocks = context_blocks(items)
-    memory = _user_memory(db, user_id)
-    history = _history_turns(db, user_id, session.id)
+        return _Turn(message=message, session=session, items=items)
     known_context = _known_context(db, user_id)
-    known_set = {k["concept"].lower() for k in known_context}
     # Phase 10 (Ideas 92/95): durable facts + learner context blocks.
     from app.services.kb import context as context_service
     from app.services.kb import memory_longterm
 
-    durable_facts = memory_longterm.durable_facts_block(db, user_id)
-    learner_context = context_service.context_prompt_block(
-        context_service.build_bundle(db, user_id)
+    return _Turn(
+        message=message,
+        session=session,
+        items=items,
+        blocks=context_blocks(items),
+        memory=_user_memory(db, user_id),
+        history=_history_turns(db, user_id, session.id),
+        known_context=known_context,
+        known_set={k["concept"].lower() for k in known_context},
+        durable_facts=memory_longterm.durable_facts_block(db, user_id),
+        learner_context=context_service.context_prompt_block(context_service.build_bundle(db, user_id)),
     )
+
+
+def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
     from app.services.prompts import tutor_chat_prompt
 
-    prompt = tutor_chat_prompt(
-        message, blocks, memory=memory, history=history, known_context=known_context,
-        durable_facts=durable_facts, learner_context=learner_context,
+    if insist_cite:
+        return tutor_chat_prompt(
+            turn.message, turn.blocks, memory=turn.memory, history=turn.history,
+            insist_cite=True, known_context=turn.known_context,
+        )
+    return tutor_chat_prompt(
+        turn.message, turn.blocks, memory=turn.memory, history=turn.history, known_context=turn.known_context,
+        durable_facts=turn.durable_facts, learner_context=turn.learner_context,
     )
 
-    if budget_allows(db, user_id):
-        raw = _roll(prompt)
-        if raw:
-            used_ai = True
+
+def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
+    """One budget-capped answer, with one citation retry. Falls back to the cited deterministic answer."""
+    if not budget_allows(db, user_id):
+        return _fallback_answer(turn.message, turn.items), False
+    raw = _roll(_turn_prompt(turn))
+    if not raw:
+        return _fallback_answer(turn.message, turn.items), False
+    record_generation(db, user_id, "tutor")
+    answer = raw
+    # Post-generation citation check — regenerate once if missing (phrase 7).
+    if not CITE_RE.search(answer) and budget_allows(db, user_id):
+        retry = _roll(_turn_prompt(turn, insist_cite=True))
+        if retry:
+            answer = retry
             record_generation(db, user_id, "tutor")
-            answer = raw
-            # Post-generation citation check — regenerate once if missing (phrase 7).
-            if not CITE_RE.search(answer) and budget_allows(db, user_id):
-                retry = _roll(tutor_chat_prompt(
-                    message, blocks, memory=memory, history=history,
-                    insist_cite=True, known_context=known_context,
-                ))
-                if retry:
-                    answer = retry
-                    record_generation(db, user_id, "tutor")
-        else:
-            answer = _fallback_answer(message, items)
-    else:
-        answer = _fallback_answer(message, items)
+    return answer, True
 
+
+def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, dict]:
+    """Deep Solve (GAP-08): bounded plan, steps and replan. Each model call is budget-checked."""
+
+    def generate(prompt: str) -> str | None:
+        if not budget_allows(db, user_id):
+            return None
+        raw = _roll(prompt, max_tokens=500)
+        if raw:
+            record_generation(db, user_id, "tutor")
+        return raw
+
+    result = solve_service.run_solve(turn.message, turn.blocks, generate)
+    if result.answer is None:
+        return _fallback_answer(turn.message, turn.items), False, {"steps": [], "replans": 0}
+    return result.answer, result.ai_used, result.to_state()
+
+
+def _finish_empty(db: Session, user_id: int, turn: _Turn, mode: str) -> dict:
+    """Empty retrieval: the capture prompt, saved as a plain turn. Never hallucinate (Rule A)."""
+    save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
+    save_message(db, user_id, turn.session, "assistant", EMPTY_ANSWER, sources=[], mode=mode)
+    db.flush()
+    return {
+        "session_id": turn.session.id,
+        "answer": EMPTY_ANSWER,
+        "sources": [],
+        "empty_retrieval": True,
+        "ai_used": False,
+        "mode": mode,
+        "steps": [],
+    }
+
+
+def _finish_turn(
+    db: Session, user_id: int, turn: _Turn, answer: str, used_ai: bool, mode: str, state: dict | None
+) -> dict:
+    """Post-checks, concept bookkeeping, persistence and metering. Shared by the sync and streamed paths."""
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
-    answer = _rule_a_sanitize(answer, known_set)
+    answer = _rule_a_sanitize(answer, turn.known_set)
     # The tutor turn is a study surface — reinforce concepts it surfaced (phrase 34).
-    _bump_turn_concepts(db, user_id, items)
+    _bump_turn_concepts(db, user_id, turn.items)
     # Log every surviving reference for trajectory analysis (phrase 40).
-    _log_recalls(db, user_id, answer, known_set)
+    _log_recalls(db, user_id, answer, turn.known_set)
 
-    sources = _sources_dict(items)
-    save_message(db, user_id, session, "user", message)
-    save_message(db, user_id, session, "assistant", answer, sources=sources)
+    sources = _sources_dict(turn.items)
+    save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
+    save_message(db, user_id, turn.session, "assistant", answer, sources=sources, mode=mode, state=state)
     # Phase 10 (Rule A, Idea 100): meter every tutor turn into ai_logs.
     try:
         from app.services.kb import ai_log as ai_log_service
@@ -343,21 +410,108 @@ def tutor_chat(db: Session, user_id: int, message: str, session_id: int | None =
         ai_log_service.log_event(
             db, user_id,
             feature="tutor",
-            request=message,
+            request=turn.message,
             response=answer[:2000],
-            retrieval={"mode": "hybrid", "chunk_ids": [i.get("chunk_id") for i in items[:10]]},
-            tokens=KbService.token_estimate(f"{message} {answer}"),
+            retrieval={"mode": "hybrid", "chunk_ids": [i.get("chunk_id") for i in turn.items[:10]]},
+            tokens=KbService.token_estimate(f"{turn.message} {answer}"),
         )
     except Exception:  # noqa: BLE001 — logging must never break chat
         pass
     db.flush()
     return {
-        "session_id": session.id,
+        "session_id": turn.session.id,
         "answer": answer,
         "sources": sources,
         "empty_retrieval": False,
         "ai_used": used_ai,
+        "mode": mode,
+        "steps": (state or {}).get("steps", []),
     }
+
+
+def tutor_chat(
+    db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat"
+) -> dict:
+    """Full RAG chat turn (phrases 3–9). ``mode="solve"`` runs the bounded Deep Solve loop (GAP-08)."""
+    turn = _start_turn(db, user_id, message, session_id)
+    if not turn.items:
+        return _finish_empty(db, user_id, turn, mode)
+    if mode == "solve":
+        answer, used_ai, state = _solve_answer(db, user_id, turn)
+    else:
+        answer, used_ai = _chat_answer(db, user_id, turn)
+        state = None
+    return _finish_turn(db, user_id, turn, answer, used_ai, mode, state)
+
+
+def _words(text: str):
+    for piece in _WORD_PIECES.split(text):
+        if piece:
+            yield "token", {"text": piece}
+
+
+def _stream_chat(db: Session, user_id: int, turn: _Turn):
+    """Yield token events from the provider. Returns (answer, used_ai), or None after an error event.
+
+    A provider that cannot stream (Anthropic, Google) or an empty stream gets the deterministic cited
+    answer, streamed word by word. The citation retry is not run here: text already shown cannot be
+    replaced, so ``cited`` in the reply shows whether the streamed answer carries a citation.
+    """
+    text = ""
+    if budget_allows(db, user_id) and ai_client.ai_available():
+        tokens = None
+        try:
+            tokens = ai_client.generate_stream(_turn_prompt(turn), max_tokens=800)
+            for token in tokens:
+                if not token:
+                    continue
+                text += token
+                yield "token", {"text": token}
+        except Exception as exc:  # noqa: BLE001 — surfaced as an error event; nothing is saved
+            logger.warning("Tutor stream failed: %s", exc)
+            yield "error", {"message": str(exc) or "AI provider failed"}
+            return None
+        finally:
+            close = getattr(tokens, "close", None)
+            if close is not None:
+                try:
+                    close()
+                except Exception:  # noqa: BLE001
+                    pass
+    if text.strip():
+        record_generation(db, user_id, "tutor")
+        return text, True
+    answer = _fallback_answer(turn.message, turn.items)
+    yield from _words(answer)
+    return answer, False
+
+
+def tutor_chat_events(db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat"):
+    """Yield ``(event, payload)`` for one streamed turn: ``sources``, then ``token``s, then ``done``.
+
+    An ``error`` event ends the stream and nothing is saved. ``done`` carries the same reply as
+    ``tutor_chat``; the client replaces the streamed text with ``done.answer``, which is sanitised.
+    """
+    turn = _start_turn(db, user_id, message, session_id)
+    yield "sources", {
+        "session_id": turn.session.id,
+        "sources": _sources_dict(turn.items),
+        "empty_retrieval": not turn.items,
+    }
+    if not turn.items:
+        yield from _words(EMPTY_ANSWER)
+        yield "done", _finish_empty(db, user_id, turn, mode)
+        return
+    if mode == "solve":
+        answer, used_ai, state = _solve_answer(db, user_id, turn)
+        yield from _words(answer)
+        yield "done", _finish_turn(db, user_id, turn, answer, used_ai, mode, state)
+        return
+    streamed = yield from _stream_chat(db, user_id, turn)
+    if streamed is None:
+        return
+    answer, used_ai = streamed
+    yield "done", _finish_turn(db, user_id, turn, answer, used_ai, mode, None)
 
 
 def _fallback_answer(message: str, items: list[dict]) -> str:

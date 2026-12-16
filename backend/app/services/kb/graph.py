@@ -380,7 +380,9 @@ def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEd
     if total_mentions == 0:
         return []
 
+    names = {c.id: c.canonical_name for c in concepts}
     edges: list[KbEdge] = []
+    dropped: list[str] = []
     for concept_id, count in mention_counts.items():
         weight = count / total_mentions
         edge = add_edge(
@@ -396,6 +398,14 @@ def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEd
         )
         if edge is not None:
             edges.append(edge)
+        else:
+            # Below KB_EDGE_MIN_WEIGHT: not written (W2-6). Keep the count visible.
+            dropped.append(f"{names.get(concept_id, concept_id)} ({count}/{total_mentions})")
+    if dropped:
+        logger.info(
+            "MENTIONS for document %s: dropped %d candidate(s) below KB_EDGE_MIN_WEIGHT=%s: %s",
+            doc.id, len(dropped), settings.KB_EDGE_MIN_WEIGHT, "; ".join(dropped),
+        )
 
     return edges
 

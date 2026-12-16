@@ -351,9 +351,14 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     return answer, True
 
 
+def _cited_items(answer: str, items: list[dict]) -> list[dict]:
+    """The retrieved blocks the answer cites, in block order (W3-2)."""
+    return [items[c["n"] - 1] for c in grounding.map_citations(answer, items)["citations"]]
+
+
 def _cited(answer: str, items: list[dict]) -> bool:
     """True when the answer carries a marker that resolves to a retrieved block (W3-1)."""
-    return bool(grounding.map_citations(answer, items)["citations"])
+    return bool(_cited_items(answer, items))
 
 
 def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, dict]:
@@ -382,6 +387,7 @@ def _finish_empty(db: Session, user_id: int, turn: _Turn, mode: str) -> dict:
         "session_id": turn.session.id,
         "answer": EMPTY_ANSWER,
         "sources": [],
+        "retrieved": [],
         "empty_retrieval": True,
         "ai_used": False,
         "mode": mode,
@@ -402,7 +408,8 @@ def _finish_turn(
     # Log every surviving reference for trajectory analysis (phrase 40).
     _log_recalls(db, user_id, answer, turn.known_set)
 
-    sources = _sources_dict(turn.items)
+    # Sources are the blocks the answer cites; every retrieved block stays inspectable (W3-2).
+    sources = _sources_dict(_cited_items(answer, turn.items))
     save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
     save_message(db, user_id, turn.session, "assistant", answer, sources=sources, mode=mode, state=state)
     # Phase 10 (Rule A, Idea 100): meter every tutor turn into ai_logs.
@@ -424,6 +431,7 @@ def _finish_turn(
         "session_id": turn.session.id,
         "answer": answer,
         "sources": sources,
+        "retrieved": _sources_dict(turn.items),
         "empty_retrieval": False,
         "ai_used": used_ai,
         "cited": _cited(answer, turn.items),
@@ -496,9 +504,11 @@ def tutor_chat_events(db: Session, user_id: int, message: str, session_id: int |
     ``tutor_chat``; the client replaces the streamed text with ``done.answer``, which is sanitised.
     """
     turn = _start_turn(db, user_id, message, session_id)
+    # Before the answer only the retrieved list is known; ``done.sources`` is the cited subset (W3-2).
     yield "sources", {
         "session_id": turn.session.id,
         "sources": _sources_dict(turn.items),
+        "retrieved": _sources_dict(turn.items),
         "empty_retrieval": not turn.items,
     }
     if not turn.items:

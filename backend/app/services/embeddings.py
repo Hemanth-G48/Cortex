@@ -19,12 +19,11 @@ import re
 import threading
 from datetime import datetime, timezone
 
-import httpx
 import numpy as np
 
 from app.config import settings
 from app.models.kb.embedding import KbEmbedding
-from app.services import ai_providers
+from app.services import ai_providers, outbound
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +44,13 @@ def _endpoint() -> tuple[str, str | None] | None:
     exposes an OpenAI-compatible endpoint, else falls back to the legacy env
     config (e.g. for Anthropic/Google providers without /embeddings)."""
     ep = ai_providers.active_endpoint()
-    if ep:
-        return ep
-    if settings.AI_BASE_URL:
-        return settings.AI_BASE_URL, settings.AI_API_KEY
-    return None
+    if not ep and settings.AI_BASE_URL:
+        ep = (settings.AI_BASE_URL, settings.AI_API_KEY)
+    # KB_LOCAL_ONLY: a non-local endpoint is not usable, so callers take the local chain
+    # and no text is sent.
+    if ep and not outbound.allowed(ep[0]):
+        return None
+    return ep or None
 
 
 def embed_available() -> bool:
@@ -195,6 +196,7 @@ def _get_fastembed():
                     # Enable parallel processing for better GPU utilization
                     n_threads=4,  # Use 4 threads for CPU preprocessing
                     batch_size=256,  # Larger batch size for GPU
+                    local_files_only=outbound.local_only_on(),  # KB_LOCAL_ONLY: no model download
                 )
                 # Warm up the model with a dummy call to avoid first-call latency
                 try:
@@ -230,6 +232,7 @@ def fastembed_model(model_name: str):
                 model = TextEmbedding(
                     model_name=model_name,
                     providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                    local_files_only=outbound.local_only_on(),  # KB_LOCAL_ONLY: no model download
                 )
                 _fastembed_by_name[model_name] = model
     return model
@@ -399,12 +402,12 @@ def embed_texts(
             headers = {"Content-Type": "application/json"}
             if api_key:
                 headers["Authorization"] = f"Bearer {api_key}"
-            resp = httpx.post(
-                f"{base_url.rstrip('/')}/embeddings",
-                headers=headers,
-                json={"model": name, "input": batch},
-                timeout=DEFAULT_TIMEOUT,
-            )
+            with outbound.client(base_url.rstrip("/"), timeout=DEFAULT_TIMEOUT) as client:
+                resp = client.post(
+                    "/embeddings",
+                    headers=headers,
+                    json={"model": name, "input": batch},
+                )
             if resp.status_code == 404 and len(candidates) > 1:
                 # Model retired/renamed — try the next one (Shiori pattern).
                 continue

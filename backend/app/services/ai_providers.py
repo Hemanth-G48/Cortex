@@ -37,6 +37,7 @@ from typing import Protocol
 import httpx
 
 from app.config import settings
+from app.services import outbound
 
 logger = logging.getLogger(__name__)
 
@@ -141,13 +142,10 @@ class ProviderConfig:
 
     @property
     def is_local(self) -> bool:
-        """True for local runners or any base URL pointing at loopback/private hosts."""
-        if self.provider_type in LOCAL_TYPES:
-            return True
+        """Display hint only: the base URL names a loopback host. KB_LOCAL_ONLY is enforced
+        by ``outbound`` on the resolved address, never by this property or the type name."""
         host = _url_host(self.base_url or "")
-        if not host:
-            return False
-        return _host_is_local(host)
+        return bool(host) and _host_is_local(host)
 
     @property
     def api_key_preview(self) -> str | None:
@@ -167,10 +165,11 @@ def _url_host(url: str) -> str:
 
 
 def _host_is_local(host: str) -> bool:
-    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
+    """Display hint: a loopback literal or ``localhost``. Not used to allow a request."""
+    if host == "localhost":
         return True
     try:
-        return ipaddress.ip_address(host).is_private or ipaddress.ip_address(host).is_loopback
+        return ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
 
@@ -195,7 +194,8 @@ class AIProvider(Protocol):
 
 
 def _client(config: ProviderConfig, timeout: float = DEFAULT_TIMEOUT) -> httpx.Client:
-    return httpx.Client(base_url=config.base_url.rstrip("/") if config.base_url else "", timeout=timeout)
+    # Every provider request goes through the shared KB_LOCAL_ONLY guard.
+    return outbound.client(base_url=config.base_url.rstrip("/") if config.base_url else "", timeout=timeout)
 
 
 # ---------------------------------------------------------------------------

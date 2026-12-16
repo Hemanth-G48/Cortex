@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
+from app.services import outbound
 from app.services.kb import embedding_space, fts, grounding, vector_index
 
 logger = logging.getLogger(__name__)
@@ -162,7 +163,12 @@ def _score_pairs(query: str, texts: list[str]) -> list[float] | None:
 
             cache = Path(settings.MODEL_CACHE_DIR).expanduser().resolve()
             cache.mkdir(parents=True, exist_ok=True)
-            _reranker = TextCrossEncoder(settings.KB_RERANK_MODEL, cache_dir=str(cache))
+            # KB_LOCAL_ONLY: cached model only; a missing model fails and search keeps the fused order.
+            _reranker = TextCrossEncoder(
+                settings.KB_RERANK_MODEL,
+                cache_dir=str(cache),
+                local_files_only=outbound.local_only_on(),
+            )
         _reranker_failed_at = None
         return [float(x) for x in _reranker.rerank(query, texts)]
     except Exception as exc:  # noqa: BLE001 — never break search over a rerank failure

@@ -20,7 +20,7 @@ import logging
 import re
 
 from app.config import settings
-from app.services import ai_providers
+from app.services import ai_providers, outbound
 
 logger = logging.getLogger(__name__)
 
@@ -48,11 +48,12 @@ def ai_available() -> bool:
 
 
 def _local_only_refuses() -> bool:
-    """KB_LOCAL_ONLY: True when the active provider is remote or missing, so no request is sent."""
-    if not settings.KB_LOCAL_ONLY:
+    """KB_LOCAL_ONLY: True when the active provider's host is not local (resolved, not by
+    type name), or there is no provider. The transport enforces the same rule on every hop."""
+    if not outbound.local_only_on():
         return False
     active = ai_providers.get_registry().active()
-    return active is None or not active.is_local
+    return active is None or not outbound.allowed(active.base_url)
 
 
 def ai_models() -> list[str]:

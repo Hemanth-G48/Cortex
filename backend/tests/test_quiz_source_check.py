@@ -7,9 +7,15 @@ once and then 422s without saving. Also covers ``GET /api/quizzes/{id}``.
 """
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 from app.models import KbQuizLink, Quiz, QuizAttempt
+
+
+def _model_reply(value):
+    """generate_checked's (text, error_kind, error_detail) for a model answer."""
+    return (json.dumps(value), None, None)
 
 NOTE_TEXT = (
     "# Photosynthesis\n\n"
@@ -70,7 +76,7 @@ class TestSourceCheck:
         token = _signup(client)
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
@@ -94,7 +100,7 @@ class TestSourceCheck:
                 ),
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
@@ -116,7 +122,7 @@ class TestSourceCheck:
                 ),
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
@@ -128,7 +134,7 @@ class TestSourceCheck:
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(INVENTED_EVIDENCE)]}
         with patch(
-            "app.services.ai_client.generate_json", return_value=mock
+            "app.services.ai_client.generate_checked", return_value=_model_reply(mock)
         ) as generate_mock:
             r = _generate(client, token, doc_id)
         assert r.status_code == 422, r.text
@@ -156,7 +162,7 @@ class TestSourceCheck:
                 )
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         assert len(r.json()["questions"]) == 1
@@ -178,7 +184,7 @@ class TestSourceCheck:
                 )
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         assert len(r.json()["questions"]) == 1
@@ -189,7 +195,7 @@ class TestGetQuizById:
         token = _signup(client)
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             created = _generate(client, token, doc_id)
         assert created.status_code == 200, created.text
         quiz_id = created.json()["id"]
@@ -246,7 +252,7 @@ class TestGetQuizById:
 
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             created = _generate(client, token, doc_id)
         assert created.status_code == 200, created.text
         quiz_id = created.json()["id"]

@@ -7,13 +7,20 @@ quizzes.generation_source column migration.
 """
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
+import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.models import KbQuizLink, Quiz
+
+
+def _model_reply(value):
+    """generate_checked's (text, error_kind, error_detail) for a model answer."""
+    return (json.dumps(value), None, None)
 
 
 def _signup(client, uname="qz-user", email="qz@test.com"):
@@ -46,7 +53,7 @@ class TestNoteQuiz:
                 {"question": "Q2?", "options": ["a", "b", "c", "d"], "correct_index": 1, "explanation": "e2", "evidence": "word word word word word word word"},
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = client.post(
                 "/api/kb/quizzes",
                 json={"document_id": doc_id, "num_questions": 2, "difficulty": "easy"},
@@ -68,9 +75,9 @@ class TestNoteQuiz:
     def test_reverse_provenance_endpoint(self, client, db_session):
         token = _signup(client)
         doc_id = _upload(client, token)
-        with patch("app.services.ai_client.generate_json", return_value={
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply({
             "questions": [{"question": "Q?", "options": ["a", "b", "c", "d"],
-                           "correct_index": 0, "explanation": "e", "evidence": "word word word word word word word"}]}):
+                           "correct_index": 0, "explanation": "e", "evidence": "word word word word word word word"}]})):
             r = client.post(
                 "/api/kb/quizzes",
                 json={"document_id": doc_id},
@@ -119,8 +126,8 @@ class TestNoteQuiz:
         token = _signup(client)
         doc_id = _upload(client, token)
         with patch(
-            "app.services.ai_client.generate_json",
-            side_effect=RuntimeError("provider timeout"),
+            "app.services.ai_client.generate_checked",
+            return_value=(None, "timeout", "provider timeout"),
         ):
             r = client.post(
                 "/api/kb/quizzes",
@@ -226,7 +233,7 @@ class TestNoteQuizProvenance:
             ]
         }
         headers = {"Authorization": f"Bearer {token}"}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = client.post(
                 "/api/kb/quizzes",
                 json={"document_id": doc_id, "num_questions": 2, "difficulty": "easy"},
@@ -255,3 +262,48 @@ class TestNoteQuizProvenance:
         assert first["correct"] is True and first["correct_index"] == 2
         assert first["evidence"] == evidence
         assert second["correct"] is False and second["correct_index"] == 1
+
+
+class TestNoteQuizOutage:
+    """A model outage on the note-quiz path is a 503 with nothing saved; unusable
+    model output is a 422. Same rule as the unit-quiz path (ebd150f): the call goes
+    through generate_checked, which reports the failure kind."""
+
+    OUTAGE_KINDS = ["unavailable", "timeout", "rate_limit", "auth", "http_error", "interrupted"]
+
+    def _post(self, client, token, doc_id):
+        return client.post(
+            "/api/kb/quizzes",
+            json={"document_id": doc_id, "num_questions": 3},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    @pytest.mark.parametrize("kind", OUTAGE_KINDS)
+    def test_provider_failure_is_503_and_persists_nothing(self, client, db_session, monkeypatch, kind):
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        token = _signup(client)
+        doc_id = _upload(client, token)
+        with patch(
+            "app.services.ai_client.generate_checked",
+            return_value=(None, kind, "provider down"),
+        ) as checked:
+            r = self._post(client, token, doc_id)
+        assert r.status_code == 503, r.text
+        assert "no quiz was saved" in r.text
+        assert checked.call_count == 1
+        assert db_session.query(Quiz).count() == 0
+        assert db_session.query(KbQuizLink).count() == 0
+
+    @pytest.mark.parametrize("kind", ["empty_output", "malformed_output"])
+    def test_unusable_output_is_422_and_persists_nothing(self, client, db_session, monkeypatch, kind):
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        token = _signup(client)
+        doc_id = _upload(client, token)
+        with patch(
+            "app.services.ai_client.generate_checked",
+            return_value=(None, kind, "no usable reply"),
+        ):
+            r = self._post(client, token, doc_id)
+        assert r.status_code == 422, r.text
+        assert db_session.query(Quiz).count() == 0
+        assert db_session.query(KbQuizLink).count() == 0

@@ -1,6 +1,6 @@
 import { readSseStream } from '../deeptutor/readSseStream';
 import { BASE } from '../services/api/core';
-import type { TutorChatResponse } from '../services/api/types/tutor';
+import type { TutorChatResponse, TutorSource } from '../services/api/types/tutor';
 
 export interface TutorStreamBody {
   message: string;
@@ -19,15 +19,30 @@ export async function streamTutorTurn(
   body: TutorStreamBody,
   { onToken, signal }: { onToken?: (text: string) => void; signal?: AbortSignal } = {},
 ): Promise<TutorChatResponse> {
-  let done: TutorChatResponse | null = null;
+  let done: Partial<TutorChatResponse> | null = null;
+  let text = '';
+  let sources: TutorSource[] | undefined;
   await readSseStream(`${BASE}/kb/tutor/chat/stream`, body, {
     signal,
     onEvent: ({ event, data }) => {
       const payload = (data ?? {}) as Record<string, unknown>;
-      if (event === 'token' && typeof payload.text === 'string') onToken?.(payload.text);
-      if (event === 'done') done = payload as unknown as TutorChatResponse;
+      if (event === 'token' && typeof payload.text === 'string') {
+        text += payload.text;
+        onToken?.(payload.text);
+      }
+      if (event === 'sources' && Array.isArray(payload.sources)) sources = payload.sources as TutorSource[];
+      if (event === 'done') done = payload as Partial<TutorChatResponse>;
     },
   });
   if (!done) throw new Error('The tutor reply did not finish.');
-  return done;
+  // done wins when it carries the reply; otherwise the streamed text and sources stand in for it.
+  const reply = done as Partial<TutorChatResponse>;
+  return {
+    session_id: reply.session_id as number,
+    answer: reply.answer ?? text,
+    sources: reply.sources ?? sources ?? [],
+    empty_retrieval: reply.empty_retrieval ?? false,
+    ai_used: reply.ai_used ?? false,
+    ...reply,
+  } as TutorChatResponse;
 }

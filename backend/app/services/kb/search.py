@@ -14,6 +14,7 @@ Every retriever is user-scoped and returns the unified result shape
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +26,7 @@ from app.config import settings
 from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
 from app.services import outbound
 from app.services.kb import embedding_space, fts, grounding, vector_index
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -249,7 +251,7 @@ def _resolve_chunks(
             .filter(
                 KbChunk.id.in_(batch),
                 KbChunk.user_id == user_id,
-                KbDocument.status != "deleted",
+                KbDocument.status.notin_(RETIRED_STATUSES),
             )
         )
         if filters is not None and not filters.is_empty():
@@ -300,7 +302,8 @@ def rrf_fuse(
     """Reciprocal Rank Fusion (Idea 23, phrase 22).
 
     ``score = sum(1/(k + rank))`` across retriever rank lists, deduped by
-    chunk_id. Deterministic tie-break by score desc then chunk_id asc.
+    chunk_id. Equal scores keep first-seen order; each leg already breaks its
+    own ties by relative path, so the result does not depend on chunk ids.
     """
     k = k or settings.KB_RRF_K
     fused: dict[int, dict[str, Any]] = {}
@@ -318,11 +321,8 @@ def rrf_fuse(
             entry.setdefault("mode", item.get("mode", "hybrid"))
             if not entry.get("snippet") and item.get("snippet"):
                 entry["snippet"] = item["snippet"]
-    ranked = sorted(
-        fused.values(),
-        key=lambda e: (-e["score"], e["chunk_id"]),
-    )
-    return ranked
+    # sorted() is stable: dict order is first-seen order (see docstring).
+    return sorted(fused.values(), key=lambda e: -e["score"])
 
 
 class KbSearcher:
@@ -370,12 +370,15 @@ class KbSearcher:
         page: int = 1,
         filters: SearchFilters | None = None,
         include_content: bool = False,
+        semantic_query: str | None = None,
     ) -> dict[str, Any]:
         """Run retrieval in the requested mode and resolve to unified results.
 
         ``filters`` narrows results by document metadata. ``include_content``
         adds each hit's full chunk text as ``content`` — pass it when the
         results will ground an LLM; leave it off for result lists.
+        ``semantic_query`` is the text the vector leg embeds when it differs
+        from ``query`` (the FTS expression); it defaults to ``query``.
 
         Returns ``{items, total, page, page_size, mode, original_query,
         expanded_query}``.
@@ -395,7 +398,7 @@ class KbSearcher:
         if mode in ("keyword", "hybrid"):
             kw_hits = self.keyword(query, limit=pool)
         if mode in ("semantic", "hybrid"):
-            sem_hits = self.semantic(query, limit=pool)
+            sem_hits = self.semantic(semantic_query or query, limit=pool)
 
         if mode == "keyword":
             _min_max_normalize(kw_hits)
@@ -499,6 +502,18 @@ class KbSearcher:
         }
 
 
+def embedding_terms(expanded: str) -> str:
+    """Plain distinct terms of an expanded query, for the vector leg.
+
+    The expansion is an FTS expression: operators and group syntax are not
+    language, and repeated terms would be counted twice by the embedder.
+    Each term is kept once, in order, so the vector leg sees the same words
+    whatever the FTS syntax looks like.
+    """
+    words = [w for w in re.findall(r"\w+", expanded.lower()) if w not in ("or", "and")]
+    return " ".join(dict.fromkeys(words))
+
+
 def run_pipeline(
     db: Session,
     user_id: int,
@@ -513,8 +528,10 @@ def run_pipeline(
     from app.services.kb import KbService, fusion, query as query_service
 
     expanded = raw
+    semantic_query = None
     if KbService.bool_setting("KB_QUERY_EXPANSION_ENABLED", True):
         expanded = query_service.expand(db, user_id, raw)
+        semantic_query = embedding_terms(expanded)
     mode = (mode or "hybrid").lower()
     result = KbSearcher(db, user_id).search(
         expanded,
@@ -522,6 +539,7 @@ def run_pipeline(
         limit=limit,
         page=page,
         filters=None if filters is None or filters.is_empty() else filters,
+        semantic_query=semantic_query,
     )
     if mode == "graph_fused":
         items = fusion.graph_expand(db, user_id, result.get("items", []), cap=settings.KB_GRAPH_EXPAND_CAP)

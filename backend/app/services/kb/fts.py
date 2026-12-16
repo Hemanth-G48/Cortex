@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.config import settings
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,8 @@ _FTS_SPECIAL = set('+-&|!(){}[]^"~*?:\\')
 
 # Matches a quoted phrase token like "deep learning".
 _PHRASE_RE = re.compile(r'"([^"]+)"')
+_GROUP_RE = re.compile(r"\(([^()]*)\)")  # one-level group: (alt1 OR "alt two")
+_OPERATORS = ("AND", "OR")
 
 # Filler words never useful for retrieval. FTS AND-joins bare tokens, so a
 # natural-language query like "what is linear regression?" must drop the
@@ -96,12 +99,21 @@ class SQLiteFtsBackend(FtsBackend):
         fts_query = build_fts_query(query)
         if not fts_query:
             return []
+        # Retired documents (deleted, archived) keep their FTS rows; leave them out
+        # here, so they cannot use up the LIMIT. The names are constants, not input.
+        retired = ", ".join(f"'{s}'" for s in RETIRED_STATUSES)
         sql = text(
-            """
+            f"""
             SELECT chunk_id, document_id, seq, snippet(kb_fts, 0, '<mark>', '</mark>', ' … ', 24) AS snippet
             FROM kb_fts
             WHERE kb_fts MATCH :q AND user_id = :uid
-            ORDER BY rank
+              AND document_id IN (
+                  SELECT id FROM kb_documents
+                  WHERE user_id = :uid AND status NOT IN ({retired})
+              )
+            ORDER BY rank,
+                     (SELECT d.path_rel FROM kb_documents d WHERE d.id = kb_fts.document_id),
+                     kb_fts.seq
             LIMIT :limit
             """
         )
@@ -229,6 +241,30 @@ def _escape_term(term: str) -> str:
     return "".join("\\" + ch if ch in _FTS_SPECIAL else ch for ch in term)
 
 
+def _text_terms(text: str) -> list[str]:
+    """Tokens of plain text. Uppercase AND/OR stay operators; other words are normalised."""
+    terms: list[str] = []
+    for word in text.split():
+        if word in _OPERATORS:
+            terms.append(word)
+        else:
+            terms.extend(tokenize_query(word))
+    return terms
+
+
+def _render_group(body: str) -> str:
+    """``ml OR "machine learning"`` -> ``(ml* OR "machine learning")``; OR-ed alternatives only."""
+    alternatives: list[str] = []
+    for m in re.finditer(r'"([^"]+)"|(\S+)', body):
+        if m.group(1) is not None:
+            alternatives.append(f'"{_escape_term(m.group(1))}"')
+        elif m.group(2) != "OR":
+            alternatives.extend(f"{_escape_term(t)}*" for t in tokenize_query(m.group(2)))
+    if not alternatives:
+        return ""
+    return alternatives[0] if len(alternatives) == 1 else "(" + " OR ".join(alternatives) + ")"
+
+
 def tokenize_query(query: str) -> list[str]:
     """Lowercase, strip punctuation, split into word tokens (phrase 5).
 
@@ -247,44 +283,61 @@ def build_fts_query(query: str) -> str:
     """Translate a raw query into an FTS5 match expression.
 
     ``"phrase here"`` → quoted phrase; bare words → prefix-matched and
-    AND-joined; handles AND/OR (uppercase) operators.
+    AND-joined; ``(a OR "b c")`` → one OR-ed group; uppercase AND/OR are
+    operators. Dangling operators are dropped so FTS5 never sees them.
     """
     q = (query or "").strip()
     if not q:
         return ""
 
-    # Preserve explicit quoted phrases first.
-    tokens: list[str] = []
+    # Split out one-level groups; their alternatives are OR-ed, not AND-joined.
+    segments: list[tuple[bool, str]] = []
     pos = 0
-    for m in _PHRASE_RE.finditer(q):
-        before = q[pos : m.start()].strip()
-        if before:
-            tokens.extend(tokenize_query(before))
-        phrase = m.group(1).strip()
-        if phrase:
-            tokens.append(f'"{_escape_term(phrase)}"')
+    for m in _GROUP_RE.finditer(q):
+        segments.append((False, q[pos : m.start()]))
+        segments.append((True, m.group(1)))
         pos = m.end()
-    tail = q[pos:].strip()
-    if tail:
-        tokens.extend(tokenize_query(tail))
+    segments.append((False, q[pos:]))
 
-    if not tokens:
-        return ""
+    tokens: list[str] = []
+    for is_group, text_part in segments:
+        if is_group:
+            rendered = _render_group(text_part)
+            if rendered:
+                tokens.append(rendered)
+            continue
+        # Preserve explicit quoted phrases; other words keep their operators.
+        pos = 0
+        for m in _PHRASE_RE.finditer(text_part):
+            tokens.extend(_text_terms(text_part[pos : m.start()]))
+            phrase = m.group(1).strip()
+            if phrase:
+                tokens.append(f'"{_escape_term(phrase)}"')
+            pos = m.end()
+        tokens.extend(_text_terms(text_part[pos:]))
 
     expr_parts: list[str] = []
     for tok in tokens:
-        if tok in ("AND", "OR"):
+        if tok in _OPERATORS:
             expr_parts.append(tok)
-            continue
-        if tok.startswith('"'):
+        elif tok.startswith(('"', "(")):
             expr_parts.append(tok)
         else:
             # Prefix match (phrase 5 / typo tolerance, Idea 24).
             expr_parts.append(f"{_escape_term(tok)}*")
-    expr = " ".join(expr_parts)
-    # A leading/trailing OR would be invalid FTS5.
-    expr = re.sub(r"^OR\s+|OR$", "", expr).strip()
-    return expr
+
+    # FTS5 rejects a leading, trailing or doubled operator, and it accepts an
+    # implicit AND only between plain terms, so adjacent items get an explicit AND.
+    cleaned: list[str] = []
+    for part in expr_parts:
+        if part in _OPERATORS and (not cleaned or cleaned[-1] in _OPERATORS):
+            continue
+        if cleaned and part not in _OPERATORS and cleaned[-1] not in _OPERATORS:
+            cleaned.append("AND")
+        cleaned.append(part)
+    while cleaned and cleaned[-1] in _OPERATORS:
+        cleaned.pop()
+    return " ".join(cleaned)
 
 
 # Engines that already ran the DDL — avoids dropping/recreating triggers on

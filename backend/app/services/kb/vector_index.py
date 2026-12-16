@@ -29,9 +29,10 @@ import numpy as np
 from sqlalchemy import event, func
 from sqlalchemy.orm import Session
 
-from app.models import KbEmbedding
+from app.models import KbChunk, KbDocument, KbEmbedding
 from app.services.kb import embedding_space
 from app.services.kb.embedding_space import Space
+from app.services.kb.retirement import RETIRED_STATUSES, active_document_ids
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,14 @@ def _signature(db: Session, user_id: int, space: Space) -> tuple:
         .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
         .one()
     )
-    return (int(count or 0), int(max_id or 0), str(max_created or ""), space.id)
+    # Archiving or deleting a document writes no vectors, so the live count is
+    # part of the signature; otherwise a cached index would keep its vectors.
+    live = (
+        db.query(func.count(KbDocument.id))
+        .filter(KbDocument.user_id == user_id, KbDocument.status.notin_(RETIRED_STATUSES))
+        .scalar()
+    )
+    return (int(count or 0), int(max_id or 0), str(max_created or ""), space.id, int(live or 0))
 
 
 def _build(
@@ -86,11 +94,19 @@ def _build(
 ) -> _Index:
     rows = (
         db.query(KbEmbedding.chunk_id, KbEmbedding.vector)
+        .join(KbChunk, KbChunk.id == KbEmbedding.chunk_id)
+        .join(KbDocument, KbDocument.id == KbChunk.document_id)
         # One index holds one embedding space. A query is embedded with that
         # space's model, and a score against another model's vector is
-        # meaningless.
-        .filter(KbEmbedding.user_id == user_id, embedding_space.compatible(space))
-        .order_by(KbEmbedding.chunk_id)
+        # meaningless. Retired documents (deleted, archived) are left out here.
+        .filter(
+            KbEmbedding.user_id == user_id,
+            embedding_space.compatible(space),
+            KbChunk.document_id.in_(active_document_ids(user_id)),
+        )
+        # Row order is the tie-break for equal scores (see search): relative
+        # path, then position in the document. Chunk ids follow insertion order.
+        .order_by(KbDocument.path_rel, KbChunk.seq, KbEmbedding.chunk_id)
         .all()
     )
     decoded: list[tuple[int, list[float]]] = []
@@ -225,8 +241,9 @@ def search(
         top = np.argpartition(-sims, want - 1)[:want]
     else:
         top = np.arange(n)
-    # Stable order: similarity desc, then chunk id asc.
-    top = sorted(top, key=lambda i: (-float(sims[i]), int(index.chunk_ids[i])))
+    # Similarity desc, then row position asc: rows are built in relative-path
+    # order, so ties do not depend on where the vault lives.
+    top = sorted(top, key=lambda i: (-float(sims[i]), int(i)))
 
     results: list[tuple[int, float]] = []
     for i in top:

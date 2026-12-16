@@ -15,6 +15,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import KbDocument, KbSource
 from app.services.kb import KbService, NOISE_DIRS, utcnow
 from app.services.kb import markdown_parser
@@ -31,6 +32,22 @@ def _like_escape(text: str) -> str:
     (e.g. ``50%_Notes``); unescaped they act as LIKE wildcards and the sweep
     / ingest scoping could match the wrong documents."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _came_from_folder(doc: KbDocument, root: str | None) -> bool:
+    """True when ``doc`` is a file the folder scan itself recorded.
+
+    A folder file's ``file_path`` is exactly ``root/path_rel``. Uploads and web
+    clips are stored under ``UPLOAD_DIR`` with ``path_rel`` set to the stored
+    name, so they never match, wherever ``UPLOAD_DIR`` sits (even under the
+    vault root). A document whose path cannot be attributed to the folder is
+    kept: the sweep must not mark what it cannot place.
+    """
+    if not doc.file_path:
+        return True
+    if not root or not doc.path_rel:
+        return False
+    return os.path.realpath(doc.file_path) == os.path.realpath(os.path.join(root, doc.path_rel))
 
 
 def _ext_of(filename: str) -> str | None:
@@ -76,6 +93,9 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
     # new (Idea 8, phrase 73).
     duplicate_map = KbService.get_duplicate_map(source)
     if root and os.path.isdir(scan_root):
+        # Uploads and clips live in UPLOAD_DIR; when that sits inside the vault
+        # the walk must not index them as folder notes.
+        upload_dir = os.path.realpath(settings.UPLOAD_DIR) if settings.UPLOAD_DIR else None
         for dirpath, dirnames, filenames in os.walk(scan_root):
             # daily-life is the non-knowledge area of a vault: never indexed.
             # Only filtered at the source root — a knowledge folder that
@@ -86,8 +106,12 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                 for d in dirnames
                 if d not in NOISE_DIRS
                 and not (dirpath == scan_root and d.casefold() == "daily-life")
+                and os.path.realpath(os.path.join(dirpath, d)) != upload_dir
             ]
-            for fname in filenames:
+            # Walk in name order: directory order on disk must not reach ingest
+            # order, which sets chunk ids.
+            dirnames.sort()
+            for fname in sorted(filenames):
                 ext = _ext_of(fname)
                 if ext is None:
                     continue
@@ -275,7 +299,8 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
 
     # Files that vanished → status=deleted (phrase 25). For a subfolder scan
     # only documents under that subtree are candidates — files elsewhere in
-    # the source are left exactly as they are.
+    # the source are left exactly as they are. Uploads and clips share the
+    # source but are not folder files, so they are never candidates (W1-2).
     sweep = (
         db.query(KbDocument)
         .filter(
@@ -290,7 +315,7 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
             )
         )
     for doc in sweep.all():
-        if doc.path_rel not in seen:
+        if doc.path_rel not in seen and _came_from_folder(doc, root):
             summary["removed"] += 1
             doc.status = "deleted"
             doc.updated_at = utcnow()
@@ -472,6 +497,7 @@ def scan_and_ingest(
             KbDocument.user_id == source.user_id,
             KbDocument.status.in_(pending_statuses),
         )
+        .order_by(KbDocument.path_rel)
     )
     if subpath:
         # Ingest only the scanned subtree — a folder-scoped update must not

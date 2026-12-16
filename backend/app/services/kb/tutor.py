@@ -35,7 +35,7 @@ from app.services.kb import memory as memory_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
 from app.services.kb import solve as solve_service
-from app.services.kb.search import KbSearcher
+from app.services.kb.search import KbSearcher, embedding_terms
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,10 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
 
             expanded = query_service.expand(db, user_id, query)
             if expanded != query:
-                items = _search_once(db, user_id, searcher, expanded, limit)
+                items = _search_once(
+                    db, user_id, searcher, expanded, limit,
+                    semantic_query=embedding_terms(expanded),
+                )
         # Progressive token drop: natural-language questions carry filler
         # words the vault may never contain ("stuck on choosing the loss…").
         # FTS AND-joins bare tokens, so drop trailing tokens until a pass
@@ -87,10 +90,16 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
         return []
 
 
-def _search_once(db: Session, user_id: int, searcher: KbSearcher, q: str, limit: int) -> list[dict]:
+def _search_once(
+    db: Session, user_id: int, searcher: KbSearcher, q: str, limit: int,
+    semantic_query: str | None = None,
+) -> list[dict]:
     """One hybrid search pass; returns unified items (never raises)."""
     try:
-        result = searcher.search(q, mode="hybrid", limit=limit, include_content=True)
+        result = searcher.search(
+            q, mode="hybrid", limit=limit, include_content=True,
+            semantic_query=semantic_query,
+        )
         return result.get("items", [])[:limit]
     except Exception as exc:  # noqa: BLE001
         logger.warning("Tutor search pass failed: %s", exc)

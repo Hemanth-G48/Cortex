@@ -6,7 +6,8 @@ Usage:
     python -m app.cli.kb stats [--user <id>]                     # Phase 2 per-user stats
     python -m app.cli.kb integrity [--repair] [--rescan-duplicates]  # audit / repair the index
     python -m app.cli.kb rebuild-fts          # rebuild the FTS5 index
-    python -m app.cli.kb eval [--mode hybrid] # run retrieval evaluation
+    python -m app.cli.kb eval                 # hermetic synthetic corpus (app DB never opened)
+    python -m app.cli.kb eval --db PATH      # golden sets / --real / --compare on PATH
 
 Phase 2 commands (reindex/backfill/stats) live here; Phase 3 commands share
 this module additively.
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from sqlalchemy.exc import OperationalError
 
@@ -319,16 +321,38 @@ def rebuild_fts() -> int:
     return 0
 
 
+def _hermetic_eval() -> int:
+    """Measure the checked-in synthetic corpus in a temporary database (W0-2)."""
+    from app.services.kb.eval_harness import run_hermetic_eval
+
+    out = run_hermetic_eval()
+    print(f"hermetic corpus: {out['corpus']['notes']} notes, {out['corpus']['queries']} queries")
+    for name, cfg in out["configs"].items():
+        print(f"  {name:<32} R@10={cfg['metrics']['recall@10']:.3f} MRR={cfg['metrics']['mrr']:.3f}")
+    return 0
+
+
 def run_eval(mode: str, user_id: int | None, real: bool = False, rerank: str = "config",
-             compare: list[int] | None = None) -> int:
+             compare: list[int] | None = None, db_path: Path | None = None) -> int:
     """Run retrieval evaluation over the golden sets (Idea 26, phrase 53).
 
-    ``--real`` runs the graded real-world set (modes ``all`` = the four
-    standard configurations); ``--compare A B`` diffs two persisted runs.
+    Without ``db_path`` the hermetic corpus runs and the application database
+    is never opened. ``--real`` runs the graded real-world set (modes ``all`` =
+    the four standard configurations); ``--compare A B`` diffs two persisted
+    runs. Both read a database, so they need ``db_path``.
     """
     from app.services.kb.eval_harness import DEFAULT_FIXTURE_DIR, compare_runs, run_eval, run_graded_eval
 
-    db = SessionLocal()
+    if db_path is None:
+        if real or compare:
+            print("--real and --compare read a persisted database: pass --db PATH", file=sys.stderr)
+            return 2
+        return _hermetic_eval()
+
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    db = sessionmaker(bind=create_engine(f"sqlite:///{db_path}"))()
     try:
         uid = user_id or 1
         if compare:
@@ -360,7 +384,9 @@ def run_eval(mode: str, user_id: int | None, real: bool = False, rerank: str = "
             )
         return 0
     finally:
+        bind = db.get_bind()
         db.close()
+        bind.dispose()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -424,7 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     # ── Phase 3 ──
     sub.add_parser("rebuild-fts", help="Rebuild the FTS5 index")
 
-    eval_p = sub.add_parser("eval", help="Run retrieval evaluation")
+    eval_p = sub.add_parser("eval", help="Run retrieval evaluation (hermetic corpus unless --db)")
+    eval_p.add_argument("--db", type=Path, default=None,
+                        help="SQLite file for golden sets, --real and --compare; never the app DB by default")
     eval_p.add_argument("--mode", default="hybrid",
                         choices=["keyword", "semantic", "hybrid", "all"])
     eval_p.add_argument("--user-id", type=int, default=None)
@@ -437,7 +465,7 @@ def main(argv: list[str] | None = None) -> int:
     # the app has not opened since an upgrade, so apply the same additive
     # migrations first. Read-only commands leave the schema alone.
     read_only = (
-        args.command == "stats"
+        args.command in ("stats", "eval")
         or (args.command == "integrity" and not args.repair)
         or (
             args.command == "embedding-space"
@@ -467,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rebuild-fts":
         return rebuild_fts()
     if args.command == "eval":
-        return run_eval(args.mode, args.user_id, args.real, args.rerank, args.compare)
+        return run_eval(args.mode, args.user_id, args.real, args.rerank, args.compare, args.db)
     return 1
 
 

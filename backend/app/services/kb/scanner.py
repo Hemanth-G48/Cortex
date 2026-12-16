@@ -15,6 +15,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import KbDocument, KbSource
 from app.services.kb import KbService, NOISE_DIRS, utcnow
 from app.services.kb import markdown_parser
@@ -34,18 +35,19 @@ def _like_escape(text: str) -> str:
 
 
 def _came_from_folder(doc: KbDocument, root: str | None) -> bool:
-    """True when ``doc`` is a file under the source folder (or has no recorded path).
+    """True when ``doc`` is a file the folder scan itself recorded.
 
-    Uploads and web clips are stored under ``UPLOAD_DIR`` and record that absolute
-    path in ``file_path``. A document whose path cannot be attributed to the
-    folder is kept: the sweep must not mark what it cannot place.
+    A folder file's ``file_path`` is exactly ``root/path_rel``. Uploads and web
+    clips are stored under ``UPLOAD_DIR`` with ``path_rel`` set to the stored
+    name, so they never match, wherever ``UPLOAD_DIR`` sits (even under the
+    vault root). A document whose path cannot be attributed to the folder is
+    kept: the sweep must not mark what it cannot place.
     """
     if not doc.file_path:
         return True
-    if not root:
+    if not root or not doc.path_rel:
         return False
-    real_root = os.path.realpath(root)
-    return os.path.commonpath([os.path.realpath(doc.file_path), real_root]) == real_root
+    return os.path.realpath(doc.file_path) == os.path.realpath(os.path.join(root, doc.path_rel))
 
 
 def _ext_of(filename: str) -> str | None:
@@ -91,6 +93,9 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
     # new (Idea 8, phrase 73).
     duplicate_map = KbService.get_duplicate_map(source)
     if root and os.path.isdir(scan_root):
+        # Uploads and clips live in UPLOAD_DIR; when that sits inside the vault
+        # the walk must not index them as folder notes.
+        upload_dir = os.path.realpath(settings.UPLOAD_DIR) if settings.UPLOAD_DIR else None
         for dirpath, dirnames, filenames in os.walk(scan_root):
             # daily-life is the non-knowledge area of a vault: never indexed.
             # Only filtered at the source root — a knowledge folder that
@@ -101,6 +106,7 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                 for d in dirnames
                 if d not in NOISE_DIRS
                 and not (dirpath == scan_root and d.casefold() == "daily-life")
+                and os.path.realpath(os.path.join(dirpath, d)) != upload_dir
             ]
             for fname in filenames:
                 ext = _ext_of(fname)

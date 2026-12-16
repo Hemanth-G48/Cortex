@@ -527,6 +527,9 @@ def _relax_kb_edges_target_document_id(conn) -> None:
 
 
 _KB_EDGES_DEDUPE_INDEX = "uq_kb_edges_dedupe"
+_KB_EDGES_DEDUPE_COLUMNS = {
+    "user_id", "source_document_id", "target_document_id", "target_concept_id", "relation",
+}
 _KB_EDGES_DEDUPE_KEY = (
     "user_id, source_document_id, coalesce(target_document_id, -1), "
     "coalesce(target_concept_id, -1), relation"
@@ -542,8 +545,9 @@ def _ensure_kb_edges_dedupe_index(conn) -> None:
     """
     if conn.dialect.name != "sqlite":
         return
-    if not conn.execute(text("PRAGMA table_info(kb_edges)")).fetchall():
-        return  # table does not exist yet; create_all builds it with the index
+    columns = {row[1] for row in conn.execute(text("PRAGMA table_info(kb_edges)"))}
+    if not _KB_EDGES_DEDUPE_COLUMNS <= columns:
+        return  # no table yet (create_all builds it), or a legacy shape without the key
     names = {row[1] for row in conn.execute(text("PRAGMA index_list(kb_edges)"))}
     if _KB_EDGES_DEDUPE_INDEX in names:
         return

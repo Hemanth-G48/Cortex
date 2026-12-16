@@ -139,3 +139,32 @@ class TestEnvironmentPin:
         assert stable(first) == stable(second)
         assert first["corpus"] == second["corpus"]
         assert first["config"] == second["config"]
+
+
+class TestCorpusFixtures:
+    def test_corpus_manifest_hash_stable(self, tmp_path):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("build_corpus", h.CORPUS_DIR / "build_corpus.py")
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        builder.build(tmp_path)
+
+        committed = h.CORPUS_DIR
+        assert (tmp_path / "MANIFEST.json").read_bytes() == (committed / "MANIFEST.json").read_bytes()
+        for path in sorted((committed / "vault").rglob("*")):
+            if path.is_file():
+                rebuilt = tmp_path / "vault" / path.relative_to(committed / "vault")
+                assert rebuilt.read_bytes() == path.read_bytes(), path.name
+        h.verify_corpus(tmp_path)
+
+    def test_corpus_has_lifecycle_format_and_name_fixtures(self):
+        import re
+        from pathlib import Path
+
+        files = h.verify_corpus()["files"]
+        assert len([f for f in files if f["lifecycle"] == "archived"]) == 2
+        assert len([f for f in files if f["lifecycle"] == "deleted"]) == 1
+        pdfs = [f for f in files if f["doc_type"] == "pdf"]
+        assert len(pdfs) == 3 and all(f["pages"] >= 2 for f in pdfs)
+        assert any(re.fullmatch(r"[0-9a-f]{32}\.md", Path(f["path_rel"]).name) for f in files)

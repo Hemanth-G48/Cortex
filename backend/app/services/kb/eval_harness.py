@@ -303,7 +303,7 @@ def verify_corpus(corpus_dir: Path = CORPUS_DIR) -> dict:
     man = json.loads(raw)
     vault = corpus_dir / "vault"
     listed = {f["path_rel"] for f in man["files"]}
-    on_disk = {p.relative_to(vault).as_posix() for p in vault.rglob("*.md")}
+    on_disk = {p.relative_to(vault).as_posix() for p in [*vault.rglob("*.md"), *vault.rglob("*.pdf")]}
     if listed != on_disk:
         raise ValueError(
             f"vault and MANIFEST.json differ: only on disk {sorted(on_disk - listed)[:3]}, "
@@ -391,6 +391,20 @@ def _build_index(workdir: Path, corpus_dir: Path, concepts: list[dict], name: st
     db.commit()
     with _settings_override(chunk_overrides):
         scan_and_ingest(db, src.id)
+    # Lifecycle fixtures (W0-3): archive through the production function, then
+    # remove the file and rescan so the folder sweep marks it deleted.
+    from app.services.kb.neardup import archive_document
+
+    manifest = json.loads((corpus_dir / "MANIFEST.json").read_text(encoding="utf-8"))
+    lifecycle = {f["path_rel"]: f["lifecycle"] for f in manifest["files"] if f.get("lifecycle")}
+    ids = dict(db.query(KbDocument.path_rel, KbDocument.id).filter(KbDocument.user_id == user.id).all())
+    for path_rel, state in lifecycle.items():
+        if state == "archived":
+            archive_document(db, user.id, ids[path_rel])
+        elif state == "deleted":
+            (base / "vault" / path_rel).unlink()
+    if "deleted" in lifecycle.values():
+        scan_and_ingest(db, src.id)
     ids = dict(db.query(KbDocument.path_rel, KbDocument.id).filter(KbDocument.user_id == user.id).all())
     return db, engine, user.id, ids
 
@@ -475,11 +489,16 @@ def _measure(db, uid, runner, queries, doc_by_path, key_by_doc, budget, repeats)
     deterministic = all([[it["chunk_id"] for it in items] for items, _ in p] == signature for p in passes[1:])
 
     path_of = {doc_id: path for path, doc_id in doc_by_path.items()}
+    status_of = dict(db.query(KbDocument.id, KbDocument.status).filter(KbDocument.user_id == uid).all())
+    lifecycle_hits = {"archived": 0, "deleted": 0}  # non-live documents in the top 10, all queries
     rows, per_query = [], []
     for q, (items, _) in zip(queries, passes[0]):
         grades = {doc_by_path[r["path_rel"]]: r["grade"] for r in q["relevant"]}
         relevant = {d for d, g in grades.items() if g >= RELEVANT_GRADE}
         ranked = _doc_ranking(items)
+        for d in ranked[:10]:
+            if status_of.get(d) in lifecycle_hits:
+                lifecycle_hits[status_of[d]] += 1
         budget_items = items[:budget]
         contents = {}
         if budget_items:
@@ -557,6 +576,7 @@ def _measure(db, uid, runner, queries, doc_by_path, key_by_doc, budget, repeats)
             "p95_range_ms": [round(min(lat_p95), 2), round(max(lat_p95), 2)],
         },
         "deterministic_across_repeats": deterministic,
+        "non_live_in_top10": lifecycle_hits,
         "per_query": per_query,
     }
 

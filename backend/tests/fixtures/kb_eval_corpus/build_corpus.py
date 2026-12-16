@@ -274,6 +274,88 @@ NOTES: dict[str, tuple[str | None, str]] = {
 }
 
 
+# W0-3: lifecycle, format and name fixtures. Archived and deleted notes are real
+# vault files. The harness applies the state the production code sets
+# (``archive_document``; the folder sweep after the file is removed).
+NOTES.update({
+    # Near-duplicates, not byte copies: an identical body is merged by the scanner's content hash.
+    "ml/gradient-descent-archived-copy.md": (
+        None,
+        NOTES["ml/gradient-descent.md"][1].replace("# Gradient descent\n", "# Gradient descent (old export)\n", 1)
+        + "\nExported from an older vault.\n",
+    ),
+    "ml/overfitting-archived-copy.md": (
+        None,
+        NOTES["ml/overfitting.md"][1].replace("# Overfitting\n", "# Overfitting (old export)\n", 1)
+        + "\nExported from an older vault.\n",
+    ),
+    "study/old-flashcard-draft.md": (
+        None,
+        "---\ntitle: Old flashcard draft\n---\n# Old flashcard draft\n\n"
+        "Draft cards for spaced repetition, superseded by the newer deck. Delete after review.\n",
+    ),
+    # UUID-shaped name, as an upload is stored (routers/kb_documents.py:195).
+    "3f1c8a0e5b9d4e2f8a6c7d1e0b9a4c53.md": (
+        None,
+        "---\ntitle: Uploaded slides\n---\n# Uploaded slides\n\n"
+        "Lecture slides uploaded from a phone scan, kept under a generated name.\n",
+    ),
+})
+LIFECYCLE: dict[str, str] = {
+    "ml/gradient-descent-archived-copy.md": "archived",
+    "ml/overfitting-archived-copy.md": "archived",
+    "study/old-flashcard-draft.md": "deleted",
+}
+# Short multi-page PDFs (no key sentences: they test extraction and ranking, not labels).
+PDFS: dict[str, list[str]] = {
+    "study/lab-safety-pdf.pdf": [
+        "Lab safety page one: wear goggles at all times in the workshop.",
+        "Lab safety page two: label every reagent bottle with its date.",
+        "Lab safety page three: report any spill to the supervisor at once.",
+    ],
+    "history/guild-charter-pdf.pdf": [
+        "Guild charter page one: members elect a master every two years.",
+        "Guild charter page two: apprentices must complete a masterpiece.",
+        "Guild charter page three: dues are paid at the spring meeting.",
+    ],
+    "garden/seed-catalogue-pdf.pdf": [
+        "Seed catalogue page one: sow beans after the last frost.",
+        "Seed catalogue page two: thin lettuce seedlings to ten centimetres.",
+        "Seed catalogue page three: save seed only from open pollinated plants.",
+    ],
+}
+
+
+def _pdf_bytes(pages: list[str]) -> bytes:
+    """Minimal, deterministic PDF with one Helvetica text line per page."""
+    n = len(pages)
+    kids = " ".join(f"{4 + 2 * i} 0 R" for i in range(n))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [{kids}] /Count {n} >>".encode(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for i, text in enumerate(pages):
+        assert all(c not in text for c in "()\\") and text.isascii(), text
+        stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("ascii")
+        objects.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {5 + 2 * i} 0 R >>".encode()
+        )
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream")
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for num, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{num} 0 obj\n".encode() + body + b"\nendobj\n"
+    xref_at = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        out += f"{off:010d} 00000 n \n".encode()
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n".encode()
+    return bytes(out)
+
+
 def build(out_dir: Path = HERE) -> dict:
     vault = out_dir / "vault"
     files = []
@@ -289,7 +371,24 @@ def build(out_dir: Path = HERE) -> dict:
             "sha256": hashlib.sha256(data).hexdigest(),
             "bytes": len(data),
             "key_passage": key,
+            "doc_type": "md",
+            "lifecycle": LIFECYCLE.get(path_rel),
         })
+    for path_rel, pages in sorted(PDFS.items()):
+        target = vault / path_rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        data = _pdf_bytes(pages)
+        target.write_bytes(data)
+        files.append({
+            "path_rel": path_rel,
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "bytes": len(data),
+            "key_passage": None,
+            "doc_type": "pdf",
+            "pages": len(pages),
+            "lifecycle": LIFECYCLE.get(path_rel),
+        })
+    files.sort(key=lambda f: f["path_rel"])
     manifest = {
         "name": "kb_eval_corpus_synthetic",
         "version": "1",

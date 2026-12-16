@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.models import PracticeQuestion, PracticeReviewEvent, PracticeReviewState
 from app.services.kb import utcnow
+from app.services.kb.questions import question_hash
 
 Rating = Literal["again", "hard", "good", "easy"]
 RATINGS = ("again", "hard", "good", "easy")
@@ -103,6 +104,27 @@ def release_question(db: Session, user_id: int, question_id: int) -> None:
     row.updated_at = utcnow()
     _log(db, user_id, question_id, RELEASE)
     db.flush()
+
+
+def enqueue_by_question_text(db: Session, user_id: int, question_text: str) -> bool:
+    """Queue the user's approved practice question with this text, if there is one.
+
+    Quiz questions live on the quiz, not in the practice bank, so the only link is the normalised
+    question hash. No match means nothing is queued.
+    """
+    qid = (
+        db.query(PracticeQuestion.id)
+        .filter(
+            PracticeQuestion.user_id == user_id,
+            PracticeQuestion.question_hash == question_hash(question_text),
+            PracticeQuestion.status == APPROVED,
+        )
+        .scalar()
+    )
+    if qid is None:
+        return False
+    enqueue_wrong_answer(db, user_id, qid)
+    return True
 
 
 def record_graded(db: Session, user_id: int, question_id: int, correct: bool) -> None:

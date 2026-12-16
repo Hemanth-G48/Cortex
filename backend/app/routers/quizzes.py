@@ -17,6 +17,7 @@ from app.schemas.quiz import (
 from app.services.users import current_user
 from app.services.quizzes import generate_quiz, public_questions, score_attempt
 from app.services.quiz_stats import grant_quiz_xp, reviewer_summary
+from app.services.kb import practice_review as review_service
 
 router = APIRouter(prefix="/api/quizzes", tags=["quizzes"])
 
@@ -56,6 +57,11 @@ def attempt_quiz(
         raise HTTPException(404, "Quiz not found")
 
     result = score_attempt(db, quiz, data.answers)
+
+    # A wrong quiz answer joins the practice review queue when the same question is in this user's bank.
+    for item, q in zip(result["results"], quiz.questions or []):
+        if not item["correct"]:
+            review_service.enqueue_by_question_text(db, current_user.id, q.get("question", ""))
 
     # G13 (Phase 85): grant XP for a passing attempt, once per quiz.
     # Runs before persisting so the fresh attempt doesn't count as "prior".

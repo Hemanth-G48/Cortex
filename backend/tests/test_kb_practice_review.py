@@ -464,3 +464,123 @@ class TestImport:
         token, topic_id, _ = _setup(client, db_session, "im9")
         r = _upload(client, token, topic_id, data, name=name)
         assert r.status_code == 422, r.text
+
+
+def _bomb_xlsx(inflated_mb: int) -> bytes:
+    """A zip whose one member inflates to ``inflated_mb`` MB from a few hundred KB of deflate."""
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("xl/sharedStrings.xml", b"<sst>" + b"A" * (inflated_mb * 1024 * 1024) + b"</sst>")
+    return buf.getvalue()
+
+
+class TestImportBounds:
+    def test_xlsx_inflating_past_30mb_is_rejected_before_openpyxl_runs(self, monkeypatch):
+        import openpyxl
+
+        from app.services.kb import question_import as I
+
+        data = _bomb_xlsx(100)
+        assert len(data) < I.MAX_BYTES  # the upload cap passes, so the declared-size check is what rejects it
+        calls = []
+        monkeypatch.setattr(openpyxl, "load_workbook", lambda *a, **k: calls.append(1))
+        with pytest.raises(I.ImportFileError, match="30 MB"):
+            I.parse_import_file("bomb.xlsx", data)
+        assert calls == []
+
+    def test_inflated_xlsx_bomb_is_422_and_nothing_is_stored(self, client, db_session):
+        from app.models import PracticeQuestion, QuestionImportBatch
+
+        token, topic_id, uid = _setup(client, db_session, "im10")
+        r = _upload(client, token, topic_id, _bomb_xlsx(100), name="bomb.xlsx", request_id="bomb-1", path="commit")
+        assert r.status_code == 422, r.text
+        assert "30 MB" in r.text
+        assert db_session.query(PracticeQuestion).filter_by(user_id=uid).count() == 0
+        assert db_session.query(QuestionImportBatch).filter_by(user_id=uid).count() == 0
+
+    def test_a_zip_member_is_never_read_past_its_declared_size(self):
+        """A central directory that declares less than the real content: openpyxl reads only the declared bytes."""
+        import zipfile
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+            out.writestr("xl/sharedStrings.xml", b"B" * 1_000_000)
+        raw = bytearray(buf.getvalue())
+        central = raw.rfind(b"PK\x01\x02")
+        raw[central + 24: central + 28] = (1000).to_bytes(4, "little")  # uncompressed size field
+        with zipfile.ZipFile(io.BytesIO(bytes(raw))) as archive:
+            assert archive.getinfo("xl/sharedStrings.xml").file_size == 1000
+            with pytest.raises(zipfile.BadZipFile):  # the CRC no longer matches the 1000 declared bytes
+                with archive.open("xl/sharedStrings.xml") as member:
+                    member.read()
+
+    def test_json_row_cap_is_checked_during_the_parse(self):
+        from app.services.kb import question_import as I
+
+        at_cap = json.dumps([{"question": f"Q{i}?"} for i in range(I.MAX_ROWS)]).encode()
+        assert len(I.parse_import_file("bank.json", at_cap)) == I.MAX_ROWS
+        over = json.dumps([{"question": f"Q{i}?"} for i in range(I.MAX_ROWS + 1)]).encode()
+        with pytest.raises(I.ImportFileError, match="5000"):
+            I.parse_import_file("bank.json", over)
+
+
+class TestWrongAnswerHooks:
+    def test_mock_wrong_and_unanswered_answers_enter_the_queue_and_correct_ones_do_not(self, client, db_session):
+        from app.models import MockTest, Topic
+
+        token, topic_id, uid = _setup(client, db_session, "wh1")
+        subject_id = db_session.get(Topic, topic_id).subject_id
+        texts = [f"Paper question {i}?" for i in range(3)]
+        for t in texts:
+            _mcq(db_session, uid, topic_id, text=t, answer="Alpha")
+        mock_id = client.post("/api/kb/mocks/build", json={"subject_id": subject_id, "question_count": 3},
+                              headers=_auth(token)).json()["mock"]["id"]
+        attempt_id = client.post(f"/api/kb/mocks/{mock_id}/start", headers=_auth(token)).json()["attempt"]["id"]
+        paper = json.loads(db_session.get(MockTest, mock_id).structure_json)["questions"]
+        ids = {q["question"]: q["id"] for q in paper}
+        answers = {str(ids[texts[0]]): "Not an option", str(ids[texts[2]]): "Alpha"}  # texts[1] is unanswered
+        r = client.post(f"/api/kb/mocks/attempts/{attempt_id}/submit", json={"answers": answers}, headers=_auth(token))
+        assert r.status_code == 200, r.text
+        raw = client.get("/api/kb/practice/review/queue", headers=_auth(token)).text
+        assert texts[0] in raw and texts[1] in raw
+        assert texts[2] not in raw
+
+    def test_quiz_wrong_answer_is_queued_only_when_the_question_is_in_the_bank(self, client, db_session):
+        from app.models import Quiz
+        from app.services.kb.questions import question_hash
+
+        token, topic_id, uid = _setup(client, db_session, "wh2")
+        banked, unbanked = "Quiz banked question?", "Quiz unbanked question?"
+        row = _mcq(db_session, uid, topic_id, text=banked, answer="Alpha")
+        row.question_hash = question_hash(banked)
+        db_session.commit()
+        quiz = Quiz(questions=[
+            {"question": banked, "options": OPTIONS, "correct_index": 0, "explanation": ""},
+            {"question": unbanked, "options": OPTIONS, "correct_index": 0, "explanation": ""},
+        ], difficulty="medium")
+        db_session.add(quiz)
+        db_session.commit()
+        r = client.post(f"/api/quizzes/{quiz.id}/attempt", json={"answers": [1, 1]}, headers=_auth(token))
+        assert r.status_code == 200, r.text
+        raw = client.get("/api/kb/practice/review/queue", headers=_auth(token)).text
+        assert banked in raw
+        assert unbanked not in raw
+
+    def test_quiz_correct_answer_is_not_queued(self, client, db_session):
+        from app.models import Quiz
+        from app.services.kb.questions import question_hash
+
+        token, topic_id, uid = _setup(client, db_session, "wh3")
+        text = "Quiz correct question?"
+        row = _mcq(db_session, uid, topic_id, text=text, answer="Alpha")
+        row.question_hash = question_hash(text)
+        db_session.commit()
+        quiz = Quiz(questions=[{"question": text, "options": OPTIONS, "correct_index": 0, "explanation": ""}],
+                    difficulty="medium")
+        db_session.add(quiz)
+        db_session.commit()
+        r = client.post(f"/api/quizzes/{quiz.id}/attempt", json={"answers": [0]}, headers=_auth(token))
+        assert r.status_code == 200, r.text
+        assert text not in client.get("/api/kb/practice/review/queue", headers=_auth(token)).text

@@ -220,6 +220,7 @@ def submit_attempt(
 
     score = 0
     total = 0
+    missed: list[int] = []  # wrong or unanswered; they join the practice review queue
     per_topic: dict[int, dict] = {}
     # Numbers are graded by value, not spelling ("1,250.00" == "1250");
     # text answers still need the exact match below.
@@ -233,6 +234,7 @@ def submit_attempt(
         bucket["total"] += 1
         selected = submitted.get(qid)
         if selected is None or not str(selected).strip():
+            missed.append(qid)
             continue
         if is_correct_answer(
             str(selected),
@@ -241,6 +243,8 @@ def submit_attempt(
         ):
             score += 1
             bucket["correct"] += 1
+        else:
+            missed.append(qid)
 
     # Server-side duration check (phrase 36): late submissions are flagged.
     late = False
@@ -259,6 +263,10 @@ def submit_attempt(
     for tid, bucket in per_topic.items():
         acc = bucket["correct"] / bucket["total"] if bucket["total"] else 0.0
         log_event(db, user_id, event_type="quiz", topic_id=tid, value=acc)
+    from app.services.kb import practice_review as review_service
+
+    for qid in missed:
+        review_service.enqueue_wrong_answer(db, user_id, qid)
     db.flush()
 
     return {

@@ -313,6 +313,41 @@ class TestGenerateEndpoint:
         assert row.question_type == "short_answer"
         assert json.loads(row.accepted_answers_json) == ["gradient descent method"]
 
+    def test_ai_generated_question_is_stored_labelled_ai(self, client, db_session, monkeypatch):
+        from app.models import PracticeQuestion
+
+        token = _signup(client, "f2-ai", "f2a@test.com")
+        topic = _topic(client, token)
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        monkeypatch.setattr("app.services.kb.question_pipeline.budget_allows", lambda *a, **k: True)
+        monkeypatch.setattr("app.services.kb.question_pipeline.record_generation", lambda *a, **k: None)
+        _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY, _short("Name the optimiser.", answer="SGD")])
+
+        r = client.post("/api/kb/practice/generate",
+                        json={"topic_id": topic["id"], "count": 1, "question_types": ["short_answer"]},
+                        headers=_auth(token))
+        assert r.status_code == 200, r.text
+        item = r.json()["items"][0]
+        assert item["generation_source"] == "ai"
+        assert db_session.get(PracticeQuestion, item["id"]).generation_source == "ai"
+
+    def test_fallback_question_is_stored_labelled_demo(self, client, db_session, monkeypatch):
+        from app.models import PracticeQuestion
+
+        token = _signup(client, "f2-demo", "f2d@test.com")
+        topic = _topic(client, token)
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: False)
+        _replies(monkeypatch, [])
+
+        r = client.post("/api/kb/practice/generate", json={"topic_id": topic["id"], "count": 2},
+                        headers=_auth(token))
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["pipeline"]["fallback"] is True
+        assert body["items"] and all(i["generation_source"] == "demo" for i in body["items"])
+        for item in body["items"]:
+            assert db_session.get(PracticeQuestion, item["id"]).generation_source == "demo"
+
     def test_count_above_twenty_is_rejected(self, client):
         token = _signup(client, "gap6-max", "gap6m@test.com")
         r = client.post("/api/kb/practice/generate", json={"topic_id": 1, "count": 21}, headers=_auth(token))
@@ -353,8 +388,12 @@ class TestSchemaMigration:
         database.migrate_schema()
 
         cols = {c["name"] for c in inspect(engine).get_columns("practice_questions")}
-        assert {"question_type", "accepted_answers_json"} <= cols
+        assert {"question_type", "accepted_answers_json", "generation_source"} <= cols
         with engine.connect() as conn:
-            row = conn.execute(text("SELECT question, question_type FROM practice_questions WHERE id = 1")).one()
+            row = conn.execute(text(
+                "SELECT question, question_type, generation_source FROM practice_questions WHERE id = 1"
+            )).one()
         assert row.question == "kept"
         assert row.question_type == "choice"
+        # Legacy rows have unknown provenance; they are not relabelled as AI or demo.
+        assert row.generation_source is None

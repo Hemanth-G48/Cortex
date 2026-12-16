@@ -93,6 +93,7 @@ def generate_for_topic_with_pipeline(
         db, user_id, topic, count=count, difficulty=difficulty, question_types=types
     )
 
+    generation_source = "demo" if pipeline.get("fallback") else "ai"
     created: list[PracticeQuestion] = []
     existing_hashes = {
         row.question_hash
@@ -117,6 +118,7 @@ def generate_for_topic_with_pipeline(
             difficulty=difficulty,
             status=PENDING,
             question_hash=h,
+            generation_source=generation_source,
         )
         db.add(row)
         existing_hashes.add(h)
@@ -184,6 +186,7 @@ def question_dict(row: PracticeQuestion, topic: Topic | None = None) -> dict:
         "topic_name": topic.name if topic else None,
         "question": row.question,
         "question_type": row.question_type or "choice",
+        "generation_source": row.generation_source,
         "options": KbService.json_loads(row.options) or [],
         "answer": row.answer,
         "explanation": row.explanation,

@@ -300,6 +300,8 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "practice_questions": [
         ("question_type", "VARCHAR(20) DEFAULT 'choice'"),
         ("accepted_answers_json", "TEXT"),
+        # F2: no default on purpose, so rows created before this column stay NULL (unknown), not "ai".
+        ("generation_source", "VARCHAR(20)"),
     ],
 }
 

@@ -49,13 +49,21 @@ REFERENCE_RE = re.compile(
 # --------------------------------------------------------------------------- #
 # Retrieval + context assembly
 # --------------------------------------------------------------------------- #
+class RetrievedChunks(list):
+    """Retrieved blocks. ``error`` is set when retrieval failed, so an empty list is not read as "no notes"."""
+
+    error: str | None = None
+
+
 def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = None) -> list[dict]:
-    """Hybrid retrieval → unified search items (phrase 3). Degrades to [].
+    """Hybrid retrieval → unified search items (phrase 3). Degrades to an empty list.
 
     Runs the same query-expansion pipeline as the search router (Idea 24) so
-    aliases/abbreviations expand before FTS + semantic retrieval.
+    aliases/abbreviations expand before FTS + semantic retrieval. A failure
+    returns an empty list with ``error == "retrieval_error"`` (W3-3).
     """
     limit = limit or settings.KB_TUTOR_MAX_CHUNKS
+    found = RetrievedChunks()
     try:
         searcher = KbSearcher(db, user_id)
         # Try the raw query first. FTS AND-joins bare tokens, so expansion
@@ -80,20 +88,17 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
                 items = _search_once(db, user_id, searcher, " ".join(tokens), limit)
                 if items:
                     break
-        return items
+        found.extend(items)
     except Exception as exc:  # noqa: BLE001 — retrieval must never break chat
         logger.warning("Tutor retrieval failed: %s", exc)
-        return []
+        found.error = "retrieval_error"
+    return found
 
 
 def _search_once(db: Session, user_id: int, searcher: KbSearcher, q: str, limit: int) -> list[dict]:
-    """One hybrid search pass; returns unified items (never raises)."""
-    try:
-        result = searcher.search(q, mode="hybrid", limit=limit, include_content=True)
-        return result.get("items", [])[:limit]
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Tutor search pass failed: %s", exc)
-        return []
+    """One hybrid search pass; returns unified items. Failures propagate to ``retrieve_chunks``."""
+    result = searcher.search(q, mode="hybrid", limit=limit, include_content=True)
+    return result.get("items", [])[:limit]
 
 
 def context_blocks(items: list[dict]) -> str:
@@ -296,14 +301,44 @@ class _Turn:
     known_set: set = field(default_factory=set)
     durable_facts: str = ""
     learner_context: str = ""
+    # Every retrieved block, even when the reply abstains (``items`` is then empty).
+    retrieved: list = field(default_factory=list)
+    # Set when the reply is an abstention or a retrieval failure (W3-3).
+    reason: str | None = None
+
+
+# Abstention (D6). A question abstains when none of its content words appears in the
+# best retrieved passages. Calibrated on the labelled eval corpus (160 queries, 20
+# off-topic): 19/20 off-topic abstain, 123/140 answerable are answered. The shortcut:
+# it is a lexical test, so it misses answerable questions phrased with no word from the
+# notes (see W3_IMPLEMENTATION.md for the trade-off). Upgrade with a calibrated
+# semantic score when the embedder is pinned (D2).
+OFF_TOPIC_TOP_PASSAGES = 3
+_ABSTAIN_STOPWORDS = frozenset(
+    "the a an of in on to for and or is are was were be do does did how what which who whom whose "
+    "why when where it its i my me you your we our this that these those with from by as at about "
+    "can could would should tell me give explain there any some many much best".split()
+)
+
+
+def _off_topic(message: str, items: list[dict]) -> bool:
+    """True when no content word of the question appears in the best retrieved passages (D6)."""
+    terms = {w for w in re.findall(r"[a-z0-9']+", message.lower()) if len(w) > 1 and w not in _ABSTAIN_STOPWORDS}
+    if not terms:
+        return False
+    passages = " ".join(grounding.passage_text(item) for item in items[:OFF_TOPIC_TOP_PASSAGES])
+    return terms.isdisjoint(re.findall(r"[a-z0-9']+", passages.lower()))
 
 
 def _start_turn(db: Session, user_id: int, message: str, session_id: int | None) -> _Turn:
     """Retrieve the notes and open the session. Writes nothing yet."""
-    items = retrieve_chunks(db, user_id, message)
+    found = retrieve_chunks(db, user_id, message)
+    error = getattr(found, "error", None)
+    items = list(found)
     session = get_or_create_session(db, user_id, session_id)
-    if not items:
-        return _Turn(message=message, session=session, items=items)
+    if error or not items or _off_topic(message, items):
+        reason = error or "no_evidence"
+        return _Turn(message=message, session=session, items=[], retrieved=items, reason=reason)
     known_context = _known_context(db, user_id)
     # Phase 10 (Ideas 92/95): durable facts + learner context blocks.
     from app.services.kb import context as context_service
@@ -313,6 +348,7 @@ def _start_turn(db: Session, user_id: int, message: str, session_id: int | None)
         message=message,
         session=session,
         items=items,
+        retrieved=items,
         blocks=context_blocks(items),
         memory=_user_memory(db, user_id),
         history=_history_turns(db, user_id, session.id),
@@ -380,25 +416,41 @@ def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, di
 
 def _finish_empty(db: Session, user_id: int, turn: _Turn, mode: str) -> dict:
     """Empty retrieval: the capture prompt, saved as a plain turn. Never hallucinate (Rule A)."""
+    answer = _empty_answer(turn.reason)
     save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
-    save_message(db, user_id, turn.session, "assistant", EMPTY_ANSWER, sources=[], mode=mode)
+    save_message(db, user_id, turn.session, "assistant", answer, sources=[], mode=mode)
     db.flush()
     return {
         "session_id": turn.session.id,
-        "answer": EMPTY_ANSWER,
+        "answer": answer,
         "sources": [],
-        "retrieved": [],
+        "retrieved": _sources_dict(turn.retrieved),
         "empty_retrieval": True,
+        "reason": turn.reason or "no_evidence",
         "ai_used": False,
         "mode": mode,
         "steps": [],
     }
 
 
+RETRIEVAL_ERROR_ANSWER = "I couldn't search your notes just now. Try the question again in a moment."
+
+
+def _empty_answer(reason: str | None) -> str:
+    """The reply for a turn with no notes to answer from (W3-3)."""
+    return RETRIEVAL_ERROR_ANSWER if reason == "retrieval_error" else EMPTY_ANSWER
+
+
+def _fallback_reason(db: Session, user_id: int) -> str:
+    """Why a reply is not model-generated: the daily budget, else the provider (W3-3)."""
+    return "provider_unavailable" if budget_allows(db, user_id) else "budget"
+
+
 def _finish_turn(
     db: Session, user_id: int, turn: _Turn, answer: str, used_ai: bool, mode: str, state: dict | None
 ) -> dict:
     """Post-checks, concept bookkeeping, persistence and metering. Shared by the sync and streamed paths."""
+    reason = None if used_ai else _fallback_reason(db, user_id)
     # Unresolved citation markers are not citations: drop them (W3-1).
     answer = grounding.strip_unresolved(answer, turn.items)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
@@ -435,6 +487,7 @@ def _finish_turn(
         "empty_retrieval": False,
         "ai_used": used_ai,
         "cited": _cited(answer, turn.items),
+        "reason": reason,
         "mode": mode,
         "steps": (state or {}).get("steps", []),
     }
@@ -507,12 +560,12 @@ def tutor_chat_events(db: Session, user_id: int, message: str, session_id: int |
     # Before the answer only the retrieved list is known; ``done.sources`` is the cited subset (W3-2).
     yield "sources", {
         "session_id": turn.session.id,
-        "sources": _sources_dict(turn.items),
-        "retrieved": _sources_dict(turn.items),
+        "sources": _sources_dict(turn.retrieved),
+        "retrieved": _sources_dict(turn.retrieved),
         "empty_retrieval": not turn.items,
     }
     if not turn.items:
-        yield from _words(EMPTY_ANSWER)
+        yield from _words(_empty_answer(turn.reason))
         yield "done", _finish_empty(db, user_id, turn, mode)
         return
     if mode == "solve":

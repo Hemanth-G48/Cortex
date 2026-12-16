@@ -1,0 +1,409 @@
+{
+  "name": "kb_eval_corpus_synthetic",
+  "version": "1",
+  "note": "Synthetic notes written for the retrieval evaluation. No private content.",
+  "files": [
+    {
+      "path_rel": "ai/chunking.md",
+      "sha256": "6b866ab77fa2e50c315854510908cdbc8869c3c7cbd5f1e0ebc6ed2f264d7db7",
+      "bytes": 256,
+      "key_passage": "Chunking splits long documents into overlapping windows so each retrieved piece fits the model's context budget."
+    },
+    {
+      "path_rel": "ai/rag-draft.md",
+      "sha256": "582cae8cd6985b6ac9c08c017a4bcc00af8ddf9f9fa78f219f57bf4eb1c429c8",
+      "bytes": 238,
+      "key_passage": "Retrieval augmented generation fetches relevant passages first and then asks the model to answer from those passages only."
+    },
+    {
+      "path_rel": "ai/rag.md",
+      "sha256": "f5515bc6a297073b18d1e87da771d112d90d20281994a82ea35294c7073a24f3",
+      "bytes": 346,
+      "key_passage": "Retrieval augmented generation fetches relevant passages first and then asks the model to answer from those passages only."
+    },
+    {
+      "path_rel": "algo/binary-search.md",
+      "sha256": "392feb7bc0b28dec6655cb9cd1d33a688a0f358eb693fc5d1b4c56d3b16a4cd5",
+      "bytes": 246,
+      "key_passage": "Binary search halves the sorted range on every comparison, so it needs about log2 n steps."
+    },
+    {
+      "path_rel": "algo/dijkstra.md",
+      "sha256": "0833dbb998ec382321d65ab250b3bd981dabd49f0db86afb6fc7cc297d7b6012",
+      "bytes": 316,
+      "key_passage": "Dijkstra's algorithm finds shortest paths from one source in a graph whose edge weights are non-negative."
+    },
+    {
+      "path_rel": "algo/dynamic-programming.md",
+      "sha256": "13407c19513883d2661b381ebb158203c96fe2422f074ef27bd9e270655dd687",
+      "bytes": 293,
+      "key_passage": "Dynamic programming solves a problem by combining answers to overlapping subproblems and caching them."
+    },
+    {
+      "path_rel": "career/cv-tips.md",
+      "sha256": "c1c944b5781a78c8b2b8ab5da8745fad58e129c7c312a4dd735a9d63de081ff1",
+      "bytes": 116,
+      "key_passage": null
+    },
+    {
+      "path_rel": "career/interview-prep-general.md",
+      "sha256": "08c2ce892d07a6e531cc2ed2765c1787a048664bd241339b241bdf425a23f0db",
+      "bytes": 157,
+      "key_passage": null
+    },
+    {
+      "path_rel": "cooking/bread-normal-texture.md",
+      "sha256": "c16c3d00ababea012de2c97d4d943323afb3bd8398a6530c0de7250bf98a32bb",
+      "bytes": 141,
+      "key_passage": null
+    },
+    {
+      "path_rel": "cooking/dal-recipe.md",
+      "sha256": "bde55f6760df900907615dca24cc712230cef4621928d99006ed03551cf2c3b8",
+      "bytes": 117,
+      "key_passage": null
+    },
+    {
+      "path_rel": "cooking/pancakes.md",
+      "sha256": "27f1a155047e9a50b18091b8b335163f2636a2e39a71887ea70a26e61aa04202",
+      "bytes": 149,
+      "key_passage": null
+    },
+    {
+      "path_rel": "cooking/sourdough.md",
+      "sha256": "84049b575415b0045fff1e9006525f0a62598db2241e5ad3c652ab6b14193969",
+      "bytes": 157,
+      "key_passage": null
+    },
+    {
+      "path_rel": "db/b-tree-indexes.md",
+      "sha256": "26059dee97c47febab12f6a5da065113760e231cb611ac6b2d90d6e3ca52d1c7",
+      "bytes": 300,
+      "key_passage": "A B-tree index lets the database locate a row by key in logarithmic time instead of scanning the table."
+    },
+    {
+      "path_rel": "db/normalization.md",
+      "sha256": "f928a9b9f695658b9ce33e00c7b3fedf881a252dc61975910e76071b8dfc1e68",
+      "bytes": 306,
+      "key_passage": "Normalization removes redundant data by splitting tables until each non-key column depends only on the key."
+    },
+    {
+      "path_rel": "db/transactions.md",
+      "sha256": "a769da996d0b4136956d54786155bbc1d7820029e19efe48513563323434462c",
+      "bytes": 283,
+      "key_passage": "ACID transactions guarantee atomicity, consistency, isolation and durability for a group of operations."
+    },
+    {
+      "path_rel": "eng/big-o.md",
+      "sha256": "687945ea11f8ab8e9f158e89f673ac88b9d7ae4ba0dc018eb26ff2fae53928b7",
+      "bytes": 269,
+      "key_passage": "Big O notation describes how running time grows with input size and ignores constant factors."
+    },
+    {
+      "path_rel": "eng/git-rebase.md",
+      "sha256": "52e2cc91580392646d1d371f6640041a4560af8c303cf17dc5f3b5a137d21372",
+      "bytes": 242,
+      "key_passage": "Git rebase replays your commits on top of another base, giving a linear history without merge commits."
+    },
+    {
+      "path_rel": "eng/unit-testing.md",
+      "sha256": "8c077675d09db365388a836da404695a37d2ab1302377edfce9690adc56e8282",
+      "bytes": 255,
+      "key_passage": "A unit test checks one behaviour of a small unit in isolation, and it should run fast and deterministically."
+    },
+    {
+      "path_rel": "finance/credit-cards.md",
+      "sha256": "06dfc985e698fcd1df3cd3caa04f5c3ef946b29a808c6ad4e7323223cf54b6cc",
+      "bytes": 154,
+      "key_passage": null
+    },
+    {
+      "path_rel": "finance/emergency-fund.md",
+      "sha256": "ebb9a8b6c6acbaaf63fb7133bda5729734e252a3e7cb6d20902780a29044ddff",
+      "bytes": 122,
+      "key_passage": null
+    },
+    {
+      "path_rel": "finance/index-funds.md",
+      "sha256": "dd33a7ea5ae6316fc3b07ea2b4ebedeb9fc71e3ef88141ef9c7691271563f8d4",
+      "bytes": 147,
+      "key_passage": null
+    },
+    {
+      "path_rel": "finance/monthly-budget.md",
+      "sha256": "891c53c20e8e8289f1d4bc692ddd53e4f4fc14793739d3417655827c52b989fa",
+      "bytes": 172,
+      "key_passage": null
+    },
+    {
+      "path_rel": "fitness/interval-training.md",
+      "sha256": "3bd01f96d6b24fae0cf19d7a1d39f66b5e78d2ca812f86b43b19a38aa221a4cf",
+      "bytes": 152,
+      "key_passage": null
+    },
+    {
+      "path_rel": "fitness/running-plan.md",
+      "sha256": "1a3552b5f01c2f8bb484af3c5b7a7282859f02b4d964f5212de99eaad0b99d49",
+      "bytes": 136,
+      "key_passage": null
+    },
+    {
+      "path_rel": "fitness/strength-program.md",
+      "sha256": "42f27edbb9ab1c7c88e096d3938463cc14c7e0af8b02c901fd5bf802f88b6d1f",
+      "bytes": 154,
+      "key_passage": null
+    },
+    {
+      "path_rel": "fitness/stretching.md",
+      "sha256": "c5c0ebdc2a890c54a5e4d47ef5c84e66f7f49c5dd42ca4059e13bf0e5571f067",
+      "bytes": 133,
+      "key_passage": null
+    },
+    {
+      "path_rel": "garden/composting-decomposition.md",
+      "sha256": "05733374c4e566d56210b712f68195aa61e5ae1145132ab2483eb4dee3d6dba5",
+      "bytes": 170,
+      "key_passage": null
+    },
+    {
+      "path_rel": "garden/irrigation.md",
+      "sha256": "161922c1e3aba7c622d1e1a191abf572df0a4a9daec74df21c464a4e01293ef3",
+      "bytes": 120,
+      "key_passage": null
+    },
+    {
+      "path_rel": "garden/tomato-care.md",
+      "sha256": "6689b16828535c0db0895cbd8b201311d597bd2451002c1fc63647fe09fc56eb",
+      "bytes": 135,
+      "key_passage": null
+    },
+    {
+      "path_rel": "health/hydration.md",
+      "sha256": "928ad6e999d76162346b682c73ff8d924cdeb2c9fdc101c8418b7c50e3f05aab",
+      "bytes": 127,
+      "key_passage": null
+    },
+    {
+      "path_rel": "health/sleep-hygiene.md",
+      "sha256": "8d58582d0583106016ceca7051cda9d752d114bd28c75920bb0bbfaa9f567e8b",
+      "bytes": 123,
+      "key_passage": null
+    },
+    {
+      "path_rel": "history/industrial-revolution.md",
+      "sha256": "029e668ee8c47bd55831bae6e34b20d3a944b739b6d52cc80cba9ebdd2955e72",
+      "bytes": 165,
+      "key_passage": null
+    },
+    {
+      "path_rel": "history/roman-roads.md",
+      "sha256": "f96eec6d3fb4ea9ba72449fc23335d8d098ae498eaba3c248ed05d34b5360c0f",
+      "bytes": 152,
+      "key_passage": null
+    },
+    {
+      "path_rel": "history/round-table-politics.md",
+      "sha256": "32c03bf6f798c960907869f3edaa5747707807794bd399326ccbf191986b6a97",
+      "bytes": 154,
+      "key_passage": null
+    },
+    {
+      "path_rel": "history/silk-road.md",
+      "sha256": "d86948e98571c402892dbf50bb26977f4725adfa117e13061b64af8c6d5bb461",
+      "bytes": 136,
+      "key_passage": null
+    },
+    {
+      "path_rel": "hobby/chess-openings.md",
+      "sha256": "fdf2b54b7da075bd822975d84c1c0ca8c05c9b54dfe1cdc83acb733768e0aa24",
+      "bytes": 156,
+      "key_passage": null
+    },
+    {
+      "path_rel": "hobby/photography-exposure.md",
+      "sha256": "f40a233ccb936d7483348d209adb95d7a53b5ec2d6fe8b3294c2f7ee67c27d6a",
+      "bytes": 151,
+      "key_passage": null
+    },
+    {
+      "path_rel": "home/cleaning-schedule.md",
+      "sha256": "3c36fe432f7ba0fc6dcf931faa4b4903f0ac37929dfa8b894de22e49f7006ecd",
+      "bytes": 158,
+      "key_passage": null
+    },
+    {
+      "path_rel": "home/laundry-tips.md",
+      "sha256": "b470611de824cd26aa50a31b5a6a2a9eb6b52b4bd53dd237fbb2970792e677e2",
+      "bytes": 131,
+      "key_passage": null
+    },
+    {
+      "path_rel": "ml/cross-validation.md",
+      "sha256": "282f5be7e1e393abe972473c71808cdd05182625be77ae57b2631694368c2bad",
+      "bytes": 304,
+      "key_passage": "K-fold cross-validation divides the data into k folds and averages the validation score over all of them."
+    },
+    {
+      "path_rel": "ml/decision-trees.md",
+      "sha256": "a8ba8e2be533e676b9e1debf006307e276cb6f60b155506c81863a4e25cdb127",
+      "bytes": 409,
+      "key_passage": "A decision tree picks the split that most reduces node impurity, measured by Gini index or entropy."
+    },
+    {
+      "path_rel": "ml/gradient-descent-copy.md",
+      "sha256": "f08d6676f2c14af74564772003de5ae0037a1790c86579088d4e7d430ff90c8b",
+      "bytes": 304,
+      "key_passage": "Gradient descent updates parameters by stepping against the gradient of the loss, scaled by a learning rate."
+    },
+    {
+      "path_rel": "ml/gradient-descent.md",
+      "sha256": "949cfbb45af36614362eb0d6c11efaf74d9b650e7fd5a0efabfa61a8789fc89e",
+      "bytes": 463,
+      "key_passage": "Gradient descent updates parameters by stepping against the gradient of the loss, scaled by a learning rate."
+    },
+    {
+      "path_rel": "ml/overfitting.md",
+      "sha256": "6bec619dac67e758d384c97aaa24ac434ee4fc634a1ac6844ddd0b124c0b7b60",
+      "bytes": 300,
+      "key_passage": "Overfitting happens when a model memorises training noise instead of the underlying pattern."
+    },
+    {
+      "path_rel": "ml/regularisation.md",
+      "sha256": "e26ab7048e76928cbb21dfae21e042cb02f8d8b2be848a17d77da3cd77e6a7a2",
+      "bytes": 314,
+      "key_passage": "L2 regularisation adds a penalty proportional to the squared size of the weights to the loss."
+    },
+    {
+      "path_rel": "music/chord-progressions.md",
+      "sha256": "a5dffcea6cc2a11d45c2f5e6e89bde2ed043ce7897527359ae2088a48d55fc98",
+      "bytes": 166,
+      "key_passage": null
+    },
+    {
+      "path_rel": "music/practice-routine.md",
+      "sha256": "0d2217353aa3bc4d814c97f5100fad9dae8c9e4561814e63850c5d6dd0159cce",
+      "bytes": 158,
+      "key_passage": null
+    },
+    {
+      "path_rel": "net/dns.md",
+      "sha256": "f0de489f437f20fe1431389f8f910f745379ebbd790fa82d6ecc4fc4488c8b7e",
+      "bytes": 242,
+      "key_passage": "DNS resolves a domain name to an IP address by asking recursive resolvers that query authoritative servers."
+    },
+    {
+      "path_rel": "net/tcp-handshake.md",
+      "sha256": "5d5452d9d416db8f0b2d524e5589704e52d2382c3c27d3126bee8009657e607d",
+      "bytes": 244,
+      "key_passage": "TCP opens a connection with a three-way handshake of SYN, SYN-ACK and ACK."
+    },
+    {
+      "path_rel": "nlp/stemming.md",
+      "sha256": "bf74b50a6a840d9a7be6ea7d6cb4c80fd9ebb97fc94059697ce3f138b3c255c5",
+      "bytes": 251,
+      "key_passage": "Stemming strips word endings with crude rules, so that running and runs both reduce to run."
+    },
+    {
+      "path_rel": "nlp/tokenization.md",
+      "sha256": "1f72f993a7818053920d599b82f7b1df2dfa64a04fbc9c05fd9d4de01bfc529e",
+      "bytes": 249,
+      "key_passage": "Tokenization breaks raw text into units such as words, subwords or characters before modelling."
+    },
+    {
+      "path_rel": "nlp/word-embeddings.md",
+      "sha256": "09f8ae6a72c885f2d7b75786159c37f3ff55dc1f08708a67642e881f9359cbef",
+      "bytes": 311,
+      "key_passage": "Word embeddings map each word to a dense vector so that words used in similar contexts lie close together."
+    },
+    {
+      "path_rel": "os/deadlock.md",
+      "sha256": "4bd96559007e272de3cd3dcdd6cbff6d98c2d0f713a6e13ad2f055d31583df5d",
+      "bytes": 270,
+      "key_passage": "A deadlock needs four conditions at once: mutual exclusion, hold and wait, no preemption and circular wait."
+    },
+    {
+      "path_rel": "os/round-robin.md",
+      "sha256": "88eb79684d1a94d657a3bd640ae7ecf807b52c3b2db5d32ca4162722a19103aa",
+      "bytes": 263,
+      "key_passage": "Round-robin scheduling gives every runnable process a fixed time slice before switching to the next."
+    },
+    {
+      "path_rel": "os/virtual-memory.md",
+      "sha256": "89cbca1d8dc25e7f8efceea95f1186781c9f98d4fe44fa193580623111fc7ba6",
+      "bytes": 265,
+      "key_passage": "Virtual memory maps each process's address space onto physical frames through page tables."
+    },
+    {
+      "path_rel": "pets/aquarium-setup.md",
+      "sha256": "858b9ac4ffac0cf61065337b00a2ccf3242c862ebe8822addfb15f6ac5455aa8",
+      "bytes": 133,
+      "key_passage": null
+    },
+    {
+      "path_rel": "pets/dog-training.md",
+      "sha256": "70da806bce92316fdbfd42aafb079a2af7a5cabc39cf76b8beaed8facae46242",
+      "bytes": 149,
+      "key_passage": null
+    },
+    {
+      "path_rel": "sec/password-hashing.md",
+      "sha256": "468c32db2d3a0450457bd48d30f2deb15ab37a6beb9109729ce8a11c1a05ddfe",
+      "bytes": 239,
+      "key_passage": "Passwords should be stored with a slow, salted hash such as bcrypt or Argon2, never with a plain fast digest."
+    },
+    {
+      "path_rel": "sec/tls-lecture.md",
+      "sha256": "7375879bcbb4676257ec2a81c86a5f203be5b3b99def38b1ff6f197f9158274d",
+      "bytes": 278,
+      "key_passage": "TLS encrypts a connection and authenticates the server through a certificate chain issued by a trusted authority."
+    },
+    {
+      "path_rel": "sec/tls.md",
+      "sha256": "92331ef8bcbbe49cb06f413ceb1277224af48c6738232dbb2c98c81766136fc7",
+      "bytes": 258,
+      "key_passage": "TLS encrypts a connection and authenticates the server through a certificate chain issued by a trusted authority."
+    },
+    {
+      "path_rel": "stats/bayes-theorem.md",
+      "sha256": "e9cdc6c886e6bc7d56ca7330e80b6a73d0306a59effc0e4c13bc01b4b03a9b7a",
+      "bytes": 271,
+      "key_passage": "Bayes theorem updates the probability of a hypothesis from its prior and the likelihood of the new evidence."
+    },
+    {
+      "path_rel": "stats/confidence-intervals.md",
+      "sha256": "3e6babd731f69aaf28c731a57779dca89022f83caec0f3f952372729d85fb8ed",
+      "bytes": 279,
+      "key_passage": "A 95 percent confidence interval is built by a procedure that covers the true mean in 95 percent of repeated samples."
+    },
+    {
+      "path_rel": "study/pomodoro.md",
+      "sha256": "09278cbec408a401ed76be048d96305d9e743f3a73bea03bf627f5169a74273c",
+      "bytes": 248,
+      "key_passage": "The Pomodoro technique alternates twenty-five minutes of focused work with short breaks."
+    },
+    {
+      "path_rel": "study/spaced-repetition.md",
+      "sha256": "0d1caa1fa78389bfd67fd984f49c8aa273de7dfe68d5a73c7693ba341a1af7e1",
+      "bytes": 296,
+      "key_passage": "Spaced repetition schedules each review just before memory fades, with intervals that grow after every successful recall."
+    },
+    {
+      "path_rel": "travel/kyoto-itinerary.md",
+      "sha256": "5568b2592e8cfbe3c5b330a4a467ff70ea29dccb76c15dd1cc6ede282d6ce3ab",
+      "bytes": 154,
+      "key_passage": null
+    },
+    {
+      "path_rel": "travel/lisbon-budget.md",
+      "sha256": "8c16131804a19b8f11d27a7d8988c29bc9ff1145fa02fba1e9a988cb99d690fe",
+      "bytes": 161,
+      "key_passage": null
+    },
+    {
+      "path_rel": "travel/packing-list.md",
+      "sha256": "9e84d820944c6ee6a263888aa3494891a021e01d9b3ecf75045430c4d35806b5",
+      "bytes": 132,
+      "key_passage": null
+    }
+  ]
+}

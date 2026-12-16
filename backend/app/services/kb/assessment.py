@@ -64,6 +64,20 @@ def _restates(answer: str, question_text: str) -> bool:
     return len(a_tokens) >= 4 and len(a_tokens & q_tokens) / len(a_tokens) >= 0.9
 
 
+def _copies_source(answer: str, source: str, n: int = 6) -> bool:
+    """True when most of the answer's word n-grams appear verbatim in the notes: a pasted passage, not an answer.
+
+    Six-word runs, not single words, so common words cannot make an honest answer look copied.
+    """
+    a = re.findall(r"\w+", _norm(answer))
+    if len(a) < n:
+        return False
+    s = re.findall(r"\w+", _norm(source))
+    notes = {tuple(s[i:i + n]) for i in range(len(s) - n + 1)}
+    grams = [tuple(a[i:i + n]) for i in range(len(a) - n + 1)]
+    return sum(g in notes for g in grams) / len(grams) >= 0.9
+
+
 def _judge_prompt(question: str, expected: str, answer: str, source: str) -> str:
     return (
         "You check one student answer against the student's own notes.\n"
@@ -107,6 +121,8 @@ def judge_open_answer(db: Session, user_id: int, question: PracticeQuestion, ans
     source = "\n".join((i.get("snippet") or "") for i in items if i.get("snippet"))[:6000]
     if not source.strip():
         raise AssessmentUnavailable("No notes support this topic, so the answer cannot be checked. Nothing was recorded.")
+    if _copies_source(answer, source):
+        raise AssessmentRejected("That copies your notes. Answer in your own words.")
 
     parsed = ai_client.generate_json(
         _judge_prompt(question.question, question.answer or "", answer, source),

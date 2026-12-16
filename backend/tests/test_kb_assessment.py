@@ -144,6 +144,18 @@ class TestBoundedJudge:
         assert verdict.source == "judge"
         assert verdict.feedback == "Right."
 
+    def test_answer_pasted_from_the_notes_is_refused_before_judging(self, judge_env):
+        # A pasted note sentence is not an answer. It would pass the quote check trivially.
+        judge_env["ai"].reply = {"verdict": "correct", "evidence": SOURCE, "feedback": "Right."}
+        with pytest.raises(A.AssessmentRejected):
+            A.judge_open_answer(DB, 1, OPEN_Q, SOURCE)
+
+    def test_copy_check_ignores_short_and_common_word_answers(self):
+        # Short answers and honest answers built from common words are not copies.
+        assert A._copies_source("water membranes", SOURCE) is False
+        assert A._copies_source("the water is in the cell and it is by the wall", SOURCE) is False
+        assert A._copies_source("moves water across membranes from dilute", SOURCE) is True
+
     def test_evidence_not_in_the_source_fails_closed(self, judge_env):
         judge_env["ai"].reply = {"verdict": "correct", "evidence": "a quote the note never says", "feedback": "x"}
         with pytest.raises(A.AssessmentUnavailable):

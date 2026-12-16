@@ -185,3 +185,17 @@ File adapted (attribution header added):
   The objective checker is not copied here: Cortex's grading already uses
   deeptutor/learning/grading.py (item 1 above). The import parser is an
   independent Cortex implementation.
+
+AI Tutor Deep Solve (GAP-08)
+----------------------------
+File adapted (attribution header added):
+  11. deeptutor/capabilities/solve/session.py (SolveSession: plan, step
+      completion and replan budget, DEFAULT_MAX_REPLANS = 2) ->
+      app/services/kb/solve.py
+      - Kept: the plan -> step -> replan shape and the replan budget of 2.
+      - Changed: plan and steps come back as a state object that is stored
+        on the tutor message, not in DeepTutor's process-local store; the
+        model is an injected callable; a total call cap (MAX_CALLS) and
+        length bounds were added.
+      - Not copied: DeepTutor's tool-calling loop, its prompts, and its
+        turn engine or WebSocket stream.

@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from app.services.kb import assessment as assessment_service
 from app.services.kb import interview as interview_service
 from app.services.kb import mistakes as mistakes_service
 from app.services.kb import mocks as mocks_service
+from app.services.kb import practice_review as review_service
 from app.services.kb import questions as questions_service
 from app.services.users import current_user
 
@@ -131,9 +132,13 @@ def practice_session(
 ):
     topic = _topic_or_404(db, current_user.id, body.topic_id)
     tier = adaptive_service.select_tier(db, current_user.id, body.topic_id)
-    selected = adaptive_service.select_question(
-        db, current_user.id, body.topic_id, tier["tier"]
-    )
+    # GAP-05: a due mistake is served before the adaptive pick.
+    selected = review_service.next_due_question(db, current_user.id, body.topic_id)
+    source = "review" if selected else "adaptive"
+    if selected is None:
+        selected = adaptive_service.select_question(
+            db, current_user.id, body.topic_id, tier["tier"]
+        )
     question = questions_service.public_question_dict(selected, topic) if selected else None
     interaction_id = None
     if selected:
@@ -141,7 +146,7 @@ def practice_session(
             db, current_user.id, selected, tier["tier"]
         ).id
     db.commit()
-    return {"session": tier, "question": question, "interaction_id": interaction_id}
+    return {"session": tier, "question": question, "interaction_id": interaction_id, "source": source}
 
 
 class PracticeAnswerRequest(BaseModel):
@@ -170,6 +175,79 @@ def practice_answer(
         raise HTTPException(503, str(exc)) from exc
     db.commit()
     return result
+
+
+# --------------------------------------------------------------------------- #
+# GAP-05 — mistake queue and spaced review
+# --------------------------------------------------------------------------- #
+@router.get("/practice/review/queue")
+def review_queue(
+    topic_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=20, ge=1, le=50),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    items = []
+    for state, question in review_service.due_items(db, current_user.id, topic_id=topic_id, limit=limit):
+        topic = db.get(Topic, question.topic_id)
+        items.append({
+            "question_id": question.id,
+            "question": questions_service.public_question_dict(question, topic),
+            "due_at": state.due_at.isoformat() if state.due_at else None,
+            "interval_days": state.interval_days,
+            "ease": state.ease,
+            "lapses": state.lapses,
+            "review_count": state.review_count,
+        })
+    return {"items": items, "count": len(items)}
+
+
+class ReviewRequest(BaseModel):
+    """Either a self-rating or a typed answer that can be checked deterministically, never both."""
+
+    rating: Literal["again", "hard", "good", "easy"] | None = None
+    answer: str | None = Field(default=None, min_length=1, max_length=2000)
+    request_id: str = Field(min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _exactly_one_of_rating_or_answer(self):
+        if (self.rating is None) == (self.answer is None):
+            raise ValueError("Send exactly one of rating or answer.")
+        return self
+
+
+@router.post("/practice/review/{question_id}")
+def review_question(
+    question_id: int,
+    body: ReviewRequest,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    question = db.get(PracticeQuestion, question_id)
+    if question is None or question.user_id != current_user.id:
+        raise HTTPException(404, "Question not found")
+    rating = body.rating
+    if rating is None:
+        # Objective check only; open text is not graded here (no model call in the review path).
+        verdict = assessment_service.objective_verdict(question, body.answer)
+        if verdict is None:
+            raise HTTPException(422, "Open answers are not checked here. Rate it yourself.")
+        rating = "good" if verdict.correct else "again"
+    try:
+        result = review_service.apply_review(db, current_user.id, question_id, rating, body.request_id)
+    except HTTPException:
+        db.rollback()
+        raise
+    db.commit()
+    return result
+
+
+@router.get("/practice/review/analytics")
+def review_analytics(
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    return review_service.analytics(db, current_user.id)
 
 
 # --------------------------------------------------------------------------- #

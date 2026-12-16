@@ -28,6 +28,7 @@ from app.services.deeptutor.grading import numeric_equivalent
 from app.services.deeptutor.reading_grounding import evidence_key
 from app.services.kb import KbService
 from app.services.kb import adaptive as adaptive_service
+from app.services.kb import practice_review as review_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.tutor import retrieve_chunks
 
@@ -96,8 +97,8 @@ def _judge_prompt(question: str, expected: str, answer: str, source: str) -> str
     )
 
 
-def evaluate_answer(db: Session, user_id: int, question: PracticeQuestion, answer: str) -> Verdict:
-    """Grade one answer: deterministic rules first, the bounded judge only for open text."""
+def objective_verdict(question: PracticeQuestion, answer: str) -> Verdict | None:
+    """Deterministic verdict: a closed choice, an accepted phrasing, or an unambiguous number. None for open text."""
     if KbService.json_loads(question.options):
         # Closed choice: the answer must be the stored option, numerically equal to it.
         same = _norm(answer) == _norm(question.answer)
@@ -105,15 +106,24 @@ def evaluate_answer(db: Session, user_id: int, question: PracticeQuestion, answe
         if not same and num.comparable and not num.ambiguous:
             same = num.correct
         return Verdict(bool(same), "deterministic", "")
-
-    if _restates(answer, question.question):
-        raise AssessmentRejected("That restates the question. Answer in your own words.")
     accepted = KbService.json_loads(getattr(question, "accepted_answers_json", None)) or []
     if _norm(answer) in {_norm(a) for a in [question.answer, *accepted]}:
         return Verdict(True, "deterministic", "Matches an accepted answer.")
     num = numeric_equivalent(answer, question.answer or "")
     if num.comparable and not num.ambiguous:
         return Verdict(bool(num.correct), "deterministic", "")
+    return None
+
+
+def evaluate_answer(db: Session, user_id: int, question: PracticeQuestion, answer: str) -> Verdict:
+    """Grade one answer: deterministic rules first, the bounded judge only for open text."""
+    if KbService.json_loads(question.options):
+        return objective_verdict(question, answer)
+    if _restates(answer, question.question):
+        raise AssessmentRejected("That restates the question. Answer in your own words.")
+    verdict = objective_verdict(question, answer)
+    if verdict is not None:
+        return verdict
     return judge_open_answer(db, user_id, question, answer)
 
 
@@ -217,6 +227,7 @@ def grade_interaction(
         raise HTTPException(409, "This question was already answered.")
 
     state = adaptive_service.record_answer(db, user_id, row.topic_id, row.tier or "M", verdict.correct)
+    review_service.record_graded(db, user_id, question.id, verdict.correct)
     payload = {
         "interaction_id": row.id,
         "status": ANSWERED,
@@ -237,6 +248,7 @@ __all__ = [
     "AssessmentUnavailable",
     "Verdict",
     "evaluate_answer",
+    "objective_verdict",
     "judge_open_answer",
     "open_interaction",
     "grade_interaction",

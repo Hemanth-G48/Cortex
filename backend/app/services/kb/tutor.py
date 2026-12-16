@@ -39,7 +39,6 @@ from app.services.kb.search import KbSearcher
 
 logger = logging.getLogger(__name__)
 
-CITE_RE = re.compile(r"\[source:\s*[^\]]+\]")
 # Reference phrasing the tutor may use for concepts in user_memory (Rule A).
 REFERENCE_RE = re.compile(
     r"as you saw in your notes on\s+([A-Za-z0-9][A-Za-z0-9 &'_\-]*?)(?=[.,;!?)]|\s+and\s|\s+but\s|\s+for\s|\s+when\s|$)",
@@ -346,14 +345,19 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     if not raw:
         return _fallback_answer(turn.message, turn.items), False
     record_generation(db, user_id, "tutor")
-    answer = raw
+    answer = grounding.strip_unresolved(raw, turn.items)
     # Post-generation citation check — regenerate once if missing (phrase 7).
-    if not CITE_RE.search(answer) and budget_allows(db, user_id):
+    if not _cited(answer, turn.items) and budget_allows(db, user_id):
         retry = _roll(_turn_prompt(turn, insist_cite=True))
         if retry:
-            answer = retry
+            answer = grounding.strip_unresolved(retry, turn.items)
             record_generation(db, user_id, "tutor")
     return answer, True
+
+
+def _cited(answer: str, items: list[dict]) -> bool:
+    """True when the answer carries a marker that resolves to a retrieved block (W3-1)."""
+    return bool(grounding.map_citations(answer, items)["citations"])
 
 
 def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, dict]:
@@ -393,6 +397,8 @@ def _finish_turn(
     db: Session, user_id: int, turn: _Turn, answer: str, used_ai: bool, mode: str, state: dict | None
 ) -> dict:
     """Post-checks, concept bookkeeping, persistence and metering. Shared by the sync and streamed paths."""
+    # Unresolved citation markers are not citations: drop them (W3-1).
+    answer = grounding.strip_unresolved(answer, turn.items)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
     answer = _rule_a_sanitize(answer, turn.known_set)
     # The tutor turn is a study surface — reinforce concepts it surfaced (phrase 34).
@@ -424,7 +430,7 @@ def _finish_turn(
         "sources": sources,
         "empty_retrieval": False,
         "ai_used": used_ai,
-        "cited": bool(CITE_RE.search(answer)),
+        "cited": _cited(answer, turn.items),
         "mode": mode,
         "steps": (state or {}).get("steps", []),
     }

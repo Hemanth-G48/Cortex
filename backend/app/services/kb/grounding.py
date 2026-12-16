@@ -22,6 +22,7 @@ _WS_RE = re.compile(r"\s+")
 _CITE_NUM_RE = re.compile(r"\[(\d+)\]")
 _CITE_SOURCE_RE = re.compile(r"\[source:\s*([^\]]+)\]")
 _WORD_RE = re.compile(r"[a-z0-9']+")
+_SOURCE_MARK_RE = re.compile(r"[ \t]*\[source:\s*([^\]]+)\]")
 # Uploads and clips are stored under a generated UUID file name.
 _UUID_NAME_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[^.]+)?$", re.IGNORECASE
@@ -149,10 +150,24 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
     }
 
 
+def strip_unresolved(answer: str | None, items: list[dict]) -> str:
+    """Remove ``[source: ...]`` markers that name no supplied block (W3-1).
+
+    A fabricated marker is not a citation, so it must not reach the user as
+    if it were one. Out-of-range ``[n]`` numbers are left in the text; they
+    never count as citations, so they cannot ground an answer.
+    """
+    labels = {source_label(item) for item in items}
+    return _SOURCE_MARK_RE.sub(
+        lambda m: m.group(0) if m.group(1).strip() in labels else "", answer or ""
+    )
+
+
 __all__ = [
     "MAX_PASSAGE_CHARS",
     "build_context",
     "map_citations",
+    "strip_unresolved",
     "passage_text",
     "preview",
     "source_label",

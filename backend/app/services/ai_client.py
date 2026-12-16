@@ -42,6 +42,9 @@ def ai_available() -> bool:
     active = ai_providers.get_registry().active()
     if active is None:
         return False
+    # KB_LOCAL_ONLY: a remote provider is refused, so callers take their local fallback.
+    if settings.KB_LOCAL_ONLY and not active.is_local:
+        return False
     return bool(active.base_url and (active.model or active.models))
 
 

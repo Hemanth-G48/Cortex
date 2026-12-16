@@ -344,6 +344,8 @@ class Settings(BaseSettings):
     KB_AI_LOG_ENABLED: bool = True
     # Days to keep ai_logs rows (request and response text). 0 keeps everything.
     KB_AI_LOG_RETENTION_DAYS: int = 0
+    # When true, AI calls go only to local providers (loopback/private hosts); remote ones are refused.
+    KB_LOCAL_ONLY: bool = False
 
     # ── Second Brain / Phase 8 (Personalization & Learning Memory, Ideas 71–80) ──
     # Cross-subject "what to study next" recommender (Idea 75): per-factor weights.

@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
 from app.services.kb import embedding_space, fts, grounding, vector_index
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -243,7 +244,7 @@ def _resolve_chunks(
             .filter(
                 KbChunk.id.in_(batch),
                 KbChunk.user_id == user_id,
-                KbDocument.status != "deleted",
+                KbDocument.status.notin_(RETIRED_STATUSES),
             )
         )
         if filters is not None and not filters.is_empty():

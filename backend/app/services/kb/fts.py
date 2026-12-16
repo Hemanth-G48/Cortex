@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 
 from app.config import settings
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -96,11 +97,18 @@ class SQLiteFtsBackend(FtsBackend):
         fts_query = build_fts_query(query)
         if not fts_query:
             return []
+        # Retired documents (deleted, archived) keep their FTS rows; leave them out
+        # here, so they cannot use up the LIMIT. The names are constants, not input.
+        retired = ", ".join(f"'{s}'" for s in RETIRED_STATUSES)
         sql = text(
-            """
+            f"""
             SELECT chunk_id, document_id, seq, snippet(kb_fts, 0, '<mark>', '</mark>', ' … ', 24) AS snippet
             FROM kb_fts
             WHERE kb_fts MATCH :q AND user_id = :uid
+              AND document_id IN (
+                  SELECT id FROM kb_documents
+                  WHERE user_id = :uid AND status NOT IN ({retired})
+              )
             ORDER BY rank
             LIMIT :limit
             """

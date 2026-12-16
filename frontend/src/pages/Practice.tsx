@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
+import { QuestionImportModal } from '../components/practice/QuestionImportModal';
+import { ReviewQueuePanel } from '../components/practice/ReviewQueuePanel';
 import {
   endpoints,
   type SubjectProfile,
@@ -12,7 +14,7 @@ import {
   type MistakeAnalysisResponse,
 } from '../services/api';
 
-type Tab = 'bank' | 'adaptive' | 'mistakes';
+type Tab = 'bank' | 'adaptive' | 'review' | 'mistakes';
 
 const difficultyColor = (d: string) =>
   d === 'E' ? '#10b981' : d === 'H' ? '#ef4444' : '#f59e0b';
@@ -36,6 +38,7 @@ export const Practice = () => {
   // Bank state
   const [bank, setBank] = useState<PracticeQuestionItem[]>([]);
   const [generating, setGenerating] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   // GAP-06: the question type asked for, and a notice when template questions were used.
   const [questionType, setQuestionType] = useState<string>('choice');
   const [generationNote, setGenerationNote] = useState<string | null>(null);
@@ -277,6 +280,7 @@ export const Practice = () => {
           [
             ['bank', '🗂️ Question Bank'],
             ['adaptive', '🎯 Adaptive'],
+            ['review', '🔁 Review'],
             ['mistakes', '🩺 Mistakes'],
           ] as [Tab, string][]
         ).map(([t, label]) => (
@@ -301,6 +305,13 @@ export const Practice = () => {
       {/* ── Question Bank ── */}
       {tab === 'bank' && (
         <>
+          {importOpen && topicId != null && (
+            <QuestionImportModal
+              topicId={topicId}
+              onImported={() => void loadBank(topicId)}
+              onClose={() => setImportOpen(false)}
+            />
+          )}
           <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
             <select
               aria-label="Question type"
@@ -315,6 +326,9 @@ export const Practice = () => {
             </select>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void generate()} disabled={generating || topicId == null}>
               {generating ? 'Generating…' : '＋ Generate 5 questions'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportOpen(true)} disabled={topicId == null}>
+              ⇪ Import questions
             </button>
             {generationNote && (
               <span role="status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', alignSelf: 'center' }}>{generationNote}</span>
@@ -463,6 +477,9 @@ export const Practice = () => {
           )}
         </div>
       )}
+
+      {/* ── Review queue (GAP-05) ── */}
+      {tab === 'review' && topicId != null && <ReviewQueuePanel topicId={topicId} />}
 
       {/* ── Mistakes ── */}
       {tab === 'mistakes' && (

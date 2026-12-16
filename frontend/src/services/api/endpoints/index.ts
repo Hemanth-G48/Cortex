@@ -1,6 +1,6 @@
 // Endpoint client for this domain — extracted from services/api.ts (F8 split).
 
-import { api, BASE, downloadAsFile } from '../core'
+import { api, BASE, downloadAsFile, request } from '../core'
 import { toIso } from '../../../utils/vaultDates'
 import type { User } from '../types/user'
 import type { AIChatResponse, AIClientModels, AICompleteRequest, AICompleteResponse, AIFlashcardsResponse, AIGradeAnswerResponse, AIHealth, AIInsightsResponse, AIProviderConfig, AIProviderTestResult, AIProviderType, AIProvidersResponse, AIQuizResponse, AIStudyPlanResponse, AISyllabusResponse } from '../types/ai'
@@ -26,7 +26,7 @@ import type { StudyPlan, StudyPlanWeek } from '../types/study-plan'
 import type { DependencyGraph, KbConceptGap, RoadmapItem, SubjectProfile, SubjectProfileStatus, TimeBudgetResponse, TopicItem, TopicOutcome, TopicStatus, UnitMatchCandidate, UserPreference } from '../types/subject'
 import type { Summary, SummaryGenerateResponse } from '../types/summary'
 import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
-import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
+import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
@@ -885,6 +885,29 @@ export const endpoints = {
         api.post<PracticeAnswerResponse>('/kb/practice/answer', d),
       mistakeAnalysis: (d: { question_id: number; student_answer: string }) =>
         api.post<MistakeAnalysisResponse>('/kb/practice/mistake-analysis', d),
+      review: {
+        queue: (topicId?: number) =>
+          api.get<ReviewQueueResponse>(`/kb/practice/review/queue${topicId ? `?topic_id=${topicId}` : ''}`),
+        rate: (questionId: number, d: { rating?: ReviewRating; answer?: string; request_id: string }) =>
+          api.post<ReviewResult>(`/kb/practice/review/${questionId}`, d),
+        analytics: () => api.get<ReviewAnalytics>('/kb/practice/review/analytics'),
+      },
+      import: {
+        templateUrl: `${BASE}/kb/practice/import/template`,
+        preview: (file: File, topicId: number) => {
+          const form = new FormData();
+          form.append('file', file);
+          form.append('topic_id', String(topicId));
+          return request<ImportPreviewResult>('/kb/practice/import/preview', { method: 'POST', body: form, headers: {} });
+        },
+        commit: (file: File, topicId: number, clientRequestId: string) => {
+          const form = new FormData();
+          form.append('file', file);
+          form.append('topic_id', String(topicId));
+          form.append('client_request_id', clientRequestId);
+          return request<ImportCommitResult>('/kb/practice/import/commit', { method: 'POST', body: form, headers: {} });
+        },
+      },
     },
     mocks: {
       build: (d: { subject_id: number; title?: string; question_count?: number; duration_mins?: number }) =>

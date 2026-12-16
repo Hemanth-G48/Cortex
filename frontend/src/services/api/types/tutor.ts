@@ -91,6 +91,69 @@ export interface PracticeSessionResponse {
   session: AdaptiveSession;
   question: PublicPracticeQuestion | null;
   interaction_id: number | null;
+  /** GAP-05: 'review' when a due mistake was served, otherwise the adaptive pick. */
+  source?: 'review' | 'adaptive';
+}
+
+/** GAP-05: a rating from the spaced-review queue. A typed answer is checked deterministically instead. */
+export type ReviewRating = 'again' | 'hard' | 'good' | 'easy';
+
+export interface ReviewQueueItem {
+  question_id: number;
+  question: PublicPracticeQuestion;
+  due_at: string | null;
+  interval_days: number;
+  ease: number;
+  lapses: number;
+  review_count: number;
+}
+
+export interface ReviewQueueResponse {
+  items: ReviewQueueItem[];
+  count: number;
+}
+
+export interface ReviewResult {
+  question_id: number;
+  rating: ReviewRating;
+  status: string;
+  due_at: string | null;
+  interval_days: number;
+  ease: number;
+  review_count: number;
+  lapses: number;
+}
+
+export interface ReviewAnalytics {
+  active: number;
+  due: number;
+  released: number;
+  reviews: number;
+  by_rating: Record<ReviewRating, number>;
+}
+
+/** GAP-05: a bulk import preview or commit. Row numbers count the header as row 1. */
+export interface ImportRowError {
+  row: number;
+  message: string;
+}
+
+export interface ImportPreviewResult {
+  rows: number;
+  valid: number;
+  invalid: number;
+  duplicates: number;
+  errors: ImportRowError[];
+  preview: { row: number; question: string; question_type: string; options: string[]; difficulty: string }[];
+}
+
+export interface ImportCommitResult {
+  batch_id: number | null;
+  created: number;
+  skipped: number;
+  error_count: number;
+  errors: ImportRowError[];
+  replayed: boolean;
 }
 
 export type PracticeVerdict = 'correct' | 'incorrect';

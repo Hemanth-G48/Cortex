@@ -75,6 +75,9 @@ class KbDocument(Base):
     outline_json = Column(Text, nullable=True)
     metadata_json = Column(Text, nullable=True)
     extracted_text = Column(Text, nullable=True)
+    # JSON list of the concept ids extracted for this note: the MENTIONS selection
+    # (W2 review). NULL until the first extraction.
+    mention_concept_ids = Column(Text, nullable=True)
     ocr_used = Column(Boolean, default=False)
     needs_ocr = Column(Boolean, default=False)
     # new | changed | unchanged | deleted | failed

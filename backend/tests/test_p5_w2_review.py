@@ -8,6 +8,7 @@ stripped of control characters.
 from __future__ import annotations
 
 import json
+import pytest
 import re
 
 from fastapi.testclient import TestClient
@@ -99,24 +100,25 @@ class TestB2MentionsFloorAtReadTime:
         return user.id, doc
 
     def test_every_mention_row_is_written_whatever_its_weight(self, db_session: Session, monkeypatch):
-        """Fails today: the 0.2-weight candidates are not written (write-time floor).
-        Ingestion and reindex must both write all three rows: 0.6, 0.2, 0.2."""
+        """Every candidate is stored whatever its weight. Ingestion weights are
+        count / words (22 words here): gradient descent 3/22, the other two clamped to 0.05."""
         uid, doc = self._fixture(db_session, monkeypatch)
 
         concepts.extract_for_document(db_session, doc)
         ingested = sorted(round(e.weight, 4) for e in db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS"))
 
-        assert ingested == [0.2, 0.2, 0.6], f"expected one row per concept, got {ingested}"
+        assert ingested == [0.05, 0.05, 0.1364], f"expected one row per concept, got {ingested}"
 
     def test_readers_still_hide_weights_below_the_floor(self, db_session: Session, monkeypatch):
-        """Positive control: concepts_of shows only the 0.6 concept, whatever is stored."""
+        """Positive control: every weight here is below 0.3, so concepts_of shows none,
+        although all three rows are stored."""
         uid, doc = self._fixture(db_session, monkeypatch)
         concepts.extract_for_document(db_session, doc)
 
-        names = {c["name"] for c in graph.concepts_of(db_session, uid, doc.id)}
-
-        assert names == {"gradient descent"}
+        assert db_session.query(KbEdge).filter(KbEdge.source_document_id == doc.id,
+                                               KbEdge.relation == "MENTIONS").count() == 3
+        assert {c["name"] for c in graph.concepts_of(db_session, uid, doc.id)} == set()
 
 
 class TestB3CanonicalNameCapped:
@@ -142,3 +144,46 @@ class TestB3CanonicalNameCapped:
         name = result[0].canonical_name
         assert len(name) <= 300
         assert not re.search(r"[\x00-\x08\x0b-\x1f\x7f]", name)
+
+
+class TestMentionsPerDocument:
+    """MENTIONS selection and weight follow ingestion: only the concepts a document
+    was extracted with, weighted count / total words (the pre-W2 ingestion formula)."""
+
+    def _two_docs(self, db_session: Session, monkeypatch):
+        monkeypatch.setattr(concepts, "ai_available", lambda: False)
+        per_title = {"A": ["alpha"], "B": ["beta"]}
+        monkeypatch.setattr(concepts, "tfidf_concepts",
+                            lambda db, doc, top_n=8: per_title[doc.title])
+        user = User(name="W2 per-doc", username="w2-perdoc", email="w2-perdoc@test.com", role="student")
+        db_session.add(user)
+        db_session.flush()
+        a = KbDocument(user_id=user.id, path_rel="a.md", title="A", doc_type="md",
+                       status="active", extracted_text="Alpha is here. Alpha again.")
+        b = KbDocument(user_id=user.id, path_rel="b.md", title="B", doc_type="md",
+                       status="active", extracted_text="Alpha appears once. Beta appears here twice, beta.")
+        db_session.add_all([a, b])
+        db_session.commit()
+        return user.id, a, b
+
+    def test_document_links_only_its_own_extracted_concepts(self, db_session: Session, monkeypatch):
+        """Fails with a vault-wide writer: B mentions 'alpha', which only A extracted."""
+        uid, a, b = self._two_docs(db_session, monkeypatch)
+        concepts.extract_for_document(db_session, a)
+        concepts.extract_for_document(db_session, b)
+
+        names = {
+            db_session.get(KbConcept, e.target_concept_id).canonical_name
+            for e in db_session.query(KbEdge).filter(KbEdge.source_document_id == b.id,
+                                                     KbEdge.relation == "MENTIONS")
+        }
+        assert names == {"beta"}
+
+    def test_weight_is_count_over_document_words(self, db_session: Session, monkeypatch):
+        uid, a, b = self._two_docs(db_session, monkeypatch)
+        concepts.extract_for_document(db_session, b)
+
+        words = len(re.findall(r"\b\w+\b", b.extracted_text))  # 11
+        beta = db_session.query(KbEdge).filter(KbEdge.source_document_id == b.id,
+                                               KbEdge.relation == "MENTIONS").one()
+        assert beta.weight == pytest.approx(2 / words)

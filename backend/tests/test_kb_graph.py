@@ -298,7 +298,7 @@ class TestLinkMentionsEdges:
         doc = _doc(graph_session, u, path="notes/physics.md", title="Physics", extracted_text="Quantum Mechanics is a field. QM is weird.")
         graph_session.commit()
 
-        edges = link_mentions_edges(graph_session, u.id, doc)
+        edges = link_mentions_edges(graph_session, u.id, doc, [concept])
         assert len(edges) == 1
         assert edges[0].relation == "MENTIONS"
         assert edges[0].target_type == "concept"
@@ -321,7 +321,7 @@ class TestLinkMentionsEdges:
         doc = _doc(graph_session, u, path="notes/a.md", title="A", extracted_text="Energy energy energy matter.")
         graph_session.commit()
 
-        edges = link_mentions_edges(graph_session, u.id, doc)
+        edges = link_mentions_edges(graph_session, u.id, doc, [concept])
         assert len(edges) == 1
         # "Energy" appears 3 times out of 4 words (roughly)
         assert edges[0].weight > 0.5
@@ -335,9 +335,9 @@ class TestLinkMentionsEdges:
         doc = _doc(graph_session, u, path="notes/a.md", title="A", extracted_text="Force is force.")
         graph_session.commit()
 
-        link_mentions_edges(graph_session, u.id, doc)
+        link_mentions_edges(graph_session, u.id, doc, [concept])
         count_before = graph_session.query(KbEdge).filter(KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS").count()
-        link_mentions_edges(graph_session, u.id, doc)
+        link_mentions_edges(graph_session, u.id, doc, [concept])
         count_after = graph_session.query(KbEdge).filter(KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS").count()
         assert count_before == count_after
 

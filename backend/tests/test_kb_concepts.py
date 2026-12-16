@@ -193,7 +193,7 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        assert len(link_mentions_edges(db_session, user.id, doc)) == 1
+        assert len(link_mentions_edges(db_session, user.id, doc, [concept])) == 1
 
         edge = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,
@@ -218,7 +218,7 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        assert len(link_mentions_edges(db_session, user.id, doc)) == 1
+        assert len(link_mentions_edges(db_session, user.id, doc, [concept])) == 1
 
         edge = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,
@@ -239,8 +239,8 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        link_mentions_edges(db_session, user.id, doc)
-        link_mentions_edges(db_session, user.id, doc)  # second call should not duplicate
+        link_mentions_edges(db_session, user.id, doc, [concept])
+        link_mentions_edges(db_session, user.id, doc, [concept])  # second call should not duplicate
 
         edges = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,

@@ -344,64 +344,81 @@ def prune_wikilink_edges(
     return removed
 
 
-def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEdge]:
-    """Create ``MENTIONS`` edges from ``doc`` to ``KbConcept`` rows.
+def link_mentions_edges(
+    db: Session,
+    user_id: int,
+    doc: KbDocument,
+    concepts: list[KbConcept] | None = None,
+) -> list[KbEdge]:
+    """Write the ``MENTIONS`` edges of ``doc``: the single MENTIONS writer.
 
-    Scans ``doc.extracted_text`` for concept canonical names and aliases;
-    the edge weight is the relative mention frequency (count / total
-    concepts found).  Independent and idempotent — re-runnable.
+    Selection. ``concepts`` are the concepts extracted for ``doc`` (ingestion).
+    When omitted: a note that was extracted links exactly its stored extraction
+    (``doc.mention_concept_ids``), so a reindex selects what ingestion selected;
+    a note never extracted links the known concepts its text mentions.
+
+    Weight. A concept is linked when its name or an alias occurs in the text;
+    weight = occurrences / words in the document, clamped to [0.05, 1.0] (the
+    ingestion formula). Every candidate is stored; readers hide weights below
+    ``KB_EDGE_MIN_WEIGHT``. Idempotent.
     """
     if not doc.extracted_text:
         return []
+    if concepts is None:
+        if doc.mention_concept_ids is None:
+            concepts = db.query(KbConcept).filter(KbConcept.user_id == user_id).all()
+        else:
+            ids = KbService.json_loads(doc.mention_concept_ids) or []
+            concepts = (
+                db.query(KbConcept)
+                .filter(KbConcept.user_id == user_id, KbConcept.id.in_(ids))
+                .all()
+                if ids else []
+            )
 
-    concepts = (
-        db.query(KbConcept)
-        .filter(KbConcept.user_id == user_id)
-        .all()
-    )
-    if not concepts:
-        return []
-
-    # Build a lookup of all names/aliases → concept.
-    name_to_concept: list[tuple[str, KbConcept]] = []
-    for concept in concepts:
-        name_to_concept.append((concept.canonical_name.lower(), concept))
-        aliases = KbService.json_loads(concept.aliases) or []
-        for alias in aliases:
-            name_to_concept.append((alias.lower(), concept))
-
-    text_lower = doc.extracted_text.lower()
-    mention_counts: dict[int, int] = defaultdict(int)
-    total_mentions = 0
-
-    for name_lower, concept in name_to_concept:
-        count = text_lower.count(name_lower)
-        if count > 0:
-            mention_counts[concept.id] += count
-            total_mentions += count
-
-    if total_mentions == 0:
-        return []
+    text = doc.extracted_text
+    total_words = max(1, len(re.findall(r"\b\w+\b", text)))
+    frontmatter = KbService.json_loads(doc.frontmatter_json) or {}
+    frontmatter_text = " ".join(str(v) for v in frontmatter.values() if v).lower()
 
     edges: list[KbEdge] = []
-    for concept_id, count in mention_counts.items():
-        # Every row is written; readers hide weights below KB_EDGE_MIN_WEIGHT.
-        # A write-time floor here would drop sibling links that fusion still uses.
+    hidden: list[str] = []
+    for concept in concepts:
+        if concept.id is None:
+            continue
+        aliases = KbService.json_loads(concept.aliases) or []
+        terms = [concept.canonical_name] + [a for a in aliases if a != concept.canonical_name]
+        count = sum(len(re.findall(rf"\b{re.escape(t)}\b", text, re.IGNORECASE)) for t in terms)
+        if count == 0:
+            continue
+        weight = min(1.0, max(0.05, count / total_words))
+        # "rule" for an inline tag (#name) or a frontmatter value; otherwise "ai".
+        rule = (
+            re.search(rf"\b#\s*{re.escape(concept.canonical_name)}\b", text, re.IGNORECASE)
+            or concept.canonical_name.lower() in frontmatter_text
+        )
         edge = add_edge(
             db,
             user_id,
             doc.id,
-            target_concept_id=concept_id,
+            target_concept_id=concept.id,
             relation="MENTIONS",
-            weight=round(count / total_mentions, 4),
-            provenance="rule",
+            weight=weight,
+            provenance="rule" if rule else "ai",
             target_type="concept",
             overwrite=True,
             min_weight=0.0,
         )
         if edge is not None:
             edges.append(edge)
-
+            if weight < settings.KB_EDGE_MIN_WEIGHT:
+                hidden.append(f"{concept.canonical_name} ({weight:.2f})")
+    if hidden:
+        logger.info(
+            "MENTIONS for document %s: %d candidate(s) stored below the display floor "
+            "KB_EDGE_MIN_WEIGHT=%s and hidden from graph readers: %s",
+            doc.id, len(hidden), settings.KB_EDGE_MIN_WEIGHT, "; ".join(hidden),
+        )
     return edges
 
 

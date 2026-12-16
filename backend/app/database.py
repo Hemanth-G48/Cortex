@@ -228,6 +228,8 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # Phase 9 (Idea 86): summary_dirty — set on content-hash change,
         # consumed by the nightly summary job.
         ("summary_dirty", "BOOLEAN DEFAULT 0"),
+        # W2 review: the concepts extracted for this note (MENTIONS selection).
+        ("mention_concept_ids", "TEXT"),
     ],
     # NOTE: one entry per table (see the kb_documents note above).
     "kb_sources": [

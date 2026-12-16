@@ -281,16 +281,20 @@ def extract_for_document(db: Session, doc: KbDocument, clear_flag: bool = True) 
     Pass ``clear_flag=False`` when more graph work follows for the same
     document, so the flag is cleared only once all of it has succeeded.
     """
-    concepts = extract_concepts(db, doc)
-    # Persist each concept first; MENTIONS are then written by the single
-    # writer in graph.py (W2-2), the same one reindex uses.
-    for concept in concepts:
+    extracted = extract_concepts(db, doc)
+    # Persist each concept, then link this note to exactly these concepts through
+    # the single MENTIONS writer (graph.py). The ids are kept so a reindex selects
+    # the same concepts.
+    persisted = [
         create_or_reuse(db, doc.user_id, concept.canonical_name,
                         definition=concept.definition,
                         aliases=KbService.json_loads(concept.aliases) or [])
-    graph.link_mentions_edges(db, doc.user_id, doc)
+        for concept in extracted
+    ]
+    doc.mention_concept_ids = KbService.json_dumps([c.id for c in persisted])
+    graph.link_mentions_edges(db, doc.user_id, doc, persisted)
     if clear_flag:
         doc.graph_dirty = False
         db.add(doc)
     db.commit()
-    return len(concepts)
+    return len(extracted)

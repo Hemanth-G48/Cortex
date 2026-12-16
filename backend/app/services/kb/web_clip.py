@@ -163,6 +163,7 @@ class ClipError(Exception):
         "unsupported_content": 415,
         "empty_content": 422,
         "too_short": 422,
+        "content_mismatch": 409,
         "timed_out": 504,
         "fetch_failed": 502,
     }
@@ -189,6 +190,9 @@ _MSG_TOO_SHORT = (
     f"This page has too little readable content to clip (minimum {MIN_CONTENT_CHARS} characters)."
 )
 _MSG_INVALID_REQUEST = "The clip request is not valid."
+_MSG_CONTENT_MISMATCH = (
+    "This page no longer matches the content you previewed. Preview it again before saving."
+)
 _MSG_SOURCE_NOT_FOUND = "Source not found."
 
 
@@ -1075,6 +1079,12 @@ def confirm_clip(
     duplicate, reason = _find_duplicate(db, user_id, normalized_source, digest)
     if duplicate is not None:
         return _duplicate_result(db, user_id, duplicate, reason or "url")
+
+    # The claimed URL must still produce this content: re-fetch through the pinned,
+    # SSRF-checked path and refuse anything else (tampered payload or changed page).
+    refetched = fetch_and_extract(normalized_source, resolver=resolver)
+    if _content_digest(refetched["content"]) != digest:
+        raise ClipError("content_mismatch", _MSG_CONTENT_MISMATCH)
 
     title = _clean_title(payload.get("title"), parsed_source.host)
     language = _clean_language(payload.get("language"))

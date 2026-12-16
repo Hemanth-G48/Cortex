@@ -908,7 +908,8 @@ class TestClipApi:
 
     def test_confirm_saves_chunks_embeds_and_is_searchable(self, client, db_session, net, monkeypatch):
         resolver, transport = net(
-            FakeResolver({"example.com": [PUBLIC_IP]}), FakeTransport([html_response()])
+            FakeResolver({"example.com": [PUBLIC_IP]}),
+            FakeTransport([html_response(), html_response()]),
         )
         embedded = []
         monkeypatch.setattr(
@@ -946,10 +947,37 @@ class TestClipApi:
         assert items[0]["document_id"] == stored.id
         assert items[0]["source_url"] == "https://example.com/article"
 
+    @pytest.mark.parametrize(
+        "refetched_body",
+        [
+            pytest.param(html_page(), id="tampered-payload"),
+            pytest.param(html_page("Page Changed Since Preview"), id="page-changed"),
+        ],
+    )
+    def test_confirm_rejects_content_not_matching_fetch(
+        self, client, db_session, net, monkeypatch, refetched_body
+    ):
+        # Preview fetch, then the confirm-time re-fetch. Tampered payload (first
+        # case) and a page that changed after preview (second case) must both be refused.
+        net(
+            FakeResolver({"example.com": [PUBLIC_IP]}),
+            FakeTransport([html_response(), html_response(body=refetched_body)]),
+        )
+        monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
+        monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
+        preview = client.post(
+            "/api/kb/clips/preview", json={"url": "https://example.com/article"}
+        ).json()
+        body = _confirm_body(preview)
+        body["content"] = body["content"] + " Sentence the page never contained."
+        resp = client.post("/api/kb/clips/confirm", json=body)
+        assert resp.status_code == 409, resp.text
+        assert db_session.query(KbDocument).count() == 0
+
     def test_confirm_is_owner_scoped(self, client, db_session, net, monkeypatch):
         net(
             FakeResolver({"example.com": [PUBLIC_IP]}),
-            FakeTransport([html_response(), html_response()]),
+            FakeTransport([html_response()] * 4),
         )
         monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
         monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
@@ -986,7 +1014,11 @@ class TestClipApi:
     def test_duplicate_url_is_not_saved_twice(self, client, db_session, net, monkeypatch):
         resolver = FakeResolver({"example.com": [PUBLIC_IP]})
         transport = FakeTransport(
-            [html_response(body=html_page("First copy")), html_response(body=html_page("Second copy"))]
+            [
+                html_response(body=html_page("First copy")),
+                html_response(body=html_page("First copy")),  # confirm re-fetch
+                html_response(body=html_page("Second copy")),
+            ]
         )
         net(resolver, transport)
         monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
@@ -1013,7 +1045,7 @@ class TestClipApi:
     def test_duplicate_content_hash_is_not_saved_twice(self, client, db_session, net, monkeypatch):
         net(
             FakeResolver({"a.example": [PUBLIC_IP], "b.example": [PUBLIC_IP]}),
-            FakeTransport([html_response(body=html_page("Same")), html_response(body=html_page("Same"))]),
+            FakeTransport([html_response(body=html_page("Same"))] * 3),
         )
         monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
         monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
@@ -1105,15 +1137,16 @@ class TestClipApi:
         assert db_session.query(KbDocument).count() == 0
 
     def test_confirm_cleans_the_title(self, client, db_session, net, monkeypatch):
-        net(FakeResolver({"example.com": [PUBLIC_IP]}), FakeTransport([]))
+        net(FakeResolver({"example.com": [PUBLIC_IP]}), FakeTransport([html_response(), html_response()]))
         monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
         monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
+        preview = client.post("/api/kb/clips/preview", json={"url": "https://example.com/article"}).json()
         resp = client.post(
             "/api/kb/clips/confirm",
             json={
                 "source_url": "https://example.com/article",
                 "title": "  A\n title \x00 with   spaces  ",
-                "content": "A sufficiently long excerpt. " * 10,
+                "content": preview["content"],
                 "retrieved_at": "2026-12-15T00:00:00Z",
                 "canonical_url": "https://example.com/canonical",
                 "language": "EN",
@@ -1129,17 +1162,18 @@ class TestClipApi:
     def test_confirm_rejects_canonical_url_to_private_address(self, client, db_session, net, monkeypatch):
         net(
             FakeResolver({"example.com": [PUBLIC_IP], "internal.example": ["10.0.0.5"]}),
-            FakeTransport([]),
+            FakeTransport([html_response(), html_response()]),
         )
         monkeypatch.setattr(web_clip, "embed_after_ingest", lambda *a, **k: {})
         monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
+        preview = client.post("/api/kb/clips/preview", json={"url": "https://example.com/article"}).json()
         resp = client.post(
             "/api/kb/clips/confirm",
             json={
                 "source_url": "https://example.com/article",
                 "canonical_url": "http://internal.example/admin",
                 "title": "Accepted",
-                "content": "A sufficiently long excerpt. " * 10,
+                "content": preview["content"],
                 "retrieved_at": "2026-12-15T00:00:00Z",
             },
         )

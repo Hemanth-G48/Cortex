@@ -34,7 +34,7 @@ class PracticeQuestion(Base):
     question_type = Column(String(20), nullable=True, default="choice")
     # GAP-06: alternative correct answers for open-answer questions (JSON list of strings).
     accepted_answers_json = Column(Text, nullable=True)
-    # F2: "ai" (provider-generated) | "demo" (labelled AI-off/budget fallback) | NULL (rows created before this column).
+    # F2/GAP-05: "ai" | "demo" (labelled AI-off/budget fallback) | "import" (bulk import) | NULL (created before this column).
     generation_source = Column(String(20), nullable=True)
     # pending | approved | rejected (phrase 26).
     status = Column(String(10), default="pending", index=True)

@@ -6,6 +6,8 @@ sqlalchemy==2.0.51
 pydantic==2.13.4
 pydantic-settings==2.14.2
 python-multipart==0.0.32
+# GAP-05 question import: read-only, bounded XLSX parsing (MIT). No formula or macro execution.
+openpyxl==3.1.5
 # Password hashing (app/services/security.py). Needed at startup: the demo
 # users seeded by app/seed/student_planar.py are hashed with it, and so are
 # the accounts in app/routers/auth.py and the pytest auth shim. Do not drop it.

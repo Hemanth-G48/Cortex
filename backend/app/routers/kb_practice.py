@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -26,6 +26,7 @@ from app.services.kb import interview as interview_service
 from app.services.kb import mistakes as mistakes_service
 from app.services.kb import mocks as mocks_service
 from app.services.kb import practice_review as review_service
+from app.services.kb import question_import as import_service
 from app.services.kb import questions as questions_service
 from app.services.users import current_user
 
@@ -235,6 +236,55 @@ def review_question(
         rating = "good" if verdict.correct else "again"
     try:
         result = review_service.apply_review(db, current_user.id, question_id, rating, body.request_id)
+    except HTTPException:
+        db.rollback()
+        raise
+    db.commit()
+    return result
+
+
+def _upload_rows(upload: UploadFile) -> list[dict]:
+    data = upload.file.read(import_service.MAX_BYTES + 1)
+    if len(data) > import_service.MAX_BYTES:
+        raise HTTPException(413, "The file is larger than 2 MB.")
+    try:
+        return import_service.parse_import_file(upload.filename or "", data)
+    except import_service.ImportFileError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/practice/import/template")
+def import_template(current_user: User = Depends(current_user)):
+    return Response(
+        content=import_service.TEMPLATE_CSV,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="cortex-practice-import-template.csv"'},
+    )
+
+
+@router.post("/practice/import/preview")
+def import_preview(
+    file: UploadFile = File(...),
+    topic_id: int = Form(..., gt=0),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    _topic_or_404(db, current_user.id, topic_id)
+    return import_service.preview(db, current_user.id, _upload_rows(file))
+
+
+@router.post("/practice/import/commit")
+def import_commit(
+    file: UploadFile = File(...),
+    topic_id: int = Form(..., gt=0),
+    client_request_id: str = Form(..., min_length=1, max_length=64),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    topic = _topic_or_404(db, current_user.id, topic_id)
+    rows = _upload_rows(file)
+    try:
+        result = import_service.commit(db, current_user.id, topic, rows, client_request_id, file.filename)
     except HTTPException:
         db.rollback()
         raise

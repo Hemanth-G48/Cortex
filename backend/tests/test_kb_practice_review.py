@@ -316,3 +316,151 @@ class TestQueueAndReview:
         body = r.json()
         assert body["active"] == 1 and body["due"] == 0 and body["released"] == 0
         assert body["reviews"] == 1 and body["by_rating"]["good"] == 1
+
+
+# --------------------------------------------------------------------------- #
+# Safe question import (preview writes nothing; commit is idempotent)
+# --------------------------------------------------------------------------- #
+import io  # noqa: E402
+
+HEADER = "question,question_type,options,answer,accepted_answers,explanation,difficulty"
+GOOD_CSV_ROWS = [
+    '"Which organelle makes ATP?",choice,"Nucleus|Mitochondria|Ribosome|Golgi",Mitochondria,,"It makes ATP.",E',
+    '"Name the optimiser used in deep learning.",short_answer,,gradient descent,"SGD|gradient descent method",,M',
+    '"What is 6 x 7?",numeric,,42,,,H',
+]
+
+
+def _csv(*rows):
+    return ("\n".join((HEADER, *rows)) + "\n").encode("utf-8")
+
+
+def _upload(client, token, topic_id, data, name="bank.csv", request_id=None, path="preview"):
+    form = {"topic_id": str(topic_id)}
+    if request_id is not None:
+        form["client_request_id"] = request_id
+    return client.post(f"/api/kb/practice/import/{path}", data=form,
+                       files={"file": (name, data, "application/octet-stream")}, headers=_auth(token))
+
+
+class TestImport:
+    def test_csv_json_and_xlsx_parse_to_the_same_rows(self):
+        from openpyxl import Workbook
+
+        from app.services.kb import question_import as I
+
+        csv_rows = I.parse_import_file("bank.csv", _csv(GOOD_CSV_ROWS[0]))
+        json_bytes = json.dumps([{
+            "question": "Which organelle makes ATP?", "question_type": "choice",
+            "options": ["Nucleus", "Mitochondria", "Ribosome", "Golgi"], "answer": "Mitochondria",
+            "explanation": "It makes ATP.", "difficulty": "E",
+        }]).encode()
+        json_rows = I.parse_import_file("bank.json", json_bytes)
+        wb = Workbook()
+        ws = wb.active
+        ws.append(HEADER.split(","))
+        ws.append(["Which organelle makes ATP?", "choice", "Nucleus|Mitochondria|Ribosome|Golgi",
+                   "Mitochondria", None, "It makes ATP.", "E"])
+        buf = io.BytesIO()
+        wb.save(buf)
+        xlsx_rows = I.parse_import_file("bank.xlsx", buf.getvalue())
+
+        assert csv_rows[0]["question"] == json_rows[0]["question"] == xlsx_rows[0]["question"]
+        assert csv_rows[0]["options"] == "Nucleus|Mitochondria|Ribosome|Golgi"
+
+    def test_unsupported_extension_is_rejected(self, client, db_session):
+        from app.services.kb import question_import as I
+
+        with pytest.raises(I.ImportFileError):
+            I.parse_import_file("bank.exe", b"MZ")
+
+    def test_oversized_file_is_rejected_before_parsing(self, client, db_session):
+        token, topic_id, _ = _setup(client, db_session, "im1")
+        big = _csv(*(['"Q?",choice,"a|b|c|d",a,,,M'] * 1) ) + b"#" * (2 * 1024 * 1024)
+        r = _upload(client, token, topic_id, big)
+        assert r.status_code == 413, r.text
+
+    def test_row_cap_is_enforced(self, client, db_session):
+        token, topic_id, _ = _setup(client, db_session, "im2")
+        rows = [f'"Q{i}?",short_answer,,ans{i},,,M' for i in range(5001)]
+        r = _upload(client, token, topic_id, _csv(*rows))
+        assert r.status_code == 422 and "5000" in r.text
+
+    def test_preview_reports_valid_and_malformed_rows_and_writes_nothing(self, client, db_session):
+        from app.models import PracticeQuestion
+
+        token, topic_id, uid = _setup(client, db_session, "im3")
+        bad = [
+            '"",choice,"a|b|c|d",a,,,M',                 # empty question
+            '"Pick one?",choice,"a|b|c|d",zebra,,,M',    # answer not among options
+            '"Pick two?",choice,"a|a",a,,,M',            # duplicate options
+            '"Pick three?",choice,"a|b|c|d|e|f|g",a,,,M',  # too many options
+            '"Count?",numeric,,many,,,M',                # numeric answer is not a number
+            '"Type?",essay,,x,,,M',                      # unknown question type
+            '"Hard?",short_answer,,x,,,Z',               # bad difficulty
+        ]
+        before = db_session.query(PracticeQuestion).filter_by(user_id=uid).count()
+        r = _upload(client, token, topic_id, _csv(GOOD_CSV_ROWS[0], *bad))
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["valid"] == 1 and body["invalid"] == 7
+        assert all(e["row"] >= 2 and e["message"] for e in body["errors"])
+        assert db_session.query(PracticeQuestion).filter_by(user_id=uid).count() == before
+
+    def test_preview_flags_questions_already_in_the_bank(self, client, db_session):
+        from app.services.kb.questions import question_hash
+
+        token, topic_id, uid = _setup(client, db_session, "im4")
+        existing = _mcq(db_session, uid, topic_id, text="Which organelle makes ATP?", answer="Mitochondria")
+        existing.question_hash = question_hash(existing.question)  # the bank's real dedupe key
+        db_session.commit()
+        body = _upload(client, token, topic_id, _csv(GOOD_CSV_ROWS[0])).json()
+        assert body["duplicates"] == 1 and body["valid"] == 0
+
+    def test_commit_inserts_only_new_valid_questions_as_approved_imports(self, client, db_session):
+        from app.models import PracticeQuestion
+
+        token, topic_id, uid = _setup(client, db_session, "im5")
+        data = _csv(GOOD_CSV_ROWS[0], GOOD_CSV_ROWS[0], GOOD_CSV_ROWS[1], '"",choice,"a|b",a,,,M')
+        r = _upload(client, token, topic_id, data, request_id="batch-1", path="commit")
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["created"] == 2 and body["skipped"] == 1 and len(body["errors"]) == 1
+        rows = db_session.query(PracticeQuestion).filter_by(user_id=uid).order_by(PracticeQuestion.id).all()
+        assert [q.status for q in rows] == ["approved", "approved"]
+        assert {q.generation_source for q in rows} == {"import"}
+        typed = next(q for q in rows if q.question_type == "short_answer")
+        assert json.loads(typed.accepted_answers_json) == ["SGD", "gradient descent method"]
+
+    def test_commit_is_idempotent_on_client_request_id(self, client, db_session):
+        from app.models import PracticeQuestion
+
+        token, topic_id, uid = _setup(client, db_session, "im6")
+        first = _upload(client, token, topic_id, _csv(GOOD_CSV_ROWS[2]), request_id="batch-2", path="commit").json()
+        second = _upload(client, token, topic_id, _csv(GOOD_CSV_ROWS[2]), request_id="batch-2", path="commit").json()
+        assert first["created"] == 1 and second["created"] == 1 and second["replayed"] is True
+        assert db_session.query(PracticeQuestion).filter_by(user_id=uid).count() == 1
+
+    def test_import_into_another_users_topic_is_404(self, client, db_session):
+        token_a, topic_a, _ = _setup(client, db_session, "im7a")
+        token_b, _, _ = _setup(client, db_session, "im7b")
+        r = _upload(client, token_b, topic_a, _csv(GOOD_CSV_ROWS[2]), request_id="x-1", path="commit")
+        assert r.status_code == 404
+
+    def test_template_is_csv_with_the_expected_header(self, client, db_session):
+        token, _, _ = _setup(client, db_session, "im8")
+        r = client.get("/api/kb/practice/import/template", headers=_auth(token))
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+        assert r.text.splitlines()[0] == HEADER
+
+    @pytest.mark.parametrize("name,data", [
+        ("bad.csv", b"\xff\xfe\x00bad"),
+        ("bad.json", b"not json at all"),
+        ("bad.json", b'{"questions": 5}'),
+        ("bad.xlsx", b"PK\x03\x04corrupt"),
+        ("bad.csv", b"answer,explanation\nx,y\n"),
+    ])
+    def test_malformed_files_are_422_not_500(self, client, db_session, name, data):
+        token, topic_id, _ = _setup(client, db_session, "im9")
+        r = _upload(client, token, topic_id, data, name=name)
+        assert r.status_code == 422, r.text

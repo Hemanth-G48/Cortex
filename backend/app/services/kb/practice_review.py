@@ -97,7 +97,7 @@ def enqueue_wrong_answer(db: Session, user_id: int, question_id: int) -> Practic
 def release_question(db: Session, user_id: int, question_id: int) -> None:
     """A correct practice answer clears the question from the active queue. History is kept."""
     row = _state(db, user_id, question_id)
-    if row is None or row.status != ACTIVE:
+    if row is None or row.status == RELEASED:
         return
     row.status = RELEASED
     row.updated_at = utcnow()
@@ -119,7 +119,7 @@ def _due_query(db: Session, user_id: int, topic_id: int | None = None):
         .join(PracticeQuestion, PracticeQuestion.id == PracticeReviewState.question_id)
         .filter(
             PracticeReviewState.user_id == user_id,
-            PracticeReviewState.status == ACTIVE,
+            PracticeReviewState.status != RELEASED,
             PracticeReviewState.due_at <= utcnow(),
             PracticeQuestion.status == APPROVED,
         )
@@ -176,14 +176,15 @@ def apply_review(db: Session, user_id: int, question_id: int, rating: str, reque
     if replay is not None:
         return replay
     row = _state(db, user_id, question_id)
-    if row is None or row.status != ACTIVE:
+    if row is None or row.status == RELEASED:
         raise HTTPException(404, "This question is not in your review queue.")
 
     now = utcnow()
     ease, interval = schedule_rating(row.ease or START_EASE, row.interval_days or 0.0, rating, row.review_count or 0)
     row.ease = ease
     row.interval_days = interval
-    row.due_at = now + timedelta(days=interval)
+    # again stays in the queue now; its short interval only sets the spacing after that
+    row.due_at = now if rating == "again" else now + timedelta(days=interval)
     row.review_count = (row.review_count or 0) + 1
     row.last_reviewed_at = now
     row.updated_at = now
@@ -218,8 +219,8 @@ def analytics(db: Session, user_id: int) -> dict:
         if rating in counts:
             counts[rating] = n
     return {
-        "active": states.filter(PracticeReviewState.status == ACTIVE).count(),
-        "due": states.filter(PracticeReviewState.status == ACTIVE, PracticeReviewState.due_at <= now).count(),
+        "active": states.filter(PracticeReviewState.status != RELEASED).count(),
+        "due": states.filter(PracticeReviewState.status != RELEASED, PracticeReviewState.due_at <= now).count(),
         "released": states.filter(PracticeReviewState.status == RELEASED).count(),
         "reviews": sum(counts.values()),
         "by_rating": counts,

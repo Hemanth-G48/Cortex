@@ -174,6 +174,21 @@ class TestRun:
               question_types=["choice"], existing_hashes=set())
         assert "ideas-marker-7731" in prompts[2]
 
+    def test_reply_wrapping_its_question_in_a_questions_list_is_accepted(
+        self, client, db_session, monkeypatch, ai_on
+    ):
+        token = _signup(client, "gap6-wrap", "gap6w@test.com")
+        topic = _topic(client, token)
+        from app.models import Topic
+
+        topic_row = db_session.get(Topic, topic["id"])
+        prompts = _replies(monkeypatch, [EXPLORE_REPLY, PLAN_REPLY, {"questions": [_mcq("Q wrapped?")]}])
+
+        cands, meta = P.run(db_session, topic_row.user_id, topic_row, count=1, difficulty="M",
+                            question_types=["choice"], existing_hashes=set())
+        assert [c["question"] for c in cands] == ["Q wrapped?"]
+        assert len(prompts) == 3 and meta["repaired"] == 0 and meta["fallback"] is False
+
     def test_invalid_reply_gets_one_repair_attempt(self, client, db_session, monkeypatch, ai_on):
         token = _signup(client, "gap6-repair", "gap6r@test.com")
         topic = _topic(client, token)

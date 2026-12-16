@@ -173,6 +173,13 @@ def plan_prompt(topic_name: str, count: int, question_types: list[str], explored
     ])
 
 
+def _single_question(parsed: object) -> object:
+    """A reply may wrap its one question as {"questions": [q]}, the note-quiz shape. Use the first."""
+    if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
+        return parsed["questions"][0] if parsed["questions"] else None
+    return parsed
+
+
 def _phase(db: Session, user_id: int, prompt: str, meta: dict) -> object | None:
     """One explore or plan model call: budget-checked first, recorded after. None if unusable."""
     if not budget_allows(db, user_id):
@@ -289,7 +296,7 @@ def run(
                     parsed = None
                 meta["calls"] += 1
                 record_generation(db, user_id, "practice")
-                cand, rejection = validate_candidate(parsed, question_type)
+                cand, rejection = validate_candidate(_single_question(parsed), question_type)
                 if cand is not None and question_hash(cand["question"]) in seen:
                     meta["duplicates"] += 1
                     cand, rejection = None, "it repeats a question that already exists"

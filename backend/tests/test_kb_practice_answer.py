@@ -121,8 +121,8 @@ class TestServerGrading:
         )
         assert r.status_code == 200, r.text
         body = r.json()
-        assert body["verdict"]["correct"] is True
-        assert body["verdict"]["source"] == "deterministic"
+        assert body["verdict"] == "correct"
+        assert body["verdict_source"] == "deterministic"
         assert body["correct_answer"] == "Alpha"
         assert body["explanation"] == "Alpha comes first."
         assert body["status"] == "answered"
@@ -139,7 +139,7 @@ class TestServerGrading:
             json={"interaction_id": served["interaction_id"], "answer": "Beta"},
             headers=_auth(token),
         ).json()
-        assert body["verdict"]["correct"] is False
+        assert body["verdict"] == "incorrect"
         events = _practice_events(db_session, token)
         assert len(events) == 1
         assert events[0].value == 0.0

@@ -70,7 +70,9 @@ beforeEach(() => {
   vi.mocked(endpoints.kb.practice.answer).mockResolvedValue({
     interaction_id: 10,
     status: 'answered',
-    verdict: { correct: true, source: 'deterministic', feedback: '' },
+    verdict: 'correct',
+    verdict_source: 'deterministic',
+    feedback: '',
     correct_answer: 'Alpha',
     explanation: 'Because.',
     topic_id: 7,

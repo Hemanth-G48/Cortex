@@ -91,17 +91,15 @@ export interface PracticeSessionResponse {
   interaction_id: number | null;
 }
 
-export interface PracticeVerdict {
-  correct: boolean;
-  source: 'deterministic' | 'judge';
-  feedback: string;
-}
+export type PracticeVerdict = 'correct' | 'incorrect';
 
 /** Server-graded result of one answer (GAP-04). */
 export interface PracticeAnswerResponse {
   interaction_id: number;
   status: string;
   verdict: PracticeVerdict;
+  verdict_source: 'deterministic' | 'judge';
+  feedback: string;
   correct_answer: string;
   explanation: string;
   topic_id: number;

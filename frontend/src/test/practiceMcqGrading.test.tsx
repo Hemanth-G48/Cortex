@@ -41,7 +41,9 @@ vi.mock('../services/api', () => ({
         answer: vi.fn().mockResolvedValue({
           interaction_id: 42,
           status: 'answered',
-          verdict: { correct: true, source: 'deterministic', feedback: '' },
+          verdict: 'correct',
+          verdict_source: 'deterministic',
+          feedback: '',
           correct_answer: 'Mitochondria',
           explanation: 'Mitochondria make ATP.',
           topic_id: 7,

@@ -197,7 +197,9 @@ def grade_interaction(
     payload = {
         "interaction_id": row.id,
         "status": ANSWERED,
-        "verdict": {"correct": verdict.correct, "source": verdict.source, "feedback": verdict.feedback},
+        "verdict": "correct" if verdict.correct else "incorrect",
+        "verdict_source": verdict.source,
+        "feedback": verdict.feedback,
         "correct_answer": question.answer,
         "explanation": question.explanation or "",
         **state,

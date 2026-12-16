@@ -442,9 +442,9 @@ export const Practice = () => {
                   }}
                 >
                   <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
-                    {lastResult.verdict.correct ? '✅ Correct' : '❌ Not quite'}
+                    {lastResult.verdict === 'correct' ? '✅ Correct' : '❌ Not quite'}
                   </div>
-                  {lastResult.verdict.feedback && <div style={{ marginBottom: '0.25rem' }}>{lastResult.verdict.feedback}</div>}
+                  {lastResult.feedback && <div style={{ marginBottom: '0.25rem' }}>{lastResult.feedback}</div>}
                   <div style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>
                     Correct answer: <strong>{lastResult.correct_answer}</strong>
                   </div>

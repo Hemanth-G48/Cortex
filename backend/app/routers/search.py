@@ -25,7 +25,7 @@ from app.models import (
     Task,
     User,
 )
-from app.services.kb.search import KbSearcher
+from app.services.kb.search import run_pipeline
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api", tags=["search"])
@@ -59,8 +59,8 @@ class _DomainSearcher:
         self.like = f"%{needle}%"
 
     def vault(self) -> list[dict]:
-        searcher = KbSearcher(self.db, self.user_id)
-        resp = searcher.search(self.needle, mode="hybrid", limit=PER_DOMAIN_CAP, page=1)
+        # Same expansion as POST /api/kb/search (aliases such as "ML").
+        resp = run_pipeline(self.db, self.user_id, self.needle, mode="hybrid", limit=PER_DOMAIN_CAP, page=1)
         return [
             {
                 "id": item["chunk_id"],

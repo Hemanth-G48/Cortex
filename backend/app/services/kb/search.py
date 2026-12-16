@@ -311,7 +311,8 @@ def rrf_fuse(
     """Reciprocal Rank Fusion (Idea 23, phrase 22).
 
     ``score = sum(1/(k + rank))`` across retriever rank lists, deduped by
-    chunk_id. Deterministic tie-break by score desc then chunk_id asc.
+    chunk_id. Equal scores keep first-seen order; each leg already breaks its
+    own ties by relative path, so the result does not depend on chunk ids.
     """
     k = k or settings.KB_RRF_K
     fused: dict[int, dict[str, Any]] = {}
@@ -329,11 +330,8 @@ def rrf_fuse(
             entry.setdefault("mode", item.get("mode", "hybrid"))
             if not entry.get("snippet") and item.get("snippet"):
                 entry["snippet"] = item["snippet"]
-    ranked = sorted(
-        fused.values(),
-        key=lambda e: (-e["score"], e["chunk_id"]),
-    )
-    return ranked
+    # sorted() is stable: dict order is first-seen order (see docstring).
+    return sorted(fused.values(), key=lambda e: -e["score"])
 
 
 class KbSearcher:

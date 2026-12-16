@@ -33,7 +33,7 @@ from app.services.kb import grounding
 from app.services.kb import query as query_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.fusion import graph_expand
-from app.services.kb.search import KbSearcher
+from app.services.kb.search import KbSearcher, embedding_terms
 
 logger = logging.getLogger(__name__)
 
@@ -53,9 +53,12 @@ def rewrite_query(db: Session, user_id: int, query: str) -> dict:
     """Expand aliases/typos (and LLM-rewrite when enabled). Returns both."""
     original = query
     expanded = query
+    semantic_query = None
     if _stage_enabled("rewrite") and KbService.bool_setting("KB_QUERY_EXPANSION_ENABLED", True):
         expanded = query_service.expand(db, user_id, query)
-    return {"original_query": original, "expanded_query": expanded}
+        # The vector leg gets plain terms; the FTS syntax would be embedded as words.
+        semantic_query = embedding_terms(expanded)
+    return {"original_query": original, "expanded_query": expanded, "semantic_query": semantic_query}
 
 
 # --------------------------------------------------------------------------- #
@@ -71,6 +74,7 @@ def retrieve(
     mode: str = "hybrid",
     limit: int = 8,
     graph_fuse: bool = False,
+    semantic_query: str | None = None,
 ) -> list[dict]:
     """Broad keyword + semantic top-k → RRF fusion → optional graph expansion.
 
@@ -84,7 +88,8 @@ def retrieve(
         # is grounded on the passage, not the display snippet.
         searcher = KbSearcher(db, user_id)
         result = searcher.search(
-            query, mode=mode, limit=limit * 4, include_content=True
+            query, mode=mode, limit=limit * 4, include_content=True,
+            semantic_query=semantic_query,
         )
         items = result.get("items", [])[: limit * 4]
         if graph_fuse and _stage_enabled("rerank"):
@@ -291,6 +296,7 @@ def run_pipeline(
     items = retrieve(
         db, user_id, rewritten["expanded_query"],
         mode=mode, limit=limit, graph_fuse=graph_fuse,
+        semantic_query=rewritten["semantic_query"],
     )
     stage_times["retrieve_ms"] = int((time.perf_counter() - t0) * 1000)
 

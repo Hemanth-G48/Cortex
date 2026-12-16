@@ -160,37 +160,35 @@ def review_topic(
 
 class ReviewStrategyIn(BaseModel):
     scope: Literal["subject", "topic"]
-    scope_id: int
-    # Keep in step with review_strategies.PRESETS.
-    preset: Literal["daily-long-term", "exam-cramming", "language", "science"]
+    subject_id: int | None = None
+    topic_id: int | None = None
+    # Unknown presets are rejected by review_strategies.set_binding (422).
+    preset: str
     desired_retention: float | None = Field(default=None, ge=0.70, le=0.99)
-    interval_scale: float | None = Field(default=None, ge=0.1, le=3.0)
 
 
 @router.get("/kb/review/strategies")
 def list_review_strategies(current_user: User = Depends(current_user)) -> dict:
-    """The frozen presets, the default and the accepted bounds (GAP-02)."""
+    """The four presets, the default and the accepted retention bounds (GAP-02)."""
     return {
-        "presets": review_strategies.list_presets(),
+        "items": review_strategies.list_presets(),
         "default": review_strategies.DEFAULT_PRESET,
-        "bounds": {
-            "desired_retention": [review_strategies.RETENTION_MIN, review_strategies.RETENTION_MAX],
-            "interval_scale": [review_strategies.INTERVAL_SCALE_MIN, review_strategies.INTERVAL_SCALE_MAX],
-        },
+        "bounds": {"desired_retention": [review_strategies.RETENTION_MIN, review_strategies.RETENTION_MAX]},
     }
 
 
 @router.get("/kb/review/strategy")
 def get_review_strategy(
-    scope: Literal["subject", "topic"],
-    scope_id: int,
+    subject_id: int | None = Query(default=None),
+    topic_id: int | None = Query(default=None),
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """The binding stored for a subject or topic and the strategy that applies to it."""
-    if not review_strategies.owned_scope(db, current_user.id, scope, scope_id):
-        raise HTTPException(404, "Scope not found")
-    return review_strategies.scope_view(db, current_user.id, scope, scope_id)
+    """The binding for a topic or subject and the strategy that applies (none given: the default)."""
+    try:
+        return review_strategies.view(db, current_user.id, subject_id=subject_id, topic_id=topic_id)
+    except LookupError as exc:
+        raise HTTPException(404, "Topic not found") from exc
 
 
 @router.put("/kb/review/strategy")
@@ -200,22 +198,36 @@ def put_review_strategy(
     db: Session = Depends(get_db),
 ) -> dict:
     """Bind a strategy to a subject or topic; it applies from the next review."""
-    if not review_strategies.owned_scope(db, current_user.id, body.scope, body.scope_id):
-        raise HTTPException(404, "Scope not found")
+    if body.scope == "topic":
+        if body.topic_id is None:
+            raise HTTPException(422, "topic_id is required for topic scope")
+        if review_strategies.owned_topic(db, current_user.id, body.topic_id) is None:
+            raise HTTPException(404, "Topic not found")
+        scope_id = body.topic_id
+    else:
+        if body.subject_id is None:
+            raise HTTPException(422, "subject_id is required for subject scope")
+        if not review_strategies.subject_exists(db, body.subject_id):
+            raise HTTPException(404, "Subject not found")
+        scope_id = body.subject_id
     try:
         review_strategies.set_binding(
             db,
             current_user.id,
             body.scope,
-            body.scope_id,
+            scope_id,
             preset=body.preset,
             desired_retention=body.desired_retention,
-            interval_scale=body.interval_scale,
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     db.commit()
-    return review_strategies.scope_view(db, current_user.id, body.scope, body.scope_id)
+    return review_strategies.view(
+        db,
+        current_user.id,
+        subject_id=body.subject_id if body.scope == "subject" else None,
+        topic_id=body.topic_id if body.scope == "topic" else None,
+    )
 
 
 @router.get("/reviews/due")

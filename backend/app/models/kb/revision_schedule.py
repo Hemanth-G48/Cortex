@@ -44,7 +44,8 @@ class RevisionSchedule(Base):
 
     # ── GAP-02 strategy snapshot: the strategy this schedule was last reviewed under.
     desired_retention = Column(Float, nullable=False, default=0.9)
-    strategy_preset = Column(String(40), nullable=False, default="daily-long-term")
+    # NULL on schedules created before GAP-02; set on every review since.
+    strategy_preset = Column(String(40), nullable=True)
     interval_scale = Column(Float, nullable=False, default=1.0)
 
     __table_args__ = (

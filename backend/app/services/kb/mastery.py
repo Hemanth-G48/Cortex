@@ -94,21 +94,42 @@ def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple[da
     return observed_outcomes(rows)
 
 
-def override_action(db: Session, user_id: int, topic_id: int) -> str | None:
-    row = (
-        db.query(MasteryOverride)
-        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id == topic_id)
-        .first()
-    )
-    return row.action if row is not None else None
+def overrides_for_topics(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, MasteryOverride]:
+    """The learner's override rows for the given topics, one query."""
+    if not topic_ids:
+        return {}
+    return {
+        o.topic_id: o
+        for o in db.query(MasteryOverride)
+        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id.in_(topic_ids))
+        .all()
+    }
+
+
+def override_payload(row: MasteryOverride | None) -> dict | None:
+    """The override as the API returns it (``defer_until`` as an ISO date)."""
+    if row is None:
+        return None
+    return {
+        "action": row.action,
+        "reason": row.reason,
+        "defer_until": row.defer_until.isoformat() if row.defer_until else None,
+    }
+
+
+def _override_args(row: MasteryOverride | None) -> dict:
+    if row is None:
+        return {"override": None, "defer_until": None}
+    return {"override": row.action, "defer_until": row.defer_until}
 
 
 def topic_gate(db: Session, user_id: int, topic: Topic) -> dict:
     """Gate for ``topic`` from its stored evidence and override. Reads only."""
+    row = overrides_for_topics(db, user_id, [topic.id]).get(topic.id)
     return evaluate_gate(
         topic.knowledge_type or DEFAULT_KNOWLEDGE_TYPE,
         gate_observations(db, user_id, topic.id),
-        override=override_action(db, user_id, topic.id),
+        **_override_args(row),
     )
 
 
@@ -131,35 +152,36 @@ def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int
         rows[e.topic_id].append(
             (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
         )
-    overrides = {
-        o.topic_id: o.action
-        for o in db.query(MasteryOverride)
-        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id.in_(ids))
-        .all()
-    }
+    overrides = overrides_for_topics(db, user_id, ids)
     return {
         t.id: evaluate_gate(
             t.knowledge_type or DEFAULT_KNOWLEDGE_TYPE,
             observed_outcomes(rows[t.id]),
-            override=overrides.get(t.id),
+            **_override_args(overrides.get(t.id)),
         )
         for t in topics
     }
 
 
-def set_override(db: Session, user_id: int, topic: Topic, action: str) -> dict:
-    """Store the learner's ``override``/``defer`` on ``topic`` and refresh its gate."""
+def set_override(
+    db: Session,
+    user_id: int,
+    topic: Topic,
+    action: str,
+    *,
+    reason: str,
+    defer_until: date | None = None,
+) -> dict:
+    """Store a ``master`` or ``defer`` override on ``topic`` and refresh its gate."""
     if action not in OVERRIDE_ACTIONS:
         raise ValueError(f"unknown override action: {action!r}")
-    row = (
-        db.query(MasteryOverride)
-        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id == topic.id)
-        .first()
-    )
+    row = overrides_for_topics(db, user_id, [topic.id]).get(topic.id)
     if row is None:
-        db.add(MasteryOverride(user_id=user_id, topic_id=topic.id, action=action))
-    else:
-        row.action = action
+        row = MasteryOverride(user_id=user_id, topic_id=topic.id)
+        db.add(row)
+    row.action = action
+    row.reason = reason
+    row.defer_until = defer_until if action == "defer" else None
     db.flush()
     return refresh_gate(db, user_id, topic)
 

@@ -121,68 +121,74 @@ export interface KbReviewPreset {
   description: string;
   desired_retention: number;
   interval_scale: number;
+  // Reference review rounds (days) per knowledge type; FSRS retention drives actual timing.
+  intervals: Record<KbKnowledgeType, number[]>;
 }
 
 export interface KbReviewStrategies {
-  presets: KbReviewPreset[];
+  items: KbReviewPreset[];
   default: KbReviewPresetId;
-  bounds: { desired_retention: [number, number]; interval_scale: [number, number] };
+  bounds: { desired_retention: [number, number] };
 }
 
 export interface KbReviewStrategyView {
-  scope: 'subject' | 'topic';
-  scope_id: number;
-  binding: { preset: KbReviewPresetId; desired_retention: number; interval_scale: number } | null;
+  binding: {
+    scope: 'subject' | 'topic';
+    scope_id: number;
+    preset: KbReviewPresetId;
+    desired_retention: number;
+    interval_scale: number;
+  } | null;
   effective: {
     preset: KbReviewPresetId;
     desired_retention: number;
     interval_scale: number;
-    source: 'topic' | 'subject' | 'default';
+    source: 'binding' | 'global';
   };
 }
 
 export interface KbReviewStrategyInput {
   scope: 'subject' | 'topic';
-  scope_id: number;
+  subject_id?: number;
+  topic_id?: number;
   preset: KbReviewPresetId;
   desired_retention?: number;
-  interval_scale?: number;
 }
 
 // GAP-01 mastery gate (GET /api/kb/mastery/overview). Evidence is observed
 // results only; overrides and deferrals are learner decisions.
 export type KbKnowledgeType = 'memory' | 'procedure' | 'concept' | 'design';
-export type KbMasteryStage = 'diagnostic' | 'explain' | 'practice' | 'review' | 'completed';
-export type KbMasteryNextAction = 'probe' | 'teach' | 'practice' | 'review' | 'complete';
+export type KbMasteryStage = 'not_started' | 'explain' | 'practice' | 'completed';
+export type KbMasteryNextAction = 'probe' | 'teach' | 'practice' | 'complete';
+
+export interface KbMasteryOverride {
+  action: 'master' | 'defer';
+  reason: string;
+  defer_until: string | null;
+}
 
 export interface KbMasteryGateTopic {
   topic_id: number;
-  name: string;
+  topic_name: string;
   subject_id: number;
   knowledge_type: KbKnowledgeType;
-  threshold: number;
-  score: number;
-  n_raw: number;
-  n_days: number;
-  evidence_ok: boolean;
-  cleared: boolean;
-  cleared_by: 'evidence' | 'override' | null;
-  override: 'override' | 'defer' | null;
-  deferred: boolean;
   stage: KbMasteryStage;
   next_action: KbMasteryNextAction;
-  reason: string;
+  mastery_score: number;
+  classification: string;
+  evidence_count: number;
+  gate: { threshold: number | null; cleared: boolean; missing: string[]; reason: string };
+  override: KbMasteryOverride | null;
 }
 
 export interface KbMasteryOverview {
-  summary: {
-    total: number;
-    cleared: number;
-    deferred: number;
-    by_stage: Record<KbMasteryStage, number>;
-  };
-  next_objective: { topic_id: number; name: string; stage: KbMasteryStage; next_action: KbMasteryNextAction } | null;
-  topics: (KbMasteryGateTopic & { prereq_unmet_ids: number[] })[];
+  items: KbMasteryGateTopic[];
+}
+
+export interface KbMasteryOverrideInput {
+  action: 'master' | 'reopen' | 'defer';
+  reason: string;
+  defer_until?: string;
 }
 
 // Vault mastery read model (audit defects #40, #71, #76, #82, #96).

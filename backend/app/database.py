@@ -255,9 +255,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "topics": [
         ("mastery_score", "FLOAT DEFAULT 0.0"),
         ("mastery_classification", "VARCHAR(10) DEFAULT 'unknown'"),
-        # GAP-01 (additive): knowledge type and gate state; existing rows read as concept/diagnostic.
+        # GAP-01 (additive): knowledge type and gate state; existing rows read as concept/not_started.
         ("knowledge_type", "VARCHAR(20) DEFAULT 'concept'"),
-        ("mastery_stage", "VARCHAR(20) DEFAULT 'diagnostic'"),
+        ("mastery_stage", "VARCHAR(20) DEFAULT 'not_started'"),
         ("mastery_gate_json", "TEXT"),
         ("mastery_updated_at", "DATETIME"),
     ],
@@ -275,9 +275,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("difficulty", "FLOAT"),
         ("state", "INTEGER"),
         ("step", "INTEGER"),
-        # GAP-02 (additive): strategy snapshot; old rows keep the pre-GAP-02 behaviour (0.9 / 1.0).
+        # GAP-02 (additive): strategy snapshot; old rows keep the pre-GAP-02 behaviour (0.9 / 1.0, no preset).
         ("desired_retention", "FLOAT DEFAULT 0.9"),
-        ("strategy_preset", "VARCHAR(40) DEFAULT 'daily-long-term'"),
+        ("strategy_preset", "VARCHAR(40)"),
         ("interval_scale", "FLOAT DEFAULT 1.0"),
     ],
     # FSRS-powered flashcard review flow (Idea 52): per-card scheduler state.

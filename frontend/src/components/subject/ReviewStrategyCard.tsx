@@ -9,10 +9,12 @@ import type {
 // GAP-02: choose the review strategy for one subject. The server stores the
 // binding and applies it from the next review; this card only sends the choice.
 
+const RETENTION_MIN = 0.7;
+const RETENTION_MAX = 0.99;
+
 const SOURCE_LABEL: Record<KbReviewStrategyView['effective']['source'], string> = {
-  topic: 'this topic',
-  subject: 'this subject',
-  default: 'the default',
+  binding: 'a saved choice',
+  global: 'the default',
 };
 
 export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
@@ -29,8 +31,8 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
     (async () => {
       try {
         const [cat, current] = await Promise.all([
-          endpoints.kb.reviewStrategies(),
-          endpoints.kb.reviewStrategy('subject', subjectId),
+          endpoints.kb.review.strategies(),
+          endpoints.kb.review.getStrategy({ subject_id: subjectId }),
         ]);
         if (cancelled) return;
         setCatalog(cat);
@@ -48,7 +50,7 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
 
   const choosePreset = (id: KbReviewPresetId) => {
     setPreset(id);
-    const p = catalog?.presets.find((x) => x.id === id);
+    const p = catalog?.items.find((x) => x.id === id);
     if (p) setRetention(String(p.desired_retention));
   };
 
@@ -56,23 +58,23 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
     setError('');
     setSaved('');
     const value = Number(retention);
-    const bounds = catalog?.bounds.desired_retention ?? [0.7, 0.99];
-    if (!Number.isFinite(value) || value < bounds[0] || value > bounds[1]) {
-      setError(`Desired retention must be between ${bounds[0]} and ${bounds[1]}.`);
+    if (!Number.isFinite(value) || value < RETENTION_MIN || value > RETENTION_MAX) {
+      setError(`Desired retention must be between ${RETENTION_MIN.toFixed(2)} and ${RETENTION_MAX.toFixed(2)}.`);
       return;
     }
     setSaving(true);
     try {
-      const updated = await endpoints.kb.saveReviewStrategy({
+      const updated = await endpoints.kb.review.setStrategy({
         scope: 'subject',
-        scope_id: subjectId,
+        subject_id: subjectId,
         preset,
         desired_retention: value,
       });
       setView(updated);
       setSaved('Saved. The new strategy applies from the next review.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the review strategy.');
+      const reason = err instanceof Error ? err.message : 'unknown error';
+      setError(`The review strategy failed to save (${reason}).`);
     } finally {
       setSaving(false);
     }
@@ -82,18 +84,18 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
     return error ? <p role="alert">{error}</p> : <p>Loading review strategies…</p>;
   }
 
-  const current = catalog.presets.find((p) => p.id === preset);
+  const current = catalog.items.find((p) => p.id === preset);
   return (
     <section aria-labelledby="review-strategy-heading" style={{ marginBottom: 16 }}>
       <h3 id="review-strategy-heading">Review strategy</h3>
       <p style={{ fontSize: 13, opacity: 0.8 }}>
-        Currently using {view.effective.preset} from {SOURCE_LABEL[view.effective.source]}.
+        Currently using {view.effective.preset} ({SOURCE_LABEL[view.effective.source]}).
       </p>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <label>
           Strategy{' '}
           <select value={preset} onChange={(e) => choosePreset(e.target.value as KbReviewPresetId)}>
-            {catalog.presets.map((p) => (
+            {catalog.items.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -105,8 +107,8 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
           <input
             type="number"
             step="0.01"
-            min={catalog.bounds.desired_retention[0]}
-            max={catalog.bounds.desired_retention[1]}
+            min={RETENTION_MIN}
+            max={RETENTION_MAX}
             value={retention}
             onChange={(e) => setRetention(e.target.value)}
             style={{ width: 90 }}
@@ -116,7 +118,7 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
           {saving ? 'Saving…' : 'Save strategy'}
         </button>
       </div>
-      {current && <p style={{ fontSize: 13 }}>{current.description}</p>}
+      {current?.description && <p style={{ fontSize: 13 }}>{current.description}</p>}
       {error && <p role="alert">{error}</p>}
       {saved && <p role="status">{saved}</p>}
     </section>

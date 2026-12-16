@@ -15,7 +15,7 @@ import type { GapAnalysisResponse, GapGoalInfo, GapHistoryResponse } from '../ty
 import type { CalendarSyncEvent, ClassroomAssignmentsResponse, ClassroomCoursesResponse, GmailMessage, GmailUnread, GoogleConnectResponse, GoogleStatus } from '../types/google'
 import type { CourseWeight, GPAResponse, Grade, GradeCalculateResult, NeededOnFinalResponse } from '../types/grade'
 import type { Habit, HabitCalendarDay, HabitHeatmap, HabitLog, HabitStats, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, PomodoroSession } from '../types/habit'
-import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbKnowledgeType, KbMastery, KbMasteryGateTopic, KbMasteryOverview, KbMemoryItem, KbReviewStrategies, KbReviewStrategyInput, KbReviewStrategyView, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
+import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbKnowledgeType, KbMastery, KbMasteryOverride, KbMasteryOverrideInput, KbMasteryOverview, KbMasteryStage, KbMemoryItem, KbReviewStrategies, KbReviewStrategyInput, KbReviewStrategyView, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
 import type { LearningPlanDetail, LearningPlanSummary, LearningReverifyReport, LearningSchedule, LearningTask, PortswiggerSessionStatus } from '../types/learning'
 import type { LifeArea } from '../types/life-area'
 import type { LifePlannerEvent, LifePlannerSummary } from '../types/life-planner'
@@ -633,30 +633,49 @@ export const endpoints = {
     // Flat top-level domain list with live doc counts (defect #83).
     domains: () => api.get<KbDomainsResponse>('/kb/domains'),
     // Vault mastery read model (defects #40, #71, #76, #82, #96): competency
-    // derived from LearningEvent practice logs, per subject or whole vault.
-    mastery: (params?: { subject?: number; subject_name?: string; days?: number }) => {
-      const qs = new URLSearchParams();
-      if (params?.subject !== undefined) qs.set('subject', String(params.subject));
-      if (params?.subject_name) qs.set('subject_name', params.subject_name);
-      if (params?.days !== undefined) qs.set('days', String(params.days));
-      const q = qs.toString();
-      return api.get<KbMastery>(`/kb/mastery${q ? `?${q}` : ''}`);
-    },
-    // GAP-01 mastery gates: per-objective stage, evidence gate, overrides and next objective.
-    masteryOverview: (subject?: number) =>
-      api.get<KbMasteryOverview>(`/kb/mastery/overview${subject !== undefined ? `?subject=${subject}` : ''}`),
-    setMasteryOverride: (topicId: number, action: 'override' | 'defer') =>
-      api.post<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/override`, { action }),
-    clearMasteryOverride: (topicId: number) =>
-      api.del<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/override`),
-    setKnowledgeType: (topicId: number, knowledgeType: KbKnowledgeType) =>
-      api.put<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/knowledge-type`, { knowledge_type: knowledgeType }),
+    // derived from LearningEvent practice logs, per subject or whole vault. The
+    // same name carries the GAP-01 mastery-gate calls as properties.
+    mastery: Object.assign(
+      (params?: { subject?: number; subject_name?: string; days?: number }) => {
+        const qs = new URLSearchParams();
+        if (params?.subject !== undefined) qs.set('subject', String(params.subject));
+        if (params?.subject_name) qs.set('subject_name', params.subject_name);
+        if (params?.days !== undefined) qs.set('days', String(params.days));
+        const q = qs.toString();
+        return api.get<KbMastery>(`/kb/mastery${q ? `?${q}` : ''}`);
+      },
+      {
+        // Per-objective gate, stage, mastery score and override for one subject.
+        overview: (params?: { subject_id?: number }) =>
+          api.get<KbMasteryOverview>(
+            `/kb/mastery/overview${params?.subject_id !== undefined ? `?subject_id=${params.subject_id}` : ''}`,
+          ),
+        override: (topicId: number, body: KbMasteryOverrideInput) =>
+          api.post<{ ok: boolean; topic_id: number; override: KbMasteryOverride | null; stage: KbMasteryStage }>(
+            `/kb/mastery/topics/${topicId}/override`,
+            body,
+          ),
+        clearOverride: (topicId: number) =>
+          api.del<{ ok: boolean; topic_id: number; stage: KbMasteryStage }>(`/kb/mastery/topics/${topicId}/override`),
+        setKnowledgeType: (topicId: number, knowledgeType: KbKnowledgeType) =>
+          api.put<{ ok: boolean; topic_id: number; knowledge_type: KbKnowledgeType; stage: KbMasteryStage }>(
+            `/kb/mastery/topics/${topicId}/knowledge-type`,
+            { knowledge_type: knowledgeType },
+          ),
+      },
+    ),
     // GAP-02 review strategies: presets, the binding for a subject or topic, and the effective strategy.
-    reviewStrategies: () => api.get<KbReviewStrategies>('/kb/review/strategies'),
-    reviewStrategy: (scope: 'subject' | 'topic', scopeId: number) =>
-      api.get<KbReviewStrategyView>(`/kb/review/strategy?scope=${scope}&scope_id=${scopeId}`),
-    saveReviewStrategy: (body: KbReviewStrategyInput) =>
-      api.put<KbReviewStrategyView>('/kb/review/strategy', body),
+    review: {
+      strategies: () => api.get<KbReviewStrategies>('/kb/review/strategies'),
+      getStrategy: (params: { subject_id?: number; topic_id?: number }) => {
+        const qs = new URLSearchParams();
+        if (params.subject_id !== undefined) qs.set('subject_id', String(params.subject_id));
+        if (params.topic_id !== undefined) qs.set('topic_id', String(params.topic_id));
+        const q = qs.toString();
+        return api.get<KbReviewStrategyView>(`/kb/review/strategy${q ? `?${q}` : ''}`);
+      },
+      setStrategy: (body: KbReviewStrategyInput) => api.put<KbReviewStrategyView>('/kb/review/strategy', body),
+    },
     related: {
       list: (documentId: number, relation?: string, infer = true) => {
         const qs = new URLSearchParams();

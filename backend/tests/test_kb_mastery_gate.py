@@ -94,6 +94,8 @@ class TestWritePath:
     def test_recompute_persists_stage_gate_and_timestamp(self, db_session):
         uid = _user(db_session, "g", "g@t.com")
         topic = _topic(db_session, uid, _subject(db_session).id)
+        topic.knowledge_type = "memory"  # quantitative: accuracy can clear it
+        db_session.commit()
         _event(db_session, uid, topic.id, "practice", 1.0, days_ago=1)
         _event(db_session, uid, topic.id, "practice", 1.0, days_ago=1)
         _event(db_session, uid, topic.id, "practice", 1.0, days_ago=0)
@@ -101,7 +103,7 @@ class TestWritePath:
         recompute_mastery(db_session, uid, topic.id)
 
         assert topic.mastery_stage == "completed"
-        assert topic.knowledge_type == "concept"
+        assert topic.knowledge_type == "memory"
         assert topic.mastery_updated_at is not None
         assert json.loads(topic.mastery_gate_json)["cleared"] is True
 
@@ -113,7 +115,7 @@ class TestWritePath:
 
         recompute_mastery(db_session, uid, topic.id)
 
-        assert topic.mastery_stage == "diagnostic"
+        assert topic.mastery_stage == "not_started"
         gate = mastery_service.topic_gate(db_session, uid, topic)
         assert gate["n_raw"] == 0
         assert gate["cleared"] is False
@@ -135,12 +137,12 @@ class TestOverrides:
         uid = _user(db_session, "o", "o@t.com")
         topic = _topic(db_session, uid, _subject(db_session).id)
 
-        mastery_service.set_override(db_session, uid, topic, "override")
+        mastery_service.set_override(db_session, uid, topic, "master", reason="Covered in class")
         gate = mastery_service.topic_gate(db_session, uid, topic)
         assert gate["cleared"] is True and gate["cleared_by"] == "override"
         assert topic.mastery_stage == "completed"
 
-        mastery_service.set_override(db_session, uid, topic, "defer")
+        mastery_service.set_override(db_session, uid, topic, "defer", reason="Later")
         assert mastery_service.topic_gate(db_session, uid, topic)["deferred"] is True
         assert db_session.query(MasteryOverride).filter_by(user_id=uid, topic_id=topic.id).count() == 1
 
@@ -152,7 +154,7 @@ class TestOverrides:
         uid = _user(db_session, "x", "x@t.com")
         topic = _topic(db_session, uid, _subject(db_session).id)
         try:
-            mastery_service.set_override(db_session, uid, topic, "skip")
+            mastery_service.set_override(db_session, uid, topic, "skip", reason="x")
         except ValueError:
             return
         raise AssertionError("expected ValueError")
@@ -176,14 +178,14 @@ class TestMasteryOverviewApi:
 
         body = client.get("/api/kb/mastery/overview", headers=_auth(token)).json()
 
-        assert {t["name"] for t in body["topics"]} == {"TCP"}
-        row = body["topics"][0]
-        for key in ("knowledge_type", "stage", "next_action", "threshold", "score",
-                    "n_raw", "n_days", "cleared", "deferred", "override", "reason"):
+        assert {t["topic_name"] for t in body["items"]} == {"TCP"}
+        row = body["items"][0]
+        for key in ("knowledge_type", "stage", "next_action", "mastery_score", "classification",
+                    "evidence_count", "gate", "override"):
             assert key in row
-        assert row["n_raw"] == 1
+        assert row["evidence_count"] == 1
         assert row["stage"] == "explain"
-        assert body["summary"]["total"] == 1
+        assert row["gate"]["cleared"] is False and row["gate"]["missing"]
 
     def test_override_endpoint_marks_cleared_and_delete_removes_it(self, client, db_session):
         token = _signup(client, "ov2", "ov2@t.com")
@@ -191,14 +193,15 @@ class TestMasteryOverviewApi:
         topic = _topic(db_session, uid, _subject(db_session, "Graphs").id, name="BFS")
 
         resp = client.post(f"/api/kb/mastery/topics/{topic.id}/override",
-                           json={"action": "override"}, headers=_auth(token))
+                           json={"action": "master", "reason": "Known"}, headers=_auth(token))
         assert resp.status_code == 200, resp.text
-        assert resp.json()["cleared"] is True
-        assert resp.json()["cleared_by"] == "override"
+        assert resp.json()["stage"] == "completed"
+        assert resp.json()["override"]["action"] == "master"
 
         resp = client.delete(f"/api/kb/mastery/topics/{topic.id}/override", headers=_auth(token))
         assert resp.status_code == 200, resp.text
-        assert resp.json()["cleared"] is False
+        assert resp.json()["ok"] is True
+        assert resp.json()["stage"] == "not_started"
 
     def test_override_on_another_users_topic_is_404(self, client, db_session):
         token = _signup(client, "own1", "own1@t.com")
@@ -207,7 +210,7 @@ class TestMasteryOverviewApi:
         topic = _topic(db_session, other_uid, _subject(db_session, "Logic").id, name="Proofs")
 
         resp = client.post(f"/api/kb/mastery/topics/{topic.id}/override",
-                           json={"action": "override"}, headers=_auth(token))
+                           json={"action": "master", "reason": "Mine now"}, headers=_auth(token))
         assert resp.status_code == 404
 
     def test_override_rejects_invalid_action(self, client, db_session):
@@ -228,7 +231,6 @@ class TestMasteryOverviewApi:
                         json={"knowledge_type": "memory"}, headers=_auth(token))
         assert ok.status_code == 200, ok.text
         assert ok.json()["knowledge_type"] == "memory"
-        assert ok.json()["threshold"] == 0.9
 
         bad = client.put(f"/api/kb/mastery/topics/{topic.id}/knowledge-type",
                          json={"knowledge_type": "trivia"}, headers=_auth(token))

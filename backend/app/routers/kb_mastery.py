@@ -12,23 +12,26 @@ and the Reading insights merge.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Topic, TopicDependency, User
+from app.models import Topic, User
 from app.services.kb import mastery as mastery_service
-from app.services.kb import mastery_policy
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/kb", tags=["kb-mastery"])
 
 
 class OverrideIn(BaseModel):
-    action: Literal["override", "defer"]
+    # master: declare mastered; defer: postpone; reopen: drop the override (back to evidence).
+    action: Literal["master", "reopen", "defer"]
+    reason: str = Field(min_length=1, max_length=500)
+    defer_until: date | None = None
 
 
 class KnowledgeTypeIn(BaseModel):
@@ -42,55 +45,43 @@ def _topic_or_404(db: Session, user_id: int, topic_id: int) -> Topic:
     return topic
 
 
-def _gate_body(topic: Topic, gate: dict) -> dict:
-    return {"topic_id": topic.id, "name": topic.name, "subject_id": topic.subject_id, **gate}
-
-
 @router.get("/mastery/overview")
 def get_mastery_overview(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-    subject: int | None = Query(default=None, description="Curriculum subject id to scope to."),
+    subject_id: int | None = Query(default=None, description="Curriculum subject id to scope to."),
 ) -> dict:
-    """Per-objective mastery gates, stages, overrides and the next objective (GAP-01)."""
+    """Per-objective gate, stage, mastery score and override (GAP-01)."""
     q = db.query(Topic).filter(Topic.user_id == current_user.id, Topic.status != "rejected")
-    if subject is not None:
-        q = q.filter(Topic.subject_id == subject)
+    if subject_id is not None:
+        q = q.filter(Topic.subject_id == subject_id)
     topics = q.order_by(Topic.id).all()
+    ids = [t.id for t in topics]
     gates = mastery_service.gates_for_topics(db, current_user.id, topics)
-
-    prereqs: dict[int, list[int]] = {}
-    for dep in db.query(TopicDependency).filter(TopicDependency.user_id == current_user.id).all():
-        prereqs.setdefault(dep.postreq_topic_id, []).append(dep.prereq_topic_id)
-
-    rows: list[dict] = []
-    candidates: list[dict] = []
-    for topic in topics:
-        gate = gates[topic.id]
-        unmet = [p for p in prereqs.get(topic.id, []) if not gates.get(p, {"cleared": False})["cleared"]]
-        rows.append({**_gate_body(topic, gate), "prereq_unmet_ids": unmet})
-        candidates.append({
-            "topic_id": topic.id,
-            "sort_key": (topic.subject_id, topic.id),
+    scores = mastery_service.mastery_by_topic(db, current_user.id, ids)
+    overrides = mastery_service.overrides_for_topics(db, current_user.id, ids)
+    items = []
+    for t in topics:
+        gate = gates[t.id]
+        items.append({
+            "topic_id": t.id,
+            "topic_name": t.name,
+            "subject_id": t.subject_id,
+            "knowledge_type": t.knowledge_type or mastery_service.DEFAULT_KNOWLEDGE_TYPE,
             "stage": gate["stage"],
-            "deferred": gate["deferred"],
-            "prereqs_cleared": not unmet,
+            "next_action": gate["next_action"],
+            "mastery_score": scores[t.id]["score"],
+            "classification": scores[t.id]["classification"],
+            "evidence_count": gate["n_raw"],
+            "gate": {
+                "threshold": gate["threshold"],
+                "cleared": gate["cleared"],
+                "missing": gate["missing"],
+                "reason": gate["reason"],
+            },
+            "override": mastery_service.override_payload(overrides.get(t.id)),
         })
-    chosen = mastery_policy.next_objective(candidates)
-    next_obj = None
-    if chosen is not None:
-        name = next(r["name"] for r in rows if r["topic_id"] == chosen["topic_id"])
-        next_obj = {
-            "topic_id": chosen["topic_id"],
-            "name": name,
-            "stage": chosen["stage"],
-            "next_action": chosen["next_action"],
-        }
-    return {
-        "summary": mastery_policy.map_summary(gates.values()),
-        "next_objective": next_obj,
-        "topics": rows,
-    }
+    return {"items": items}
 
 
 @router.post("/mastery/topics/{topic_id}/override")
@@ -100,11 +91,27 @@ def set_topic_override(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Declare an objective mastered (``override``) or postpone it (``defer``)."""
+    """Mark an objective mastered, defer it, or reopen it (drop the override)."""
     topic = _topic_or_404(db, current_user.id, topic_id)
-    gate = mastery_service.set_override(db, current_user.id, topic, body.action)
+    if body.action == "reopen":
+        gate = mastery_service.clear_override(db, current_user.id, topic)
+    else:
+        gate = mastery_service.set_override(
+            db,
+            current_user.id,
+            topic,
+            "master" if body.action == "master" else "defer",
+            reason=body.reason,
+            defer_until=body.defer_until,
+        )
+    override = mastery_service.overrides_for_topics(db, current_user.id, [topic.id]).get(topic.id)
     db.commit()
-    return _gate_body(topic, gate)
+    return {
+        "ok": True,
+        "topic_id": topic.id,
+        "override": mastery_service.override_payload(override),
+        "stage": gate["stage"],
+    }
 
 
 @router.delete("/mastery/topics/{topic_id}/override")
@@ -117,7 +124,7 @@ def clear_topic_override(
     topic = _topic_or_404(db, current_user.id, topic_id)
     gate = mastery_service.clear_override(db, current_user.id, topic)
     db.commit()
-    return _gate_body(topic, gate)
+    return {"ok": True, "topic_id": topic.id, "stage": gate["stage"]}
 
 
 @router.put("/mastery/topics/{topic_id}/knowledge-type")
@@ -132,7 +139,7 @@ def set_topic_knowledge_type(
     topic.knowledge_type = body.knowledge_type
     gate = mastery_service.refresh_gate(db, current_user.id, topic)
     db.commit()
-    return _gate_body(topic, gate)
+    return {"ok": True, "topic_id": topic.id, "knowledge_type": topic.knowledge_type, "stage": gate["stage"]}
 
 
 @router.get("/mastery")

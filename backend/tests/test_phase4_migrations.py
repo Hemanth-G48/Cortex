@@ -85,9 +85,9 @@ def test_old_schema_database_is_migrated_and_rerun_is_noop(tmp_path, monkeypatch
             "SELECT interval_days, repetitions, desired_retention, strategy_preset, interval_scale "
             "FROM revision_schedule WHERE id = 1"
         )).one()
-    assert tuple(topic) == ("Old topic", "concept", "diagnostic")
-    # Old schedule rows keep their values and read the pre-GAP-02 strategy.
-    assert tuple(schedule) == (3, 1, 0.9, "daily-long-term", 1.0)
+    assert tuple(topic) == ("Old topic", "concept", "not_started")
+    # Old schedule rows keep their values; no preset was ever recorded, so it stays NULL.
+    assert tuple(schedule) == (3, 1, 0.9, None, 1.0)
 
     before = (_columns(engine, "topics"), _columns(engine, "revision_schedule"))
     _migrate(monkeypatch, engine)  # second run must not fail or duplicate columns

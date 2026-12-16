@@ -52,9 +52,9 @@ class Topic(Base):
     mastery_score = Column(Float, default=0.0)
     mastery_classification = Column(String(10), default="unknown", index=True)
     # GAP-01: per-objective gate. knowledge_type memory|procedure|concept|design;
-    # stage diagnostic|explain|practice|review|completed; gate JSON from mastery_policy.
+    # stage not_started|explain|practice|review|completed; gate JSON from mastery_policy.
     knowledge_type = Column(String(20), default="concept", nullable=False)
-    mastery_stage = Column(String(20), default="diagnostic")
+    mastery_stage = Column(String(20), default="not_started")
     mastery_gate_json = Column(Text, nullable=True)
     mastery_updated_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())

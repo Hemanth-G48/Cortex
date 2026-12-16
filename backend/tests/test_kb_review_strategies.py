@@ -78,8 +78,10 @@ def test_every_preset_is_within_bounds():
 
 def test_exam_cramming_is_denser_and_science_is_longer():
     assert rs.PRESETS["exam-cramming"]["desired_retention"] > rs.PRESETS["daily-long-term"]["desired_retention"]
-    assert rs.PRESETS["exam-cramming"]["interval_scale"] < 1.0
-    assert rs.PRESETS["science"]["interval_scale"] > 1.0
+    assert rs.PRESETS["science"]["desired_retention"] < rs.PRESETS["daily-long-term"]["desired_retention"]
+    # Presets shape timing through retention; interval_scale stays 1.0 unless a binding changes it.
+    assert all(p["interval_scale"] == 1.0 for p in rs.PRESETS.values())
+    assert set(rs.PRESETS["exam-cramming"]["intervals"]) == {"memory", "concept", "procedure", "design"}
 
 
 @pytest.mark.parametrize("value", [0.7, 0.9, 0.99])
@@ -123,17 +125,17 @@ def test_resolution_falls_back_to_default_then_subject_then_topic(db_session):
     sub = _subject(db_session)
     topic = _topic(db_session, uid, sub.id)
 
-    assert rs.resolve_strategy(db_session, uid, topic)["source"] == "default"
+    assert rs.resolve_strategy(db_session, uid, topic)["source"] == "global"
 
     rs.set_binding(db_session, uid, "subject", sub.id, preset="science")
     eff = rs.resolve_strategy(db_session, uid, topic)
-    assert eff["source"] == "subject" and eff["preset"] == "science"
+    assert eff["source"] == "binding" and eff["preset"] == "science"
 
     rs.set_binding(db_session, uid, "topic", topic.id, preset="exam-cramming")
     eff = rs.resolve_strategy(db_session, uid, topic)
-    assert eff["source"] == "topic" and eff["preset"] == "exam-cramming"
+    assert eff["source"] == "binding" and eff["preset"] == "exam-cramming"
     assert eff["desired_retention"] == 0.95
-    assert eff["interval_scale"] == 0.25
+    assert eff["interval_scale"] == 1.0
 
 
 def test_set_binding_is_idempotent_and_updates_values(db_session):
@@ -175,28 +177,22 @@ def test_default_review_records_default_strategy(db_session):
     assert schedule.strategy_preset == "daily-long-term"
 
 
-def test_bound_review_caps_interval_and_stores_snapshot(db_session):
+def test_bound_review_schedules_shorter_and_stores_snapshot(db_session):
     uid = _user(db_session)
     sub = _subject(db_session)
-    topic = _topic(db_session, uid, sub.id)
-    rs.set_binding(db_session, uid, "topic", topic.id, preset="exam-cramming")
+    bound = _topic(db_session, uid, sub.id, name="Bound")
+    plain = _topic(db_session, uid, sub.id, name="Plain")
+    rs.set_binding(db_session, uid, "topic", bound.id, preset="exam-cramming")
 
-    cram_max = rs.max_interval_days(365, 0.25)  # 91
-    schedule = None
+    bound_schedule = plain_schedule = None
     for _ in range(10):
-        schedule = revision_service.apply_review(db_session, uid, topic, 5)
-    assert schedule.interval_days <= cram_max
-    assert schedule.strategy_preset == "exam-cramming"
-    assert schedule.desired_retention == 0.95
-
-
-def test_default_reviews_are_not_capped_at_the_cramming_bound(db_session):
-    uid = _user(db_session)
-    topic = _topic(db_session, uid, _subject(db_session).id)
-    schedule = None
-    for _ in range(10):
-        schedule = revision_service.apply_review(db_session, uid, topic, 5)
-    assert schedule.interval_days > rs.max_interval_days(365, 0.25)
+        bound_schedule = revision_service.apply_review(db_session, uid, bound, 5)
+        plain_schedule = revision_service.apply_review(db_session, uid, plain, 5)
+    # Higher desired retention means FSRS asks for review sooner.
+    assert bound_schedule.interval_days < plain_schedule.interval_days
+    assert bound_schedule.strategy_preset == "exam-cramming"
+    assert bound_schedule.desired_retention == 0.95
+    assert plain_schedule.desired_retention == 0.9
 
 
 def test_binding_applies_from_the_next_review(db_session):
@@ -223,7 +219,7 @@ def test_due_reviews_expose_strategy_fields(db_session):
     row = revision_service.due_reviews(db_session, uid, on=datetime.utcnow() + timedelta(days=400))[0]
     assert row["strategy_preset"] == "science"
     assert row["desired_retention"] == 0.85
-    assert row["interval_scale"] == 1.5
+    assert row["interval_scale"] == 1.0
 
 
 def _user(db):
@@ -243,7 +239,7 @@ class TestReviewStrategyApi:
     def test_lists_presets_and_bounds(self, client):
         token = _signup(client, "rsa1", "rsa1@t.com")
         body = client.get("/api/kb/review/strategies", headers=_auth(token)).json()
-        ids = [p["id"] for p in body["presets"]]
+        ids = [p["id"] for p in body["items"]]
         assert set(ids) == {"daily-long-term", "exam-cramming", "language", "science"}
         assert body["default"] == "daily-long-term"
         assert body["bounds"]["desired_retention"] == [0.7, 0.99]
@@ -256,28 +252,25 @@ class TestReviewStrategyApi:
 
         put = client.put(
             "/api/kb/review/strategy",
-            json={"scope": "subject", "scope_id": sub.id, "preset": "language"},
+            json={"scope": "subject", "subject_id": sub.id, "preset": "language"},
             headers=_auth(token),
         )
         assert put.status_code == 200, put.text
         assert put.json()["effective"]["preset"] == "language"
 
-        got = client.get(
-            f"/api/kb/review/strategy?scope=subject&scope_id={sub.id}", headers=_auth(token)
-        ).json()
+        got = client.get(f"/api/kb/review/strategy?subject_id={sub.id}", headers=_auth(token)).json()
         assert got["binding"]["preset"] == "language"
-        assert got["effective"]["source"] == "subject"
+        assert got["effective"]["source"] == "binding"
 
-    def test_saving_on_another_users_subject_is_404(self, client, db_session):
+    def test_saving_on_another_users_topic_is_404(self, client, db_session):
         token = _signup(client, "rsa3", "rsa3@t.com")
         _signup(client, "rsa4", "rsa4@t.com")
         other = _uid(db_session, "rsa4@t.com")
-        sub = _subject(db_session, "Biology")
-        _topic(db_session, other, sub.id)
+        topic = _topic(db_session, other, _subject(db_session, "Biology").id)
 
         resp = client.put(
             "/api/kb/review/strategy",
-            json={"scope": "subject", "scope_id": sub.id, "preset": "science"},
+            json={"scope": "topic", "topic_id": topic.id, "preset": "science"},
             headers=_auth(token),
         )
         assert resp.status_code == 404
@@ -289,14 +282,14 @@ class TestReviewStrategyApi:
 
         bad_preset = client.put(
             "/api/kb/review/strategy",
-            json={"scope": "topic", "scope_id": topic.id, "preset": "nonsense"},
+            json={"scope": "topic", "topic_id": topic.id, "preset": "nonsense"},
             headers=_auth(token),
         )
         assert bad_preset.status_code == 422
 
         bad_retention = client.put(
             "/api/kb/review/strategy",
-            json={"scope": "topic", "scope_id": topic.id, "preset": "science", "desired_retention": 0.5},
+            json={"scope": "topic", "topic_id": topic.id, "preset": "science", "desired_retention": 0.5},
             headers=_auth(token),
         )
         assert bad_retention.status_code == 422

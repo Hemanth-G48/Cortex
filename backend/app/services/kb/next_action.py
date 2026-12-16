@@ -40,12 +40,9 @@ def _prereqs(db: Session, user_id: int, topic_id: int) -> list[int]:
     ]
 
 
-def _is_ready(mastery: dict[int, dict], prereq_ids: list[int]) -> bool:
-    """Ready when every prerequisite is at least medium (score ≥ 0.4)."""
-    for pid in prereq_ids:
-        if mastery.get(pid, {}).get("score", 0.0) < 0.4:
-            return False
-    return True
+def _unmet(gates: dict[int, dict], prereq_ids: list[int]) -> list[int]:
+    """Prerequisites whose evidence gate is still open (a passing score is not enough)."""
+    return [pid for pid in prereq_ids if not gates.get(pid, {"cleared": True})["cleared"]]
 
 
 def _gap_scores(db: Session, user_id: int) -> dict[int, float]:
@@ -107,8 +104,14 @@ def recommend(
         return []
 
     topic_ids = [t.id for t in topics]
+    prereqs = {t.id: _prereqs(db, user_id, t.id) for t in topics}
+    # Prerequisites outside the subject filter still gate their dependents.
+    outside = {p for ps in prereqs.values() for p in ps} - set(topic_ids)
+    extra = (
+        db.query(Topic).filter(Topic.user_id == user_id, Topic.id.in_(outside)).all() if outside else []
+    )
+    gates = gates_for_topics(db, user_id, topics + extra)
     mastery = mastery_by_topic(db, user_id, topic_ids)
-    gates = gates_for_topics(db, user_id, topics)
     due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today())}
     weights = settings.kb_recommend_weights
     gap_scores = _gap_scores(db, user_id)
@@ -122,11 +125,9 @@ def recommend(
         if gate["deferred"]:
             # GAP-01: a learner-deferred objective is not recommended until resumed.
             continue
-        prereq_ids = _prereqs(db, user_id, t.id)
-        ready = _is_ready(mastery, prereq_ids)
-        # GAP-01 (reported, not yet gating): prerequisites whose evidence gate is still open.
-        # ``ready`` stays score-based so existing recommendations do not shift.
-        unmet = [pid for pid in prereq_ids if not gates.get(pid, {"cleared": False})["cleared"]]
+        # GAP-01: gate-aware readiness; every prerequisite's evidence gate must be cleared.
+        unmet = _unmet(gates, prereqs[t.id])
+        ready = not unmet
         m = mastery.get(t.id, {}).get("score", 0.0)
         readiness = 1.0 if ready else 0.0
         weakness = 1.0 - m
@@ -151,13 +152,14 @@ def recommend(
                 "score": round(score, 4),
                 "stage": gate["stage"],
                 "next_action": gate["next_action"],
+                "gate_cleared": gate["cleared"],
+                "override": gate["override"],
                 "gate": {
                     key: gate[key]
-                    for key in ("threshold", "score", "n_raw", "n_days", "cleared", "cleared_by", "reason")
+                    for key in ("threshold", "score", "n_raw", "n_days", "cleared", "cleared_by", "missing", "reason")
                 },
-                "prereqs_gate_unmet": unmet,
                 "ready": ready,
-                "blocked_by": [pid for pid in prereq_ids if not _is_ready(mastery, [pid])],
+                "blocked_by": unmet,
                 "session_length_mins": session_mins,
                 "reasons": {
                     "readiness": round(readiness, 2),

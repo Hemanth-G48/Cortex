@@ -73,23 +73,26 @@ def _load_aliases(db: Session, user_id: int) -> dict[str, str]:
 
 
 def _expand_tokens(tokens: list[str], alias_map: dict[str, str]) -> str:
-    """Map tokens to canonical names and OR them into the expansion."""
-    expanded_terms = list(tokens)
+    """Each token becomes a group of its alternatives: ``(ml OR "machine learning")``.
+
+    FTS joins top-level terms with AND, so an alternative placed beside its token
+    would make every alternative required. Inside a group they are OR-ed. A token
+    with no alternative stays bare.
+    """
+    parts: list[str] = []
     for tok in tokens:
-        canonical = alias_map.get(tok)
-        if canonical and canonical != tok:
-            expanded_terms.append(canonical)
-        abbr = ABBREVIATIONS.get(tok)
-        if abbr and abbr not in expanded_terms:
-            expanded_terms.append(abbr)
-    # Dedupe preserving order.
-    seen: set[str] = set()
-    terms: list[str] = []
-    for t in expanded_terms:
-        if t not in seen:
-            seen.add(t)
-            terms.append(t)
-    return " ".join(terms)
+        if tok in ("AND", "OR"):  # operators typed in uppercase stay operators
+            parts.append(tok)
+            continue
+        alternatives = [tok]
+        for extra in (alias_map.get(tok), ABBREVIATIONS.get(tok)):
+            if extra and extra != tok and extra not in alternatives:
+                alternatives.append(extra)
+        if len(alternatives) == 1:
+            parts.append(tok)
+        else:
+            parts.append("(" + " OR ".join(f'"{a}"' if " " in a else a for a in alternatives) + ")")
+    return " ".join(parts)
 
 
 def _llm_rewrite(db: Session, user_id: int, query: str) -> str | None:
@@ -122,14 +125,11 @@ def expand(db: Session, user_id: int, query: str) -> str:
     if not normalized:
         return query
 
-    tokens = normalized.split()
+    # Words are lowercased except uppercase AND/OR, which are operators.
+    tokens = [w if w in ("AND", "OR") else w.lower() for w in re.findall(r"\w+", query)]
     alias_map = _load_aliases(db, user_id)
-    expanded = _expand_tokens(tokens, alias_map)
-
-    if expanded == normalized:
-        return normalized
-    # Append the original tokens too so FTS can still match literal phrases.
-    return f"{expanded} {query.strip()}".strip()
+    # The original tokens are inside their groups, so nothing is appended here.
+    return _expand_tokens(tokens, alias_map)
 
 
 def should_llm_rewrite(expanded: str, normalized: str) -> bool:

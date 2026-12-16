@@ -437,6 +437,7 @@ HERMETIC_CONFIGS = [
     ("run_pipeline/graph_fused", "ablation: graph fusion on", _pipeline_runner("graph_fused"), {}),
     ("KbSearcher.search/hybrid", "building block, no expansion", _searcher_runner("hybrid"), {}),
     ("KbSearcher.search/keyword", "FTS only, no expansion", _searcher_runner("keyword"), {}),
+    ("run_pipeline/keyword", "FTS through the user path (expansion on)", _pipeline_runner("keyword"), {}),
     ("KbSearcher.search/semantic", "vector only, no expansion", _searcher_runner("semantic"), {}),
     ("tutor.retrieve_chunks", "Tutor path: expansion, token drop, context cap", _tutor_runner, {}),
 ]

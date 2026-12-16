@@ -187,11 +187,11 @@ class TestStage1AnalyzeToc:
         book_obj = db_session.query(Book).filter(Book.id == book["id"]).first()
 
         # Vault holds the alias form "SSRF"; the book uses the full name.
-        # 4 mentions across 2 docs → Strong evidence → KNOWN.
+        # Two docs that mention the concept → Strong evidence → KNOWN. One MENTIONS
+        # edge per document and concept (W2-5 unique key), so no second row.
         concept = _vault_concept(db_session, uid, "SSRF")
         for i in range(2):
             doc = _vault_doc(db_session, uid, f"SSRF notes {i}", "SSRF lets an attacker make the server fetch internal URLs.")
-            _mention(db_session, uid, doc, concept)
             _mention(db_session, uid, doc, concept)
 
         book_gaps.analyze_toc(db_session, uid, book_obj, TOC_PAGES)

@@ -326,14 +326,10 @@ def _start_turn(db: Session, user_id: int, message: str, session_id: int | None)
 def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
     from app.services.prompts import tutor_chat_prompt
 
-    if insist_cite:
-        return tutor_chat_prompt(
-            turn.message, turn.blocks, memory=turn.memory, history=turn.history,
-            insist_cite=True, known_context=turn.known_context,
-        )
+    # The retry carries the same context as the first attempt (W3-4).
     return tutor_chat_prompt(
         turn.message, turn.blocks, memory=turn.memory, history=turn.history, known_context=turn.known_context,
-        durable_facts=turn.durable_facts, learner_context=turn.learner_context,
+        insist_cite=insist_cite, durable_facts=turn.durable_facts, learner_context=turn.learner_context,
     )
 
 

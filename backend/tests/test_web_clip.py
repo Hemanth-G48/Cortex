@@ -849,6 +849,42 @@ class TestExtraction:
         assert len(preview["content"]) <= web_clip.MAX_CLIP_CHARS + 200
         assert any("truncated" in w.lower() for w in preview["warnings"])
 
+    def test_clip_drops_css_hidden_text(self):
+        resolver = FakeResolver({"example.com": [PUBLIC_IP]})
+        body = html_page().decode().replace(
+            "</article>",
+            '<p style="display: none">HIDDEN-MARKER-ONE</p>'
+            '<p style="visibility:hidden">HIDDEN-MARKER-TWO</p></article>',
+        ).encode()
+        transport = FakeTransport([html_response(body=body)])
+        preview = _preview("https://example.com/", resolver, transport)
+        assert "zygomorphic" in preview["content"]
+        assert "HIDDEN-MARKER-ONE" not in preview["content"]
+        assert "HIDDEN-MARKER-TWO" not in preview["content"]
+
+    def test_clip_drops_hidden_attribute(self):
+        resolver = FakeResolver({"example.com": [PUBLIC_IP]})
+        body = html_page().decode().replace(
+            "</article>", "<p hidden>HIDDEN-MARKER-THREE</p></article>"
+        ).encode()
+        transport = FakeTransport([html_response(body=body)])
+        preview = _preview("https://example.com/", resolver, transport)
+        assert "zygomorphic" in preview["content"]
+        assert "HIDDEN-MARKER-THREE" not in preview["content"]
+
+    @pytest.mark.parametrize(
+        "style", ["width:0", "height: 0px", "left:-9999px", "text-indent: -12345px"]
+    )
+    def test_clip_drops_zero_size_and_off_screen_inline_styles(self, style):
+        resolver = FakeResolver({"example.com": [PUBLIC_IP]})
+        body = html_page().decode().replace(
+            "</article>", f'<p style="{style}">HIDDEN-MARKER-FOUR</p></article>'
+        ).encode()
+        transport = FakeTransport([html_response(body=body)])
+        preview = _preview("https://example.com/", resolver, transport)
+        assert "zygomorphic" in preview["content"]
+        assert "HIDDEN-MARKER-FOUR" not in preview["content"]
+
 
 # ---------------------------------------------------------------------------
 # API: preview, confirm, duplicates, ingestion, search attribution

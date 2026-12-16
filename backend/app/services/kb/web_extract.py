@@ -164,6 +164,20 @@ def _looks_like_chrome(el) -> bool:
     return bool(parts & _CHROME_NAME_PARTS)
 
 
+# shortcut: inline styles and the hidden attribute only; stylesheet-class hiding (e.g. .sr-only) is not computed, upgrade if clips still keep hidden text.
+_HIDDEN_STYLE_RE = re.compile(
+    r"display\s*:\s*none"
+    r"|visibility\s*:\s*hidden"
+    r"|\b(?:width|height)\s*:\s*0(?:px)?\s*(?:;|$)"
+    r"|\b(?:left|top|text-indent)\s*:\s*-\d{4,}px",
+    re.IGNORECASE,
+)
+
+
+def _is_hidden(el) -> bool:
+    return el.get("hidden") is not None or bool(_HIDDEN_STYLE_RE.search(el.get("style") or ""))
+
+
 def _remove_element(el) -> None:
     parent = el.getparent()
     if parent is not None:
@@ -263,6 +277,9 @@ def extract_article(raw_html: str, base_url: str = "") -> ExtractedArticle:
                     _remove_element(el)
             for el in content_el.xpath(".//*[@aria-hidden='true']"):
                 _remove_element(el)
+            for el in content_el.xpath(".//*[@hidden or @style]"):
+                if _is_hidden(el):
+                    _remove_element(el)
             for el in content_el.xpath(".//*"):
                 if _looks_like_chrome(el):
                     _remove_element(el)

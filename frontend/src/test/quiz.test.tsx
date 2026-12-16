@@ -100,6 +100,26 @@ describe('Quiz page grounded flow', () => {
     expect(endpoints.quizzes.history).toHaveBeenCalled();
   });
 
+  it('still runs the quiz when the provenance call throws', async () => {
+    // GAP-07 provenance is best-effort: a missing or failing lookup must not block the quiz.
+    vi.mocked(endpoints.kb.quizzes.sourceDocument).mockImplementationOnce(() => {
+      throw new Error('provenance unavailable');
+    });
+    render(
+      <MemoryRouter>
+        <Quiz />
+      </MemoryRouter>,
+    );
+
+    const select = await screen.findByLabelText('Choose a note or document');
+    fireEvent.change(select, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('✨ Start Quiz'));
+
+    await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/From note:/)).toBeNull();
+  });
+
   it('requires a KB document and never calls the ungrounded AI quiz endpoint', async () => {
     render(
       <MemoryRouter>

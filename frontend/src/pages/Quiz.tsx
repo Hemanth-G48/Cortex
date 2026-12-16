@@ -94,11 +94,14 @@ export const Quiz = () => {
     try {
       const created = await endpoints.kb.quizzes.generate(Number(selectedDocument), 10, 'medium');
       const full = await endpoints.quizzes.get(created.id);
-      // The provenance link is best-effort: the quiz still runs without it.
-      const source = await endpoints.kb.quizzes.sourceDocument(created.id).catch(() => null);
-      setSourceDoc(source);
       setQuiz(full);
       setPhase('quiz');
+      // Provenance is best-effort and never blocks the quiz: fetched after it shows.
+      // The Promise wrapper turns a synchronous throw into a rejection that .catch handles.
+      Promise.resolve()
+        .then(() => endpoints.kb.quizzes.sourceDocument(created.id))
+        .then(setSourceDoc)
+        .catch(() => setSourceDoc(null));
     } catch (e) {
       setQuiz(null);
       setError(e instanceof Error ? e.message : 'Could not generate a quiz from this note.');

@@ -202,6 +202,19 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
     return [KbConcept(user_id=doc.user_id, canonical_name=n) for n in names]
 
 
+def _concept_by_alias(db: Session, user_id: int, canonical: str) -> KbConcept | None:
+    """The user's concept that lists ``canonical`` (after canonicalizing) as an alias (W2-4)."""
+    # shortcut: scans the user's concepts that have aliases in Python, fine to a few thousand; upgrade to an indexed alias table beyond that
+    for concept in (
+        db.query(KbConcept)
+        .filter(KbConcept.user_id == user_id, KbConcept.aliases.isnot(None))
+        .all()
+    ):
+        if any(canonicalize(a) == canonical for a in KbService.json_loads(concept.aliases) or []):
+            return concept
+    return None
+
+
 def create_or_reuse(
     db: Session,
     user_id: int,
@@ -224,7 +237,7 @@ def create_or_reuse(
         db.query(KbConcept)
         .filter(KbConcept.user_id == user_id, KbConcept.canonical_name == canonical)
         .first()
-    )
+    ) or _concept_by_alias(db, user_id, canonical)
     if existing:
         # Merge aliases.
         existing_aliases: list[str] = (

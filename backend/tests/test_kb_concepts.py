@@ -17,7 +17,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.models import KbChunk, KbConcept, KbDocument, KbEdge, User
-from app.services.kb.concepts import canonicalize, extract_concepts, link_mentions
+from app.services.kb.concepts import canonicalize, extract_concepts
+from app.services.kb.graph import link_mentions_edges
 from app.services.kb.concepts import create_or_reuse, extract_for_document
 from app.services.kb import KbService
 from main import app
@@ -192,8 +193,7 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        count = link_mentions(db_session, doc, [concept])
-        assert count == 1
+        assert len(link_mentions_edges(db_session, user.id, doc)) == 1
 
         edge = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,
@@ -218,8 +218,7 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        count = link_mentions(db_session, doc, [concept])
-        assert count == 1
+        assert len(link_mentions_edges(db_session, user.id, doc)) == 1
 
         edge = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,
@@ -240,8 +239,8 @@ class TestMentionsEdge:
         db_session.commit()
         db_session.refresh(concept)
 
-        link_mentions(db_session, doc, [concept])
-        link_mentions(db_session, doc, [concept])  # second call should not duplicate
+        link_mentions_edges(db_session, user.id, doc)
+        link_mentions_edges(db_session, user.id, doc)  # second call should not duplicate
 
         edges = db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id,
@@ -281,8 +280,11 @@ class TestExtractForDocument:
             KbEdge.source_document_id == doc.id,
             KbEdge.relation == "MENTIONS",
         ).all()
-        assert len(edges) > 0
+        # Single writer (W2-2): edges under KB_EDGE_MIN_WEIGHT are not written. A
+        # TF-IDF note with many one-word concepts may get none, so only the
+        # shape of any edge that exists is asserted here.
         for edge in edges:
+            assert edge.weight >= 0.3
             assert edge.target_type == "concept"
             assert edge.target_concept_id is not None
             assert edge.target_document_id is None

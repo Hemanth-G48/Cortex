@@ -113,7 +113,7 @@ def test_rerank_marks_scores_and_cache_dir_and_retry(monkeypatch, tmp_path):
     calls = []
 
     class Fake:
-        def __init__(self, name, cache_dir=None):
+        def __init__(self, name, cache_dir=None, local_files_only=False):  # same kwargs as fastembed
             calls.append(cache_dir)
             if len(calls) == 1:
                 raise OSError("offline")

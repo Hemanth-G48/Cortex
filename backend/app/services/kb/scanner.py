@@ -33,6 +33,21 @@ def _like_escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _came_from_folder(doc: KbDocument, root: str | None) -> bool:
+    """True when ``doc`` is a file under the source folder (or has no recorded path).
+
+    Uploads and web clips are stored under ``UPLOAD_DIR`` and record that absolute
+    path in ``file_path``. A document whose path cannot be attributed to the
+    folder is kept: the sweep must not mark what it cannot place.
+    """
+    if not doc.file_path:
+        return True
+    if not root:
+        return False
+    real_root = os.path.realpath(root)
+    return os.path.commonpath([os.path.realpath(doc.file_path), real_root]) == real_root
+
+
 def _ext_of(filename: str) -> str | None:
     ext = os.path.splitext(filename)[1].lstrip(".").lower()
     return ext if ext in EXTRACTABLE_TYPES else None
@@ -275,7 +290,8 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
 
     # Files that vanished → status=deleted (phrase 25). For a subfolder scan
     # only documents under that subtree are candidates — files elsewhere in
-    # the source are left exactly as they are.
+    # the source are left exactly as they are. Uploads and clips share the
+    # source but are not folder files, so they are never candidates (W1-2).
     sweep = (
         db.query(KbDocument)
         .filter(
@@ -290,7 +306,7 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
             )
         )
     for doc in sweep.all():
-        if doc.path_rel not in seen:
+        if doc.path_rel not in seen and _came_from_folder(doc, root):
             summary["removed"] += 1
             doc.status = "deleted"
             doc.updated_at = utcnow()

@@ -44,7 +44,8 @@ def run(db: Session, user_id: int, limit: int | None = None) -> dict:
             continue
         # The later document (higher id) is the duplicate; earlier is canonical.
         source_id, target_id = (a, b) if a > b else (b, a)
-        # Several chunk pairs can name the same two documents; one edge per pair (W2-5).
+        # candidate_pairs is document-level today, but the input may name a pair twice:
+        # flush so the next check sees this edge (autoflush is off) and the unique index holds.
         if _skip_existing_duplicate(db, user_id, source_id, target_id):
             continue
         # Mark the canonical side so its duplicate map stays persistent.
@@ -59,6 +60,7 @@ def run(db: Session, user_id: int, limit: int | None = None) -> dict:
                 provenance="auto",
             )
         )
+        db.flush()
         written += 1
     db.commit()
     return {"processed": written, "duplicates": written}

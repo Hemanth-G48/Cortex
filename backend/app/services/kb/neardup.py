@@ -325,6 +325,7 @@ def scan_duplicates(
             provenance="auto",
         )
         db.add(edge)
+        db.flush()  # autoflush is off: make the edge visible to the next pair's check
 
         results.append(
             {

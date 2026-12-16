@@ -36,16 +36,6 @@ def question_hash(question: str) -> str:
     return hashlib.sha256(norm.encode("utf-8")).hexdigest()
 
 
-def _topic_chunks(db: Session, user_id: int, topic: Topic, limit: int = 4) -> str:
-    """Retrieved vault context for the topic (used by LLM + fallback alike)."""
-    items = retrieve_chunks(db, user_id, topic.name, limit=limit)
-    if not items:
-        outcomes = KbService.json_loads(topic.outcomes) or []
-        lines = [o.get("text", "") for o in outcomes] or [f"Study topic: {topic.name}"]
-        return "\n".join(f"- {l}" for l in lines)
-    return "\n".join(f"- {(i.get('snippet') or '')[:300]}" for i in items)
-
-
 def _normalize_candidates(raw: object) -> list[dict]:
     """Validate + normalize LLM output into candidate dicts."""
     out: list[dict] = []
@@ -77,43 +67,31 @@ def _normalize_candidates(raw: object) -> list[dict]:
     return out
 
 
-def generate_for_topic(
+def generate_for_topic_with_pipeline(
     db: Session,
     user_id: int,
     topic: Topic,
     *,
     count: int | None = None,
     difficulty: str | None = None,
-) -> list[PracticeQuestion]:
-    """Generate candidate questions for a topic (phrases 23–24).
+    question_types: list[str] | None = None,
+) -> tuple[list[PracticeQuestion], dict]:
+    """Generate candidate questions through the GAP-06 pipeline and persist them as pending.
 
-    Candidates are persisted as ``pending`` — nothing enters the reusable
-    bank until approved (phrase 24). Duplicate question hashes are skipped.
+    Nothing enters the reusable bank until approved (phrase 24). Duplicate question
+    hashes are skipped. Returns the created rows and the pipeline metadata.
     """
+    from app.services.kb import question_pipeline
+
     count = max(1, min(20, count or settings.KB_PRACTICE_DEFAULT_COUNT))
     difficulty = (difficulty or "M").upper()[:1]
     if difficulty not in DIFFICULTY_TIERS:
         difficulty = "M"
+    types = list(question_types or question_pipeline.DEFAULT_TYPES)
 
-    candidates: list[dict] = []
-    used_ai = False
-    if ai_client.ai_available() and budget_allows(db, user_id):
-        from app.services.prompts import practice_questions_prompt
-
-        chunks = _topic_chunks(db, user_id, topic)
-        outcomes = [o.get("text", "") for o in (KbService.json_loads(topic.outcomes) or [])]
-        parsed = ai_client.generate_json(
-            practice_questions_prompt(topic.name, outcomes, count, difficulty, chunks),
-            max_tokens=2000,
-            temperature=0.6,
-        )
-        candidates = _normalize_candidates(parsed)
-        if candidates:
-            used_ai = True
-            record_generation(db, user_id, "practice")
-
-    if not candidates:
-        candidates = _fallback_candidates(topic, count, difficulty)
+    candidates, pipeline = question_pipeline.run(
+        db, user_id, topic, count=count, difficulty=difficulty, question_types=types
+    )
 
     created: list[PracticeQuestion] = []
     existing_hashes = {
@@ -130,11 +108,13 @@ def generate_for_topic(
             user_id=user_id,
             topic_id=topic.id,
             question=c["question"],
-            options=KbService.json_dumps(c["options"]),
+            question_type=c["question_type"],
+            options=KbService.json_dumps(c["options"]) if c["options"] else None,
             answer=c["answer"],
+            accepted_answers_json=KbService.json_dumps(c["accepted_answers"]) if c["accepted_answers"] else None,
             explanation=c["explanation"],
             bloom_level=c["bloom_level"],
-            difficulty=c["difficulty"],
+            difficulty=difficulty,
             status=PENDING,
             question_hash=h,
         )
@@ -142,12 +122,21 @@ def generate_for_topic(
         existing_hashes.add(h)
         created.append(row)
     db.flush()
+    pipeline["persisted"] = len(created)
+    return created, pipeline
+
+
+def generate_for_topic(
+    db: Session,
+    user_id: int,
+    topic: Topic,
+    *,
+    count: int | None = None,
+    difficulty: str | None = None,
+) -> list[PracticeQuestion]:
+    """Generate candidate questions for a topic (phrases 23–24); see ``generate_for_topic_with_pipeline``."""
+    created, _ = generate_for_topic_with_pipeline(db, user_id, topic, count=count, difficulty=difficulty)
     return created
-
-
-def _fallback_candidates(topic: Topic, count: int, difficulty: str) -> list[dict]:
-    """Template questions from outcomes (phrase 27)."""
-    return ai_fallback.demo_practice_questions(topic.name, count, difficulty)[:count]
 
 
 def approve_question(db: Session, user_id: int, question_id: int) -> PracticeQuestion:
@@ -194,6 +183,7 @@ def question_dict(row: PracticeQuestion, topic: Topic | None = None) -> dict:
         "topic_id": row.topic_id,
         "topic_name": topic.name if topic else None,
         "question": row.question,
+        "question_type": row.question_type or "choice",
         "options": KbService.json_loads(row.options) or [],
         "answer": row.answer,
         "explanation": row.explanation,
@@ -264,6 +254,7 @@ def next_in_rotation(
 
 __all__ = [
     "generate_for_topic",
+    "generate_for_topic_with_pipeline",
     "approve_question",
     "reject_question",
     "list_questions",

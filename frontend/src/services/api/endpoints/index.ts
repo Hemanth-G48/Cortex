@@ -868,7 +868,7 @@ export const endpoints = {
       sessions: () => api.get<{ items: TutorSessionItem[] }>('/kb/tutor/sessions'),
     },
     practice: {
-      generate: (d: { topic_id: number; count?: number; difficulty?: string }) =>
+      generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>
         api.post<PracticeGenerateResponse>('/kb/practice/generate', d),
       questions: (params?: { topic_id?: number; status?: string }) => {
         const qs = new URLSearchParams();

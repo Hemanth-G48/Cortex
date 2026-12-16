@@ -11,6 +11,8 @@ Every endpoint is user-scoped and budget-capped.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -45,21 +47,33 @@ class GenerateRequest(BaseModel):
     difficulty: str | None = Field(default=None, pattern="^[EMH]$")
 
 
+class GenerateQuestionsRequest(GenerateRequest):
+    question_types: list[Literal["choice", "short_answer", "fill_in_blank", "numeric"]] | None = Field(
+        default=None, min_length=1, max_length=4
+    )
+
+
 @router.post("/practice/generate")
 def generate_questions(
-    body: GenerateRequest,
+    body: GenerateQuestionsRequest,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     topic = _topic_or_404(db, current_user.id, body.topic_id)
-    created = questions_service.generate_for_topic(
-        db, current_user.id, topic, count=body.count, difficulty=body.difficulty
+    created, pipeline = questions_service.generate_for_topic_with_pipeline(
+        db,
+        current_user.id,
+        topic,
+        count=body.count,
+        difficulty=body.difficulty,
+        question_types=body.question_types,
     )
     db.commit()
     return {
         "items": [questions_service.question_dict(q, topic) for q in created],
         "generated": len(created),
         "deduped_skipped": True,
+        "pipeline": pipeline,
     }
 
 

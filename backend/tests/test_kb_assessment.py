@@ -70,6 +70,25 @@ class TestDeterministicRules:
         assert seen == ["hypertonic"]
 
 
+class TestAcceptedAnswers:
+    def test_an_accepted_phrasing_is_correct_without_a_model_call(self, no_judge):
+        import json as _json
+
+        q = _q(answer="gradient descent", options=None, question="Name the optimiser.")
+        q.accepted_answers_json = _json.dumps(["Gradient Descent method"])
+        verdict = A.evaluate_answer(None, 1, q, "gradient descent method.")
+        assert verdict.correct is True
+        assert verdict.source == "deterministic"
+
+    def test_an_answer_outside_the_accepted_list_still_goes_to_the_judge(self, monkeypatch):
+        seen = []
+        monkeypatch.setattr(A, "judge_open_answer", lambda db, uid, q, a: seen.append(a) or A.Verdict(False, "judge"))
+        q = _q(answer="gradient descent", options=None, question="Name the optimiser.")
+        q.accepted_answers_json = '["Gradient Descent method"]'
+        assert A.evaluate_answer(None, 1, q, "newton's method").correct is False
+        assert seen == ["newton's method"]
+
+
 class TestRestatementRefusal:
     def test_answer_that_repeats_the_question_is_rejected_before_judging(self, no_judge):
         q = _q(answer="Osmosis moves water", options=None, question="What does osmosis do to water?")

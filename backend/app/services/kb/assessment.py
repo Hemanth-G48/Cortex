@@ -87,8 +87,9 @@ def evaluate_answer(db: Session, user_id: int, question: PracticeQuestion, answe
 
     if _restates(answer, question.question):
         raise AssessmentRejected("That restates the question. Answer in your own words.")
-    if _norm(answer) == _norm(question.answer):
-        return Verdict(True, "deterministic", "Matches the expected answer.")
+    accepted = KbService.json_loads(getattr(question, "accepted_answers_json", None)) or []
+    if _norm(answer) in {_norm(a) for a in [question.answer, *accepted]}:
+        return Verdict(True, "deterministic", "Matches an accepted answer.")
     num = numeric_equivalent(answer, question.answer or "")
     if num.comparable and not num.ambiguous:
         return Verdict(bool(num.correct), "deterministic", "")

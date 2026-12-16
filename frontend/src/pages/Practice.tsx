@@ -36,6 +36,9 @@ export const Practice = () => {
   // Bank state
   const [bank, setBank] = useState<PracticeQuestionItem[]>([]);
   const [generating, setGenerating] = useState(false);
+  // GAP-06: the question type asked for, and a notice when template questions were used.
+  const [questionType, setQuestionType] = useState<string>('choice');
+  const [generationNote, setGenerationNote] = useState<string | null>(null);
 
   // Adaptive state
   const [session, setSession] = useState<AdaptiveSession | null>(null);
@@ -114,7 +117,17 @@ export const Practice = () => {
     setGenerating(true);
     setError(null);
     try {
-      await endpoints.kb.practice.generate({ topic_id: topicId, count: 5 });
+      const res = await endpoints.kb.practice.generate({
+        topic_id: topicId,
+        count: 5,
+        question_types: [questionType],
+      });
+      const pipeline = res.pipeline;
+      setGenerationNote(
+        pipeline?.mode === 'fallback'
+          ? `Template questions were used instead of model-written ones (${(pipeline.fallback_reason ?? 'unavailable').replace(/_/g, ' ')}).`
+          : null,
+      );
       await loadBank(topicId);
     } catch (e) {
       setError((e as Error).message);
@@ -289,9 +302,23 @@ export const Practice = () => {
       {tab === 'bank' && (
         <>
           <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <select
+              aria-label="Question type"
+              value={questionType}
+              onChange={(e) => setQuestionType(e.target.value)}
+              style={{ fontSize: '0.8rem' }}
+            >
+              <option value="choice">Multiple choice</option>
+              <option value="short_answer">Short answer</option>
+              <option value="fill_in_blank">Fill in the blank</option>
+              <option value="numeric">Numeric</option>
+            </select>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => void generate()} disabled={generating || topicId == null}>
               {generating ? 'Generating…' : '＋ Generate 5 questions'}
             </button>
+            {generationNote && (
+              <span role="status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', alignSelf: 'center' }}>{generationNote}</span>
+            )}
             {pending.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => topicId != null && void loadBank(topicId)}>↻ Refresh</button>}
           </div>
 

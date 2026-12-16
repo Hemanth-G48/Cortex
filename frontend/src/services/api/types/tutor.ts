@@ -49,12 +49,29 @@ export interface PracticeQuestionItem {
   difficulty: string;
   status: string;
   created_at: string | null;
+  question_type?: string;
+}
+
+/** GAP-06: how the question set was produced. ``fallback`` means template questions, not the model. */
+export interface PracticePipelineMeta {
+  mode: 'ai' | 'fallback';
+  fallback_reason: string | null;
+  stopped_early: string | null;
+  explored_chunks: number;
+  planned: string[];
+  calls: number;
+  repaired: number;
+  rejected: number;
+  duplicates: number;
+  generated: number;
+  persisted?: number;
 }
 
 export interface PracticeGenerateResponse {
   items: PracticeQuestionItem[];
   generated: number;
   deduped_skipped: boolean;
+  pipeline?: PracticePipelineMeta;
 }
 
 export interface AdaptiveSession {

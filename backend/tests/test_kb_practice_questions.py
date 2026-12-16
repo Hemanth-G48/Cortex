@@ -99,19 +99,20 @@ class TestGenerate:
         token = _signup(client)
         _, topic = _first_topic(client, token)
 
+        # GAP-06: one question per model call, in order.
+        replies = [
+            {"question": "Which loss is used for regression?", "options": [
+                "MSE", "Cross-entropy", "Hinge", "Focal"],
+             "answer": "MSE", "explanation": "Regression targets are continuous.",
+             "bloom_level": "Understand"},
+            {"question": "What does gradient descent minimize?", "options": [
+                "Loss", "Accuracy", "Overfitting", "Bias"],
+             "answer": "Loss", "explanation": "It follows the gradient of the loss.",
+             "bloom_level": "Remember"},
+        ]
+
         def fake_generate_json(prompt, **kwargs):
-            return {
-                "questions": [
-                    {"q": "Which loss is used for regression?", "options": [
-                        "MSE", "Cross-entropy", "Hinge", "Focal"],
-                     "answer": "MSE", "explanation": "Regression targets are continuous.",
-                     "bloom_level": "Understand", "difficulty": "M"},
-                    {"q": "What does gradient descent minimize?", "options": [
-                        "Loss", "Accuracy", "Overfitting", "Bias"],
-                     "answer": "Loss", "explanation": "It follows the gradient of the loss.",
-                     "bloom_level": "Remember", "difficulty": "E"},
-                ]
-            }
+            return replies.pop(0)
 
         monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
         monkeypatch.setattr("app.services.ai_client.generate_json", fake_generate_json)

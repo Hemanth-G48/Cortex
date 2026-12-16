@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KbDocument, KbEdge
 from app.services.kb import KbService
+from app.services.kb.retirement import RETIRED_STATUSES
 
 # Relations that add *learning value* when expanded (phrase 32). DUPLICATE_OF
 # and self-loops are never expanded.
@@ -174,6 +175,7 @@ def _neighbor_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
         db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             KbEdge.relation.in_(EXPAND_RELATIONS),
         )
         .all()
@@ -212,6 +214,7 @@ def _neighbor_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
         for e in db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             KbEdge.relation == MENTION_RELATION,
             KbEdge.source_document_id == doc_id,
             KbEdge.target_concept_id.is_not(None),
@@ -223,6 +226,7 @@ def _neighbor_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
             db.query(KbEdge)
             .filter(
                 KbEdge.user_id == user_id,
+                KbEdge.status == "active",
                 KbEdge.relation == MENTION_RELATION,
                 KbEdge.target_concept_id.in_(concept_ids),
                 KbEdge.source_document_id != doc_id,
@@ -242,6 +246,17 @@ def _neighbor_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
                     "label": "via: shared concept",
                 }
             )
+    # Archived and deleted neighbours are not expanded (SB-1, W2-1).
+    if out:
+        live = {
+            row[0]
+            for row in db.query(KbDocument.id).filter(
+                KbDocument.user_id == user_id,
+                KbDocument.id.in_([n["document_id"] for n in out]),
+                KbDocument.status.notin_(RETIRED_STATUSES),
+            )
+        }
+        out = [n for n in out if n["document_id"] in live]
     return out
 
 

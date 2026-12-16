@@ -17,13 +17,14 @@ import logging
 import re
 from collections import defaultdict
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbConcept, KbDocument, KbDocumentTag, KbEdge, KbTag
 from app.schemas.kb import KbGraphEdge, KbGraphNode, KbGraphResponse
 from app.services.kb import KbService, utcnow
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -497,6 +498,7 @@ def neighbors(
         db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             (KbEdge.source_document_id == doc_id)
             | (KbEdge.target_document_id == doc_id),
         )
@@ -519,6 +521,8 @@ def neighbors(
                     .filter(KbDocument.id == target_id, KbDocument.user_id == user_id)
                     .first()
                 )
+                if target_doc is not None and target_doc.status in RETIRED_STATUSES:
+                    continue
                 label = target_doc.title if target_doc else None
         else:
             direction = "inbound"
@@ -531,6 +535,8 @@ def neighbors(
                     .filter(KbDocument.id == target_id, KbDocument.user_id == user_id)
                     .first()
                 )
+                if target_doc is not None and target_doc.status in RETIRED_STATUSES:
+                    continue
                 label = target_doc.title if target_doc else None
 
         results.append(
@@ -560,6 +566,7 @@ def related_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
         db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             KbEdge.source_document_id == doc_id,
             KbEdge.target_document_id.is_not(None),
             KbEdge.weight >= settings.KB_EDGE_MIN_WEIGHT,
@@ -573,7 +580,7 @@ def related_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
             .filter(KbDocument.id == row.target_document_id, KbDocument.user_id == user_id)
             .first()
         )
-        if target is None:
+        if target is None or target.status in RETIRED_STATUSES:
             continue
         results.append(
             {
@@ -614,7 +621,7 @@ def backlinks(
             KbEdge.status == "active",
             KbEdge.source_document_id != doc_id,
             KbDocument.user_id == user_id,
-            KbDocument.status != "deleted",
+            KbDocument.status.notin_(RETIRED_STATUSES),
         )
         .subquery()
     )
@@ -791,7 +798,15 @@ def build_graph(
     filtered_doc_ids = {d.id for d in all_docs}
     concept_ids = {c.id for c in all_concepts}
 
-    edge_q = db.query(KbEdge).filter(KbEdge.user_id == user_id)
+    # Only live edges: a pending edge, or an edge with a retired (deleted or
+    # archived) document at either end, is hidden.
+    retired_docs = select(KbDocument.id).where(KbDocument.status.in_(RETIRED_STATUSES))
+    edge_q = db.query(KbEdge).filter(
+        KbEdge.user_id == user_id,
+        KbEdge.status == "active",
+        KbEdge.source_document_id.notin_(retired_docs),
+        or_(KbEdge.target_document_id.is_(None), KbEdge.target_document_id.notin_(retired_docs)),
+    )
     if relation is not None:
         edge_q = edge_q.filter(KbEdge.relation == relation.upper())
     if filtered_doc_ids:

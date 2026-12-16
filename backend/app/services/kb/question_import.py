@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import zipfile
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -22,6 +23,8 @@ from app.services.kb.question_pipeline import QUESTION_TYPES
 from app.services.kb.questions import question_hash
 
 MAX_BYTES = 2 * 1024 * 1024
+# A small .xlsx can declare gigabytes of shared strings; bound the declared total before openpyxl inflates it.
+MAX_INFLATED_BYTES = 30 * 1024 * 1024
 MAX_ROWS = 5000
 MAX_REPORTED_ERRORS = 100
 MAX_PREVIEW_ROWS = 20
@@ -97,12 +100,33 @@ def _json_rows(data: bytes) -> list[dict]:
         parsed = parsed.get("questions")
     if not isinstance(parsed, list):
         raise ImportFileError("JSON must be a list of questions, or an object with a questions list.")
-    return [{str(k).strip().lower(): v for k, v in item.items()} if isinstance(item, dict) else {} for item in parsed]
+    rows: list[dict] = []
+    for item in parsed:
+        if len(rows) == MAX_ROWS:
+            raise ImportFileError(f"The file has more than {MAX_ROWS} rows. Split it and import in parts.")
+        rows.append({str(k).strip().lower(): v for k, v in item.items()} if isinstance(item, dict) else {})
+    return rows
+
+
+def _check_inflated_size(data: bytes) -> None:
+    """Reject a workbook whose members declare too much uncompressed data.
+
+    zipfile reads each member only up to its declared size, so the declared total also bounds
+    what openpyxl can read. The check runs before ``load_workbook`` inflates anything.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            declared = sum(info.file_size for info in archive.infolist())
+    except zipfile.BadZipFile as exc:
+        raise ImportFileError("That is not a readable .xlsx file.") from exc
+    if declared > MAX_INFLATED_BYTES:
+        raise ImportFileError("The workbook expands to more than 30 MB. Split it and import in parts.")
 
 
 def _xlsx_rows(data: bytes) -> list[dict]:
     from openpyxl import load_workbook
 
+    _check_inflated_size(data)
     try:
         # Read-only and data-only: formulas are never evaluated, macros are never loaded.
         workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)

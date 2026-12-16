@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.models import PracticeQuestion, PracticeReviewEvent, PracticeReviewState
 from app.services.kb import utcnow
+from app.services.kb.questions import question_hash
 
 Rating = Literal["again", "hard", "good", "easy"]
 RATINGS = ("again", "hard", "good", "easy")
@@ -97,12 +98,33 @@ def enqueue_wrong_answer(db: Session, user_id: int, question_id: int) -> Practic
 def release_question(db: Session, user_id: int, question_id: int) -> None:
     """A correct practice answer clears the question from the active queue. History is kept."""
     row = _state(db, user_id, question_id)
-    if row is None or row.status != ACTIVE:
+    if row is None or row.status == RELEASED:
         return
     row.status = RELEASED
     row.updated_at = utcnow()
     _log(db, user_id, question_id, RELEASE)
     db.flush()
+
+
+def enqueue_by_question_text(db: Session, user_id: int, question_text: str) -> bool:
+    """Queue the user's approved practice question with this text, if there is one.
+
+    Quiz questions live on the quiz, not in the practice bank, so the only link is the normalised
+    question hash. No match means nothing is queued.
+    """
+    qid = (
+        db.query(PracticeQuestion.id)
+        .filter(
+            PracticeQuestion.user_id == user_id,
+            PracticeQuestion.question_hash == question_hash(question_text),
+            PracticeQuestion.status == APPROVED,
+        )
+        .scalar()
+    )
+    if qid is None:
+        return False
+    enqueue_wrong_answer(db, user_id, qid)
+    return True
 
 
 def record_graded(db: Session, user_id: int, question_id: int, correct: bool) -> None:
@@ -119,7 +141,7 @@ def _due_query(db: Session, user_id: int, topic_id: int | None = None):
         .join(PracticeQuestion, PracticeQuestion.id == PracticeReviewState.question_id)
         .filter(
             PracticeReviewState.user_id == user_id,
-            PracticeReviewState.status == ACTIVE,
+            PracticeReviewState.status != RELEASED,
             PracticeReviewState.due_at <= utcnow(),
             PracticeQuestion.status == APPROVED,
         )
@@ -176,14 +198,15 @@ def apply_review(db: Session, user_id: int, question_id: int, rating: str, reque
     if replay is not None:
         return replay
     row = _state(db, user_id, question_id)
-    if row is None or row.status != ACTIVE:
+    if row is None or row.status == RELEASED:
         raise HTTPException(404, "This question is not in your review queue.")
 
     now = utcnow()
     ease, interval = schedule_rating(row.ease or START_EASE, row.interval_days or 0.0, rating, row.review_count or 0)
     row.ease = ease
     row.interval_days = interval
-    row.due_at = now + timedelta(days=interval)
+    # again stays in the queue now; its short interval only sets the spacing after that
+    row.due_at = now if rating == "again" else now + timedelta(days=interval)
     row.review_count = (row.review_count or 0) + 1
     row.last_reviewed_at = now
     row.updated_at = now
@@ -218,8 +241,8 @@ def analytics(db: Session, user_id: int) -> dict:
         if rating in counts:
             counts[rating] = n
     return {
-        "active": states.filter(PracticeReviewState.status == ACTIVE).count(),
-        "due": states.filter(PracticeReviewState.status == ACTIVE, PracticeReviewState.due_at <= now).count(),
+        "active": states.filter(PracticeReviewState.status != RELEASED).count(),
+        "due": states.filter(PracticeReviewState.status != RELEASED, PracticeReviewState.due_at <= now).count(),
         "released": states.filter(PracticeReviewState.status == RELEASED).count(),
         "reviews": sum(counts.values()),
         "by_rating": counts,

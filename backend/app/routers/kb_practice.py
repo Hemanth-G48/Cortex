@@ -277,14 +277,14 @@ def import_preview(
 def import_commit(
     file: UploadFile = File(...),
     topic_id: int = Form(..., gt=0),
-    client_request_id: str = Form(..., min_length=1, max_length=64),
+    request_id: str = Form(..., min_length=1, max_length=64),
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     topic = _topic_or_404(db, current_user.id, topic_id)
     rows = _upload_rows(file)
     try:
-        result = import_service.commit(db, current_user.id, topic, rows, client_request_id, file.filename)
+        result = import_service.commit(db, current_user.id, topic, rows, request_id, file.filename)
     except HTTPException:
         db.rollback()
         raise

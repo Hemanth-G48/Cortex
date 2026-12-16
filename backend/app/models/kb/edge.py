@@ -13,7 +13,7 @@ how the edge was created: ``rule`` (parser) | ``auto`` (inferred) |
 
 from __future__ import annotations
 
-from sqlalchemy import Column, Float, ForeignKey, Index, Integer, String
+from sqlalchemy import Column, Float, ForeignKey, Index, Integer, String, text
 
 from app.database import Base
 
@@ -45,4 +45,15 @@ class KbEdge(Base):
 
     __table_args__ = (
         Index("ix_kb_edges_user_docs", "user_id", "source_document_id", "target_document_id"),
+        # The dedupe key (W2-5). The coalesce() terms map NULL to -1: SQLite treats
+        # NULLs as distinct in a unique index, so concept edges need this too.
+        Index(
+            "uq_kb_edges_dedupe",
+            "user_id",
+            "source_document_id",
+            text("coalesce(target_document_id, -1)"),
+            text("coalesce(target_concept_id, -1)"),
+            "relation",
+            unique=True,
+        ),
     )

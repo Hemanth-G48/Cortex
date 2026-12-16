@@ -17,7 +17,7 @@ from app.config import settings
 from app.models import KbEdge
 from app.services.kb import KbService
 from app.services.kb.automation import auto_job
-from app.services.kb.neardup import candidate_pairs
+from app.services.kb.neardup import _skip_existing_duplicate, candidate_pairs
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,9 @@ def run(db: Session, user_id: int, limit: int | None = None) -> dict:
             continue
         # The later document (higher id) is the duplicate; earlier is canonical.
         source_id, target_id = (a, b) if a > b else (b, a)
+        # Several chunk pairs can name the same two documents; one edge per pair (W2-5).
+        if _skip_existing_duplicate(db, user_id, source_id, target_id):
+            continue
         # Mark the canonical side so its duplicate map stays persistent.
         KbService.record_duplicate(db, user_id, target_id)
         db.add(

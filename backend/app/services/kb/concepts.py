@@ -43,6 +43,7 @@ _STOPWORDS = frozenset(
 _CANDIDATE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,}")
 
 # LLM output is untrusted. Definitions reach the Tutor prompt, so cap and strip them (W2-3).
+_NAME_MAX = 300  # a concept name is a dedupe key and reaches prompts (B3)
 _DEFINITION_MAX = 1000
 _ALIAS_MAX = 100
 _ALIASES_MAX = 20
@@ -173,7 +174,7 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
                 for item in result[:8]:
                     if not isinstance(item, dict):
                         continue
-                    name = str(item.get("concept") or item.get("name") or "").strip()
+                    name = _clean_text(item.get("concept") or item.get("name"), _NAME_MAX)
                     if not name:
                         continue
                     canonical = canonicalize(name)

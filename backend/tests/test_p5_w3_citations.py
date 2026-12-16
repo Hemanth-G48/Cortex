@@ -32,9 +32,10 @@ from app.services.kb.search import KbSearcher
 # both rates so the trade-off is visible when D6 is decided.
 OFF_TOPIC_ABSTAIN_MIN = 0.80
 ANSWERABLE_ANSWER_MIN = 0.90
-# The floor is this wave's base, phase5-w0w1 (9a67474): tutor.retrieve_chunks R@10 = 0.8286 there.
-# The dfba201 value (0.836, BASELINE.md §3.2) predates the W1 retrieval changes, so it is not the floor.
-TUTOR_RECALL_BASELINE = 0.8286
+# Acceptance gate from the Wave 3 brief: tutor.retrieve_chunks R@10 must stay >= 0.836.
+# Do not lower it: phase5-w0w1 (9a67474) measures 0.8286, so this fails until the
+# retrieval regression is fixed upstream (cortex-87 / phase5-w0w1).
+TUTOR_RECALL_BASELINE = 0.836
 
 
 # --------------------------------------------------------------------------- #

@@ -101,6 +101,13 @@ def recent_logs(db: Session, user_id: int, limit: int = 200) -> list[dict]:
     return [_log_dict(r) for r in rows]
 
 
+def delete_user_log(db: Session, user_id: int, log_id: int) -> bool:
+    """Delete one AI log row the user owns; False when it is missing or belongs to someone else."""
+    deleted = db.query(AiLog).filter(AiLog.id == log_id, AiLog.user_id == user_id).delete(synchronize_session=False)
+    db.flush()
+    return deleted > 0
+
+
 def clear_user_logs(db: Session, user_id: int) -> int:
     """Delete the user's own AI log rows (request and response text)."""
     deleted = db.query(AiLog).filter(AiLog.user_id == user_id).delete(synchronize_session=False)

@@ -197,6 +197,18 @@ class TestRetentionAndClear:
         assert remaining == [other_id]
 
 
+    def test_user_deletes_own_row_and_not_another_users(self, client, db_session):
+        token_a = _signup(client, "row-a", "row-a@test.com")
+        token_b = _signup(client, "row-b", "row-b@test.com")
+        own_id = self._row(db_session, _uid(token_a), utcnow())
+        other_id = self._row(db_session, _uid(token_b), utcnow())
+        resp = client.delete(f"/api/kb/observability/logs/{own_id}", headers=_auth(token_a))
+        assert resp.status_code == 200, resp.text
+        denied = client.delete(f"/api/kb/observability/logs/{other_id}", headers=_auth(token_a))
+        assert denied.status_code == 404
+        assert [r.id for r in db_session.query(AiLog).all()] == [other_id]
+
+
 class TestGuards:
     def test_dashboard_available_to_owner(self, client):
         """Single-user app: the dashboard is open, no role gate."""

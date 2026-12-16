@@ -61,6 +61,19 @@ def log_feedback(
     return {"ok": True, "log_id": row.id, "feedback": row.feedback}
 
 
+@router.delete("/observability/logs/{log_id}")
+def delete_my_log(
+    log_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete one of the caller's own AI log rows; another user's row is 404."""
+    if not ai_log_service.delete_user_log(db, current_user.id, log_id):
+        raise HTTPException(404, "Log entry not found")
+    db.commit()
+    return {"ok": True, "log_id": log_id}
+
+
 @router.delete("/observability/logs")
 def clear_my_logs(
     current_user: User = Depends(current_user),

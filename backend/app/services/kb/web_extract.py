@@ -164,18 +164,71 @@ def _looks_like_chrome(el) -> bool:
     return bool(parts & _CHROME_NAME_PARTS)
 
 
+# Hidden inline styles are decided on parsed values: each declaration's number and unit,
+# with comments and !important removed. An element is hidden when any of its declarations
+# hides it (the conservative choice for a privacy filter).
 # shortcut: inline styles and the hidden attribute only; stylesheet-class hiding (e.g. .sr-only) is not computed, upgrade if clips still keep hidden text.
-_HIDDEN_STYLE_RE = re.compile(
-    r"display\s*:\s*none"
-    r"|visibility\s*:\s*hidden"
-    r"|\b(?:width|height)\s*:\s*0(?:px)?\s*(?:;|$)"
-    r"|\b(?:left|top|text-indent)\s*:\s*-\d{4,}px",
-    re.IGNORECASE,
+# shortcut: relative units (%, vw, vh) are estimated at 10px per unit (a 1000px viewport); off-screen means a negative offset of at least 100px.
+_OFFSCREEN_PX = 100.0
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
+_IMPORTANT_RE = re.compile(r"!\s*important\s*$", re.I)
+_LENGTH_RE = re.compile(
+    r"^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(px|em|rem|pt|pc|in|cm|mm|q|ex|ch|vw|vh|%)?$",
+    re.I,
 )
+_PX_PER_UNIT = {
+    "": 1.0, "px": 1.0, "em": 16.0, "rem": 16.0, "pt": 96 / 72, "pc": 16.0,
+    "in": 96.0, "cm": 96 / 2.54, "mm": 96 / 25.4, "q": 96 / 101.6, "ex": 8.0, "ch": 8.0,
+    "vw": 10.0, "vh": 10.0, "%": 10.0,
+}
+
+
+def _px(value: str) -> float | None:
+    """A CSS length in px, or None when the value is not a plain length."""
+    m = _LENGTH_RE.match(value.strip())
+    if m is None:
+        return None
+    return float(m.group(1)) * _PX_PER_UNIT[(m.group(2) or "").lower()]
+
+
+def _declarations(style: str):
+    css = _CSS_COMMENT_RE.sub("", style)
+    for chunk in css.split(";"):
+        name, sep, value = chunk.partition(":")
+        if sep:
+            yield name.strip().lower(), _IMPORTANT_RE.sub("", value.strip()).strip().lower()
+
+
+def _declaration_hides(name: str, value: str) -> bool:
+    if name == "display":
+        return value == "none"
+    if name == "visibility":
+        return value in ("hidden", "collapse")
+    if name in ("width", "height", "max-width", "max-height", "font-size", "opacity"):
+        return _px(value) == 0.0
+    if name in ("left", "top", "text-indent"):
+        px = _px(value)
+        return px is not None and px <= -_OFFSCREEN_PX
+    if name == "color":
+        return value == "transparent"
+    if name == "clip":
+        m = re.search(r"rect\(([^)]*)\)", value)
+        if m is None:
+            return False
+        parts = [p for p in re.split(r"[\s,]+", m.group(1).strip()) if p]
+        return len(parts) == 4 and all(_px(p) == 0.0 for p in parts)
+    if name == "clip-path":
+        m = re.search(r"inset\(\s*(\d+(?:\.\d+)?)%", value)
+        return m is not None and float(m.group(1)) >= 50
+    return False
+
+
+def _style_hides(style: str) -> bool:
+    return any(_declaration_hides(name, value) for name, value in _declarations(style))
 
 
 def _is_hidden(el) -> bool:
-    return el.get("hidden") is not None or bool(_HIDDEN_STYLE_RE.search(el.get("style") or ""))
+    return el.get("hidden") is not None or _style_hides(el.get("style") or "")
 
 
 def _remove_element(el) -> None:

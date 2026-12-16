@@ -885,6 +885,60 @@ class TestExtraction:
         assert "zygomorphic" in preview["content"]
         assert "HIDDEN-MARKER-FOUR" not in preview["content"]
 
+    @pytest.mark.parametrize(
+        "style",
+        [
+            "width:0 !important",
+            "height:0.0px",
+            "width:0em",
+            "height:0%",
+            "max-height:0",
+            "width:0;height:50px",
+            "DISPLAY:/**/NONE",
+            "visibility:hidden !important",
+            "left:-999px",
+            "left:-9999em",
+            "top:-1000px",
+            "text-indent:-2in",
+            "opacity:0",
+            "opacity:0.0",
+            "font-size:0",
+            "color:transparent",
+            "clip:rect(0,0,0,0)",
+            "clip-path:inset(100%)",
+        ],
+    )
+    def test_clip_drops_hidden_style_variants(self, style):
+        body = html_page().decode().replace(
+            "</article>", f'<p style="{style}">HIDDEN-MARKER-VARIANT</p></article>'
+        ).encode()
+        preview = _preview("https://example.com/", FakeResolver({"example.com": [PUBLIC_IP]}),
+                           FakeTransport([html_response(body=body)]))
+        assert "zygomorphic" in preview["content"]
+        assert "HIDDEN-MARKER-VARIANT" not in preview["content"]
+
+    @pytest.mark.parametrize(
+        "style",
+        [
+            "width:0.5px",
+            "height:10px",
+            "left:-5px",
+            "left:-1.5em",
+            "text-indent:0",
+            "opacity:0.5",
+            "font-size:0.5em",
+            "color:red",
+            "clip:rect(0,10px,10px,0)",
+        ],
+    )
+    def test_clip_keeps_visible_style_variants(self, style):
+        body = html_page().decode().replace(
+            "</article>", f'<p style="{style}">VISIBLE-MARKER-VARIANT</p></article>'
+        ).encode()
+        preview = _preview("https://example.com/", FakeResolver({"example.com": [PUBLIC_IP]}),
+                           FakeTransport([html_response(body=body)]))
+        assert "VISIBLE-MARKER-VARIANT" in preview["content"]
+
 
 # ---------------------------------------------------------------------------
 # API: preview, confirm, duplicates, ingestion, search attribution

@@ -20,7 +20,7 @@ vi.mock('../services/api', () => ({
   endpoints: {
     kb: {
       documents: { list: vi.fn() },
-      quizzes: { generate: vi.fn() },
+      quizzes: { generate: vi.fn(), sourceDocument: vi.fn() },
     },
     quizzes: {
       get: vi.fn(),
@@ -56,6 +56,7 @@ describe('Quiz page grounded flow', () => {
     } as never);
     vi.mocked(endpoints.quizzes.history).mockResolvedValue([]);
     vi.mocked(endpoints.kb.quizzes.generate).mockResolvedValue({ ...QUIZ } as never);
+    vi.mocked(endpoints.kb.quizzes.sourceDocument).mockResolvedValue({ id: 5, title: 'Cell biology notes' } as never);
     vi.mocked(endpoints.quizzes.get).mockResolvedValue(QUIZ as never);
     vi.mocked(endpoints.quizzes.attempt).mockResolvedValue({
       score: 2,
@@ -84,6 +85,8 @@ describe('Quiz page grounded flow', () => {
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
     expect(endpoints.kb.quizzes.generate).toHaveBeenCalledWith(5, 10, 'medium');
     expect(endpoints.quizzes.get).toHaveBeenCalledWith(21);
+    // GAP-07: the page names the note the quiz was generated from.
+    expect(screen.getByText(/From note:/)).toHaveTextContent('Cell biology notes');
 
     fireEvent.click(screen.getByRole('radio', { name: /Option B: 4/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }));

@@ -206,3 +206,52 @@ class TestQuizzesGenerationSourceMigration:
                 text("SELECT generation_source FROM quizzes")
             ).scalar_one()
             assert value == "ai"
+
+
+class TestNoteQuizProvenance:
+    """GAP-07: a note quiz serves no answer key or evidence until it is attempted,
+    keeps its generation source, links back to the note, and returns the
+    evidence quote once the attempt is scored."""
+
+    def test_served_note_quiz_hides_key_and_evidence_and_attempt_reveals_them(self, client, db_session):
+        token = _signup(client)
+        doc_id = _upload(client, token)
+        evidence = "word word word word word word word"
+        mock = {
+            "questions": [
+                {"question": "Q1?", "options": ["a", "b", "c", "d"], "correct_index": 2,
+                 "explanation": "e1", "evidence": evidence},
+                {"question": "Q2?", "options": ["a", "b", "c", "d"], "correct_index": 1,
+                 "explanation": "e2", "evidence": evidence},
+            ]
+        }
+        headers = {"Authorization": f"Bearer {token}"}
+        with patch("app.services.ai_client.generate_json", return_value=mock):
+            r = client.post(
+                "/api/kb/quizzes",
+                json={"document_id": doc_id, "num_questions": 2, "difficulty": "easy"},
+                headers=headers,
+            )
+        assert r.status_code == 200, r.text
+        created = r.json()
+        assert created["generation_source"] == "ai"
+        for q in created["questions"]:
+            assert set(q) == {"question", "options"}
+
+        fetched = client.get(f"/api/quizzes/{created['id']}", headers=headers).json()
+        for q in fetched["questions"]:
+            assert set(q) == {"question", "options"}
+
+        doc = client.get(f"/api/kb/quizzes/{created['id']}/document", headers=headers)
+        assert doc.status_code == 200
+        assert doc.json()["id"] == doc_id
+
+        scored = client.post(
+            f"/api/quizzes/{created['id']}/attempt",
+            json={"answers": [2, 0]},
+            headers=headers,
+        ).json()
+        first, second = scored["results"]
+        assert first["correct"] is True and first["correct_index"] == 2
+        assert first["evidence"] == evidence
+        assert second["correct"] is False and second["correct_index"] == 1

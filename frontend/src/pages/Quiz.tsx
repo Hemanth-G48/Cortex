@@ -37,6 +37,8 @@ export const Quiz = () => {
   const [documents, setDocuments] = useState<KbDocument[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(true);
   const [selectedDocument, setSelectedDocument] = useState('');
+  // GAP-07: the note a generated quiz came from, shown above the questions.
+  const [sourceDoc, setSourceDoc] = useState<KbDocument | null>(null);
   const [history, setHistory] = useState<QuizHistoryItem[]>([]);
   const [aiMode, setAiMode] = useState('Offline');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -92,6 +94,9 @@ export const Quiz = () => {
     try {
       const created = await endpoints.kb.quizzes.generate(Number(selectedDocument), 10, 'medium');
       const full = await endpoints.quizzes.get(created.id);
+      // The provenance link is best-effort: the quiz still runs without it.
+      const source = await endpoints.kb.quizzes.sourceDocument(created.id).catch(() => null);
+      setSourceDoc(source);
       setQuiz(full);
       setPhase('quiz');
     } catch (e) {
@@ -155,6 +160,11 @@ export const Quiz = () => {
       <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
         <Header title="Quiz" />
         {quiz.generation_source === 'demo' && <DemoNotice />}
+        {sourceDoc && (
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0 0 0.6rem' }}>
+            From note: <strong>{sourceDoc.title || `Document #${sourceDoc.id}`}</strong>
+          </p>
+        )}
         <QuizRunner quiz={quiz} onSubmit={submitAttempt} onExit={quit} />
       </div>
     );

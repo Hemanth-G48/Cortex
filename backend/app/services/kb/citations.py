@@ -9,6 +9,7 @@ URI for vault sources).
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.config import settings
@@ -25,27 +26,68 @@ def resolve_source_path(doc_type: str, path_rel: str | None) -> str | None:
     return path_rel
 
 
+_WORD_RE = re.compile(r"[a-z0-9']+")
+_SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]*")
+_STOPWORDS = frozenset(
+    "a an and are as at be by do does for from how in is it of on or that the this to what "
+    "when where which who why with".split()
+)
+
+
 def resolve_page(
     doc_type: str,
-    char_start: int,
+    char_offset: int,
     page_boundaries: list[tuple[int, int]] | None = None,
-    char_end: int | None = None,
 ) -> int | None:
-    """Return the PDF page holding the span ``char_start``..``char_end`` (phrase 42).
+    """Return the PDF page holding the character ``char_offset`` (phrase 42).
 
     ``page_boundaries`` is a list of inclusive ``(char_start, char_end)`` per
-    page, stored at extraction (W3-7, D7). A span that lies wholly on one page
-    gets that page. A span that crosses a page break has no single page, so
-    none is reported: the start is not the cited text's page (W3-7 fix).
-    Without boundaries, or outside them, there is no page either.
+    page, stored at extraction (W3-7, D7). An offset in a gap, or with no
+    boundaries, or on a non-PDF, has no page: nothing is guessed.
     """
     if doc_type != "pdf" or not page_boundaries:
         return None
-    end = char_start if char_end is None else char_end
-    for page_no, (start, page_end) in enumerate(page_boundaries, start=1):
-        if start <= char_start <= page_end:
-            return page_no if end <= page_end else None
+    for page_no, (start, end) in enumerate(page_boundaries, start=1):
+        if start <= char_offset <= end:
+            return page_no
     return None
+
+
+def locate_cited_page(
+    doc_type: str,
+    chunk_text: str,
+    chunk_start: int,
+    query: str | None,
+    page_boundaries: list[tuple[int, int]] | None,
+) -> int | None:
+    """The page of the sentence a hit cites, found inside its chunk (W3-7 fix).
+
+    The cited sentence is the chunk sentence sharing the most content words with
+    the query, earliest on a tie. With no shared word (a semantic-only hit), it is
+    the chunk's opening sentence, which is the text the result card shows. The
+    sentence's start offset gives the page. Returns None only when the document
+    has no PDF page boundaries or the chunk holds no sentence.
+    """
+    if doc_type != "pdf" or not page_boundaries or not chunk_text:
+        return None
+    wanted = {w for w in _WORD_RE.findall((query or "").lower()) if w not in _STOPWORDS}
+    best_start, best_score = None, 0
+    opening = None
+    for m in _SENTENCE_RE.finditer(chunk_text):
+        raw = m.group()
+        body = raw.strip()
+        if not body:
+            continue
+        start = m.start() + (len(raw) - len(raw.lstrip()))
+        if opening is None:
+            opening = start
+        score = len(wanted & set(_WORD_RE.findall(body.lower())))
+        if score > best_score:
+            best_start, best_score = start, score
+    offset = best_start if best_start is not None else opening
+    if offset is None:
+        return None
+    return resolve_page(doc_type, chunk_start + offset, page_boundaries)
 
 
 def open_in_vault_target(source_path: str | None, source_type: str = "local_dir") -> str | None:
@@ -67,7 +109,6 @@ def build_citation(item: dict[str, Any], source_type: str = "local_dir") -> dict
         item.get("doc_type", ""),
         item.get("char_start", 0) or 0,
         item.get("page_boundaries"),
-        item.get("char_end"),
     )
     return {
         **item,

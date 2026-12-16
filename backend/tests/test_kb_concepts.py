@@ -280,11 +280,10 @@ class TestExtractForDocument:
             KbEdge.source_document_id == doc.id,
             KbEdge.relation == "MENTIONS",
         ).all()
-        # Single writer (W2-2): edges under KB_EDGE_MIN_WEIGHT are not written. A
-        # TF-IDF note with many one-word concepts may get none, so only the
-        # shape of any edge that exists is asserted here.
+        # Single writer (W2-2): every candidate is written, whatever its weight;
+        # readers apply KB_EDGE_MIN_WEIGHT. Only the shape of each edge is asserted.
         for edge in edges:
-            assert edge.weight >= 0.3
+            assert edge.weight > 0
             assert edge.target_type == "concept"
             assert edge.target_concept_id is not None
             assert edge.target_document_id is None

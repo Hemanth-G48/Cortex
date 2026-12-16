@@ -104,10 +104,10 @@ class TestB2MentionsFloorAtReadTime:
         uid, doc = self._fixture(db_session, monkeypatch)
 
         concepts.extract_for_document(db_session, doc)
-        ingested = {round(e.weight, 4) for e in db_session.query(KbEdge).filter(
-            KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS")}
+        ingested = sorted(round(e.weight, 4) for e in db_session.query(KbEdge).filter(
+            KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS"))
 
-        assert len(ingested) == 3, f"expected 3 MENTIONS weights, got {sorted(ingested)}"
+        assert ingested == [0.2, 0.2, 0.6], f"expected one row per concept, got {ingested}"
 
     def test_readers_still_hide_weights_below_the_floor(self, db_session: Session, monkeypatch):
         """Positive control: concepts_of shows only the 0.6 concept, whatever is stored."""

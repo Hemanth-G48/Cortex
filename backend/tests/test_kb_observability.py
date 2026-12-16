@@ -5,7 +5,7 @@ payload, A/B prompt versioning, and the admin/teacher guard on the dashboard.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -156,6 +156,45 @@ class TestPromptVersioning:
         template, version = ai_log_service.get_prompt(db_session, "tutor", "x")
         assert version == 2
         assert template == "v2 template"
+
+
+class TestRetentionAndClear:
+    def _row(self, db_session, uid, created_at):
+        row = ai_log_service.log_event(db_session, uid, feature="tutor", request="q", response="a")
+        row.created_at = created_at
+        db_session.commit()
+        return row.id
+
+    def test_ai_log_purge_removes_only_expired_rows(self, client, db_session):
+        uid = _uid(_signup(client, "ret-a", "ret-a@test.com"))
+        now = utcnow()
+        old_id = self._row(db_session, uid, now - timedelta(days=40))
+        new_id = self._row(db_session, uid, now - timedelta(days=1))
+        deleted = ai_log_service.purge_expired(db_session, retention_days=30, now=now)
+        db_session.commit()
+        assert deleted == 1
+        remaining = {r.id for r in db_session.query(AiLog).all()}
+        assert old_id not in remaining
+        assert new_id in remaining
+
+    def test_ai_log_purge_is_noop_without_retention_window(self, client, db_session):
+        uid = _uid(_signup(client, "ret-b", "ret-b@test.com"))
+        self._row(db_session, uid, utcnow() - timedelta(days=400))
+        assert ai_log_service.purge_expired(db_session, retention_days=0) == 0
+        db_session.commit()
+        assert db_session.query(AiLog).count() == 1
+
+    def test_user_can_clear_own_ai_log(self, client, db_session):
+        token_a = _signup(client, "clr-a", "clr-a@test.com")
+        token_b = _signup(client, "clr-b", "clr-b@test.com")
+        self._row(db_session, _uid(token_a), utcnow())
+        self._row(db_session, _uid(token_a), utcnow())
+        other_id = self._row(db_session, _uid(token_b), utcnow())
+        resp = client.delete("/api/kb/observability/logs", headers=_auth(token_a))
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["deleted"] == 2
+        remaining = [r.id for r in db_session.query(AiLog).all()]
+        assert remaining == [other_id]
 
 
 class TestGuards:

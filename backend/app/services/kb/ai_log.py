@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import AiLog, PromptVersion
 from app.services.kb import KbService, utcnow
 
@@ -98,6 +99,24 @@ def recent_logs(db: Session, user_id: int, limit: int = 200) -> list[dict]:
         .all()
     )
     return [_log_dict(r) for r in rows]
+
+
+def clear_user_logs(db: Session, user_id: int) -> int:
+    """Delete the user's own AI log rows (request and response text)."""
+    deleted = db.query(AiLog).filter(AiLog.user_id == user_id).delete(synchronize_session=False)
+    db.flush()
+    return deleted
+
+
+def purge_expired(db: Session, *, retention_days: int | None = None, now: datetime | None = None) -> int:
+    """Delete AI log rows older than the retention window; a window of 0 keeps everything."""
+    days = settings.KB_AI_LOG_RETENTION_DAYS if retention_days is None else retention_days
+    if days <= 0:
+        return 0
+    cutoff = (now or utcnow()) - timedelta(days=days)
+    deleted = db.query(AiLog).filter(AiLog.created_at < cutoff).delete(synchronize_session=False)
+    db.flush()
+    return deleted
 
 
 def _log_dict(r: AiLog) -> dict:

@@ -61,6 +61,17 @@ def log_feedback(
     return {"ok": True, "log_id": row.id, "feedback": row.feedback}
 
 
+@router.delete("/observability/logs")
+def clear_my_logs(
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete the caller's own AI log rows (request and response text)."""
+    deleted = ai_log_service.clear_user_logs(db, current_user.id)
+    db.commit()
+    return {"ok": True, "deleted": deleted}
+
+
 # --------------------------------------------------------------------------- #
 # Prompt versioning (phrase 96)
 # --------------------------------------------------------------------------- #

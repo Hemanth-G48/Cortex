@@ -342,6 +342,8 @@ class Settings(BaseSettings):
     # Idea 100 — observability: master switch for the ai_logs meter. When
     # False no row is written (tests/CI can disable for speed).
     KB_AI_LOG_ENABLED: bool = True
+    # Days to keep ai_logs rows (request and response text). 0 keeps everything.
+    KB_AI_LOG_RETENTION_DAYS: int = 0
 
     # ── Second Brain / Phase 8 (Personalization & Learning Memory, Ideas 71–80) ──
     # Cross-subject "what to study next" recommender (Idea 75): per-factor weights.

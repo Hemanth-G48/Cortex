@@ -193,6 +193,18 @@ class AIProvider(Protocol):
     def test_connection(self) -> dict: ...
 
 
+def _local_only_refusal(config: "ProviderConfig") -> dict | None:
+    """The connection-test result when KB_LOCAL_ONLY refuses this provider's host, else None."""
+    if config.base_url and not outbound.allowed(config.base_url):
+        return {
+            "ok": False,
+            "message": "KB_LOCAL_ONLY is on: this provider's host is not local, so it was not contacted. Turn KB_LOCAL_ONLY off to test it.",
+            "latency_ms": 0,
+            "models": [],
+        }
+    return None
+
+
 def _client(config: ProviderConfig, timeout: float = DEFAULT_TIMEOUT) -> httpx.Client:
     # Every provider request goes through the shared KB_LOCAL_ONLY guard.
     return outbound.client(base_url=config.base_url.rstrip("/") if config.base_url else "", timeout=timeout)
@@ -392,6 +404,9 @@ class OpenAICompatProvider:
                                     yield text
 
     def test_connection(self) -> dict:
+        refused = _local_only_refusal(self.config)
+        if refused is not None:
+            return refused
         start = time.monotonic()
         try:
             models = self.list_models()
@@ -500,6 +515,9 @@ class AnthropicProvider:
         return text.strip()
 
     def test_connection(self) -> dict:
+        refused = _local_only_refusal(self.config)
+        if refused is not None:
+            return refused
         if not self.config.api_key:
             return {"ok": False, "message": "Anthropic requires an API key.", "models": list(KNOWN_MODELS["anthropic"])}
         start = time.monotonic()
@@ -618,6 +636,9 @@ class GoogleProvider:
         return text.strip()
 
     def test_connection(self) -> dict:
+        refused = _local_only_refusal(self.config)
+        if refused is not None:
+            return refused
         start = time.monotonic()
         models = self.list_models()
         latency_ms = round((time.monotonic() - start) * 1000)

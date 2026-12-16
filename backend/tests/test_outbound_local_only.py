@@ -363,3 +363,18 @@ def test_reranker_load_is_cache_only_under_local_only(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "KB_LOCAL_ONLY", True)
     search._score_pairs("q", ["a", "b"])
     assert _Capture.kwargs["local_files_only"] is True
+
+
+def test_connection_test_to_remote_provider_is_refused_and_sends_nothing(local_only, dns, recorder):
+    # R2: the settings-page connection test and model refresh go through the same guard.
+    dns["api.example.test"] = [PUBLIC]
+    result = ai_providers.build_provider(REMOTE_OPENAI).test_connection()
+    assert result["ok"] is False
+    assert "KB_LOCAL_ONLY" in result["message"]
+    assert recorder.requests == [] and recorder.opened.requests == []
+
+
+def test_model_list_to_remote_provider_is_refused_and_sends_nothing(local_only, dns, recorder):
+    dns["api.example.test"] = [PUBLIC]
+    assert ai_providers.build_provider(REMOTE_OPENAI).list_models() == []
+    assert recorder.requests == [] and recorder.opened.requests == []

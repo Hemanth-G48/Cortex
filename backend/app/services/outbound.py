@@ -62,10 +62,10 @@ def _resolve_loopback(host: str, port: int) -> str:
     try:
         infos = _getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
-        raise LocalOnlyRefused("destination does not resolve") from None
+        raise LocalOnlyRefused("KB_LOCAL_ONLY is on: destination does not resolve") from None
     addresses = [info[4][0] for info in infos]
     if not addresses or not all(_loopback_ip(a) for a in addresses):
-        raise LocalOnlyRefused("destination is not loopback")
+        raise LocalOnlyRefused("KB_LOCAL_ONLY is on: destination is not loopback")
     return addresses[0]
 
 
@@ -76,13 +76,13 @@ def check_destination(url: str) -> str | None:
         if parts.scheme == "unix":
             return None
         if parts.scheme not in ("http", "https"):
-            raise LocalOnlyRefused("unsupported scheme")
+            raise LocalOnlyRefused("KB_LOCAL_ONLY is on: unsupported scheme")
         host = parts.hostname or ""
         port = parts.port or (443 if parts.scheme == "https" else 80)
     except ValueError:
-        raise LocalOnlyRefused("malformed URL") from None
+        raise LocalOnlyRefused("KB_LOCAL_ONLY is on: malformed URL") from None
     if not host:
-        raise LocalOnlyRefused("no host")
+        raise LocalOnlyRefused("KB_LOCAL_ONLY is on: no host")
     return _resolve_loopback(host, port)
 
 
@@ -136,7 +136,7 @@ class GuardedTransport(httpx.BaseTransport):
             return self._open.handle_request(request)
         address = check_destination(str(request.url))
         if address is None:
-            raise LocalOnlyRefused("unix sockets have no route in this app")
+            raise LocalOnlyRefused("KB_LOCAL_ONLY is on: unix sockets have no route in this app")
         return self._local.handle_request(_pin(request, address))
 
 

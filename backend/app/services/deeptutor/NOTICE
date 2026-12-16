@@ -199,3 +199,22 @@ File adapted (attribution header added):
         length bounds were added.
       - Not copied: DeepTutor's tool-calling loop, its prompts, and its
         turn engine or WebSocket stream.
+
+Mastery-gated advancement (GAP-01, Phase 4 Wave 4)
+--------------------------------------------------
+File adapted (attribution header added):
+  12. deeptutor/learning/policy.py (gate thresholds, stage and
+      next-objective ideas) and deeptutor/learning/mastery.py
+      (compute_mastery: recency weights 0.5..1.0 and the 1- and 2-result
+      confidence caps) -> app/services/kb/mastery_policy.py
+      - Kept: the gate split (0.9 for memory and procedure; a qualitative
+        bar for concept and design), the recency-weighted score with the
+        low-evidence cap, and next-objective ordering that skips completed
+        and deferred objectives.
+      - Changed: written as pure functions over Cortex LearningEvent values;
+        the qualitative bar is a score (0.75), not DeepTutor's tutor-assessed
+        pass; the evidence minimum (3 results on 2 days, Phase 6 decision D2)
+        and the learner override/defer model are Cortex's; stages come from
+        current evidence rather than a persisted pass.
+      - Not copied: LearningStore, leases, visual-achievement checks, the
+        pending question store, and the mastery loop or capability.

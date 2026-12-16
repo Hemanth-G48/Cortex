@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
+import { MasteryMap } from '../components/mastery/MasteryMap';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { endpoints } from '../services/api';
@@ -138,7 +139,12 @@ export const SubjectWorkspace = () => {
               </div>
 
               {tab === 'overview' && (
-                <OverviewTab profile={profile} busy={busy} setBusy={setBusy} />
+                <>
+                  {profile.curriculum_subject_id !== null && (
+                    <MasteryMap subjectId={profile.curriculum_subject_id} />
+                  )}
+                  <OverviewTab profile={profile} busy={busy} setBusy={setBusy} />
+                </>
               )}
               {tab === 'topics' && (
                 <TopicsTab profile={profile} busy={busy} setBusy={setBusy} />

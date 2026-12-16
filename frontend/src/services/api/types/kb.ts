@@ -111,6 +111,42 @@ export interface KbScanResult {
   summary: Record<string, number> | null;
 }
 
+// GAP-01 mastery gate (GET /api/kb/mastery/overview). Evidence is observed
+// results only; overrides and deferrals are learner decisions.
+export type KbKnowledgeType = 'memory' | 'procedure' | 'concept' | 'design';
+export type KbMasteryStage = 'diagnostic' | 'explain' | 'practice' | 'review' | 'completed';
+export type KbMasteryNextAction = 'probe' | 'teach' | 'practice' | 'review' | 'complete';
+
+export interface KbMasteryGateTopic {
+  topic_id: number;
+  name: string;
+  subject_id: number;
+  knowledge_type: KbKnowledgeType;
+  threshold: number;
+  score: number;
+  n_raw: number;
+  n_days: number;
+  evidence_ok: boolean;
+  cleared: boolean;
+  cleared_by: 'evidence' | 'override' | null;
+  override: 'override' | 'defer' | null;
+  deferred: boolean;
+  stage: KbMasteryStage;
+  next_action: KbMasteryNextAction;
+  reason: string;
+}
+
+export interface KbMasteryOverview {
+  summary: {
+    total: number;
+    cleared: number;
+    deferred: number;
+    by_stage: Record<KbMasteryStage, number>;
+  };
+  next_objective: { topic_id: number; name: string; stage: KbMasteryStage; next_action: KbMasteryNextAction } | null;
+  topics: (KbMasteryGateTopic & { prereq_unmet_ids: number[] })[];
+}
+
 // Vault mastery read model (audit defects #40, #71, #76, #82, #96).
 // GET /api/kb/mastery — scores derived from LearningEvent practice logs.
 export interface KbMasteryTopic {

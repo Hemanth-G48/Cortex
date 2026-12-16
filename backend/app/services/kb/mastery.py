@@ -9,12 +9,19 @@ dashboard (Idea 57) lives in ``progress_payload``.
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.models import CurriculumSubject, LearningEvent, Topic
+from app.models import CurriculumSubject, LearningEvent, MasteryOverride, Topic
 from app.services.kb import utcnow
+from app.services.kb.mastery_policy import (
+    DEFAULT_KNOWLEDGE_TYPE,
+    OVERRIDE_ACTIONS,
+    evaluate_gate,
+    observed_outcomes,
+)
 
 # Classification thresholds (phrase 73).
 WEAK_MAX = 0.4
@@ -41,24 +48,26 @@ def log_event(
         value=max(0.0, float(value)),
     )
     db.add(event)
+    # The session has autoflush off: flush so the recompute query sees this row.
+    db.flush()
     if topic_id is not None:
         recompute_mastery(db, user_id, topic_id)
     db.flush()
     return event
 
 
-def topic_events(db: Session, user_id: int, topic_id: int, limit: int = 200) -> list[LearningEvent]:
+def topic_events(db: Session, user_id: int, topic_id: int) -> list[LearningEvent]:
+    """Every event for the topic, oldest first (the gate needs the full history)."""
     return (
         db.query(LearningEvent)
         .filter(LearningEvent.user_id == user_id, LearningEvent.topic_id == topic_id)
         .order_by(LearningEvent.created_at.asc())
-        .limit(limit)
         .all()
     )
 
 
 def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
-    """Recalculate a topic's mastery score from its events (phrase 71)."""
+    """Recalculate a topic's mastery score and gate from its events (phrase 71, GAP-01)."""
     events = topic_events(db, user_id, topic_id)
     score = _mastery_from_events(events)
     classification = classify(score, len(events))
@@ -66,7 +75,102 @@ def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
     if topic is not None and topic.user_id == user_id:
         topic.mastery_score = round(score, 4)
         topic.mastery_classification = classification
+        refresh_gate(db, user_id, topic)
     return score
+
+
+# ---------------------------------------------------------------------------
+# Mastery gate (GAP-01). The policy is pure (services/kb/mastery_policy.py);
+# this section supplies observed evidence and stores the result on the topic.
+# ---------------------------------------------------------------------------
+
+
+def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple[date, float]]:
+    """Chronological observed results for one topic (self-ratings and activity excluded)."""
+    rows = [
+        (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
+        for e in topic_events(db, user_id, topic_id)
+    ]
+    return observed_outcomes(rows)
+
+
+def override_action(db: Session, user_id: int, topic_id: int) -> str | None:
+    row = (
+        db.query(MasteryOverride)
+        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id == topic_id)
+        .first()
+    )
+    return row.action if row is not None else None
+
+
+def topic_gate(db: Session, user_id: int, topic: Topic) -> dict:
+    """Gate for ``topic`` from its stored evidence and override. Reads only."""
+    return evaluate_gate(
+        topic.knowledge_type or DEFAULT_KNOWLEDGE_TYPE,
+        gate_observations(db, user_id, topic.id),
+        override=override_action(db, user_id, topic.id),
+    )
+
+
+def refresh_gate(db: Session, user_id: int, topic: Topic) -> dict:
+    """Recompute the gate and store stage, gate JSON and timestamp on ``topic``."""
+    gate = topic_gate(db, user_id, topic)
+    topic.mastery_stage = gate["stage"]
+    topic.mastery_gate_json = json.dumps(gate, sort_keys=True)
+    topic.mastery_updated_at = utcnow()
+    return gate
+
+
+def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int, dict]:
+    """Gate per topic with two queries in total (events and overrides)."""
+    if not topics:
+        return {}
+    ids = [t.id for t in topics]
+    rows: dict[int, list[tuple[str, float, date]]] = {tid: [] for tid in ids}
+    for e in subject_events(db, user_id, ids):
+        rows[e.topic_id].append(
+            (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
+        )
+    overrides = {
+        o.topic_id: o.action
+        for o in db.query(MasteryOverride)
+        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id.in_(ids))
+        .all()
+    }
+    return {
+        t.id: evaluate_gate(
+            t.knowledge_type or DEFAULT_KNOWLEDGE_TYPE,
+            observed_outcomes(rows[t.id]),
+            override=overrides.get(t.id),
+        )
+        for t in topics
+    }
+
+
+def set_override(db: Session, user_id: int, topic: Topic, action: str) -> dict:
+    """Store the learner's ``override``/``defer`` on ``topic`` and refresh its gate."""
+    if action not in OVERRIDE_ACTIONS:
+        raise ValueError(f"unknown override action: {action!r}")
+    row = (
+        db.query(MasteryOverride)
+        .filter(MasteryOverride.user_id == user_id, MasteryOverride.topic_id == topic.id)
+        .first()
+    )
+    if row is None:
+        db.add(MasteryOverride(user_id=user_id, topic_id=topic.id, action=action))
+    else:
+        row.action = action
+    db.flush()
+    return refresh_gate(db, user_id, topic)
+
+
+def clear_override(db: Session, user_id: int, topic: Topic) -> dict:
+    """Remove any override or deferral on ``topic`` and refresh its gate."""
+    db.query(MasteryOverride).filter(
+        MasteryOverride.user_id == user_id, MasteryOverride.topic_id == topic.id
+    ).delete(synchronize_session=False)
+    db.flush()
+    return refresh_gate(db, user_id, topic)
 
 
 def _mastery_from_events(events: list[LearningEvent]) -> float:

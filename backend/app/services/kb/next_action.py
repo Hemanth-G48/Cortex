@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Exam, Topic, TopicDependency
 from app.services.kb.gaps import _topic_concept_index, concept_gaps
-from app.services.kb.mastery import mastery_by_topic
+from app.services.kb.mastery import gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import get_preferences
 from app.services.kb.revision import due_reviews
 
@@ -108,6 +108,7 @@ def recommend(
 
     topic_ids = [t.id for t in topics]
     mastery = mastery_by_topic(db, user_id, topic_ids)
+    gates = gates_for_topics(db, user_id, topics)
     due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today())}
     weights = settings.kb_recommend_weights
     gap_scores = _gap_scores(db, user_id)
@@ -117,8 +118,15 @@ def recommend(
 
     candidates: list[dict] = []
     for t in topics:
+        gate = gates[t.id]
+        if gate["deferred"]:
+            # GAP-01: a learner-deferred objective is not recommended until resumed.
+            continue
         prereq_ids = _prereqs(db, user_id, t.id)
         ready = _is_ready(mastery, prereq_ids)
+        # GAP-01 (reported, not yet gating): prerequisites whose evidence gate is still open.
+        # ``ready`` stays score-based so existing recommendations do not shift.
+        unmet = [pid for pid in prereq_ids if not gates.get(pid, {"cleared": False})["cleared"]]
         m = mastery.get(t.id, {}).get("score", 0.0)
         readiness = 1.0 if ready else 0.0
         weakness = 1.0 - m
@@ -141,6 +149,13 @@ def recommend(
                 "topic_name": t.name,
                 "subject_id": t.subject_id,
                 "score": round(score, 4),
+                "stage": gate["stage"],
+                "next_action": gate["next_action"],
+                "gate": {
+                    key: gate[key]
+                    for key in ("threshold", "score", "n_raw", "n_days", "cleared", "cleared_by", "reason")
+                },
+                "prereqs_gate_unmet": unmet,
                 "ready": ready,
                 "blocked_by": [pid for pid in prereq_ids if not _is_ready(mastery, [pid])],
                 "session_length_mins": session_mins,

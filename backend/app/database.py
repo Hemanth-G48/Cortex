@@ -255,6 +255,11 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "topics": [
         ("mastery_score", "FLOAT DEFAULT 0.0"),
         ("mastery_classification", "VARCHAR(10) DEFAULT 'unknown'"),
+        # GAP-01 (additive): knowledge type and gate state; existing rows read as concept/diagnostic.
+        ("knowledge_type", "VARCHAR(20) DEFAULT 'concept'"),
+        ("mastery_stage", "VARCHAR(20) DEFAULT 'diagnostic'"),
+        ("mastery_gate_json", "TEXT"),
+        ("mastery_updated_at", "DATETIME"),
     ],
     # Phase 9 (Automation, Ideas 81–90): summary staleness + sync adapters
     # are declared in the merged kb_documents / kb_sources entries above.

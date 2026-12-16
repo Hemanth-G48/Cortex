@@ -15,7 +15,7 @@ import type { GapAnalysisResponse, GapGoalInfo, GapHistoryResponse } from '../ty
 import type { CalendarSyncEvent, ClassroomAssignmentsResponse, ClassroomCoursesResponse, GmailMessage, GmailUnread, GoogleConnectResponse, GoogleStatus } from '../types/google'
 import type { CourseWeight, GPAResponse, Grade, GradeCalculateResult, NeededOnFinalResponse } from '../types/grade'
 import type { Habit, HabitCalendarDay, HabitHeatmap, HabitLog, HabitStats, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, PomodoroSession } from '../types/habit'
-import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbMastery, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
+import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbKnowledgeType, KbMastery, KbMasteryGateTopic, KbMasteryOverview, KbMemoryItem, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
 import type { LearningPlanDetail, LearningPlanSummary, LearningReverifyReport, LearningSchedule, LearningTask, PortswiggerSessionStatus } from '../types/learning'
 import type { LifeArea } from '../types/life-area'
 import type { LifePlannerEvent, LifePlannerSummary } from '../types/life-planner'
@@ -642,6 +642,15 @@ export const endpoints = {
       const q = qs.toString();
       return api.get<KbMastery>(`/kb/mastery${q ? `?${q}` : ''}`);
     },
+    // GAP-01 mastery gates: per-objective stage, evidence gate, overrides and next objective.
+    masteryOverview: (subject?: number) =>
+      api.get<KbMasteryOverview>(`/kb/mastery/overview${subject !== undefined ? `?subject=${subject}` : ''}`),
+    setMasteryOverride: (topicId: number, action: 'override' | 'defer') =>
+      api.post<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/override`, { action }),
+    clearMasteryOverride: (topicId: number) =>
+      api.del<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/override`),
+    setKnowledgeType: (topicId: number, knowledgeType: KbKnowledgeType) =>
+      api.put<KbMasteryGateTopic>(`/kb/mastery/topics/${topicId}/knowledge-type`, { knowledge_type: knowledgeType }),
     related: {
       list: (documentId: number, relation?: string, infer = true) => {
         const qs = new URLSearchParams();

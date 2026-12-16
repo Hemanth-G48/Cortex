@@ -28,6 +28,7 @@ from app.models.kb.topic_dependency import TopicDependency
 # Phase 6 (Study Planning & Execution, Ideas 51–60)
 from app.models.kb.revision_schedule import RevisionSchedule
 from app.models.kb.learning_event import LearningEvent
+from app.models.kb.mastery_override import MasteryOverride
 from app.models.kb.lab import Lab
 from app.models.kb.attendance import Attendance
 from app.models.kb.micro_session import MicroSession
@@ -104,6 +105,7 @@ __all__ = [
     "TopicDependency",
     "RevisionSchedule",
     "LearningEvent",
+    "MasteryOverride",
     "Lab",
     "Attendance",
     "MicroSession",

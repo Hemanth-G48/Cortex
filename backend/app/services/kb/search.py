@@ -285,18 +285,22 @@ def _resolve_chunks(
                 "doc_date": doc.doc_date.isoformat() if doc.doc_date else None,
                 "char_start": chunk.char_start,
                 "char_end": chunk.char_end,
-                "page": _page_of(doc, chunk.char_start),
+                "page": _page_of(doc, chunk.char_start, chunk.char_end),
                 "content": chunk.content or "",
             }
     return out
 
 
-def _page_of(doc: KbDocument, char_start: int) -> int | None:
-    """The PDF page of a chunk, from boundaries stored at extraction; None when unknown (W3-7)."""
+def _page_of(doc: KbDocument, char_start: int, char_end: int) -> int | None:
+    """The PDF page a chunk is cited to, from boundaries stored at extraction (W3-7).
+
+    None unless the whole chunk lies on one page: a chunk that crosses a page
+    break has no single page to report.
+    """
     if doc.doc_type != "pdf":
         return None
     stored = (KbService.json_loads(doc.metadata_json) or {}).get("page_boundaries") or []
-    return citations.resolve_page(doc.doc_type, char_start, [tuple(b) for b in stored])
+    return citations.resolve_page(doc.doc_type, char_start, [tuple(b) for b in stored], char_end)
 
 
 def rrf_fuse(

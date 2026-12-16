@@ -156,6 +156,23 @@ class TestBoundedJudge:
         assert A._copies_source("the water is in the cell and it is by the wall", SOURCE) is False
         assert A._copies_source("moves water across membranes from dilute", SOURCE) is True
 
+    def test_short_verbatim_copy_is_refused_before_judging(self, judge_env):
+        # F1b: a five-word run copied from the notes used to pass the six-word check.
+        judge_env["ai"].reply = {"verdict": "correct", "evidence": SOURCE, "feedback": "Right."}
+        with pytest.raises(A.AssessmentRejected):
+            A.judge_open_answer(DB, 1, OPEN_Q, "water across membranes from dilute")
+
+    def test_copy_check_refuses_short_verbatim_runs_and_long_near_copies(self):
+        # F1b: a verbatim four- or five-word answer, and a longer answer with two words changed, are copies.
+        assert A._copies_source("water across membranes from dilute", SOURCE) is True
+        assert A._copies_source("Osmosis moves water across membranes", SOURCE) is True
+        assert A._copies_source("Osmosis moves water across membranes from dilute to concentrated fluids", SOURCE) is True
+
+    def test_copy_check_still_credits_a_paraphrase_with_a_shared_phrase(self):
+        # Partial overlap inside an honest answer is credited, not refused.
+        assert A._copies_source("It moves water across membranes which is a passive process", SOURCE) is False
+        assert A._copies_source("Water crosses membranes", SOURCE) is False
+
     def test_evidence_not_in_the_source_fails_closed(self, judge_env):
         judge_env["ai"].reply = {"verdict": "correct", "evidence": "a quote the note never says", "feedback": "x"}
         with pytest.raises(A.AssessmentUnavailable):

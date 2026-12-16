@@ -64,18 +64,25 @@ def _restates(answer: str, question_text: str) -> bool:
     return len(a_tokens) >= 4 and len(a_tokens & q_tokens) / len(a_tokens) >= 0.9
 
 
-def _copies_source(answer: str, source: str, n: int = 6) -> bool:
-    """True when most of the answer's word n-grams appear verbatim in the notes: a pasted passage, not an answer.
+def _copies_source(answer: str, source: str, n: int = 4) -> bool:
+    """True when the answer's words sit inside runs of ``n`` words copied verbatim from the notes.
 
-    Six-word runs, not single words, so common words cannot make an honest answer look copied.
+    A pasted passage, not an answer. Answers of five words or fewer are refused only when every word is
+    copied, so an honest short answer that echoes four words of the notes still passes.
+    shortcut: a five-word-or-fewer answer with one word changed from the notes is credited, upgrade with a semantic check.
+    Under four words is never judged, so short terms cannot look copied.
     """
     a = re.findall(r"\w+", _norm(answer))
     if len(a) < n:
         return False
     s = re.findall(r"\w+", _norm(source))
     notes = {tuple(s[i:i + n]) for i in range(len(s) - n + 1)}
-    grams = [tuple(a[i:i + n]) for i in range(len(a) - n + 1)]
-    return sum(g in notes for g in grams) / len(grams) >= 0.9
+    covered = [False] * len(a)
+    for i in range(len(a) - n + 1):
+        if tuple(a[i:i + n]) in notes:
+            covered[i:i + n] = [True] * n
+    share = 1.0 if len(a) <= 5 else 0.6
+    return sum(covered) / len(a) >= share
 
 
 def _judge_prompt(question: str, expected: str, answer: str, source: str) -> str:

@@ -78,13 +78,16 @@ def test_boundaries_stay_aligned_when_text_is_stripped(db_session, user_id, tmp_
 
 
 def test_search_result_reports_the_page_of_its_chunk(db_session, user_id, tmp_path, monkeypatch):
-    """A hit from page 2 is reported as page 2; a page is never guessed from a character count."""
-    _ingest_pdf(db_session, user_id, tmp_path, monkeypatch, PAGES)
+    """A search hit carries the page its chunk starts on, from the stored boundaries."""
+    doc = _ingest_pdf(db_session, user_id, tmp_path, monkeypatch, PAGES)
+    bounds = _boundaries(doc)
 
     items = KbSearcher(db_session, user_id).search("regularisation", mode="keyword")["items"]
 
     assert items, "keyword search found no chunk"
-    assert items[0]["page"] == 2
+    start = db_session.get(KbChunk, items[0]["chunk_id"]).char_start
+    expected = next(n for n, (s, e) in enumerate(bounds, start=1) if s <= start <= e)
+    assert items[0]["page"] == expected
 
 
 def test_chunk_pages_follow_boundaries(db_session, user_id, tmp_path, monkeypatch):

@@ -33,8 +33,8 @@ def _scan(client, token, root, texts):
 
 class TestCitationResolver:
     def test_page_resolution_pdf(self):
-        # char 6200 with 3000-char pages → page 3.
-        assert citations.resolve_page("pdf", 6200) == 3
+        # No stored boundaries → no page; the 3000-character guess is gone (W3-7).
+        assert citations.resolve_page("pdf", 6200) is None
         assert citations.resolve_page("md", 6200) is None
 
     def test_page_resolution_with_boundaries(self):

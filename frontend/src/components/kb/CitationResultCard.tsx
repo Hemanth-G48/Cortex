@@ -49,14 +49,9 @@ function HighlightedSnippet({ snippet }: { snippet: string }) {
   );
 }
 
-/** Estimate a PDF page from the chunk's character offset (~3k chars/page). */
-function estimatePage(item: KbSearchItem): number | null {
-  if (item.doc_type !== 'pdf' || item.char_start <= 0) return null;
-  return Math.floor(item.char_start / 3000) + 1;
-}
-
 export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) => {
-  const page = estimatePage(item);
+  // The page comes from the stored PDF boundaries; no page is shown when none are stored (W3-7).
+  const page = item.page ?? null;
   const path = item.source_path || item.title || `doc ${item.document_id}`;
   const sources = item.sources?.length ? item.sources : [];
 

@@ -484,6 +484,8 @@ export interface KbSearchItem {
   doc_date: string | null;
   char_start: number;
   char_end: number;
+  /** PDF page from boundaries stored at extraction; null when unknown (W3-7). */
+  page?: number | null;
   sources: string[] | null;
 }
 

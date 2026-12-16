@@ -2,8 +2,9 @@
 
 Turns a search hit into an actionable citation: the source path (relative vault
 path for scanned docs, ``/uploads/...`` for PDFs), an optional heading
-breadcrumb, a PDF page number derived from the chunk's char offset, and an
-open-in-vault target (plain file path, or an Obsidian URI for vault sources).
+breadcrumb, a PDF page number from the page boundaries stored at extraction
+(none is guessed), and an open-in-vault target (plain file path, or an Obsidian
+URI for vault sources).
 """
 
 from __future__ import annotations
@@ -31,17 +32,16 @@ def resolve_page(
 ) -> int | None:
     """Return the PDF page number containing ``char_start`` (phrase 42).
 
-    ``page_boundaries`` is a list of ``(char_start, char_end)`` per page from
-    Phase 1 (Group 5). Falls back to an estimate (page = offset // 3000 chars)
-    when boundaries are unavailable.
+    ``page_boundaries`` is a list of inclusive ``(char_start, char_end)`` per
+    page, stored at extraction (W3-7, D7). Without boundaries, or for a
+    character outside them, there is no page: nothing is guessed.
     """
-    if doc_type != "pdf":
+    if doc_type != "pdf" or not page_boundaries:
         return None
-    if page_boundaries:
-        for page_no, (start, end) in enumerate(page_boundaries, start=1):
-            if start <= char_start <= end:
-                return page_no
-    return (char_start // 3000) + 1
+    for page_no, (start, end) in enumerate(page_boundaries, start=1):
+        if start <= char_start <= end:
+            return page_no
+    return None
 
 
 def open_in_vault_target(source_path: str | None, source_type: str = "local_dir") -> str | None:
@@ -62,6 +62,7 @@ def build_citation(item: dict[str, Any], source_type: str = "local_dir") -> dict
     page = resolve_page(
         item.get("doc_type", ""),
         item.get("char_start", 0) or 0,
+        item.get("page_boundaries"),
     )
     return {
         **item,

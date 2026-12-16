@@ -49,6 +49,13 @@ const turnsFromTranscript = (items: TutorTranscriptItem[], sessionId: number): C
   return out;
 };
 
+// Why a reply is not model-generated (W3-3). ``no_evidence`` is already shown by the empty-notes banner.
+const REASON_NOTES: Record<string, string> = {
+  retrieval_error: 'Your notes could not be searched, so this reply has no sources.',
+  budget: "Today's AI budget is used up, so this is a deterministic answer.",
+  provider_unavailable: 'The AI provider is unavailable, so this is a deterministic answer.',
+};
+
 const SourceChips = ({ sources }: { sources: TutorSource[] }) => {
   if (!sources.length) return null;
   return (
@@ -365,6 +372,11 @@ export const Tutor = () => {
                   {t.response.empty_retrieval && (
                     <div style={{ fontSize: '0.68rem', color: '#f59e0b', marginTop: '0.4rem' }}>
                       ⚠ No matching notes in your vault — this answer isn’t grounded. Add notes on this topic to improve it.
+                    </div>
+                  )}
+                  {t.response.reason && REASON_NOTES[t.response.reason] && (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>
+                      {REASON_NOTES[t.response.reason]}
                     </div>
                   )}
                   {t.kind === 'doubt' && <DoubtPanel response={t.response as TutorDoubtResponse} />}

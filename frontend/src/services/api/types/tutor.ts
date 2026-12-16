@@ -18,17 +18,24 @@ export interface SolveStep {
   result: string;
 }
 
+/** W3-3: why a reply is an abstention or not model-generated. */
+export type TutorReason = 'no_evidence' | 'retrieval_error' | 'provider_unavailable' | 'budget';
+
 export interface TutorChatResponse {
   session_id: number;
   answer: string;
+  /** The blocks the answer cites (W3-2). */
   sources: TutorSource[];
+  /** Every block that was retrieved, for inspection. */
+  retrieved?: TutorSource[];
   empty_retrieval: boolean;
   ai_used: boolean;
   /** GAP-08: 'solve' when Deep Solve ran; steps are empty for chat turns and for offline solve. */
   mode?: 'chat' | 'solve';
   steps?: SolveStep[];
-  /** False when the reply has no [source: ...] marker. */
+  /** False when the reply has no marker that resolves to a retrieved block. */
   cited?: boolean;
+  reason?: TutorReason | null;
 }
 
 export interface BlockingConcept {

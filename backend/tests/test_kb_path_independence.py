@@ -70,6 +70,26 @@ def test_ranking_is_the_same_at_another_path_and_creation_order(db_session, tmp_
     assert _rankings(db_session, uid_a) == _rankings(db_session, uid_b)
 
 
+def test_chunk_ids_follow_relative_path_order_not_directory_order(db_session, tmp_path, hermetic):
+    # Chunk ids are insertion order. The scan must insert in relative-path
+    # order, so a vault written in reverse (readdir order differs) gets the
+    # same chunk ids in the same order as one written sorted.
+    order = list(NOTES)
+    uid = _vault(db_session, tmp_path / "reversed" / "vault", list(reversed(order)), "rev")
+
+    from app.models import KbChunk, KbDocument
+
+    rows = (
+        db_session.query(KbDocument.path_rel)
+        .join(KbChunk, KbChunk.document_id == KbDocument.id)
+        .filter(KbDocument.user_id == uid)
+        .order_by(KbChunk.id)
+        .all()
+    )
+    paths = [p for (p,) in rows]
+    assert paths == sorted(paths)
+
+
 def _copy_corpus(src: Path, dest: Path, reverse: bool) -> Path:
     """Copy the eval corpus, writing its files in sorted (or reversed) order."""
     dest.mkdir(parents=True)

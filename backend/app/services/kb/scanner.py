@@ -108,7 +108,10 @@ def scan_source(db: Session, source: KbSource, subpath: str | None = None) -> di
                 and not (dirpath == scan_root and d.casefold() == "daily-life")
                 and os.path.realpath(os.path.join(dirpath, d)) != upload_dir
             ]
-            for fname in filenames:
+            # Walk in name order: directory order on disk must not reach ingest
+            # order, which sets chunk ids.
+            dirnames.sort()
+            for fname in sorted(filenames):
                 ext = _ext_of(fname)
                 if ext is None:
                     continue
@@ -494,6 +497,7 @@ def scan_and_ingest(
             KbDocument.user_id == source.user_id,
             KbDocument.status.in_(pending_statuses),
         )
+        .order_by(KbDocument.path_rel)
     )
     if subpath:
         # Ingest only the scanned subtree — a folder-scoped update must not

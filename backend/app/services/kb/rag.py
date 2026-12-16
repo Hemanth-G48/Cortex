@@ -207,6 +207,7 @@ def generate_grounded(
                 "Add a note about it and I'll be able to answer."
             ),
             "faithfulness_score": 0.0,
+            "grounded": False,
             "ai_used": False,
             "regenerated": False,
         }
@@ -231,16 +232,20 @@ def generate_grounded(
                     max_tokens=max_tokens,
                 )
                 if retry:
-                    regenerated = True
                     record_generation(db, user_id, "tutor")
-                    answer = grounding.strip_unresolved(retry, items)
+                    retry_answer = grounding.strip_unresolved(retry, items)
+                    # W3-5: the retry replaces the first answer only if it scores higher.
+                    if faithfulness(retry_answer, items) > score:
+                        answer, regenerated = retry_answer, True
 
     if answer is None:
         answer = _fallback(query, items)
 
+    score = faithfulness(answer, items)
     return {
         "answer": answer,
-        "faithfulness_score": faithfulness(answer, items),
+        "faithfulness_score": score,
+        "grounded": score >= FAITHFULNESS_THRESHOLD,
         "ai_used": ai_used,
         "regenerated": regenerated,
     }

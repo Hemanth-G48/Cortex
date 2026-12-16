@@ -905,7 +905,7 @@ export const endpoints = {
           const form = new FormData();
           form.append('file', file);
           form.append('topic_id', String(topicId));
-          form.append('client_request_id', clientRequestId);
+          form.append('request_id', clientRequestId);
           return request<ImportCommitResult>('/kb/practice/import/commit', { method: 'POST', body: form, headers: {} });
         },
       },

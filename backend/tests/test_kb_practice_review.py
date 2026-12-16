@@ -338,7 +338,7 @@ def _csv(*rows):
 def _upload(client, token, topic_id, data, name="bank.csv", request_id=None, path="preview"):
     form = {"topic_id": str(topic_id)}
     if request_id is not None:
-        form["client_request_id"] = request_id
+        form["request_id"] = request_id
     return client.post(f"/api/kb/practice/import/{path}", data=form,
                        files={"file": (name, data, "application/octet-stream")}, headers=_auth(token))
 

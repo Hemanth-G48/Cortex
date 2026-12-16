@@ -11,6 +11,8 @@ Every endpoint is user-scoped and budget-capped.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -19,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import MockTest, MockTestAttempt, PracticeQuestion, Topic, User
 from app.services.kb import adaptive as adaptive_service
+from app.services.kb import assessment as assessment_service
 from app.services.kb import interview as interview_service
 from app.services.kb import mistakes as mistakes_service
 from app.services.kb import mocks as mocks_service
@@ -44,21 +47,33 @@ class GenerateRequest(BaseModel):
     difficulty: str | None = Field(default=None, pattern="^[EMH]$")
 
 
+class GenerateQuestionsRequest(GenerateRequest):
+    question_types: list[Literal["choice", "short_answer", "fill_in_blank", "numeric"]] | None = Field(
+        default=None, min_length=1, max_length=4
+    )
+
+
 @router.post("/practice/generate")
 def generate_questions(
-    body: GenerateRequest,
+    body: GenerateQuestionsRequest,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     topic = _topic_or_404(db, current_user.id, body.topic_id)
-    created = questions_service.generate_for_topic(
-        db, current_user.id, topic, count=body.count, difficulty=body.difficulty
+    created, pipeline = questions_service.generate_for_topic_with_pipeline(
+        db,
+        current_user.id,
+        topic,
+        count=body.count,
+        difficulty=body.difficulty,
+        question_types=body.question_types,
     )
     db.commit()
     return {
         "items": [questions_service.question_dict(q, topic) for q in created],
         "generated": len(created),
         "deduped_skipped": True,
+        "pipeline": pipeline,
     }
 
 
@@ -119,21 +134,40 @@ def practice_session(
     selected = adaptive_service.select_question(
         db, current_user.id, body.topic_id, tier["tier"]
     )
-    question = questions_service.question_dict(selected, topic) if selected else None
+    question = questions_service.public_question_dict(selected, topic) if selected else None
+    interaction_id = None
+    if selected:
+        interaction_id = assessment_service.open_interaction(
+            db, current_user.id, selected, tier["tier"]
+        ).id
     db.commit()
-    return {"session": tier, "question": question}
+    return {"session": tier, "question": question, "interaction_id": interaction_id}
+
+
+class PracticeAnswerRequest(BaseModel):
+    """A learner's answer to a served interaction. Grading happens on the server."""
+
+    interaction_id: int = Field(gt=0)
+    answer: str = Field(min_length=1, max_length=2000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 @router.post("/practice/answer")
 def practice_answer(
-    body: dict,
+    body: PracticeAnswerRequest,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    topic_id = int(body.get("topic_id") or 0)
-    tier = str(body.get("tier") or "M")
-    correct = bool(body.get("correct"))
-    result = adaptive_service.record_answer(db, current_user.id, topic_id, tier, correct)
+    try:
+        result = assessment_service.grade_interaction(
+            db, current_user.id, body.interaction_id, body.answer, body.idempotency_key
+        )
+    except assessment_service.AssessmentRejected as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    except assessment_service.AssessmentUnavailable as exc:
+        db.rollback()
+        raise HTTPException(503, str(exc)) from exc
     db.commit()
     return result
 

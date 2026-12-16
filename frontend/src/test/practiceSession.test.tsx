@@ -22,6 +22,7 @@ const Q1 = question(1, 'First adaptive question?');
 const Q2 = question(2, 'Second adaptive question?');
 const Q3 = question(3, 'Third adaptive question?');
 
+// GAP-04: the served question carries no answer key or explanation.
 const sessionPayload = (q: ReturnType<typeof question>) => ({
   session: {
     topic_id: q.topic_id,
@@ -30,7 +31,8 @@ const sessionPayload = (q: ReturnType<typeof question>) => ({
     available_tiers: ['E', 'M', 'H'],
     streak: 0,
   },
-  question: q,
+  question: { id: q.id, topic_id: q.topic_id, topic_name: q.topic_name, question: q.question, options: q.options, bloom_level: q.bloom_level, difficulty: q.difficulty },
+  interaction_id: q.id * 10,
 });
 
 vi.mock('../services/api', () => ({
@@ -66,6 +68,13 @@ beforeEach(() => {
   } as never);
   vi.mocked(endpoints.kb.practice.questions).mockResolvedValue({ items: [] } as never);
   vi.mocked(endpoints.kb.practice.answer).mockResolvedValue({
+    interaction_id: 10,
+    status: 'answered',
+    verdict: 'correct',
+    verdict_source: 'deterministic',
+    feedback: '',
+    correct_answer: 'Alpha',
+    explanation: 'Because.',
     topic_id: 7,
     tier: 'M',
     streak: 1,
@@ -101,8 +110,9 @@ describe('Practice adaptive session progression (H2)', () => {
     expect(await screen.findByText(Q1.question)).toBeInTheDocument();
     expect(vi.mocked(endpoints.kb.practice.session)).toHaveBeenCalledWith(7);
 
-    // Answer, then take the next question from the server.
-    fireEvent.click(screen.getByRole('button', { name: /I got it right/i }));
+    // Answer on the server, then take the next question from the server.
+    fireEvent.click(screen.getByRole('button', { name: /^A\. Alpha$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Submit answer/i }));
     await waitFor(() => expect(vi.mocked(endpoints.kb.practice.answer)).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole('button', { name: /Next question/i }));
     expect(await screen.findByText(Q2.question)).toBeInTheDocument();

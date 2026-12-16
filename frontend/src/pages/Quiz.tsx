@@ -37,6 +37,8 @@ export const Quiz = () => {
   const [documents, setDocuments] = useState<KbDocument[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(true);
   const [selectedDocument, setSelectedDocument] = useState('');
+  // GAP-07: the note a generated quiz came from, shown above the questions.
+  const [sourceDoc, setSourceDoc] = useState<KbDocument | null>(null);
   const [history, setHistory] = useState<QuizHistoryItem[]>([]);
   const [aiMode, setAiMode] = useState('Offline');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -94,6 +96,12 @@ export const Quiz = () => {
       const full = await endpoints.quizzes.get(created.id);
       setQuiz(full);
       setPhase('quiz');
+      // Provenance is best-effort and never blocks the quiz: fetched after it shows.
+      // The Promise wrapper turns a synchronous throw into a rejection that .catch handles.
+      Promise.resolve()
+        .then(() => endpoints.kb.quizzes.sourceDocument(created.id))
+        .then(setSourceDoc)
+        .catch(() => setSourceDoc(null));
     } catch (e) {
       setQuiz(null);
       setError(e instanceof Error ? e.message : 'Could not generate a quiz from this note.');
@@ -155,6 +163,11 @@ export const Quiz = () => {
       <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
         <Header title="Quiz" />
         {quiz.generation_source === 'demo' && <DemoNotice />}
+        {sourceDoc && (
+          <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0 0 0.6rem' }}>
+            From note: <strong>{sourceDoc.title || `Document #${sourceDoc.id}`}</strong>
+          </p>
+        )}
         <QuizRunner quiz={quiz} onSubmit={submitAttempt} onExit={quit} />
       </div>
     );

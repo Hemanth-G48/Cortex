@@ -49,12 +49,31 @@ export interface PracticeQuestionItem {
   difficulty: string;
   status: string;
   created_at: string | null;
+  question_type?: string;
+}
+
+/** GAP-06: how the question set was produced. ``fallback`` means template questions, not the model. */
+export interface PracticePipelineMeta {
+  mode: 'ai' | 'fallback';
+  /** True when the template fallback was used instead of model-written questions. */
+  fallback: boolean;
+  fallback_reason: string | null;
+  stopped_early: string | null;
+  explored_chunks: number;
+  planned: string[];
+  calls: number;
+  repaired: number;
+  rejected: number;
+  duplicates: number;
+  generated: number;
+  persisted?: number;
 }
 
 export interface PracticeGenerateResponse {
   items: PracticeQuestionItem[];
   generated: number;
   deduped_skipped: boolean;
+  pipeline?: PracticePipelineMeta;
 }
 
 export interface AdaptiveSession {
@@ -65,12 +84,26 @@ export interface AdaptiveSession {
   streak: number;
 }
 
+/** A served practice question: no answer key or explanation until it is answered (GAP-04). */
+export type PublicPracticeQuestion = Omit<PracticeQuestionItem, 'answer' | 'explanation' | 'status' | 'created_at'>;
+
 export interface PracticeSessionResponse {
   session: AdaptiveSession;
-  question: PracticeQuestionItem | null;
+  question: PublicPracticeQuestion | null;
+  interaction_id: number | null;
 }
 
+export type PracticeVerdict = 'correct' | 'incorrect';
+
+/** Server-graded result of one answer (GAP-04). */
 export interface PracticeAnswerResponse {
+  interaction_id: number;
+  status: string;
+  verdict: PracticeVerdict;
+  verdict_source: 'deterministic' | 'judge';
+  feedback: string;
+  correct_answer: string;
+  explanation: string;
   topic_id: number;
   tier: string;
   streak: number;

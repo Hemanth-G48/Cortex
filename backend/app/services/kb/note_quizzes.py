@@ -29,6 +29,10 @@ from app.services.kb.summarize import document_content
 
 logger = logging.getLogger(__name__)
 
+# Provider answers that arrived but are unusable (422). Any other failure kind from
+# ai_client.generate_checked is an outage (503). Same rule as services/quizzes.py.
+_UNUSABLE_OUTPUT_KINDS = frozenset({"empty_output", "malformed_output"})
+
 
 def _grounded_questions(
     raw: object,
@@ -140,16 +144,29 @@ def generate_note_quiz(
             "correct option."
         )
         try:
-            from app.services.ai_client import generate_json
+            from app.services.ai_client import extract_json, generate_checked
             from app.services.prompts import quiz_prompt
 
             def _call_grounded(attempt: int) -> list[dict]:
                 """One model call + grounding filter; records every real call."""
-                parsed = generate_json(
+                text, error_kind, error_detail = generate_checked(
                     quiz_prompt(content, num_questions, difficulty) + grounding_rule,
                     max_tokens=4000,
                     temperature=0.7,
                 )
+                if text is None and error_kind not in _UNUSABLE_OUTPUT_KINDS:
+                    # The provider failed (outage, timeout, auth, ...): not unusable output.
+                    logger.warning(
+                        "Note-quiz provider failure for doc %s (%s): %s",
+                        doc.id,
+                        error_kind,
+                        error_detail,
+                    )
+                    raise HTTPException(
+                        503,
+                        "Quiz generation failed — no quiz was saved. Try again.",
+                    )
+                parsed = extract_json(text) if text is not None else None
                 record_generation(db, user_id, "quiz")
                 raw = parsed.get("questions") if isinstance(parsed, dict) else parsed
                 grounded = _grounded_questions(raw, source_key)

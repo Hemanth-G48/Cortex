@@ -17,6 +17,7 @@ from app.schemas.kb import KbDocumentResponse
 from app.services.kb import KbService
 from app.services.kb import flashcards as flashcards_service
 from app.services.kb import note_quizzes as note_quiz_service
+from app.services.quizzes import public_questions
 from app.services.kb import summarize, explain, braindump_draft
 from app.services.users import current_user
 
@@ -106,8 +107,9 @@ def create_note_quiz(
         "id": quiz.id,
         "unit_id": quiz.unit_id,
         "document_id": body.document_id,
-        "questions": quiz.questions,
+        "questions": public_questions(quiz.questions),
         "difficulty": quiz.difficulty,
+        "generation_source": str(quiz.generation_source or "ai"),
         "created_at": quiz.created_at.isoformat() if quiz.created_at else None,
     }
 

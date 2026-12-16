@@ -76,8 +76,11 @@ def grade_answer(
             "action_items": fb["action_items"],
         }
 
-    # Persist to learning events (phrase 55) — feeds mastery + progress.
-    log_event(db, user_id, event_type="grade", topic_id=topic_id, value=result["score"] / 100.0)
+    # Persist to learning events (phrase 55) — feeds mastery + progress. The
+    # keyword-overlap fallback is not evidence of mastery, so only a graded
+    # model verdict is logged (GAP-04: no demo fallback mastery).
+    if used_ai:
+        log_event(db, user_id, event_type="grade", topic_id=topic_id, value=result["score"] / 100.0)
     db.flush()
     return {"grade": result, "ai_used": used_ai}
 

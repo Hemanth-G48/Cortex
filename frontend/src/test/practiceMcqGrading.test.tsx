@@ -2,20 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Practice } from '../pages/Practice';
 
-// Bug 4: a multiple-choice answer was graded against a vault search snippet;
-// with AI off the offline grader compares answer == snippet, so a correct
-// stored-option answer is always marked wrong. MCQ must grade against the
-// stored option (q.answer), not the snippet.
-const { mcq } = vi.hoisted(() => ({
-  mcq: {
+// GAP-04: a multiple-choice answer is graded on the server. The served question
+// carries no answer key, the page submits the chosen option with its
+// interaction_id, and it never grades locally (no vault search, no AI grader).
+const { served } = vi.hoisted(() => ({
+  served: {
     id: 1,
     topic_id: 7,
     question: 'Which organelle produces ATP?',
     options: ['Nucleus', 'Mitochondria', 'Ribosome', 'Golgi body'],
-    answer: 'Mitochondria',
     difficulty: 'E',
     bloom_level: 'remember',
-    status: 'approved',
   },
 }));
 
@@ -35,65 +32,56 @@ vi.mock('../services/api', () => ({
     kb: {
       stats: vi.fn().mockResolvedValue({ document_count: 0, total_documents: 0 }),
       practice: {
-        questions: vi.fn().mockResolvedValue({ items: [mcq] }),
+        questions: vi.fn().mockResolvedValue({ items: [] }),
         session: vi.fn().mockResolvedValue({
-          session: { tier: 'E', streak: 0, reason: 'start' },
-          question: mcq,
+          session: { topic_id: 7, tier: 'E', streak: 0, reason: 'start', available_tiers: ['E'] },
+          question: served,
+          interaction_id: 42,
         }),
         answer: vi.fn().mockResolvedValue({
+          interaction_id: 42,
+          status: 'answered',
+          verdict: 'correct',
+          verdict_source: 'deterministic',
+          feedback: '',
+          correct_answer: 'Mitochondria',
+          explanation: 'Mitochondria make ATP.',
+          topic_id: 7,
           tier: 'E',
           streak: 1,
           tier_moved: false,
           accuracy_at_tier: 1,
         }),
       },
-      search: {
-        run: vi.fn().mockResolvedValue({
-          items: [{ snippet: 'The mitochondria is the powerhouse of the cell...' }],
-        }),
-      },
+      search: { run: vi.fn() },
     },
-    ai: {
-      // Offline (AI off) grader: exact normalized equality, like the real
-      // backend fallback in demo_grade_answer.
-      gradeAnswer: vi.fn(
-        async ({ expected, answer }: { expected: string; answer: string }) => ({
-          correct: expected.trim().toLowerCase() === answer.trim().toLowerCase(),
-          explanation: 'offline',
-          ai_used: false,
-        }),
-      ),
-    },
+    ai: { gradeAnswer: vi.fn() },
   },
 }));
 
-describe('Practice MCQ grading (AI off)', () => {
-  it('grades a correct stored-option answer against the stored option, not the vault snippet', async () => {
+describe('Practice MCQ grading is server-side', () => {
+  it('submits the chosen option with its interaction id and shows the server verdict', async () => {
     render(<Practice />);
-    // Open the adaptive tab and start a session (wait until topics loaded so
-    // the start button enables).
     fireEvent.click(screen.getByRole('button', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
-    // Pick the correct option and grade from vault.
-    fireEvent.click(await screen.findByRole('button', { name: /Mitochondria/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Grade from vault/i }));
 
-    // gradeFromVault clears the question (checkAnswer) right after setting
-    // the note, so the note unmounts quickly. The durable evidence is the
-    // `expected` the grader was called with: it must be the stored option
-    // ("Mitochondria"), not the vault snippet. On the old code the snippet
-    // fails the offline equality grader, so a correct answer reads wrong.
+    fireEvent.click(await screen.findByRole('button', { name: /Mitochondria/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Submit answer/i }));
+
     const { endpoints } = await import('../services/api');
-    await waitFor(() => {
-      expect(vi.mocked(endpoints.ai.gradeAnswer)).toHaveBeenCalled();
+    await waitFor(() => expect(vi.mocked(endpoints.kb.practice.answer)).toHaveBeenCalled());
+    expect(vi.mocked(endpoints.kb.practice.answer).mock.calls[0][0]).toEqual({
+      interaction_id: 42,
+      answer: 'Mitochondria',
+      idempotency_key: 'q42',
     });
-    const call = vi.mocked(endpoints.ai.gradeAnswer).mock.calls[0][0] as {
-      expected: string;
-      answer: string;
-    };
-    expect(call.expected).toBe('Mitochondria');
-    expect(call.answer).toBe('Mitochondria');
+    // No local grading of any kind.
+    expect(vi.mocked(endpoints.ai.gradeAnswer)).not.toHaveBeenCalled();
+    expect(vi.mocked(endpoints.kb.search.run)).not.toHaveBeenCalled();
+    // The verdict and the revealed answer come from the server response.
+    expect(await screen.findByText('✅ Correct')).toBeTruthy();
+    expect(screen.getByText('Mitochondria', { selector: 'strong' })).toBeTruthy();
   });
 });

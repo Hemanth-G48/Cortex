@@ -7,9 +7,15 @@ once and then 422s without saving. Also covers ``GET /api/quizzes/{id}``.
 """
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 
 from app.models import KbQuizLink, Quiz, QuizAttempt
+
+
+def _model_reply(value):
+    """generate_checked's (text, error_kind, error_detail) for a model answer."""
+    return (json.dumps(value), None, None)
 
 NOTE_TEXT = (
     "# Photosynthesis\n\n"
@@ -70,15 +76,16 @@ class TestSourceCheck:
         token = _signup(client)
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
         assert len(questions) == 1
-        assert questions[0]["evidence"] == REAL_EVIDENCE
-        assert f'Source: "{REAL_EVIDENCE}"' in questions[0]["explanation"]
+        # GAP-04: the served question has no evidence or explanation; the stored quiz keeps both.
+        assert set(questions[0]) == {"question", "options"}
         quiz = db_session.query(Quiz).get(r.json()["id"])
         assert quiz.questions[0]["evidence"] == REAL_EVIDENCE
+        assert f'Source: "{REAL_EVIDENCE}"' in quiz.questions[0]["explanation"]
 
     def test_invented_quote_dropped(self, client, db_session):
         token = _signup(client)
@@ -93,13 +100,13 @@ class TestSourceCheck:
                 ),
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
         assert len(questions) == 1
         assert questions[0]["question"] == "Which pigment absorbs light?"
-        assert questions[0]["evidence"] == REAL_EVIDENCE
+        assert set(questions[0]) == {"question", "options"}
 
     def test_bad_correct_index_dropped(self, client, db_session):
         token = _signup(client)
@@ -115,7 +122,7 @@ class TestSourceCheck:
                 ),
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         questions = r.json()["questions"]
@@ -127,7 +134,7 @@ class TestSourceCheck:
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(INVENTED_EVIDENCE)]}
         with patch(
-            "app.services.ai_client.generate_json", return_value=mock
+            "app.services.ai_client.generate_checked", return_value=_model_reply(mock)
         ) as generate_mock:
             r = _generate(client, token, doc_id)
         assert r.status_code == 422, r.text
@@ -155,7 +162,7 @@ class TestSourceCheck:
                 )
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         assert len(r.json()["questions"]) == 1
@@ -177,7 +184,7 @@ class TestSourceCheck:
                 )
             ]
         }
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             r = _generate(client, token, doc_id)
         assert r.status_code == 200, r.text
         assert len(r.json()["questions"]) == 1
@@ -188,7 +195,7 @@ class TestGetQuizById:
         token = _signup(client)
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             created = _generate(client, token, doc_id)
         assert created.status_code == 200, created.text
         quiz_id = created.json()["id"]
@@ -203,7 +210,7 @@ class TestGetQuizById:
         assert data["unit_id"] is None
         assert data["generation_source"] == "ai"
         assert len(data["questions"]) == 1
-        assert data["questions"][0]["evidence"] == REAL_EVIDENCE
+        assert set(data["questions"][0]) == {"question", "options"}
 
     def test_get_missing_quiz_404(self, client):
         token = _signup(client)
@@ -245,7 +252,7 @@ class TestGetQuizById:
 
         doc_id = _upload(client, token, NOTE_TEXT.encode())
         mock = {"questions": [_question(REAL_EVIDENCE)]}
-        with patch("app.services.ai_client.generate_json", return_value=mock):
+        with patch("app.services.ai_client.generate_checked", return_value=_model_reply(mock)):
             created = _generate(client, token, doc_id)
         assert created.status_code == 200, created.text
         quiz_id = created.json()["id"]

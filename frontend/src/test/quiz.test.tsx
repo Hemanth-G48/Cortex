@@ -20,7 +20,7 @@ vi.mock('../services/api', () => ({
   endpoints: {
     kb: {
       documents: { list: vi.fn() },
-      quizzes: { generate: vi.fn() },
+      quizzes: { generate: vi.fn(), sourceDocument: vi.fn() },
     },
     quizzes: {
       get: vi.fn(),
@@ -56,6 +56,7 @@ describe('Quiz page grounded flow', () => {
     } as never);
     vi.mocked(endpoints.quizzes.history).mockResolvedValue([]);
     vi.mocked(endpoints.kb.quizzes.generate).mockResolvedValue({ ...QUIZ } as never);
+    vi.mocked(endpoints.kb.quizzes.sourceDocument).mockResolvedValue({ id: 5, title: 'Cell biology notes' } as never);
     vi.mocked(endpoints.quizzes.get).mockResolvedValue(QUIZ as never);
     vi.mocked(endpoints.quizzes.attempt).mockResolvedValue({
       score: 2,
@@ -84,6 +85,8 @@ describe('Quiz page grounded flow', () => {
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
     expect(endpoints.kb.quizzes.generate).toHaveBeenCalledWith(5, 10, 'medium');
     expect(endpoints.quizzes.get).toHaveBeenCalledWith(21);
+    // GAP-07: the page names the note the quiz was generated from.
+    expect(screen.getByText(/From note:/)).toHaveTextContent('Cell biology notes');
 
     fireEvent.click(screen.getByRole('radio', { name: /Option B: 4/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
@@ -95,6 +98,26 @@ describe('Quiz page grounded flow', () => {
     );
     expect(await screen.findByText(/You scored 2 \/ 2/)).toBeInTheDocument();
     expect(endpoints.quizzes.history).toHaveBeenCalled();
+  });
+
+  it('still runs the quiz when the provenance call throws', async () => {
+    // GAP-07 provenance is best-effort: a missing or failing lookup must not block the quiz.
+    vi.mocked(endpoints.kb.quizzes.sourceDocument).mockImplementationOnce(() => {
+      throw new Error('provenance unavailable');
+    });
+    render(
+      <MemoryRouter>
+        <Quiz />
+      </MemoryRouter>,
+    );
+
+    const select = await screen.findByLabelText('Choose a note or document');
+    fireEvent.change(select, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('✨ Start Quiz'));
+
+    await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/From note:/)).toBeNull();
   });
 
   it('requires a KB document and never calls the ungrounded AI quiz endpoint', async () => {

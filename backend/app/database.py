@@ -296,6 +296,11 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "quizzes": [
         ("generation_source", "VARCHAR(20) DEFAULT 'ai'"),
     ],
+    # GAP-06: typed practice questions (choice | short_answer | fill_in_blank | numeric).
+    "practice_questions": [
+        ("question_type", "VARCHAR(20) DEFAULT 'choice'"),
+        ("accepted_answers_json", "TEXT"),
+    ],
 }
 
 

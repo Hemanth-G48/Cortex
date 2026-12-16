@@ -30,6 +30,10 @@ class PracticeQuestion(Base):
     difficulty = Column(String(1), nullable=True)
     # JSON list of chunk ids the question was derived from.
     source_chunk_ids = Column(Text, nullable=True)
+    # GAP-06: choice | short_answer | fill_in_blank | numeric (pre-existing rows are choice).
+    question_type = Column(String(20), nullable=True, default="choice")
+    # GAP-06: alternative correct answers for open-answer questions (JSON list of strings).
+    accepted_answers_json = Column(Text, nullable=True)
     # pending | approved | rejected (phrase 26).
     status = Column(String(10), default="pending", index=True)
     # Normalized question text hash — dedupe key (phrase 25).

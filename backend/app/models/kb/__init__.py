@@ -34,6 +34,7 @@ from app.models.kb.micro_session import MicroSession
 # Phase 7 (AI Tutor & Assessment, Ideas 61–70)
 from app.models.kb.tutor_session import TutorSession, TutorMessage
 from app.models.kb.practice_question import PracticeQuestion
+from app.models.kb.practice_interaction import PracticeInteraction
 from app.models.kb.mock_test import MockTest, MockTestAttempt
 from app.models.kb.interview_session import InterviewSession
 from app.models.kb.adaptive_state import AdaptiveState
@@ -107,6 +108,7 @@ __all__ = [
     "TutorSession",
     "TutorMessage",
     "PracticeQuestion",
+    "PracticeInteraction",
     "MockTest",
     "MockTestAttempt",
     "InterviewSession",

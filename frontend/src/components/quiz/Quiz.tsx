@@ -90,13 +90,18 @@ export const Quiz = ({ quiz, onSubmit, onExit, onRetry }: QuizProps) => {
                 <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
                   {ok ? '✅' : '❌'} Q{qi + 1}. {q.question}
                 </div>
-                {!ok && (
+                {!ok && item && (
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    Correct answer: <strong>{LETTERS[item?.correct_index ?? q.correct_index]} — {q.options[item?.correct_index ?? q.correct_index]}</strong>
+                    Correct answer: <strong>{LETTERS[item.correct_index]} — {q.options[item.correct_index]}</strong>
                   </div>
                 )}
-                {q.explanation && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{q.explanation}</div>
+                {item?.explanation && (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{item.explanation}</div>
+                )}
+                {item?.evidence && (
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                    Source: <q>{item.evidence}</q>
+                  </div>
                 )}
               </div>
             );

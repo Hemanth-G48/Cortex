@@ -143,7 +143,7 @@ class TestAdvancedMode:
 
 
 class TestEvents:
-    def test_grade_persists_learning_event(self, client, db_session):
+    def test_fallback_grade_does_not_log_mastery(self, client, db_session):
         from app.models import LearningEvent
         from app.services.security import decode_bearer_token
 
@@ -166,8 +166,8 @@ class TestEvents:
             .filter(LearningEvent.user_id == user_id, LearningEvent.event_type == "grade")
             .all()
         )
-        assert len(events) == 1
-        assert 0.0 <= events[0].value <= 1.0
+        # AI is disabled here, so the keyword fallback ran: it must not log mastery.
+        assert events == []
 
 
 class TestBasicBackwardCompat:

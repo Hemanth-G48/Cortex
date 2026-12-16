@@ -49,6 +49,38 @@ def test_uppercase_or_is_an_operator_and_groups_are_kept():
     assert build_fts_query("OR cats OR") == "cats*"
 
 
+def test_embedding_terms_keep_each_plain_term_once():
+    from app.services.kb.search import embedding_terms
+
+    assert embedding_terms('(ml OR "machine learning") course ML') == "ml machine learning course"
+    assert embedding_terms("a tool and a website") == "a tool website"
+
+
+def test_vector_leg_gets_plain_terms_not_fts_syntax(db_session, tmp_path, monkeypatch):
+    from app.services.kb.search import KbSearcher
+
+    (tmp_path / "ml").mkdir()
+    (tmp_path / "ml" / "intro.md").write_text("# Intro\n\nMachine learning models learn patterns.\n")
+    user = User(name="vec", username="vec", email="vec@test.com", role="student")
+    db_session.add(user)
+    db_session.commit()
+    src = KbSource(user_id=user.id, name="notes", source_type="vault_folder", root_path=str(tmp_path), enabled=True)
+    db_session.add(src)
+    db_session.commit()
+    scan_and_ingest(db_session, src.id)
+
+    seen: list[str] = []
+    real_semantic = KbSearcher.semantic
+
+    def spy(self, query, limit=20):
+        seen.append(query)
+        return real_semantic(self, query, limit)
+
+    monkeypatch.setattr(KbSearcher, "semantic", spy)
+    run_pipeline(db_session, user.id, "ML", mode="hybrid")
+    assert seen == ["ml machine learning"]
+
+
 def test_expansion_never_reduces_recall_on_fixture():
     out = eval_harness.run_hermetic_eval(repeats=1, chunk_variants=())
     configs = out["configs"]

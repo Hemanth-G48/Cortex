@@ -175,23 +175,16 @@ def verify_citations(answer: str, items: list[dict]) -> dict:
 
 
 def faithfulness(answer: str, items: list[dict]) -> float:
-    """0–1 groundedness: citation coverage × token overlap with sources."""
-    if not answer:
+    """0–1 support from the block the answer cites: the share of its content words that block holds.
+
+    Only a marker that names a supplied block counts (W3-1), and only the named block is
+    scored, so an answer citing an unrelated block scores 0 (citefix). No valid marker: 0.
+    """
+    if not answer or not items:
         return 0.0
-    if not items:
-        return 0.0
-    # Only a marker that resolves to a supplied block counts as a citation (W3-1).
-    citation = 1.0 if grounding.map_citations(answer, items)["citations"] else 0.0
-    answer_tokens = set(re.findall(r"[a-z0-9']+", answer.lower()))
-    if not answer_tokens:
-        return citation
-    overlap = 0.0
-    for item in items[:6]:
-        src_tokens = set(re.findall(r"[a-z0-9']+", grounding.passage_text(item).lower()))
-        if src_tokens:
-            jac = len(answer_tokens & src_tokens) / len(answer_tokens | src_tokens)
-            overlap = max(overlap, jac)
-    return round(0.5 * citation + 0.5 * overlap, 4)
+    words = grounding.content_words(answer)
+    named = grounding.map_citations(answer, items)["citations"]
+    return round(max((grounding.support(words, items[c["n"] - 1]) for c in named), default=0.0), 4)
 
 
 def generate_grounded(
@@ -247,8 +240,9 @@ def generate_grounded(
 
     if answer is None:
         answer = _fallback(query, items)
-
-    score = faithfulness(answer, items)
+        score = _fallback_score(answer, items)
+    else:
+        score = faithfulness(answer, items)
     return {
         "answer": answer,
         "faithfulness_score": score,
@@ -260,6 +254,14 @@ def generate_grounded(
 
 def _blocks(items: list[dict]) -> str:
     return grounding.build_context(items)
+
+
+def _fallback_score(answer: str, items: list[dict]) -> float:
+    """The deterministic fallback quotes each block on its own line, so each line is scored alone.
+
+    Scored as one text, its header and numbering dilute the quoted words below the threshold.
+    """
+    return max((faithfulness(line, items) for line in answer.splitlines()), default=0.0)
 
 
 def _fallback(query: str, items: list[dict]) -> str:

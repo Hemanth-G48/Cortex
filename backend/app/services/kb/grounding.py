@@ -99,6 +99,24 @@ def _words(text: str) -> set[str]:
     return set(_WORD_RE.findall((text or "").lower()))
 
 
+_FUNCTION_WORDS = frozenset(
+    "a an and are as at be by for from in is it its of on or that the this to was were which with".split()
+)
+
+
+def content_words(text: str | None) -> set[str]:
+    """The answer's content words, with citation markers and function words removed."""
+    plain = _MARKER_LIKE_RE.sub(" ", text or "")
+    return {w for w in _WORD_RE.findall(plain.lower()) if w not in _FUNCTION_WORDS}
+
+
+def support(words: set[str], item: dict) -> float:
+    """Share of the answer's content words found in one block's passage; 0 when there are none."""
+    if not words:
+        return 0.0
+    return len(words & _words(passage_text(item))) / len(words)
+
+
 def _path_block(label: str, answer: str, items: list[dict]) -> int | None:
     """The block a ``[source: label]`` marker credits: one block, or none.
 

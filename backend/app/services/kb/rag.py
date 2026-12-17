@@ -38,7 +38,6 @@ from app.services.kb.search import KbSearcher, embedding_terms
 logger = logging.getLogger(__name__)
 
 FAITHFULNESS_THRESHOLD = 0.4
-CITE_RE = re.compile(r"\[source:\s*[^\]]+\]")
 
 
 def _stage_enabled(stage: str) -> bool:
@@ -179,7 +178,8 @@ def faithfulness(answer: str, items: list[dict]) -> float:
         return 0.0
     if not items:
         return 0.0
-    citation = 1.0 if CITE_RE.search(answer) else 0.0
+    # Only a marker that resolves to a supplied block counts as a citation (W3-1).
+    citation = 1.0 if grounding.map_citations(answer, items)["citations"] else 0.0
     answer_tokens = set(re.findall(r"[a-z0-9']+", answer.lower()))
     if not answer_tokens:
         return citation
@@ -212,6 +212,7 @@ def generate_grounded(
                 "Add a note about it and I'll be able to answer."
             ),
             "faithfulness_score": 0.0,
+            "grounded": False,
             "ai_used": False,
             "regenerated": False,
         }
@@ -228,24 +229,28 @@ def generate_grounded(
         if raw:
             ai_used = True
             record_generation(db, user_id, "tutor")
-            score = faithfulness(raw, items)
+            answer = grounding.strip_unresolved(raw, items)
+            score = faithfulness(answer, items)
             if score < FAITHFULNESS_THRESHOLD and budget_allows(db, user_id):
                 retry = ai_client.generate(
                     tutor_chat_prompt(query, blocks, insist_cite=True),
                     max_tokens=max_tokens,
                 )
                 if retry:
-                    regenerated = True
                     record_generation(db, user_id, "tutor")
-                    raw = retry
-            answer = raw
+                    retry_answer = grounding.strip_unresolved(retry, items)
+                    # W3-5: the retry replaces the first answer only if it scores higher.
+                    if faithfulness(retry_answer, items) > score:
+                        answer, regenerated = retry_answer, True
 
     if answer is None:
         answer = _fallback(query, items)
 
+    score = faithfulness(answer, items)
     return {
         "answer": answer,
-        "faithfulness_score": faithfulness(answer, items),
+        "faithfulness_score": score,
+        "grounded": score >= FAITHFULNESS_THRESHOLD,
         "ai_used": ai_used,
         "regenerated": regenerated,
     }

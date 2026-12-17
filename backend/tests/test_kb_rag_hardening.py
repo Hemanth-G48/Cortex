@@ -91,10 +91,11 @@ class TestCitations:
             {"chunk_id": 10, "document_id": 5, "title": "A", "source_path": "a.md"},
             {"chunk_id": 11, "document_id": 6, "title": "B", "source_path": "b.md"},
         ]
-        # Citation markers are chunk ids: [10] and [11] (not ordinal 1, 2).
-        result = rag.verify_citations("See [10] and [11] for details", items)
+        # [n] is the block position (1-based), never a chunk id (W3-6).
+        result = rag.verify_citations("See [1] and [2] for details", items)
         assert {c["chunk_id"] for c in result["citations"]} == {10, 11}
         assert result["cited_chunk_ids"] == [10, 11]
+        assert rag.verify_citations("See [10] for details", items)["citations"] == []
 
     def test_verify_no_items(self):
         result = rag.verify_citations("no sources", [])
@@ -104,7 +105,8 @@ class TestCitations:
 
 class TestFaithfulness:
     def test_cited_answer_scores_high(self):
-        items = [{"chunk_id": 1, "snippet": "Gradient descent minimizes the loss function iteratively."}]
+        # The marker must name a supplied block to count as a citation (W3-1).
+        items = [{"chunk_id": 1, "source_path": "a.md", "snippet": "Gradient descent minimizes the loss function iteratively."}]
         score = rag.faithfulness("Gradient descent minimizes loss iteratively [source: a.md]", items)
         assert score >= 0.4
 

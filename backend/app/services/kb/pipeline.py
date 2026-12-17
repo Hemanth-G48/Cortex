@@ -232,6 +232,33 @@ def _parse_markdown_meta(db: Session, doc: KbDocument, text: str) -> None:
 # Document ingest
 # ---------------------------------------------------------------------------
 
+def _page_spans(pages: list[str]) -> list[tuple[int, int]]:
+    """Inclusive character span of each page inside ``"\\n".join(pages)`` (W3-7)."""
+    spans: list[tuple[int, int]] = []
+    pos = 0
+    for page in pages:
+        spans.append((pos, pos + len(page) - 1))
+        pos += len(page) + 1  # the "\n" join separator
+    return spans
+
+
+def _store_page_spans(doc: KbDocument, spans: list[tuple[int, int]], lead: int) -> None:
+    """Keep the page spans that survive stripping and truncation (W3-7, D7).
+
+    ``lead`` is the leading whitespace removed from the text; the spans shift by it.
+    Pages cut off by truncation are dropped, so a page is reported only where it is stored.
+    """
+    size = len(doc.extracted_text or "")
+    kept: list[list[int]] = []
+    for start, end in spans:
+        s, e = max(start - lead, 0), min(end - lead, size - 1)
+        if e >= s:
+            kept.append([s, e])
+    meta = KbService.json_loads(doc.metadata_json) or {}
+    meta["page_boundaries"] = kept
+    doc.metadata_json = KbService.json_dumps(meta)
+
+
 def _fail(db: Session, doc: KbDocument, result: dict, reason: str) -> dict:
     """Mark ``doc`` failed and record why, so the UI can say what went wrong."""
     doc.status = "failed"
@@ -264,6 +291,7 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
             # summary (if any) is stale; the nightly summary job reselects it.
             doc.summary_dirty = True
             text = ""
+            page_spans: list[tuple[int, int]] = []
             if doc.doc_type == "pdf":
                 try:
                     pages = extract_pdf_pages(path)
@@ -271,6 +299,7 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
                     pages = []
                 doc.needs_ocr = ocr.needs_ocr(pages)
                 text = "\n".join(pages)
+                page_spans = _page_spans(pages)
                 if doc.needs_ocr:
                     if ocr.ocr_available():
                         try:
@@ -296,6 +325,7 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
                 except NoExtractableTextError:
                     text = ""
 
+            lead = len(text) - len(text.lstrip())
             text = (text or "").strip()
             if not text:
                 reason = "no extractable text"
@@ -310,6 +340,8 @@ def ingest_document(db: Session, doc: KbDocument) -> dict:
             doc.char_count = len(doc.extracted_text)
             if doc.doc_type == "md":
                 _parse_markdown_meta(db, doc, doc.extracted_text)
+            elif doc.doc_type == "pdf":
+                _store_page_spans(doc, page_spans, lead)
 
         result["chunks"] = re_chunk(db, doc)
         doc.status = "unchanged"

@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
 from app.services import outbound
-from app.services.kb import embedding_space, fts, grounding, vector_index
+from app.services.kb import KbService, citations, embedding_space, fts, grounding, vector_index
 from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
@@ -57,6 +57,8 @@ class SearchResult:
     # relevance once ``reranked``: list order is by ``rerank_score`` then.
     rerank_score: float | None = None
     reranked: bool = False
+    # PDF page of the chunk, from stored page boundaries; None when unknown (W3-7).
+    page: int | None = None
 
 
 def _get_embedding() -> Any:
@@ -232,6 +234,7 @@ def _resolve_chunks(
     user_id: int,
     chunk_ids: list[int],
     filters: SearchFilters | None = None,
+    search_text: str | None = None,
 ) -> dict[int, dict[str, Any]]:
     """Resolve chunk ids → unified row dicts (phrase 14).
 
@@ -289,9 +292,24 @@ def _resolve_chunks(
                 "doc_date": doc.doc_date.isoformat() if doc.doc_date else None,
                 "char_start": chunk.char_start,
                 "char_end": chunk.char_end,
+                "page": _page_of(doc, chunk.content, chunk.char_start, search_text),
                 "content": chunk.content or "",
             }
     return out
+
+
+def _page_of(doc: KbDocument, chunk_text: str, chunk_start: int, query: str | None) -> int | None:
+    """The PDF page of the sentence a hit cites, from boundaries stored at extraction (W3-7).
+
+    The sentence is located inside the chunk text (see ``citations.locate_cited_page``),
+    so a chunk that crosses a page break still gets the page of its cited text.
+    """
+    if doc.doc_type != "pdf":
+        return None
+    stored = (KbService.json_loads(doc.metadata_json) or {}).get("page_boundaries") or []
+    return citations.locate_cited_page(
+        doc.doc_type, chunk_text, chunk_start, query, [tuple(b) for b in stored]
+    )
 
 
 def rrf_fuse(
@@ -424,7 +442,7 @@ class KbSearcher:
 
         rerank = mode == "hybrid" and settings.KB_RERANK_ENABLED
         resolved = _resolve_chunks(
-            self.db, self.user_id, [f["chunk_id"] for f in fused], filters
+            self.db, self.user_id, [f["chunk_id"] for f in fused], filters, query
         )
         items = []
         for f in fused:
@@ -451,6 +469,7 @@ class KbSearcher:
                     char_start=meta["char_start"],
                     char_end=meta["char_end"],
                     sources=f.get("sources"),
+                    page=meta["page"],
                 )
             )
 
@@ -495,6 +514,7 @@ class KbSearcher:
             "doc_date": r.doc_date,
             "char_start": r.char_start,
             "char_end": r.char_end,
+            "page": r.page,
             "sources": r.sources,
             "fusion_score": r.score,
             "rerank_score": r.rerank_score,

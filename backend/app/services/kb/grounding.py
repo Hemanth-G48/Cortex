@@ -10,6 +10,7 @@ context blocks, each of which carries its chunk id and source path.
 
 from __future__ import annotations
 
+import os
 import re
 
 # Cap on the passage text of one context block. Chunks are KB_CHUNK_SIZE
@@ -20,6 +21,17 @@ _MARK_RE = re.compile(r"</?mark>")
 _WS_RE = re.compile(r"\s+")
 _CITE_NUM_RE = re.compile(r"\[(\d+)\]")
 _CITE_SOURCE_RE = re.compile(r"\[source:\s*([^\]]+)\]")
+_WORD_RE = re.compile(r"[a-z0-9']+")
+_SOURCE_MARK_RE = re.compile(r"[ \t]*\[source:\s*([^\]]+)\]")
+# Citation-looking syntax inside document text: [source: x] or [n]. Shown to the model
+# as plain parentheses so an injected marker cannot be mistaken for a real citation.
+_MARKER_LIKE_RE = re.compile(r"\[(source\s*:[^\]]*|\d+)\]", re.IGNORECASE)
+# A fence tag inside document text would close the excerpt block early.
+_FENCE_TAG_RE = re.compile(r"</?\s*passage\b", re.IGNORECASE)
+# Uploads and clips are stored under a generated UUID file name.
+_UUID_NAME_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[^.]+)?$", re.IGNORECASE
+)
 
 
 def strip_marks(text: str | None) -> str:
@@ -35,42 +47,88 @@ def preview(text: str | None, max_chars: int = 240) -> str:
     return flat[: max_chars - 1].rstrip() + "…"
 
 
+def neutralise(text: str) -> str:
+    """Make document text unable to pose as a citation or close the excerpt fence.
+
+    Same length in characters: ``[source: x]`` and ``[2]`` become ``(source: x)``
+    and ``(2)``; a fence tag's ``<`` becomes ``‹``.
+    """
+    text = _MARKER_LIKE_RE.sub(lambda m: f"({m.group(1)})", text)
+    return _FENCE_TAG_RE.sub(lambda m: m.group(0).replace("<", "‹"), text)
+
+
 def passage_text(item: dict, max_chars: int = MAX_PASSAGE_CHARS) -> str:
     """The text an LLM should read for this hit.
 
     Prefers the full chunk (``content``); falls back to the display snippet
     with highlight tags removed when the hit was resolved without content.
+    Citation syntax inside the text is neutralised (see ``neutralise``).
     """
     content = (item.get("content") or "").strip()
     if not content:
         content = strip_marks(item.get("snippet")).strip()
-    return content[:max_chars]
+    return neutralise(content[:max_chars])
 
 
 def source_label(item: dict) -> str:
-    return item.get("source_path") or f"doc {item.get('document_id')}"
+    """The name a citation shows: the title for a UUID-named upload, else the path."""
+    path = item.get("source_path") or ""
+    title = (item.get("title") or "").strip()
+    if path and title and _UUID_NAME_RE.match(os.path.basename(path)):
+        return title
+    return path or f"doc {item.get('document_id')}"
 
 
 def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:
-    """Numbered context blocks: ``[n] [source: path] (heading) passage``."""
+    """Numbered context blocks: ``[n] [source: path] <passage>(heading) text</passage>``.
+
+    The passage is fenced and its text is data, not instructions: the header
+    is the only citation label a block has (see ``neutralise``).
+    """
     blocks = []
     for n, item in enumerate(items, start=1):
         text = passage_text(item, max_chars)
-        heading = item.get("heading_path") or ""
+        heading = neutralise((item.get("heading_path") or "").strip())
         if heading:
             text = f"({heading}) {text}"
-        blocks.append(f"[{n}] [source: {source_label(item)}] {text}")
+        blocks.append(f"[{n}] [source: {source_label(item)}] <passage>{text}</passage>")
     return "\n\n".join(blocks)
+
+
+def _words(text: str) -> set[str]:
+    return set(_WORD_RE.findall((text or "").lower()))
+
+
+def _path_block(label: str, answer: str, items: list[dict]) -> int | None:
+    """The block a ``[source: label]`` marker credits: one block, or none.
+
+    Blocks sharing the label are told apart by a heading or snippet the answer
+    names; if none is named, by the most words shared with the answer.
+    """
+    candidates = [pos for pos, item in enumerate(items, start=1) if source_label(item) == label]
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else None
+    low = answer.lower()
+
+    def named(pos: int) -> bool:
+        item = items[pos - 1]
+        heading = (item.get("heading_path") or "").strip().lower()
+        snippet = strip_marks(item.get("snippet")).strip().lower()[:40]
+        return bool(heading and heading in low) or bool(snippet and snippet in low)
+
+    pool = [pos for pos in candidates if named(pos)] or candidates
+    words = _words(answer)
+    return max(pool, key=lambda pos: len(words & _words(passage_text(items[pos - 1]))))
 
 
 def map_citations(answer: str | None, items: list[dict]) -> dict:
     """Map the citation markers in ``answer`` to the context blocks they cite.
 
     Two marker styles are recognised, matching what the prompts ask for:
-    ``[n]`` (the n-th block; a number outside the block range that equals a
-    supplied chunk id is accepted as that chunk) and ``[source: path]``
-    (every supplied block from that path; one document can contribute
-    several blocks and the marker does not say which).
+    ``[n]`` (the n-th block only; a number outside the block range cites
+    nothing) and ``[source: path]`` (one block: the only block from that path,
+    or, when several blocks share the path, the one whose heading or words the
+    answer names).
 
     Returns ``{citations, cited_chunk_ids, missing}`` where ``citations`` lists
     each cited block once (in order of block number) and ``missing`` holds up
@@ -79,7 +137,6 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
     if not items:
         return {"citations": [], "missing": [], "cited_chunk_ids": []}
     answer = answer or ""
-    by_chunk_id = {i.get("chunk_id"): pos for pos, i in enumerate(items, start=1)}
 
     # Block positions cited, by either marker style the prompts allow.
     positions: set[int] = set()
@@ -87,14 +144,10 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
         n = int(match.group(1))
         if 1 <= n <= len(items):
             positions.add(n)  # ``[n]`` = the n-th context block
-        elif n in by_chunk_id:
-            positions.add(by_chunk_id[n])  # a caller that numbers by chunk id
-        # anything else: the model cited a block that was never supplied
     for match in _CITE_SOURCE_RE.finditer(answer):
-        cited_path = match.group(1).strip()
-        for pos, item in enumerate(items, start=1):
-            if source_label(item) == cited_path:
-                positions.add(pos)
+        pos = _path_block(match.group(1).strip(), answer, items)
+        if pos is not None:
+            positions.add(pos)
 
     citations = []
     for n in sorted(positions):
@@ -117,10 +170,24 @@ def map_citations(answer: str | None, items: list[dict]) -> dict:
     }
 
 
+def strip_unresolved(answer: str | None, items: list[dict]) -> str:
+    """Remove ``[source: ...]`` markers that name no supplied block (W3-1).
+
+    A fabricated marker is not a citation, so it must not reach the user as
+    if it were one. Out-of-range ``[n]`` numbers are left in the text; they
+    never count as citations, so they cannot ground an answer.
+    """
+    labels = {source_label(item) for item in items}
+    return _SOURCE_MARK_RE.sub(
+        lambda m: m.group(0) if m.group(1).strip() in labels else "", answer or ""
+    )
+
+
 __all__ = [
     "MAX_PASSAGE_CHARS",
     "build_context",
     "map_citations",
+    "strip_unresolved",
     "passage_text",
     "preview",
     "source_label",

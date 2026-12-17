@@ -130,7 +130,8 @@ def test_stream_citation_page_is_the_answer_sentences_page(client, db_session, t
     assert done[0]["sources"][0]["page"] == 2
 
 
-def test_sync_sentence_not_in_the_block_shows_no_page(client, db_session, tmp_path, monkeypatch):
+def test_sync_sentence_not_in_the_block_is_not_a_citation(client, db_session, tmp_path, monkeypatch):
+    """citefix: a marker on a block that does not support its sentence cites nothing: no source, no page."""
     headers, _ = _setup(
         client, db_session, tmp_path, monkeypatch, "Quantum entanglement links distant particles. LABEL"
     )
@@ -138,11 +139,11 @@ def test_sync_sentence_not_in_the_block_shows_no_page(client, db_session, tmp_pa
     resp = client.post("/api/kb/tutor/chat", json={"message": QUESTION}, headers=headers)
 
     body = resp.json()
-    assert body["sources"], body
-    assert body["sources"][0]["page"] is None
+    assert body["cited"] is False
+    assert body["sources"] == []
 
 
-def test_stream_sentence_not_in_the_block_shows_no_page(client, db_session, tmp_path, monkeypatch):
+def test_stream_sentence_not_in_the_block_is_not_a_citation(client, db_session, tmp_path, monkeypatch):
     headers, _ = _setup(
         client, db_session, tmp_path, monkeypatch, "Quantum entanglement links distant particles. LABEL"
     )
@@ -150,7 +151,7 @@ def test_stream_sentence_not_in_the_block_shows_no_page(client, db_session, tmp_
     resp = client.post("/api/kb/tutor/chat/stream", json={"message": QUESTION}, headers=headers)
 
     done = [data for name, data in _events(resp.text) if name == "done"]
-    assert done and done[0]["sources"][0]["page"] is None
+    assert done and done[0]["cited"] is False and done[0]["sources"] == []
 
 
 def test_locate_sentence_matches_exact_words_and_ignores_case_and_punctuation():

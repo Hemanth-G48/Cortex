@@ -393,27 +393,46 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     return answer, True
 
 
-def _cited_items(answer: str, items: list[dict]) -> list[dict]:
-    """The retrieved blocks the answer cites, in block order (W3-2)."""
-    return [items[c["n"] - 1] for c in grounding.map_citations(answer, items)["citations"]]
+def _supported_numbers(answer: str, items: list[dict]) -> list[int]:
+    """Block numbers a marker names where that block supports the sentence it cites (citefix).
+
+    A marker on an unrelated block, or on no retrieved block, cites nothing.
+    """
+    numbers: set[int] = set()
+    for claim, marker in _answer_claims(answer):
+        words = grounding.content_words(claim)
+        for c in grounding.map_citations(marker, items)["citations"]:
+            if grounding.support(words, items[c["n"] - 1]) >= grounding.SUPPORT_MIN:
+                numbers.add(c["n"])
+    return sorted(numbers)
 
 
 def _cited(answer: str, items: list[dict]) -> bool:
-    """True when the answer carries a marker that resolves to a retrieved block (W3-1)."""
-    return bool(_cited_items(answer, items))
+    """True when the answer carries a supported citation to a retrieved block (W3-1, citefix)."""
+    return bool(_supported_numbers(answer, items))
 
 
 _MARKER_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
 
 
+_LINE_LEAD_RE = re.compile(r"(?:[-*]|\d+[.)])?")
+
+
 def _answer_claims(answer: str):
     """(claim, marker) for each citation marker: the sentence the marker follows.
 
     A marker written after a full stop cites the sentence that ends there, so that
-    final terminator is set aside before the sentence boundary is searched for.
+    final terminator is set aside before the sentence boundary is searched for. A marker
+    that opens its line (list form, as in the deterministic fallback) cites the rest of the line.
     """
     for m in _MARKER_RE.finditer(answer):
+        line_start = answer.rfind("\n", 0, m.start()) + 1
+        if _LINE_LEAD_RE.fullmatch(answer[line_start:m.start()].strip()):
+            line_end = answer.find("\n", m.end())
+            rest = answer[m.end(): len(answer) if line_end < 0 else line_end]
+            yield _MARKER_RE.sub(" ", rest).strip(), m.group()
+            continue
         pre = answer[:m.start()].rstrip()
         body = pre[:-1] if pre.endswith((".", "!", "?")) else pre
         ends = [e.end() for e in _SENTENCE_END_RE.finditer(body)]
@@ -457,7 +476,7 @@ def _answer_pages(db: Session, answer: str, items: list[dict]) -> dict[int, int]
 
 def _cited_sources(db: Session, answer: str, items: list[dict]) -> list[dict]:
     """The cited blocks, each with the page of its citing sentence (sync and stream done)."""
-    numbers = [c["n"] for c in grounding.map_citations(answer, items)["citations"]]
+    numbers = _supported_numbers(answer, items)
     pages = _answer_pages(db, answer, items)
     sources = _sources_dict([items[n - 1] for n in numbers])
     for entry, n in zip(sources, numbers):

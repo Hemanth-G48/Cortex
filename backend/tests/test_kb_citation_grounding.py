@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import pytest
 
+from app.models import User
 from app.services import ai_client
-from app.services.kb import rag
+from app.services.kb import rag, tutor
 
 BIO = "Chlorophyll absorbs sunlight to make glucose in plants."
 FW = "A stateful firewall tracks connections."
@@ -127,3 +128,48 @@ def test_deterministic_fallback_stays_grounded(monkeypatch):
     result = rag.generate_grounded(None, 1, QUERY, ITEMS)
     assert result["ai_used"] is False
     assert result["grounded"] is True
+
+
+@pytest.fixture
+def tutor_user(db_session) -> int:
+    user = User(name="citefix", username="citefix-user", email="citefix@test.com", role="student")
+    db_session.add(user)
+    db_session.commit()
+    return user.id
+
+
+@pytest.fixture
+def tutor_stub(monkeypatch):
+    """Retrieval returns the given blocks and the model returns the given text; returns the prompt list."""
+    monkeypatch.setattr(ai_client, "ai_available", lambda: True)
+    monkeypatch.setattr(tutor, "budget_allows", lambda db, uid: True)
+    calls: list[str] = []
+
+    def use(items, text):
+        monkeypatch.setattr(
+            tutor, "retrieve_chunks",
+            lambda db, uid, q, **kw: tutor.RetrievedChunks(items),
+        )
+
+        def fake(prompt, *a, **k):
+            calls.append(prompt)
+            return text
+
+        monkeypatch.setattr(ai_client, "generate", fake)
+        return calls
+
+    return use
+
+
+@pytest.mark.parametrize("cat,text", CASES)
+def test_tutor_chat_cited(cat, text, db_session, tutor_user, tutor_stub):
+    if cat == "empty":
+        calls = tutor_stub([], "unused")
+        out = tutor.tutor_chat(db_session, tutor_user, QUERY)
+        assert not out.get("cited"), "the empty-retrieval reply carries no citation"
+        assert calls == [], "empty retrieval must not call the model"
+        return
+    items = CONFLICT_ITEMS if cat == "conflicting" else ITEMS
+    tutor_stub(items, text)
+    out = tutor.tutor_chat(db_session, tutor_user, QUERY)
+    assert out["cited"] is EXPECT_GROUNDED[cat], f"{cat}: {text!r} -> cited={out['cited']}"

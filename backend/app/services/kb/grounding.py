@@ -104,17 +104,26 @@ _FUNCTION_WORDS = frozenset(
 )
 
 
+def _stem(word: str) -> str:
+    """Drops a plural 's' so 'steps' matches 'step'; a light stem, not a full stemmer."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
 def content_words(text: str | None) -> set[str]:
     """The answer's content words, with citation markers and function words removed."""
     plain = _MARKER_LIKE_RE.sub(" ", text or "")
-    return {w for w in _WORD_RE.findall(plain.lower()) if w not in _FUNCTION_WORDS}
+    return {_stem(w) for w in _WORD_RE.findall(plain.lower()) if w not in _FUNCTION_WORDS}
+
+
+SUPPORT_MIN = 0.4  # a sentence counts as supported by a block at this share of its content words
 
 
 def support(words: set[str], item: dict) -> float:
     """Share of the answer's content words found in one block's passage; 0 when there are none."""
     if not words:
         return 0.0
-    return len(words & _words(passage_text(item))) / len(words)
+    block = {_stem(w) for w in _words(passage_text(item))}
+    return len(words & block) / len(words)
 
 
 def _path_block(label: str, answer: str, items: list[dict]) -> int | None:

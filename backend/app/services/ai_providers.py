@@ -189,6 +189,7 @@ class AIProvider(Protocol):
         max_tokens: int,
         temperature: float,
         model: str | None = None,
+        system: str | None = None,
     ) -> str | None: ...
     def test_connection(self) -> dict: ...
 
@@ -273,6 +274,7 @@ class OpenAICompatProvider:
         max_tokens: int = 2048,
         temperature: float = 0.7,
         model: str | None = None,
+        system: str | None = None,
     ) -> str | None:
         if not self.config.base_url:
             _record_generate_error("invalid_config", f"Provider '{self.config.name}' has no base URL.")
@@ -281,9 +283,10 @@ class OpenAICompatProvider:
         if not name:
             _record_generate_error("invalid_config", f"Provider '{self.config.name}' has no model selected.")
             return None
+        messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
         payload = {
             "model": name,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "max_tokens": max_tokens,
             "temperature": temperature,
             # Some OpenAI-compatible gateways (OmniRoute) default to SSE
@@ -345,6 +348,7 @@ class OpenAICompatProvider:
         temperature: float = 0.7,
         model: str | None = None,
         history=None,
+        system: str | None = None,
     ):
         """Yield content tokens from an OpenAI-compatible SSE response.
 
@@ -359,7 +363,7 @@ class OpenAICompatProvider:
         name = model or self.config.model
         if not name:
             return
-        messages = _history_messages(history)
+        messages = ([{"role": "system", "content": system}] if system else []) + _history_messages(history)
         messages.append({"role": "user", "content": prompt})
         payload = {
             "model": name,
@@ -462,6 +466,7 @@ class AnthropicProvider:
         max_tokens: int = 2048,
         temperature: float = 0.7,
         model: str | None = None,
+        system: str | None = None,
     ) -> str | None:
         name = model or self.config.model
         if not name:
@@ -477,6 +482,8 @@ class AnthropicProvider:
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
         }
+        if system:
+            payload["system"] = system
         try:
             with _client(self.config) as client:
                 resp = client.post("/v1/messages", headers=headers, json=payload)
@@ -581,7 +588,10 @@ class GoogleProvider:
         max_tokens: int = 2048,
         temperature: float = 0.7,
         model: str | None = None,
+        system: str | None = None,
     ) -> str | None:
+        # Gemini has a system field; this path has none wired, so the policy is prefixed to the prompt.
+        prompt = f"{system}\n\n{prompt}" if system else prompt
         name = model or self.config.model
         if not name or not self.config.api_key:
             _record_generate_error(
@@ -890,6 +900,7 @@ class ProviderRegistry:
         max_tokens: int = 2048,
         temperature: float = 0.7,
         model: str | None = None,
+        system: str | None = None,
     ) -> str | None:
         clear_generate_error()
         config = self.active()
@@ -900,7 +911,7 @@ class ProviderRegistry:
         # Explicit model → configured model → first known model.
         candidates = [m for m in (model, config.model) if m]
         for name in candidates:
-            text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name)
+            text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name, system=system)
             if text:
                 clear_generate_error()
                 return text
@@ -910,7 +921,7 @@ class ProviderRegistry:
             for name in settings.ai_model_list:
                 if name in candidates:
                     continue
-                text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name)
+                text = provider.generate(prompt, max_tokens=max_tokens, temperature=temperature, model=name, system=system)
                 if text:
                     clear_generate_error()
                     return text
@@ -923,6 +934,7 @@ class ProviderRegistry:
         temperature: float = 0.7,
         model: str | None = None,
         history=None,
+        system: str | None = None,
     ):
         """Yield tokens from the active provider's streaming path.
 
@@ -939,7 +951,7 @@ class ProviderRegistry:
             return
         yield from stream(
             prompt, max_tokens=max_tokens, temperature=temperature,
-            model=model, history=history,
+            model=model, history=history, system=system,
         )
 
     def models(self) -> list[str]:

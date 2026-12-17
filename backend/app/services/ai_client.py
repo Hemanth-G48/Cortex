@@ -125,6 +125,7 @@ def generate(
     max_tokens: int = 2048,
     temperature: float = 0.7,
     model: str | None = None,
+    system: str | None = None,
 ) -> str | None:
     """Send a request to the active provider and return text, or None on failure.
 
@@ -135,7 +136,7 @@ def generate(
         return None
     try:
         return ai_providers.get_registry().generate(
-            prompt, max_tokens=max_tokens, temperature=temperature, model=model
+            prompt, max_tokens=max_tokens, temperature=temperature, model=model, system=system
         )
     except Exception as exc:  # noqa: BLE001 — registry must never raise
         logger.warning("AI generate failed: %s", exc)
@@ -159,6 +160,7 @@ def generate_stream(
     temperature: float = 0.7,
     model: str | None = None,
     history=None,
+    system: str | None = None,
 ):
     """Yield reply tokens from the active provider as they arrive.
 
@@ -173,7 +175,7 @@ def generate_stream(
         return
     yield from ai_providers.get_registry().generate_stream(
         prompt, max_tokens=max_tokens, temperature=temperature,
-        model=model, history=history,
+        model=model, history=history, system=system,
     )
 
 

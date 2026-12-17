@@ -37,6 +37,7 @@ from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
 from app.services.kb import solve as solve_service
 from app.services.kb.search import KbSearcher, embedding_terms
+from app.services.prompts import TUTOR_SYSTEM_RULE
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +198,11 @@ def _log_recalls(db: Session, user_id: int, answer: str, known: set[str]) -> Non
     db.flush()
 
 
-def _roll(prompt: str, *, max_tokens: int = 800) -> str | None:
+def _roll(prompt: str, *, max_tokens: int = 800, system: str | None = None) -> str | None:
     """One budget-capped LLM call; None when AI is off/unreachable."""
     if not ai_client.ai_available():
         return None
-    return ai_client.generate(prompt, max_tokens=max_tokens)
+    return ai_client.generate(prompt, max_tokens=max_tokens, system=system)
 
 
 # --------------------------------------------------------------------------- #
@@ -360,14 +361,14 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     """One budget-capped answer, with one citation retry. Falls back to the cited deterministic answer."""
     if not budget_allows(db, user_id):
         return _fallback_answer(turn.message, turn.items), False
-    raw = _roll(_turn_prompt(turn))
+    raw = _roll(_turn_prompt(turn), system=TUTOR_SYSTEM_RULE)
     if not raw:
         return _fallback_answer(turn.message, turn.items), False
     record_generation(db, user_id, "tutor")
     answer = grounding.strip_unresolved(raw, turn.items)
     # Post-generation citation check — regenerate once if missing (phrase 7).
     if not _cited(answer, turn.items) and budget_allows(db, user_id):
-        retry = _roll(_turn_prompt(turn, insist_cite=True))
+        retry = _roll(_turn_prompt(turn, insist_cite=True), system=TUTOR_SYSTEM_RULE)
         if retry:
             answer = grounding.strip_unresolved(retry, turn.items)
             record_generation(db, user_id, "tutor")
@@ -575,7 +576,7 @@ def _stream_chat(db: Session, user_id: int, turn: _Turn):
     if budget_allows(db, user_id) and ai_client.ai_available():
         tokens = None
         try:
-            tokens = ai_client.generate_stream(_turn_prompt(turn), max_tokens=800)
+            tokens = ai_client.generate_stream(_turn_prompt(turn), max_tokens=800, system=TUTOR_SYSTEM_RULE)
             for token in tokens:
                 if not token:
                     continue

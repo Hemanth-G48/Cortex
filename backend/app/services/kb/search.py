@@ -13,9 +13,12 @@ Every retriever is user-scoped and returns the unified result shape
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import re
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +32,36 @@ from app.services.kb import KbService, citations, embedding_space, fts, groundin
 from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
+
+# Per-stage wall time in ms, collected only inside ``record_stages()``. Off by
+# default, so production searches pay one context-var read per stage.
+_stage_sink: contextvars.ContextVar[dict[str, float] | None] = contextvars.ContextVar(
+    "kb_search_stage_sink", default=None
+)
+
+
+@contextmanager
+def record_stages() -> Iterator[dict[str, float]]:
+    """Collect per-stage timings (embed, fts, vector, fusion, rerank, context) for searches in the block."""
+    sink: dict[str, float] = {}
+    token = _stage_sink.set(sink)
+    try:
+        yield sink
+    finally:
+        _stage_sink.reset(token)
+
+
+@contextmanager
+def _stage(name: str) -> Iterator[None]:
+    sink = _stage_sink.get()
+    if sink is None:
+        yield
+        return
+    start = time.perf_counter()
+    try:
+        yield
+    finally:
+        sink[name] = sink.get(name, 0.0) + (time.perf_counter() - start) * 1000.0
 
 
 @dataclass
@@ -110,7 +143,8 @@ def semantic_search(
     # so one search never straddles two models, even while a migration switches
     # the active space.
     try:
-        space, qvec = embedding_space.embed_query(db, user_id, query)
+        with _stage("embed"):
+            space, qvec = embedding_space.embed_query(db, user_id, query)
     except embedding_space.EmbeddingUnavailable as exc:
         logger.warning("Semantic search skipped: %s", exc)
         return []
@@ -119,9 +153,10 @@ def semantic_search(
     # is not re-read and JSON-decoded per query, and a row that fails to
     # decode or has another model's dimension is skipped on its own instead
     # of disabling semantic search or shifting every later row.
-    hits = vector_index.search(
-        db, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids, space=space
-    )
+    with _stage("vector"):
+        hits = vector_index.search(
+            db, user_id, qvec, limit=limit, exclude_chunk_ids=exclude_chunk_ids, space=space
+        )
     # Nearest-neighbour search always returns *something*, however unrelated.
     # Without a floor, a question the vault cannot answer still gets "hits",
     # and callers that rely on an empty result to say "not in your notes"
@@ -357,10 +392,11 @@ class KbSearcher:
     def keyword(self, query: str, limit: int = 20) -> list[dict[str, Any]]:
         backend = fts.get_fts_backend()
         try:
-            # Self-heal: ensure the index exists on this engine (startup hook
-            # may not have run for in-memory/test engines).
-            fts.ensure_fts_schema_for(self.engine)
-            hits = backend.search(self.engine, self.user_id, query, limit=limit)
+            with _stage("fts"):
+                # Self-heal: ensure the index exists on this engine (startup hook
+                # may not have run for in-memory/test engines).
+                fts.ensure_fts_schema_for(self.engine)
+                hits = backend.search(self.engine, self.user_id, query, limit=limit)
         except Exception as exc:  # noqa: BLE001 — index may not exist yet
             logger.warning("FTS search failed (%s); returning empty", exc)
             hits = []
@@ -418,16 +454,17 @@ class KbSearcher:
         if mode in ("semantic", "hybrid"):
             sem_hits = self.semantic(semantic_query or query, limit=pool)
 
-        if mode == "keyword":
-            _min_max_normalize(kw_hits)
-            fused = kw_hits
-        elif mode == "semantic":
-            _min_max_normalize(sem_hits)
-            fused = sem_hits
-        else:
-            _min_max_normalize(kw_hits)
-            _min_max_normalize(sem_hits)
-            fused = rrf_fuse([kw_hits, sem_hits])
+        with _stage("fusion"):
+            if mode == "keyword":
+                _min_max_normalize(kw_hits)
+                fused = kw_hits
+            elif mode == "semantic":
+                _min_max_normalize(sem_hits)
+                fused = sem_hits
+            else:
+                _min_max_normalize(kw_hits)
+                _min_max_normalize(sem_hits)
+                fused = rrf_fuse([kw_hits, sem_hits])
 
         if not fused:
             return {
@@ -441,40 +478,42 @@ class KbSearcher:
             }
 
         rerank = mode == "hybrid" and settings.KB_RERANK_ENABLED
-        resolved = _resolve_chunks(
-            self.db, self.user_id, [f["chunk_id"] for f in fused], filters, query
-        )
-        items = []
-        for f in fused:
-            meta = resolved.get(f["chunk_id"])
-            if meta is None:
-                continue
-            items.append(
-                SearchResult(
-                    chunk_id=f["chunk_id"],
-                    document_id=meta["document_id"],
-                    seq=meta["seq"],
-                    title=meta["title"],
-                    # Semantic-only hits have no FTS highlight; show the start
-                    # of the passage instead of an empty preview.
-                    snippet=f.get("snippet") or grounding.preview(meta["content"]),
-                    content=meta["content"] if (include_content or rerank) else None,
-                    score=round(f.get("score", 0.0), 6),
-                    mode=mode,
-                    source_path=meta["source_path"],
-                    source_url=meta.get("source_url"),
-                    heading_path=meta["heading_path"],
-                    doc_type=meta["doc_type"],
-                    doc_date=meta["doc_date"],
-                    char_start=meta["char_start"],
-                    char_end=meta["char_end"],
-                    sources=f.get("sources"),
-                    page=meta["page"],
-                )
+        with _stage("context"):
+            resolved = _resolve_chunks(
+                self.db, self.user_id, [f["chunk_id"] for f in fused], filters, query
             )
+            items = []
+            for f in fused:
+                meta = resolved.get(f["chunk_id"])
+                if meta is None:
+                    continue
+                items.append(
+                    SearchResult(
+                        chunk_id=f["chunk_id"],
+                        document_id=meta["document_id"],
+                        seq=meta["seq"],
+                        title=meta["title"],
+                        # Semantic-only hits have no FTS highlight; show the start
+                        # of the passage instead of an empty preview.
+                        snippet=f.get("snippet") or grounding.preview(meta["content"]),
+                        content=meta["content"] if (include_content or rerank) else None,
+                        score=round(f.get("score", 0.0), 6),
+                        mode=mode,
+                        source_path=meta["source_path"],
+                        source_url=meta.get("source_url"),
+                        heading_path=meta["heading_path"],
+                        doc_type=meta["doc_type"],
+                        doc_date=meta["doc_date"],
+                        char_start=meta["char_start"],
+                        char_end=meta["char_end"],
+                        sources=f.get("sources"),
+                        page=meta["page"],
+                    )
+                )
 
         if rerank:
-            items = rerank_items(query, items)
+            with _stage("rerank"):
+                items = rerank_items(query, items)
             if not include_content:
                 for i in items:
                     i.content = None

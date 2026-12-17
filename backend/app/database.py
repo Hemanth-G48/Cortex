@@ -1,7 +1,11 @@
+import logging
+
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 # Pool sizing: a single page load fires ~10-15 parallel API calls and the
 # background KB watcher holds one connection during its scan pass, so the
@@ -224,6 +228,8 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # Phase 9 (Idea 86): summary_dirty — set on content-hash change,
         # consumed by the nightly summary job.
         ("summary_dirty", "BOOLEAN DEFAULT 0"),
+        # W2 review: the concepts extracted for this note (MENTIONS selection).
+        ("mention_concept_ids", "TEXT"),
     ],
     # NOTE: one entry per table (see the kb_documents note above).
     "kb_sources": [
@@ -344,6 +350,8 @@ def migrate_schema() -> None:
         # ``index=True`` and older table rebuilds dropped it, so ensure the
         # index exists on every startup. SQLite: IF NOT EXISTS is idempotent.
         _ensure_kb_edges_concept_index(conn)
+        # W2-5: unique dedupe key, added only when no duplicate rows exist (D5).
+        _ensure_kb_edges_dedupe_index(conn)
         # Scan-path lookup index — the folder scanner resolves
         # (source_id, path_rel) once per file per scan; without the index that
         # walks the whole user document set every time (multi-GB page reads
@@ -517,6 +525,52 @@ def _relax_kb_edges_target_document_id(conn) -> None:
     # above drops whatever the model had, so it is re-created here too.
     conn.execute(
         text("CREATE INDEX IF NOT EXISTS ix_kb_edges_target_concept_id ON kb_edges (target_concept_id)")
+    )
+
+
+_KB_EDGES_DEDUPE_INDEX = "uq_kb_edges_dedupe"
+_KB_EDGES_DEDUPE_COLUMNS = {
+    "user_id", "source_document_id", "target_document_id", "target_concept_id", "relation",
+}
+_KB_EDGES_DEDUPE_KEY = (
+    "user_id, source_document_id, coalesce(target_document_id, -1), "
+    "coalesce(target_concept_id, -1), relation"
+)
+
+
+def _ensure_kb_edges_dedupe_index(conn) -> None:
+    """Add the edge dedupe key as a unique index on an existing database (W2-5, D5).
+
+    Never deletes or rewrites ``kb_edges`` rows. If duplicates already exist, the
+    index is skipped and the count is logged; removing them is an explicit
+    operator action. A fresh schema gets the index from the model.
+    """
+    if conn.dialect.name != "sqlite":
+        return
+    columns = {row[1] for row in conn.execute(text("PRAGMA table_info(kb_edges)"))}
+    if not _KB_EDGES_DEDUPE_COLUMNS <= columns:
+        return  # no table yet (create_all builds it), or a legacy shape without the key
+    names = {row[1] for row in conn.execute(text("PRAGMA index_list(kb_edges)"))}
+    if _KB_EDGES_DEDUPE_INDEX in names:
+        return
+    groups = conn.execute(
+        text(
+            f"SELECT COUNT(*) FROM (SELECT 1 FROM kb_edges GROUP BY {_KB_EDGES_DEDUPE_KEY} "
+            "HAVING COUNT(*) > 1)"
+        )
+    ).scalar()
+    if groups:
+        logger.warning(
+            "kb_edges has %d duplicate edge group(s); not adding unique index %s. "
+            "Remove the duplicates explicitly, then restart.",
+            groups, _KB_EDGES_DEDUPE_INDEX,
+        )
+        return
+    conn.execute(
+        text(
+            f"CREATE UNIQUE INDEX IF NOT EXISTS {_KB_EDGES_DEDUPE_INDEX} "
+            f"ON kb_edges ({_KB_EDGES_DEDUPE_KEY})"
+        )
     )
 
 

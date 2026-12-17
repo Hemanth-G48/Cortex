@@ -17,13 +17,14 @@ import logging
 import re
 from collections import defaultdict
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbConcept, KbDocument, KbDocumentTag, KbEdge, KbTag
 from app.schemas.kb import KbGraphEdge, KbGraphNode, KbGraphResponse
 from app.services.kb import KbService, utcnow
+from app.services.kb.retirement import RETIRED_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ def add_edge(
     target_type: str = "document",
     target_concept_id: int | None = None,
     overwrite: bool = True,
+    min_weight: float | None = None,
 ) -> KbEdge | None:
     """Upsert a ``KbEdge`` for ``user_id``.
 
@@ -79,9 +81,11 @@ def add_edge(
     target_concept_id, relation)``.  When ``overwrite=True`` an existing
     row is updated in place (weight/provenance refreshed) instead of
     inserting a duplicate.  Returns the edge, or ``None`` when the weight
-    is below ``KB_EDGE_MIN_WEIGHT`` or the target cannot be resolved.
+    is below ``min_weight`` (default ``KB_EDGE_MIN_WEIGHT``) or the target
+    cannot be resolved.  Readers apply ``KB_EDGE_MIN_WEIGHT`` themselves.
     """
-    if weight < settings.KB_EDGE_MIN_WEIGHT:
+    floor = settings.KB_EDGE_MIN_WEIGHT if min_weight is None else min_weight
+    if weight < floor:
         return None
 
     if target_document_id is None and target_concept_id is None:
@@ -340,25 +344,96 @@ def prune_wikilink_edges(
     return removed
 
 
-def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEdge]:
-    """Create ``MENTIONS`` edges from ``doc`` to ``KbConcept`` rows.
+def link_mentions_edges(
+    db: Session,
+    user_id: int,
+    doc: KbDocument,
+    concepts: list[KbConcept] | None = None,
+) -> list[KbEdge]:
+    """Write the ``MENTIONS`` edges of ``doc``: the single MENTIONS writer.
 
-    Scans ``doc.extracted_text`` for concept canonical names and aliases;
-    the edge weight is the relative mention frequency (count / total
-    concepts found).  Independent and idempotent — re-runnable.
+    Selection. ``concepts`` are the concepts extracted for ``doc`` (ingestion).
+    When omitted: a note that was extracted links exactly its stored extraction
+    (``doc.mention_concept_ids``), so a reindex selects what ingestion selected.
+    A note with no stored extraction (``mention_concept_ids`` NULL, ingested before
+    W2) reindexes exactly as base did (``_link_mentions_as_base``).
+
+    Weight, stored extraction path. A concept is linked when its name or an alias
+    occurs in the text; weight = occurrences / words in the document, clamped to
+    [0.05, 1.0] (the ingestion formula). Every candidate is stored; readers hide
+    weights below ``KB_EDGE_MIN_WEIGHT``. Idempotent.
     """
     if not doc.extracted_text:
         return []
+    if concepts is None:
+        if doc.mention_concept_ids is None:
+            return _link_mentions_as_base(db, user_id, doc)
+        ids = KbService.json_loads(doc.mention_concept_ids) or []
+        concepts = (
+            db.query(KbConcept)
+            .filter(KbConcept.user_id == user_id, KbConcept.id.in_(ids))
+            .all()
+            if ids else []
+        )
 
-    concepts = (
-        db.query(KbConcept)
-        .filter(KbConcept.user_id == user_id)
-        .all()
-    )
+    text = doc.extracted_text
+    total_words = max(1, len(re.findall(r"\b\w+\b", text)))
+    frontmatter = KbService.json_loads(doc.frontmatter_json) or {}
+    frontmatter_text = " ".join(str(v) for v in frontmatter.values() if v).lower()
+
+    edges: list[KbEdge] = []
+    hidden: list[str] = []
+    for concept in concepts:
+        if concept.id is None:
+            continue
+        aliases = KbService.json_loads(concept.aliases) or []
+        terms = [concept.canonical_name] + [a for a in aliases if a != concept.canonical_name]
+        count = sum(len(re.findall(rf"\b{re.escape(t)}\b", text, re.IGNORECASE)) for t in terms)
+        if count == 0:
+            continue
+        weight = min(1.0, max(0.05, count / total_words))
+        # "rule" for an inline tag (#name) or a frontmatter value; otherwise "ai".
+        rule = (
+            re.search(rf"\b#\s*{re.escape(concept.canonical_name)}\b", text, re.IGNORECASE)
+            or concept.canonical_name.lower() in frontmatter_text
+        )
+        edge = add_edge(
+            db,
+            user_id,
+            doc.id,
+            target_concept_id=concept.id,
+            relation="MENTIONS",
+            weight=weight,
+            provenance="rule" if rule else "ai",
+            target_type="concept",
+            overwrite=True,
+            min_weight=0.0,
+        )
+        if edge is not None:
+            edges.append(edge)
+            if weight < settings.KB_EDGE_MIN_WEIGHT:
+                hidden.append(f"{concept.canonical_name} ({weight:.2f})")
+    if hidden:
+        logger.info(
+            "MENTIONS for document %s: %d candidate(s) stored below the display floor "
+            "KB_EDGE_MIN_WEIGHT=%s and hidden from graph readers: %s",
+            doc.id, len(hidden), settings.KB_EDGE_MIN_WEIGHT, "; ".join(hidden),
+        )
+    return edges
+
+
+def _link_mentions_as_base(db: Session, user_id: int, doc: KbDocument) -> list[KbEdge]:
+    """Base 41ac00e's reindex writer, unchanged, for a note with no stored extraction.
+
+    Every vault concept whose name or alias occurs in the text (substring count);
+    weight = share of all matches, rounded to 4 places; the default write-time floor
+    (``KB_EDGE_MIN_WEIGHT``) applies, so rows below it are not written; provenance
+    ``rule``. Kept only for legacy rows, so their reindex matches base.
+    """
+    concepts = db.query(KbConcept).filter(KbConcept.user_id == user_id).all()
     if not concepts:
         return []
 
-    # Build a lookup of all names/aliases → concept.
     name_to_concept: list[tuple[str, KbConcept]] = []
     for concept in concepts:
         name_to_concept.append((concept.canonical_name.lower(), concept))
@@ -369,33 +444,29 @@ def link_mentions_edges(db: Session, user_id: int, doc: KbDocument) -> list[KbEd
     text_lower = doc.extracted_text.lower()
     mention_counts: dict[int, int] = defaultdict(int)
     total_mentions = 0
-
     for name_lower, concept in name_to_concept:
         count = text_lower.count(name_lower)
         if count > 0:
             mention_counts[concept.id] += count
             total_mentions += count
-
     if total_mentions == 0:
         return []
 
     edges: list[KbEdge] = []
     for concept_id, count in mention_counts.items():
-        weight = count / total_mentions
         edge = add_edge(
             db,
             user_id,
             doc.id,
             target_concept_id=concept_id,
             relation="MENTIONS",
-            weight=round(weight, 4),
+            weight=round(count / total_mentions, 4),
             provenance="rule",
             target_type="concept",
             overwrite=True,
         )
         if edge is not None:
             edges.append(edge)
-
     return edges
 
 
@@ -497,6 +568,7 @@ def neighbors(
         db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             (KbEdge.source_document_id == doc_id)
             | (KbEdge.target_document_id == doc_id),
         )
@@ -519,6 +591,8 @@ def neighbors(
                     .filter(KbDocument.id == target_id, KbDocument.user_id == user_id)
                     .first()
                 )
+                if target_doc is not None and target_doc.status in RETIRED_STATUSES:
+                    continue
                 label = target_doc.title if target_doc else None
         else:
             direction = "inbound"
@@ -531,6 +605,8 @@ def neighbors(
                     .filter(KbDocument.id == target_id, KbDocument.user_id == user_id)
                     .first()
                 )
+                if target_doc is not None and target_doc.status in RETIRED_STATUSES:
+                    continue
                 label = target_doc.title if target_doc else None
 
         results.append(
@@ -560,6 +636,7 @@ def related_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
         db.query(KbEdge)
         .filter(
             KbEdge.user_id == user_id,
+            KbEdge.status == "active",
             KbEdge.source_document_id == doc_id,
             KbEdge.target_document_id.is_not(None),
             KbEdge.weight >= settings.KB_EDGE_MIN_WEIGHT,
@@ -573,7 +650,7 @@ def related_docs(db: Session, user_id: int, doc_id: int) -> list[dict]:
             .filter(KbDocument.id == row.target_document_id, KbDocument.user_id == user_id)
             .first()
         )
-        if target is None:
+        if target is None or target.status in RETIRED_STATUSES:
             continue
         results.append(
             {
@@ -614,7 +691,7 @@ def backlinks(
             KbEdge.status == "active",
             KbEdge.source_document_id != doc_id,
             KbDocument.user_id == user_id,
-            KbDocument.status != "deleted",
+            KbDocument.status.notin_(RETIRED_STATUSES),
         )
         .subquery()
     )
@@ -791,7 +868,15 @@ def build_graph(
     filtered_doc_ids = {d.id for d in all_docs}
     concept_ids = {c.id for c in all_concepts}
 
-    edge_q = db.query(KbEdge).filter(KbEdge.user_id == user_id)
+    # Only live edges: a pending edge, or an edge with a retired (deleted or
+    # archived) document at either end, is hidden.
+    retired_docs = select(KbDocument.id).where(KbDocument.status.in_(RETIRED_STATUSES))
+    edge_q = db.query(KbEdge).filter(
+        KbEdge.user_id == user_id,
+        KbEdge.status == "active",
+        KbEdge.source_document_id.notin_(retired_docs),
+        or_(KbEdge.target_document_id.is_(None), KbEdge.target_document_id.notin_(retired_docs)),
+    )
     if relation is not None:
         edge_q = edge_q.filter(KbEdge.relation == relation.upper())
     if filtered_doc_ids:

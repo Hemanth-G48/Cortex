@@ -5,7 +5,7 @@ Provides:
 - tfidf_concepts: deterministic TF-IDF fallback when AI is unavailable.
 - extract_concepts: LLM extraction with AI+budget guard; falls back to TF-IDF.
 - create_or_reuse: upsert a concept per (user_id, canonical_name) with alias merge.
-- link_mentions: build MENTIONS edges from concept occurrences in document text.
+- MENTIONS edges are written only by ``graph.link_mentions_edges`` (W2-2).
 - extract_for_document: orchestrate the full concept pipeline for one document.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from app.models import KbChunk, KbConcept, KbEdge, KbDocument
 from app.models.kb.concept import KbConcept
 from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import budget_allows
-from app.services.kb import KbService, utcnow
+from app.services.kb import KbService, graph, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +41,18 @@ _STOPWORDS = frozenset(
 # Regex for extracting noun-phrase-like candidates: words >= 5 chars,
 # not a stopword, starting with a letter (avoids pure numbers/punctuation).
 _CANDIDATE_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,}")
+
+# LLM output is untrusted. Definitions reach the Tutor prompt, so cap and strip them (W2-3).
+_NAME_MAX = 300  # a concept name is a dedupe key and reaches prompts (B3)
+_DEFINITION_MAX = 1000
+_ALIAS_MAX = 100
+_ALIASES_MAX = 20
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _clean_text(value: object, limit: int) -> str:
+    """Strip control characters and cap the length of an LLM-supplied string."""
+    return _CONTROL_RE.sub("", str(value or "")).strip()[:limit]
 
 
 def canonicalize(name: str) -> str:
@@ -162,16 +174,16 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
                 for item in result[:8]:
                     if not isinstance(item, dict):
                         continue
-                    name = str(item.get("concept") or item.get("name") or "").strip()
+                    name = _clean_text(item.get("concept") or item.get("name"), _NAME_MAX)
                     if not name:
                         continue
                     canonical = canonicalize(name)
                     if not canonical:
                         continue
-                    definition = item.get("definition") or None
+                    definition = _clean_text(item.get("definition"), _DEFINITION_MAX) or None
                     aliases_raw = item.get("aliases") or []
                     aliases = (
-                        [str(a).strip() for a in aliases_raw if str(a).strip()]
+                        [c for c in (_clean_text(a, _ALIAS_MAX) for a in aliases_raw) if c][:_ALIASES_MAX]
                         if isinstance(aliases_raw, list)
                         else []
                     )
@@ -191,6 +203,19 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
     return [KbConcept(user_id=doc.user_id, canonical_name=n) for n in names]
 
 
+def _concept_by_alias(db: Session, user_id: int, canonical: str) -> KbConcept | None:
+    """The user's concept that lists ``canonical`` (after canonicalizing) as an alias (W2-4)."""
+    # shortcut: scans the user's concepts that have aliases in Python, fine to a few thousand; upgrade to an indexed alias table beyond that
+    for concept in (
+        db.query(KbConcept)
+        .filter(KbConcept.user_id == user_id, KbConcept.aliases.isnot(None))
+        .all()
+    ):
+        if any(canonicalize(a) == canonical for a in KbService.json_loads(concept.aliases) or []):
+            return concept
+    return None
+
+
 def create_or_reuse(
     db: Session,
     user_id: int,
@@ -200,9 +225,10 @@ def create_or_reuse(
 ) -> KbConcept:
     """Find existing concept or create one (phrase 47).
 
-    Match is by (user_id, canonical_name). On hit: merge new aliases into
-    the existing row's alias list (dedup), update definition only if empty.
-    Commits the change.
+    Match is by canonical name, then by an existing alias (W2-4), so "ML"
+    resolves to "machine learning" when that concept lists "ML". On hit: merge
+    new aliases into the existing row's alias list (dedup), update definition
+    only if empty. Commits the change.
     """
     canonical = canonicalize(name)
     if not canonical:
@@ -212,7 +238,7 @@ def create_or_reuse(
         db.query(KbConcept)
         .filter(KbConcept.user_id == user_id, KbConcept.canonical_name == canonical)
         .first()
-    )
+    ) or _concept_by_alias(db, user_id, canonical)
     if existing:
         # Merge aliases.
         existing_aliases: list[str] = (
@@ -245,98 +271,6 @@ def create_or_reuse(
     return concept
 
 
-def link_mentions(db: Session, doc: KbDocument, concepts: list[KbConcept]) -> int:
-    """Build MENTIONS edges for each concept found in the document text (phrase 46).
-
-    For each concept, count occurrences of any alias or the canonical name in
-    the document's extracted_text. Weight = count / total_words, clamped to
-    [0.05, 1.0]. Provenance is "ai" when the concept came from LLM extraction,
-    "rule" when it appears as an inline tag or in frontmatter. Deduplicates by
-    (source_document_id, target_concept_id, relation). Returns edges written.
-    """
-    if not doc.extracted_text:
-        return 0
-
-    text = doc.extracted_text
-    total_words = max(1, len(re.findall(r"\b\w+\b", text)))
-    edges_written = 0
-
-    # Determine provenance: "ai" by default; "rule" if the name appears as
-    # an inline tag (# concept) or in frontmatter.
-    frontmatter = KbService.json_loads(doc.frontmatter_json) or {}
-    frontmatter_text = " ".join(str(v) for v in frontmatter.values() if v)
-
-    for concept in concepts:
-        # Defensive: a MENTIONS edge needs a persisted concept id. Unpersisted
-        # objects (id=None) would otherwise insert NULL target ids and violate
-        # the kb_edges schema. Callers should pass create_or_reuse() results.
-        if concept.id is None:
-            logger.warning(
-                "Skipping MENTIONS edge for unpersisted concept %r",
-                concept.canonical_name,
-            )
-            continue
-        aliases: list[str] = (
-            KbService.json_loads(concept.aliases) or []
-            if isinstance(concept.aliases, str)
-            else list(concept.aliases or [])
-        )
-        # Search terms: canonical name + all aliases.
-        search_terms = [concept.canonical_name] + [a for a in aliases if a != concept.canonical_name]
-
-        count = 0
-        for term in search_terms:
-            # Count whole-word, case-insensitive occurrences.
-            count += len(re.findall(rf"\b{re.escape(term)}\b", text, re.IGNORECASE))
-
-        if count == 0:
-            continue
-
-        weight = min(1.0, max(0.05, count / total_words))
-
-        # Determine provenance.
-        provenance = "ai"
-        # Check if the canonical name appears as an inline tag (# name) or in frontmatter.
-        if re.search(rf"\b#\s*{re.escape(concept.canonical_name)}\b", text, re.IGNORECASE):
-            provenance = "rule"
-        if concept.canonical_name.lower() in frontmatter_text.lower():
-            provenance = "rule"
-
-        # Dedupe: check for existing MENTIONS edge.
-        existing = (
-            db.query(KbEdge)
-            .filter(
-                KbEdge.source_document_id == doc.id,
-                KbEdge.target_concept_id == concept.id,
-                KbEdge.relation == "MENTIONS",
-            )
-            .first()
-        )
-        if existing:
-            # Update weight if higher.
-            if weight > (existing.weight or 0):
-                existing.weight = weight
-                existing.provenance = provenance
-                db.add(existing)
-            continue
-
-        edge = KbEdge(
-            user_id=doc.user_id,
-            source_document_id=doc.id,
-            target_type="concept",
-            target_concept_id=concept.id,
-            relation="MENTIONS",
-            weight=weight,
-            provenance=provenance,
-        )
-        db.add(edge)
-        edges_written += 1
-
-    if edges_written:
-        db.commit()
-    return edges_written
-
-
 def extract_for_document(db: Session, doc: KbDocument, clear_flag: bool = True) -> int:
     """Orchestrate concept extraction for a single document (entry point).
 
@@ -347,20 +281,20 @@ def extract_for_document(db: Session, doc: KbDocument, clear_flag: bool = True) 
     Pass ``clear_flag=False`` when more graph work follows for the same
     document, so the flag is cleared only once all of it has succeeded.
     """
-    concepts = extract_concepts(db, doc)
-    # Persist each concept so the returned rows carry real ids, then link
-    # mentions against those persisted rows (unpersisted objects have id=None
-    # and would produce NULL kb_edges targets).
-    persisted: list[KbConcept] = []
-    for concept in concepts:
-        persisted.append(
-            create_or_reuse(db, doc.user_id, concept.canonical_name,
-                            definition=concept.definition,
-                            aliases=KbService.json_loads(concept.aliases) or [])
-        )
-    link_mentions(db, doc, persisted)
+    extracted = extract_concepts(db, doc)
+    # Persist each concept, then link this note to exactly these concepts through
+    # the single MENTIONS writer (graph.py). The ids are kept so a reindex selects
+    # the same concepts.
+    persisted = [
+        create_or_reuse(db, doc.user_id, concept.canonical_name,
+                        definition=concept.definition,
+                        aliases=KbService.json_loads(concept.aliases) or [])
+        for concept in extracted
+    ]
+    doc.mention_concept_ids = KbService.json_dumps([c.id for c in persisted])
+    graph.link_mentions_edges(db, doc.user_id, doc, persisted)
     if clear_flag:
         doc.graph_dirty = False
         db.add(doc)
     db.commit()
-    return len(concepts)
+    return len(extracted)

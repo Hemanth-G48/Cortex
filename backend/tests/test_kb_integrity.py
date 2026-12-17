@@ -544,7 +544,10 @@ class TestIntegrity:
                 relation="MENTIONS",
             )
         )
-        # I6: three duplicate-counter self-loops on one document.
+        # I6: three duplicate-counter self-loops on one document. Duplicate edge rows
+        # only exist in a database that predates the unique edge index (W2-5), so
+        # drop it first to model that legacy state.
+        db_session.connection().exec_driver_sql("DROP INDEX IF EXISTS uq_kb_edges_dedupe")
         for _ in range(3):
             db_session.add(
                 KbEdge(

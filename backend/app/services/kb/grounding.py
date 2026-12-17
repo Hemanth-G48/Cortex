@@ -34,9 +34,54 @@ _UUID_NAME_RE = re.compile(
 )
 
 
+# A leading YAML front-matter block: an opening ``---`` on line 1, the body, a closing ``---``.
+_FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\n(?P<body>(?:.*\n)*?)---[ \t]*(?:\n|\Z)")
+# A top-level YAML key line, capitalised keys included. A sentence such as ``Note: x`` also matches.
+_KEY_LINE_RE = re.compile(r"[A-Za-z_][\w-]*\s*:")
+# Keys that only front matter carries. One of them is enough to call the block front matter.
+_FRONT_MATTER_KEYS = frozenset({
+    "title", "tags", "aliases", "date", "created", "updated", "author", "source", "type", "id", "status",
+})
+_WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
+
+
 def strip_marks(text: str | None) -> str:
     """Remove the ``<mark>`` highlight tags FTS adds to display snippets."""
     return _MARK_RE.sub("", text or "")
+
+
+def _is_front_matter(body: str) -> bool:
+    """True when the lines between two rules are YAML metadata, not body text.
+
+    The first non-blank line must be a key. Every other line must be a key, an indented
+    line or a ``- item`` (both belong to a key above them), and the block needs two keys
+    or a known metadata key. Anything else is body, so text is shown rather than lost.
+    """
+    lines = [line for line in body.splitlines() if line.strip()]
+    if not lines or not _KEY_LINE_RE.match(lines[0]):
+        return False
+    keys = []
+    for line in lines:
+        if line[0] in " \t" or line.startswith("- "):
+            continue
+        if not _KEY_LINE_RE.match(line):
+            return False
+        keys.append(line.split(":", 1)[0].strip().lower())
+    return len(keys) >= 2 or any(key in _FRONT_MATTER_KEYS for key in keys)
+
+
+def strip_front_matter(text: str | None) -> str:
+    """The text without a leading YAML front-matter block. Anything that is not clearly metadata stays."""
+    text = text or ""
+    m = _FRONT_MATTER_RE.match(text)
+    if m is None or not _is_front_matter(m.group("body")):
+        return text
+    return text[m.end():]
+
+
+def plain_links(text: str | None) -> str:
+    """Wiki links as the reader sees them: ``[[x|label]]`` becomes ``label``, ``[[x]]`` becomes ``x``."""
+    return _WIKI_LINK_RE.sub(lambda m: (m.group(2) or m.group(1)).strip(), text or "")
 
 
 def preview(text: str | None, max_chars: int = 240) -> str:
@@ -70,6 +115,27 @@ def passage_text(item: dict, max_chars: int = MAX_PASSAGE_CHARS) -> str:
     return neutralise(content[:max_chars])
 
 
+def display_text(item: dict, max_chars: int = MAX_PASSAGE_CHARS) -> str:
+    """The passage a reader sees: no front matter, wiki links as plain text (VQA defect 1).
+
+    Presentation only: ``passage_text`` (matching and citation mapping) is unchanged.
+    """
+    content = (item.get("content") or "").strip()
+    if not content:
+        content = strip_marks(item.get("snippet")).strip()
+    return neutralise(plain_links(strip_front_matter(content))[:max_chars])
+
+
+def display_snippet(snippet: str | None, content: str | None) -> str:
+    """A search-result snippet with front matter and wiki links as plain text. ``<mark>`` highlights stay."""
+    content = content or ""
+    body = strip_front_matter(content)
+    if body != content:
+        # The highlighted window may sit inside the front matter, so show the start of the body.
+        return preview(plain_links(body))
+    return plain_links(snippet) if snippet else preview(plain_links(content))
+
+
 def source_label(item: dict) -> str:
     """The name a citation shows: the title for a UUID-named upload, else the path."""
     path = item.get("source_path") or ""
@@ -79,15 +145,16 @@ def source_label(item: dict) -> str:
     return path or f"doc {item.get('document_id')}"
 
 
-def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS) -> str:
+def build_context(items: list[dict], max_chars: int = MAX_PASSAGE_CHARS, text_fn=passage_text) -> str:
     """Numbered context blocks: ``[n] [source: path] <passage>(heading) text</passage>``.
 
     The passage is fenced and its text is data, not instructions: the header
-    is the only citation label a block has (see ``neutralise``).
+    is the only citation label a block has (see ``neutralise``). ``text_fn``
+    picks the passage text (the Tutor passes ``display_text``).
     """
     blocks = []
     for n, item in enumerate(items, start=1):
-        text = passage_text(item, max_chars)
+        text = text_fn(item, max_chars)
         heading = neutralise((item.get("heading_path") or "").strip())
         if heading:
             text = f"({heading}) {text}"
@@ -188,8 +255,12 @@ __all__ = [
     "build_context",
     "map_citations",
     "strip_unresolved",
+    "display_snippet",
+    "display_text",
     "passage_text",
+    "plain_links",
     "preview",
     "source_label",
+    "strip_front_matter",
     "strip_marks",
 ]

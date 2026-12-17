@@ -342,6 +342,41 @@ def scan_duplicates(
     return results
 
 
+def canonical_document_ids(db: Session, user_id: int, document_ids) -> dict[int, int]:
+    """The canonical document of each near-duplicate group, from the ``DUPLICATE_OF`` edges.
+
+    Only documents that have a duplicate edge appear in the result; any other
+    document is its own canonical. A chain a -> b -> c resolves to c.
+    """
+    parent: dict[int, int] = {}
+    frontier = {d for d in document_ids if d is not None}
+    while frontier:  # each source is followed once, so a cycle ends the walk
+        rows = (
+            db.query(KbEdge.source_document_id, KbEdge.target_document_id)
+            .filter(
+                KbEdge.user_id == user_id,
+                KbEdge.relation == "DUPLICATE_OF",
+                KbEdge.source_document_id != KbEdge.target_document_id,
+                KbEdge.source_document_id.in_(frontier),
+            )
+            .all()
+        )
+        frontier = set()
+        for src, tgt in rows:
+            if src not in parent:
+                parent[src] = tgt
+                frontier.add(tgt)
+
+    def root(doc_id: int) -> int:
+        seen = {doc_id}
+        while doc_id in parent and parent[doc_id] not in seen:
+            doc_id = parent[doc_id]
+            seen.add(doc_id)
+        return doc_id
+
+    return {d: root(d) for d in document_ids if d in parent}
+
+
 def count_duplicates(db: Session, user_id: int) -> int:
     """Exact number of DUPLICATE_OF edges for *user_id* (cheap COUNT)."""
     return (

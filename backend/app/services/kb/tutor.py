@@ -33,6 +33,7 @@ from app.services.kb import KbService
 from app.services.kb import citations
 from app.services.kb import grounding
 from app.services.kb import memory as memory_service
+from app.services.kb import neardup
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
 from app.services.kb import solve as solve_service
@@ -123,7 +124,7 @@ def context_blocks(items: list[dict]) -> str:
     Built by the shared ``grounding`` module from the full chunk text, so the
     model reads the retrieved passage rather than a 24-token highlight.
     """
-    return grounding.build_context(items)
+    return grounding.build_context(items, text_fn=grounding.display_text)
 
 
 def _sources_dict(items: list[dict]) -> list[dict]:
@@ -330,6 +331,26 @@ def require_document(db: Session, user_id: int, document_id: int | None) -> None
         raise HTTPException(404, "Document not found")
 
 
+def _presentable(db: Session, user_id: int, found: list[dict]) -> list[dict]:
+    """The blocks the model and the reader see (VQA defects 1 and 2).
+
+    A block with no text once its front matter is removed is dropped. Each
+    near-duplicate group (Wave 2 ``DUPLICATE_OF`` edges) is shown once, as its
+    best-ranked member. Retrieval, ranking and abstention are not changed here.
+    """
+    blocks = [item for item in found if grounding.display_text(item)]
+    canonical = neardup.canonical_document_ids(db, user_id, {item.get("document_id") for item in blocks})
+    # The best-ranked note of each group is the one kept; all of its chunks stay.
+    kept_note: dict[int, int] = {}
+    kept = []
+    for item in blocks:
+        doc = item.get("document_id")
+        group = canonical.get(doc, doc)
+        if kept_note.setdefault(group, doc) == doc:
+            kept.append(item)
+    return kept
+
+
 def _start_turn(
     db: Session, user_id: int, message: str, session_id: int | None, document_id: int | None = None,
 ) -> _Turn:
@@ -339,11 +360,15 @@ def _start_turn(
     scope = {} if document_id is None else {"document_id": document_id}
     found = retrieve_chunks(db, user_id, message, **scope)
     error = getattr(found, "error", None)
-    items = list(found)
+    retrieved = list(found)
     session = get_or_create_session(db, user_id, session_id)
-    if error or not items or _off_topic(message, items):
+    if error or not retrieved or _off_topic(message, retrieved):
         reason = error or "no_evidence"
-        return _Turn(message=message, session=session, items=[], retrieved=items, reason=reason)
+        return _Turn(message=message, session=session, items=[], retrieved=retrieved, reason=reason)
+    # After the abstention decision, so D6 and the recall guard see the raw retrieval.
+    items = _presentable(db, user_id, retrieved)
+    if not items:
+        return _Turn(message=message, session=session, items=[], retrieved=retrieved, reason="no_evidence")
     known_context = _known_context(db, user_id)
     # Phase 10 (Ideas 92/95): durable facts + learner context blocks.
     from app.services.kb import context as context_service
@@ -353,7 +378,7 @@ def _start_turn(
         message=message,
         session=session,
         items=items,
-        retrieved=items,
+        retrieved=retrieved,
         blocks=context_blocks(items),
         memory=_user_memory(db, user_id),
         history=_history_turns(db, user_id, session.id),
@@ -551,7 +576,7 @@ def _finish_turn(
         "session_id": turn.session.id,
         "answer": answer,
         "sources": sources,
-        "retrieved": _sources_dict(turn.items),
+        "retrieved": _sources_dict(turn.retrieved),
         "empty_retrieval": False,
         "ai_used": used_ai,
         "cited": _cited(answer, turn.items),
@@ -666,7 +691,7 @@ def _fallback_answer(message: str, items: list[dict]) -> str:
         src = grounding.source_label(item)
         # The passage itself as one plain line — not the search highlight,
         # whose <mark> tags would show up raw in the chat.
-        snippet = grounding.preview(grounding.passage_text(item), 300)
+        snippet = grounding.preview(grounding.display_text(item), 300)
         lines.append(f"{i}. [source: {src}] {snippet}")
     lines.append("(Deterministic answer — AI generation is disabled.)")
     return "\n".join(lines)
@@ -761,7 +786,7 @@ def tutor_doubt(
         if topic is None or topic.user_id != user_id:
             raise HTTPException(404, "Topic not found")
 
-    items = retrieve_chunks(db, user_id, f"{question} {step_where_stuck or ''}")
+    items = _presentable(db, user_id, retrieve_chunks(db, user_id, f"{question} {step_where_stuck or ''}"))
     blocking = blocking_concepts(db, user_id, items)
     session = get_or_create_session(db, user_id, session_id)
     used_ai = False

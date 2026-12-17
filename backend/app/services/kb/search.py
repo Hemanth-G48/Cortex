@@ -497,7 +497,7 @@ class KbSearcher:
                         title=meta["title"],
                         # Semantic-only hits have no FTS highlight; show the start
                         # of the passage instead of an empty preview.
-                        snippet=f.get("snippet") or grounding.preview(meta["content"]),
+                        snippet=grounding.display_snippet(f.get("snippet"), meta["content"]),
                         content=meta["content"] if (include_content or rerank) else None,
                         score=round(f.get("score", 0.0), 6),
                         mode=mode,

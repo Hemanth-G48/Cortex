@@ -12,6 +12,7 @@ import {
 } from '../services/api';
 import { streamTutorTurn } from '../hooks/useTutorStream';
 import { SolveSteps } from '../components/tutor/SolveSteps';
+import { confirmDelete } from '../utils/confirm';
 
 interface ChatTurn {
   kind: 'chat' | 'solve' | 'doubt';
@@ -244,6 +245,20 @@ export const Tutor = () => {
     }
   };
 
+  // VQA defect 6: clear the open session. Cancelling the confirm does nothing.
+  const deleteSession = async () => {
+    if (sessionId === null || !confirmDelete('this Tutor session')) return;
+    setError(null);
+    try {
+      await endpoints.kb.tutor.delete(sessionId);
+      setSessionId(null);
+      setTurns([]);
+      await loadSessions();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   return (
     <div className="page-section">
       <Header title="AI Tutor" />
@@ -334,6 +349,14 @@ export const Tutor = () => {
               {sess.title ?? `Session ${sess.id}`}
             </button>
           ))}
+        </div>
+      )}
+
+      {sessionId !== null && (
+        <div style={{ marginBottom: '0.9rem' }}>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void deleteSession()} disabled={busy}>
+            Delete this session
+          </button>
         </div>
       )}
 

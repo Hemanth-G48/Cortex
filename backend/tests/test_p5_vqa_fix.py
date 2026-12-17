@@ -78,6 +78,29 @@ class TestFrontMatterAndWikiLinksArePresentationOnly:
         assert "<mark>" in snippet
         assert "[[" not in snippet
 
+    @pytest.mark.parametrize("content", [
+        "---\n    code line\n---\nBody.",
+        "---\n- first point\n- second point\n---\nAfter the list.",
+        "---\nNote: this matters a lot.\n---\nBody.",
+    ])
+    def test_rule_followed_by_body_text_keeps_all_of_it(self, content):
+        # Lines that look like YAML but are body text: an indented line, a top-level item, one capitalised key.
+        assert grounding.strip_front_matter(content) == content
+
+    def test_capitalised_front_matter_is_stripped(self):
+        content = "---\nTitle: Gradient descent\nTags: [ml]\n---\nBody."
+        assert grounding.strip_front_matter(content) == "Body."
+
+    def test_single_known_key_is_front_matter(self):
+        assert grounding.strip_front_matter("---\nTitle: Gradient descent\n---\nBody.") == "Body."
+
+    def test_list_valued_key_is_front_matter(self):
+        assert grounding.strip_front_matter("---\ntags:\n  - a\n  - b\n---\nBody.") == "Body."
+
+    def test_unclosed_block_keeps_its_text(self):
+        content = "---\ntitle: Gradient descent\nBody without a closing rule."
+        assert grounding.strip_front_matter(content) == content
+
     def test_front_matter_only_chunk_has_no_text(self):
         only_yaml = "---\ntitle: Gradient descent\ntags: [ml]\n---\n"
         assert grounding.display_text(_item(1, "ml/x.md", only_yaml)) == ""

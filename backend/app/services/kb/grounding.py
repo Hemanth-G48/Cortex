@@ -34,10 +34,14 @@ _UUID_NAME_RE = re.compile(
 )
 
 
-# A leading YAML front-matter block: an opening ``---`` line, the body, a closing ``---``.
-_FRONT_MATTER_RE = re.compile(r"\A\s*---[ \t]*\n(?P<body>(?:.*\n)*?)---[ \t]*(?:\n|\Z)")
-# A body line that reads as YAML: blank, indented, a list item, or ``key:``. A markdown rule is not.
-_YAML_LINE_RE = re.compile(r"\s*$|\s|- |[\w.-]+\s*:")
+# A leading YAML front-matter block: an opening ``---`` on line 1, the body, a closing ``---``.
+_FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\n(?P<body>(?:.*\n)*?)---[ \t]*(?:\n|\Z)")
+# A top-level YAML key line, capitalised keys included. A sentence such as ``Note: x`` also matches.
+_KEY_LINE_RE = re.compile(r"[A-Za-z_][\w-]*\s*:")
+# Keys that only front matter carries. One of them is enough to call the block front matter.
+_FRONT_MATTER_KEYS = frozenset({
+    "title", "tags", "aliases", "date", "created", "updated", "author", "source", "type", "id", "status",
+})
 _WIKI_LINK_RE = re.compile(r"\[\[([^\[\]|]+)(?:\|([^\[\]]*))?\]\]")
 
 
@@ -46,11 +50,31 @@ def strip_marks(text: str | None) -> str:
     return _MARK_RE.sub("", text or "")
 
 
+def _is_front_matter(body: str) -> bool:
+    """True when the lines between two rules are YAML metadata, not body text.
+
+    The first non-blank line must be a key. Every other line must be a key, an indented
+    line or a ``- item`` (both belong to a key above them), and the block needs two keys
+    or a known metadata key. Anything else is body, so text is shown rather than lost.
+    """
+    lines = [line for line in body.splitlines() if line.strip()]
+    if not lines or not _KEY_LINE_RE.match(lines[0]):
+        return False
+    keys = []
+    for line in lines:
+        if line[0] in " \t" or line.startswith("- "):
+            continue
+        if not _KEY_LINE_RE.match(line):
+            return False
+        keys.append(line.split(":", 1)[0].strip().lower())
+    return len(keys) >= 2 or any(key in _FRONT_MATTER_KEYS for key in keys)
+
+
 def strip_front_matter(text: str | None) -> str:
-    """The text without a leading YAML front-matter block. A leading rule that is not YAML stays."""
+    """The text without a leading YAML front-matter block. Anything that is not clearly metadata stays."""
     text = text or ""
     m = _FRONT_MATTER_RE.match(text)
-    if m is None or not all(_YAML_LINE_RE.match(line) for line in m.group("body").splitlines()):
+    if m is None or not _is_front_matter(m.group("body")):
         return text
     return text[m.end():]
 

@@ -197,33 +197,6 @@ def _log_recalls(db: Session, user_id: int, answer: str, known: set[str]) -> Non
     db.flush()
 
 
-def _bump_turn_concepts(db: Session, user_id: int, items: list[dict]) -> None:
-    """Bump memory for concepts the tutor actually surfaced this turn (phrase 34).
-
-    The tutor turn is a study surface: any concept MENTIONed by the retrieved
-    source documents is reinforced with a small delta under source=tutor.
-    """
-    doc_ids = {i.get("document_id") for i in items if i.get("document_id")}
-    if not doc_ids:
-        return
-    from app.models import KbEdge
-
-    rows = (
-        db.query(KbEdge.target_concept_id)
-        .filter(
-            KbEdge.user_id == user_id,
-            KbEdge.relation == "MENTIONS",
-            KbEdge.target_type == "concept",
-            KbEdge.target_concept_id.is_not(None),
-            KbEdge.source_document_id.in_(doc_ids),
-        )
-        .all()
-    )
-    concept_ids = list({r[0] for r in rows})
-    if concept_ids:
-        memory_service.bump(db, user_id, concept_ids, delta=0.05, source="tutor")
-
-
 def _roll(prompt: str, *, max_tokens: int = 800) -> str | None:
     """One budget-capped LLM call; None when AI is off/unreachable."""
     if not ai_client.ai_available():
@@ -528,8 +501,7 @@ def _finish_turn(
     answer = grounding.strip_unresolved(answer, turn.items)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
     answer = _rule_a_sanitize(answer, turn.known_set)
-    # The tutor turn is a study surface — reinforce concepts it surfaced (phrase 34).
-    _bump_turn_concepts(db, user_id, turn.items)
+    # Retrieval never changes user_memory (W4-2): memory moves only on quiz, practice and revision evidence.
     # Log every surviving reference for trajectory analysis (phrase 40).
     _log_recalls(db, user_id, answer, turn.known_set)
 

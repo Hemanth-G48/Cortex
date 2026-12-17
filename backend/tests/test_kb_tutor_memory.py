@@ -156,15 +156,15 @@ class TestTutorReferencesKnownOnly:
 
 
 class TestMemoryBump:
-    def test_tutor_turn_bumps_concepts(self, client, db_session, tmp_path):
-        from app.models import KbConcept, KbDocument, KbEdge, UserMemory
+    """W4-2: retrieval alone never changes user_memory (the doc MENTIONS the concept, the user did not answer it)."""
+
+    def _mentioned_concept(self, client, db_session, tmp_path):
+        from app.models import KbConcept, KbDocument, KbEdge
         from app.services.security import decode_bearer_token
 
         token = _signup(client, db_session)
         user_id = decode_bearer_token(token)["user_id"]
         _scan_md(client, token, tmp_path, ["Gradient descent minimizes the loss."])
-
-        # The doc MENTIONS a concept — a tutor turn about it should bump it.
         concept = KbConcept(user_id=user_id, canonical_name="gradient descent")
         db_session.add(concept)
         db_session.flush()
@@ -174,6 +174,17 @@ class TestMemoryBump:
             target_concept_id=concept.id, relation="MENTIONS", weight=1.0,
         ))
         db_session.commit()
+        return token, user_id, concept.id
+
+    def test_retrieval_does_not_change_user_memory(self, client, db_session, tmp_path, monkeypatch):
+        from app.models import UserMemory
+
+        token, user_id, concept_id = self._mentioned_concept(client, db_session, tmp_path)
+        monkeypatch.setattr("app.services.ai_client.ai_available", lambda: True)
+        monkeypatch.setattr(
+            "app.services.ai_client.generate",
+            lambda prompt, **kwargs: "Gradient descent minimizes the loss. [source: doc0.md]",
+        )
 
         r = client.post(
             "/api/kb/tutor/chat",
@@ -181,13 +192,28 @@ class TestMemoryBump:
             headers=_auth(token),
         )
         assert r.status_code == 200, r.text
-
+        assert r.json()["ai_used"] is True
         row = db_session.query(UserMemory).filter(
-            UserMemory.user_id == user_id, UserMemory.concept_id == concept.id
+            UserMemory.user_id == user_id, UserMemory.concept_id == concept_id
         ).first()
-        assert row is not None
-        assert row.strength > 0
-        assert row.source == "tutor"
+        assert row is None
+
+    def test_fallback_turn_does_not_bump_memory(self, client, db_session, tmp_path):
+        from app.models import UserMemory
+
+        token, user_id, concept_id = self._mentioned_concept(client, db_session, tmp_path)
+        # AI is disabled by the autouse fixture, so this turn is the deterministic fallback.
+        r = client.post(
+            "/api/kb/tutor/chat",
+            json={"message": "gradient descent minimizes the loss"},
+            headers=_auth(token),
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["ai_used"] is False
+        row = db_session.query(UserMemory).filter(
+            UserMemory.user_id == user_id, UserMemory.concept_id == concept_id
+        ).first()
+        assert row is None
 
 
 class TestRecallLogging:

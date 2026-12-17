@@ -34,7 +34,10 @@ class TutorChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: int | None = None
     # GAP-08: "solve" runs the bounded plan/step/replan loop and returns its steps.
-    mode: Literal["chat", "solve"] = "chat"
+    # W4-1: "hint" guides without the full answer; "check" ends with one understanding question.
+    mode: Literal["chat", "solve", "hint", "check"] = "chat"
+    # W5-3: optional note scope; retrieval then uses only that owned document.
+    document_id: int | None = None
 
 
 @router.post("/tutor/chat")
@@ -43,7 +46,9 @@ def tutor_chat(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    result = tutor_service.tutor_chat(db, current_user.id, body.message, body.session_id, mode=body.mode)
+    result = tutor_service.tutor_chat(
+        db, current_user.id, body.message, body.session_id, mode=body.mode, document_id=body.document_id,
+    )
     db.commit()
     return result
 
@@ -56,7 +61,7 @@ def _stream_events(body: TutorChatRequest, db: Session, user_id: int):
     failed = False
     try:
         for event, payload in tutor_service.tutor_chat_events(
-            db, user_id, body.message, body.session_id, mode=body.mode
+            db, user_id, body.message, body.session_id, mode=body.mode, document_id=body.document_id,
         ):
             if event == "error":
                 failed = True
@@ -80,6 +85,7 @@ def tutor_chat_stream(
     # Check an existing session before the stream starts, so an unknown id is a 404, not an error event.
     if body.session_id is not None:
         tutor_service.get_or_create_session(db, current_user.id, body.session_id)
+    tutor_service.require_document(db, current_user.id, body.document_id)
     return StreamingResponse(
         _stream_events(body, db, current_user.id),
         media_type="text/event-stream",
@@ -194,3 +200,21 @@ def tutor_transcript(
             for m in rows
         ],
     }
+
+
+@router.delete("/tutor/sessions/{session_id}")
+def delete_tutor_session(
+    session_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """W5-2: clear one of the caller's Tutor sessions and its messages. Learning events are kept (D9)."""
+    session = db.get(TutorSession, session_id)
+    if session is None or session.user_id != current_user.id:
+        raise HTTPException(404, "Tutor session not found")
+    db.query(TutorMessage).filter(
+        TutorMessage.session_id == session_id, TutorMessage.user_id == current_user.id,
+    ).delete(synchronize_session=False)
+    db.delete(session)
+    db.commit()
+    return {"deleted": True}

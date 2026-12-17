@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import {
@@ -138,7 +139,12 @@ const DoubtPanel = ({ response }: { response: TutorDoubtResponse }) => {
 };
 
 export const Tutor = () => {
-  const [mode, setMode] = useState<'chat' | 'solve' | 'doubt'>('chat');
+  const [mode, setMode] = useState<'chat' | 'solve' | 'hint' | 'check' | 'doubt'>('chat');
+  // W5-3: "Ask Tutor about this note" opens the Tutor limited to one document.
+  const location = useLocation();
+  const [scopeDocId, setScopeDocId] = useState<number | null>(
+    () => (location.state as { documentId?: number } | null)?.documentId ?? null,
+  );
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -185,17 +191,18 @@ export const Tutor = () => {
     setBusy(true);
     setError(null);
     try {
-      if (mode === 'chat' || mode === 'solve') {
+      if (mode !== 'doubt') {
         // W1-5 / H6: send the exact user text — the backend performs its own
         // vault retrieval and stores the real message in session history.
         // GAP-08: the reply streams in; the final reply replaces the streamed text.
+        // W4-1: hint and check are chat turns with a different teaching instruction.
         setStreamText('');
         const res = await streamTutorTurn(
-          { message: text, session_id: sessionId, mode },
+          { message: text, session_id: sessionId, mode, ...(scopeDocId !== null ? { document_id: scopeDocId } : {}) },
           { onToken: (piece) => setStreamText((prev) => (prev ?? '') + piece) },
         );
         setSessionId(res.session_id);
-        setTurns((t) => [...t, { kind: mode, message: text, response: res }]);
+        setTurns((t) => [...t, { kind: mode === 'solve' ? 'solve' : 'chat', message: text, response: res }]);
       } else {
         // W1-7 / H8: doubt continues the same tutor session.
         const res = await endpoints.kb.tutor.doubt({
@@ -271,9 +278,21 @@ export const Tutor = () => {
         </div>
       )}
 
+      {scopeDocId !== null && (
+        <div
+          role="status"
+          style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}
+        >
+          📄 Answering from one note only
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setScopeDocId(null)}>
+            Use all notes
+          </button>
+        </div>
+      )}
+
       {/* Mode toggle */}
       <div style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
-        {(['chat', 'solve', 'doubt'] as const).map((m) => (
+        {(['chat', 'solve', 'hint', 'check', 'doubt'] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -287,7 +306,15 @@ export const Tutor = () => {
               color: mode === m ? '#fff' : 'var(--text-secondary)',
             }}
           >
-            {m === 'chat' ? '💬 Ask anything' : m === 'solve' ? '🧭 Solve step by step' : '🧩 I’m stuck'}
+            {m === 'chat'
+              ? '💬 Ask anything'
+              : m === 'solve'
+                ? '🧭 Solve step by step'
+                : m === 'hint'
+                  ? '🪜 Hint first'
+                  : m === 'check'
+                    ? '✅ Check my understanding'
+                    : '🧩 I’m stuck'}
           </button>
         ))}
       </div>

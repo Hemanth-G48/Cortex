@@ -213,4 +213,69 @@ describe('AI Tutor page', () => {
     expect(screen.getByText('review_prerequisite')).toBeInTheDocument();
     expect(screen.getByText('⚙️ offline deterministic mode')).toBeInTheDocument();
   });
+
+  it('W4-1: the hint and check toggles send their teaching mode with the message', async () => {
+    vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue(CHAT_RESPONSE);
+
+    render(
+      <MemoryRouter>
+        <Tutor />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '🪜 Hint first' }));
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'Explain gradients', mode: 'hint' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '✅ Check my understanding' }));
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients again' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'Explain gradients again', mode: 'check' }),
+      ),
+    );
+  });
+
+  it('W5-3: a note-scoped Tutor sends document_id and can drop the scope', async () => {
+    vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue(CHAT_RESPONSE);
+
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/tutor', state: { documentId: 7 } }]}>
+        <Tutor />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Answering from one note only');
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'Explain gradients', document_id: 7 }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use all notes' }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients again' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ document_id: expect.anything() }),
+      ),
+    );
+  });
 });

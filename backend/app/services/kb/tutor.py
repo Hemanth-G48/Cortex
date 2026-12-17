@@ -36,7 +36,8 @@ from app.services.kb import memory as memory_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
 from app.services.kb import solve as solve_service
-from app.services.kb.search import KbSearcher, embedding_terms
+from app.services.kb.search import KbSearcher, SearchFilters, embedding_terms
+from app.services.prompts import TUTOR_SYSTEM_RULE
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,9 @@ class RetrievedChunks(list):
     error: str | None = None
 
 
-def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = None) -> list[dict]:
+def retrieve_chunks(
+    db: Session, user_id: int, query: str, limit: int | None = None, document_id: int | None = None,
+) -> list[dict]:
     """Hybrid retrieval → unified search items (phrase 3). Degrades to an empty list.
 
     Runs the same query-expansion pipeline as the search router (Idea 24) so
@@ -65,13 +68,15 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
     """
     limit = limit or settings.KB_TUTOR_MAX_CHUNKS
     found = RetrievedChunks()
+    # W5-3: a note-scoped turn searches only that document (existing SearchFilters, no search change).
+    filters = SearchFilters(document_ids=[document_id]) if document_id is not None else None
     try:
         searcher = KbSearcher(db, user_id)
         # Try the raw query first. FTS AND-joins bare tokens, so expansion
         # that *adds* terms (e.g. alias canonical names) can zero-out results
         # when the doc lacks the added phrase — retry with the expanded query
         # only when the raw pass misses (Idea 24, phrase 38).
-        items = _search_once(db, user_id, searcher, query, limit)
+        items = _search_once(db, user_id, searcher, query, limit, filters=filters)
         if not items and KbService.bool_setting("KB_QUERY_EXPANSION_ENABLED", True):
             from app.services.kb import query as query_service
 
@@ -79,7 +84,7 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
             if expanded != query:
                 items = _search_once(
                     db, user_id, searcher, expanded, limit,
-                    semantic_query=embedding_terms(expanded),
+                    semantic_query=embedding_terms(expanded), filters=filters,
                 )
         # Progressive token drop: natural-language questions carry filler
         # words the vault may never contain ("stuck on choosing the loss…").
@@ -89,7 +94,7 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
             tokens = re.findall(r"[a-z0-9']+", query.lower())
             while len(tokens) > 1:
                 tokens = tokens[:-1]
-                items = _search_once(db, user_id, searcher, " ".join(tokens), limit)
+                items = _search_once(db, user_id, searcher, " ".join(tokens), limit, filters=filters)
                 if items:
                     break
         found.extend(items)
@@ -101,13 +106,13 @@ def retrieve_chunks(db: Session, user_id: int, query: str, limit: int | None = N
 
 def _search_once(
     db: Session, user_id: int, searcher: KbSearcher, q: str, limit: int,
-    semantic_query: str | None = None,
+    semantic_query: str | None = None, filters: SearchFilters | None = None,
 ) -> list[dict]:
     """One hybrid search pass; returns unified items. Failures propagate to ``retrieve_chunks``
     so a failed retrieval is reported as ``retrieval_error`` (W3-3), not as no matches."""
     result = searcher.search(
         q, mode="hybrid", limit=limit, include_content=True,
-        semantic_query=semantic_query,
+        semantic_query=semantic_query, filters=filters,
     )
     return result.get("items", [])[:limit]
 
@@ -197,38 +202,11 @@ def _log_recalls(db: Session, user_id: int, answer: str, known: set[str]) -> Non
     db.flush()
 
 
-def _bump_turn_concepts(db: Session, user_id: int, items: list[dict]) -> None:
-    """Bump memory for concepts the tutor actually surfaced this turn (phrase 34).
-
-    The tutor turn is a study surface: any concept MENTIONed by the retrieved
-    source documents is reinforced with a small delta under source=tutor.
-    """
-    doc_ids = {i.get("document_id") for i in items if i.get("document_id")}
-    if not doc_ids:
-        return
-    from app.models import KbEdge
-
-    rows = (
-        db.query(KbEdge.target_concept_id)
-        .filter(
-            KbEdge.user_id == user_id,
-            KbEdge.relation == "MENTIONS",
-            KbEdge.target_type == "concept",
-            KbEdge.target_concept_id.is_not(None),
-            KbEdge.source_document_id.in_(doc_ids),
-        )
-        .all()
-    )
-    concept_ids = list({r[0] for r in rows})
-    if concept_ids:
-        memory_service.bump(db, user_id, concept_ids, delta=0.05, source="tutor")
-
-
-def _roll(prompt: str, *, max_tokens: int = 800) -> str | None:
+def _roll(prompt: str, *, max_tokens: int = 800, system: str | None = None) -> str | None:
     """One budget-capped LLM call; None when AI is off/unreachable."""
     if not ai_client.ai_available():
         return None
-    return ai_client.generate(prompt, max_tokens=max_tokens)
+    return ai_client.generate(prompt, max_tokens=max_tokens, system=system)
 
 
 # --------------------------------------------------------------------------- #
@@ -316,6 +294,8 @@ class _Turn:
     retrieved: list = field(default_factory=list)
     # Set when the reply is an abstention or a retrieval failure (W3-3).
     reason: str | None = None
+    # Teaching mode for the chat prompt (W4-1): "chat", "hint" or "check".
+    teaching: str = "chat"
 
 
 # Abstention (D6). A question abstains when none of its content words appears in the
@@ -341,9 +321,23 @@ def _off_topic(message: str, items: list[dict]) -> bool:
     return terms.isdisjoint(re.findall(r"[a-z0-9']+", passages.lower()))
 
 
-def _start_turn(db: Session, user_id: int, message: str, session_id: int | None) -> _Turn:
+def require_document(db: Session, user_id: int, document_id: int | None) -> None:
+    """W5-3: a note-scoped turn may only name a note the caller owns (404 otherwise)."""
+    if document_id is None:
+        return
+    owned = db.query(KbDocument.id).filter(KbDocument.id == document_id, KbDocument.user_id == user_id).first()
+    if owned is None:
+        raise HTTPException(404, "Document not found")
+
+
+def _start_turn(
+    db: Session, user_id: int, message: str, session_id: int | None, document_id: int | None = None,
+) -> _Turn:
     """Retrieve the notes and open the session. Writes nothing yet."""
-    found = retrieve_chunks(db, user_id, message)
+    require_document(db, user_id, document_id)
+    # The scope argument is sent only when set, so unscoped turns keep the existing call shape.
+    scope = {} if document_id is None else {"document_id": document_id}
+    found = retrieve_chunks(db, user_id, message, **scope)
     error = getattr(found, "error", None)
     items = list(found)
     session = get_or_create_session(db, user_id, session_id)
@@ -377,6 +371,7 @@ def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
     return tutor_chat_prompt(
         turn.message, turn.blocks, memory=turn.memory, history=turn.history, known_context=turn.known_context,
         insist_cite=insist_cite, durable_facts=turn.durable_facts, learner_context=turn.learner_context,
+        teaching=turn.teaching,
     )
 
 
@@ -384,14 +379,14 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     """One budget-capped answer, with one citation retry. Falls back to the cited deterministic answer."""
     if not budget_allows(db, user_id):
         return _fallback_answer(turn.message, turn.items), False
-    raw = _roll(_turn_prompt(turn))
+    raw = _roll(_turn_prompt(turn), system=TUTOR_SYSTEM_RULE)
     if not raw:
         return _fallback_answer(turn.message, turn.items), False
     record_generation(db, user_id, "tutor")
     answer = grounding.strip_unresolved(raw, turn.items)
     # Post-generation citation check — regenerate once if missing (phrase 7).
     if not _cited(answer, turn.items) and budget_allows(db, user_id):
-        retry = _roll(_turn_prompt(turn, insist_cite=True))
+        retry = _roll(_turn_prompt(turn, insist_cite=True), system=TUTOR_SYSTEM_RULE)
         if retry:
             answer = grounding.strip_unresolved(retry, turn.items)
             record_generation(db, user_id, "tutor")
@@ -528,8 +523,7 @@ def _finish_turn(
     answer = grounding.strip_unresolved(answer, turn.items)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
     answer = _rule_a_sanitize(answer, turn.known_set)
-    # The tutor turn is a study surface — reinforce concepts it surfaced (phrase 34).
-    _bump_turn_concepts(db, user_id, turn.items)
+    # Retrieval never changes user_memory (W4-2): memory moves only on quiz, practice and revision evidence.
     # Log every surviving reference for trajectory analysis (phrase 40).
     _log_recalls(db, user_id, answer, turn.known_set)
 
@@ -568,10 +562,12 @@ def _finish_turn(
 
 
 def tutor_chat(
-    db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat"
+    db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat",
+    document_id: int | None = None,
 ) -> dict:
     """Full RAG chat turn (phrases 3–9). ``mode="solve"`` runs the bounded Deep Solve loop (GAP-08)."""
-    turn = _start_turn(db, user_id, message, session_id)
+    turn = _start_turn(db, user_id, message, session_id, document_id)
+    turn.teaching = mode
     if not turn.items:
         return _finish_empty(db, user_id, turn, mode)
     if mode == "solve":
@@ -599,7 +595,7 @@ def _stream_chat(db: Session, user_id: int, turn: _Turn):
     if budget_allows(db, user_id) and ai_client.ai_available():
         tokens = None
         try:
-            tokens = ai_client.generate_stream(_turn_prompt(turn), max_tokens=800)
+            tokens = ai_client.generate_stream(_turn_prompt(turn), max_tokens=800, system=TUTOR_SYSTEM_RULE)
             for token in tokens:
                 if not token:
                     continue
@@ -624,13 +620,17 @@ def _stream_chat(db: Session, user_id: int, turn: _Turn):
     return answer, False
 
 
-def tutor_chat_events(db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat"):
+def tutor_chat_events(
+    db: Session, user_id: int, message: str, session_id: int | None = None, mode: str = "chat",
+    document_id: int | None = None,
+):
     """Yield ``(event, payload)`` for one streamed turn: ``sources``, then ``token``s, then ``done``.
 
     An ``error`` event ends the stream and nothing is saved. ``done`` carries the same reply as
     ``tutor_chat``; the client replaces the streamed text with ``done.answer``, which is sanitised.
     """
-    turn = _start_turn(db, user_id, message, session_id)
+    turn = _start_turn(db, user_id, message, session_id, document_id)
+    turn.teaching = mode
     # Before the answer only the retrieved list is known; ``done.sources`` is the cited subset (W3-2).
     yield "sources", {
         "session_id": turn.session.id,

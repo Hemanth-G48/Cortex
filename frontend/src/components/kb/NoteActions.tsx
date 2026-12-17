@@ -62,6 +62,10 @@ export const NoteActions = ({ documentId, onFlash }: Props) => {
       <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('/flashcard-review')}>
         📥 Review queue
       </button>
+      {/* W5-3: open the Tutor limited to this note. */}
+      <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('/tutor', { state: { documentId } })}>
+        💬 Ask Tutor about this note
+      </button>
     </div>
   );
 };

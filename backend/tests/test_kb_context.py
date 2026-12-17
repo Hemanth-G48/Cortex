@@ -102,6 +102,37 @@ class TestBundle:
         bundle = context_service.build_bundle(db_session, uid)
         assert any(t["topic_id"] == topic.id for t in bundle["recent_topics"])
 
+    def test_practice_event_in_tutor_history(self, client, db_session):
+        """W5-1: practice results are written as LearningEvent(event_type=practice) and must count in the 7-day history."""
+        token = _signup(client)
+        uid = _uid(token)
+        db_session.add(LearningEvent(
+            user_id=uid, topic_id=None, event_type="practice", value=1.0, created_at=datetime.utcnow(),
+        ))
+        db_session.commit()
+        qh = context_service.build_bundle(db_session, uid)["question_history"]
+        assert qh["attempts_7d"] == 1
+        assert qh["avg_accuracy_7d"] == 1.0
+
+    def test_bundle_includes_active_plan_only(self, client, db_session):
+        """W5-6: the bundle carries only the newest study plan and the course for the active subject."""
+        from app.models import Course, StudyPlan
+
+        token = _signup(client)
+        uid = _uid(token)
+        profile = _confirmed(client, token)
+        db_session.add(StudyPlan(user_id=uid, subject="Old plan", weeks_json="[]"))
+        db_session.add(StudyPlan(user_id=uid, subject="Current plan", weeks_json='[{"week": 1}]',
+                                 exam_date="2027-01-20"))
+        db_session.add(Course(title="Algorithms II", user_id=uid,
+                              curriculum_subject_id=profile["curriculum_subject_id"]))
+        db_session.commit()
+        bundle = context_service.build_bundle(db_session, uid)
+        assert bundle["study_plan"]["subject"] == "Current plan"
+        assert bundle["study_plan"]["weeks"] == 1
+        assert "Old plan" not in str(bundle)
+        assert bundle["active_course"]["title"] == "Algorithms II"
+
     def test_prompt_block(self, client, db_session):
         token = _signup(client)
         _confirmed(client, token)

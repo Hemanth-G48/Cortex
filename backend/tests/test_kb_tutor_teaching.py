@@ -109,3 +109,46 @@ class TestTeachingModesEndToEnd:
             "/api/kb/tutor/chat", json={"message": "x", "mode": "quiz_me"}, headers=_auth(token),
         )
         assert r.status_code == 422
+
+
+def _passages(n: int, size: int = 1500) -> str:
+    return "\n\n".join(f"[{i}] [source: n{i}.md] <passage>{'p' * size}</passage>" for i in range(1, n + 1))
+
+
+class TestPromptBudget:
+    """W4-3: the assembled tutor prompt has a character budget. Passages and the question are never trimmed;
+    history is trimmed first (oldest lines), then learner context, then durable facts."""
+
+    def test_prompt_respects_budget_with_long_inputs(self):
+        from app.services import prompts
+
+        context = _passages(6)
+        history = "\n".join(f"user: line {i} " + "h" * 480 for i in range(20))
+        prompt = prompts.tutor_chat_prompt(
+            "m" * 4000, context, history=history,
+            learner_context="Current learner context:\n" + "- l" * 1000,
+            durable_facts="Durable facts:\n" + "- d" * 1000,
+        )
+        assert len(prompt) <= prompts.TUTOR_PROMPT_MAX_CHARS
+        assert context in prompt
+        assert prompt.endswith("Student question: " + "m" * 4000)
+
+    def test_history_is_trimmed_before_learner_context(self):
+        from app.services import prompts
+
+        context = _passages(6)
+        history = "\n".join(f"user: line {i} " + "h" * 480 for i in range(12))
+        learner = "Current learner context:\nLEARNER-BLOCK" + "- l" * 500
+        prompt = prompts.tutor_chat_prompt("short question", context, history=history, learner_context=learner)
+        assert len(prompt) <= prompts.TUTOR_PROMPT_MAX_CHARS
+        assert learner in prompt, "learner context must survive while history is trimmed"
+        assert "line 11 " in prompt, "the newest history line is kept"
+        assert "line 0 " not in prompt, "the oldest history line is trimmed first"
+
+    def test_short_inputs_are_not_trimmed(self):
+        from app.services import prompts
+
+        history = "user: first\nassistant: second"
+        prompt = prompts.tutor_chat_prompt("q", _passages(1), history=history, learner_context="LEARNER-BLOCK")
+        assert history in prompt
+        assert "LEARNER-BLOCK" in prompt

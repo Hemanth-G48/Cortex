@@ -20,6 +20,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import IntegrityError
 
 from app import database
+from app.config import settings
 from app.database import Base, migrate_schema
 from app.models import KbChunk, KbConcept, KbDocument, KbEdge, User
 from app.services.kb import concepts, fusion, graph
@@ -208,12 +209,17 @@ class TestMentionsSingleWriter:
         assert ingested, "positive control: ingestion must write MENTIONS edges"
         assert ingested == reindexed
 
-    def test_dropped_edges_are_counted(self, db_session, mention_doc, caplog):
-        """Fails today: a candidate below KB_EDGE_MIN_WEIGHT is dropped with no record.
-        Assumed: the drop count is logged by graph.link_mentions_edges. If the count is
-        reported elsewhere (reindex log), move this assertion to that log."""
+    def test_below_floor_candidates_are_stored_and_counted_as_hidden(self, db_session, mention_doc, caplog):
+        """Renamed from test_dropped_edges_are_counted: nothing is dropped at write time
+        (B2). Every MENTIONS candidate is stored. A candidate below KB_EDGE_MIN_WEIGHT is
+        hidden from graph readers and counted in the log. On this fixture the base
+        ingestion weights (count / 22 words) put all three candidates below 0.3, so the
+        count is 3, not 1: machine learning is stored at 0.05 and hidden."""
         uid, doc = mention_doc
         concepts.extract_for_document(db_session, doc)
+        ml = db_session.query(KbConcept).filter(
+            KbConcept.user_id == uid, KbConcept.canonical_name == "machine learning"
+        ).one()
         db_session.query(KbEdge).filter(
             KbEdge.source_document_id == doc.id, KbEdge.relation == "MENTIONS"
         ).delete()
@@ -222,11 +228,20 @@ class TestMentionsSingleWriter:
         with caplog.at_level("DEBUG"):
             graph.link_mentions_edges(db_session, uid, doc)
 
-        # "machine learning" is 1 of 5 mentions (0.2), below the 0.3 floor.
+        stored = db_session.query(KbEdge).filter(
+            KbEdge.source_document_id == doc.id,
+            KbEdge.relation == "MENTIONS",
+            KbEdge.target_concept_id == ml.id,
+        ).one()
+        assert stored.weight < settings.KB_EDGE_MIN_WEIGHT
+        assert "machine learning" not in {c["name"] for c in graph.concepts_of(db_session, uid, doc.id)}
+
         messages = [r.getMessage() for r in caplog.records]
-        assert any(re.search(r"\bdropped\b", m, re.I) and re.search(r"\b1\b", m) for m in messages), (
-            f"no log line counts the one dropped candidate; log was {messages}"
-        )
+        assert any(
+            re.search(r"\b3 candidate\(s\) stored below\b", m) and re.search(r"\bhidden\b", m)
+            and re.search(r"machine learning", m)
+            for m in messages
+        ), f"no log line counts the three hidden candidates; log was {messages}"
 
 
 # --------------------------------------------------------------------------- #

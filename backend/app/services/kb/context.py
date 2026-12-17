@@ -171,7 +171,7 @@ def _question_history(db: Session, user_id: int, days: int = 7) -> dict:
         db.query(LearningEvent.event_type, LearningEvent.value)
         .filter(
             LearningEvent.user_id == user_id,
-            LearningEvent.event_type.in_(("quiz", "revision")),
+            LearningEvent.event_type.in_(("quiz", "revision", "practice")),
             LearningEvent.created_at >= since,
         )
         .all()

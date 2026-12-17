@@ -8,8 +8,12 @@ conftest, so the FTS index is created against the in-memory SQLite engine.
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
+from sqlalchemy import event, text
 
+from app.config import settings
+from app.models import KbSource, User
 from app.services.kb import fts
+from app.services.kb.scanner import scan_and_ingest
 
 
 def _signup(client, uname="fts-user", email="fts@test.com"):
@@ -133,3 +137,62 @@ class TestFtsIndexAndSearch:
         resp = client.get("/api/kb/search", params={"q": ""},
                           headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code in (400, 422)
+
+
+class TestDriftCheck:
+    """W7-1: the per-search drift check reaches the decisions full counts reach, without running them."""
+
+    def test_fts_counts_match_uncached(self, db_session, tmp_path):
+        engine = db_session.get_bind()
+        user = User(name="fts-counts", username="fts-counts", email="fts-counts@test.com", role="student")
+        db_session.add(user)
+        db_session.commit()
+        src = KbSource(user_id=user.id, name="vault", source_type="vault_folder",
+                       root_path=str(tmp_path), enabled=True)
+        db_session.add(src)
+        db_session.commit()
+        (tmp_path / "a.md").write_text("# A\n\nAlpha beta gamma.\n")
+        (tmp_path / "b.md").write_text("# B\n\nDelta epsilon zeta.\n")
+        scan_and_ingest(db_session, src.id)
+        fts.ensure_fts_schema_for(engine)  # index the ingested chunks, as startup does
+
+        def counts() -> tuple[int, int]:
+            with engine.connect() as conn:
+                return (conn.execute(text("SELECT count(*) FROM kb_chunks")).scalar(),
+                        conn.execute(text("SELECT count(*) FROM kb_fts")).scalar())
+
+        def heal() -> list[str]:
+            statements: list[str] = []
+
+            def record(conn, cursor, statement, params, context, many):
+                statements.append(statement)
+
+            event.listen(engine, "before_cursor_execute", record)
+            try:
+                fts.ensure_fts_schema_for(engine)
+            finally:
+                event.remove(engine, "before_cursor_execute", record)
+            return statements
+
+        chunks, indexed = counts()
+        assert chunks > 0 and indexed == chunks
+
+        # In sync: the check changes nothing.
+        statements = heal()
+        assert counts() == (chunks, chunks)
+        assert not [s for s in statements if "count(*) FROM kb_" in s]
+
+        # Index emptied while chunks exist: the check rebuilds it.
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM kb_fts"))
+        heal()
+        assert counts() == (chunks, chunks)
+
+        # Chunks gone while the index still has rows: the check clears the index.
+        with engine.begin() as conn:
+            conn.execute(text("DROP TRIGGER kb_fts_ad"))  # keep the index out of the delete
+            conn.execute(text("DELETE FROM kb_chunks"))
+        statements = heal()
+        assert counts() == (0, 0)
+        assert not [s for s in statements if "count(*) FROM kb_" in s]
+        fts._ensure_fts_ddl(engine)  # restore the delete trigger for later tests

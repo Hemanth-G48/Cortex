@@ -393,6 +393,9 @@ def _heal_drift(engine: Engine) -> None:
       dropped ``kb_chunks`` and took its triggers with it) → re-run the DDL.
     - ``kb_chunks`` has rows but ``kb_fts`` is empty → full rebuild.
     - ``kb_fts`` has stale rows but ``kb_chunks`` is empty (table reset) → clear.
+
+    Only "has rows or not" is decided, so existence probes replace the full row
+    counts that used to run on every search.
     """
     try:
         with engine.connect() as conn:
@@ -402,10 +405,8 @@ def _heal_drift(engine: Engine) -> None:
                     "WHERE type='trigger' AND name='kb_fts_ai'"
                 )
             ).scalar()
-            fts_count = conn.execute(text("SELECT count(*) FROM kb_fts")).scalar() or 0
-            chunk_count = (
-                conn.execute(text("SELECT count(*) FROM kb_chunks")).scalar() or 0
-            )
+            fts_has_rows = bool(conn.execute(text("SELECT EXISTS(SELECT 1 FROM kb_fts)")).scalar())
+            chunks_exist = bool(conn.execute(text("SELECT EXISTS(SELECT 1 FROM kb_chunks)")).scalar())
         if not trigger_ok:
             # The chunk table was reset (e.g. test drop_all), which dropped the
             # triggers AND orphaned stale kb_fts rows that will collide with
@@ -416,9 +417,9 @@ def _heal_drift(engine: Engine) -> None:
             get_fts_backend().rebuild(engine)
             _initialized_engines.add(id(engine))
             return
-        if fts_count == 0 and chunk_count > 0:
+        if not fts_has_rows and chunks_exist:
             get_fts_backend().rebuild(engine)
-        elif fts_count > 0 and chunk_count == 0:
+        elif fts_has_rows and not chunks_exist:
             with engine.begin() as conn:
                 conn.execute(text("DELETE FROM kb_fts"))
     except Exception as exc:  # noqa: BLE001 — never fail retrieval on heal

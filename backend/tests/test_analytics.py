@@ -70,7 +70,9 @@ def test_focus_minutes_sum_pomodoro_and_micro_session_once(db_session):
     from app.services import analytics
 
     _clear_focus(db_session)
-    now = datetime.now()
+    # Noon today keeps `start` (one hour earlier) on the same local day at any
+    # time of day; `datetime.now() - 1h` just after midnight falls on yesterday.
+    now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)
     start = now - timedelta(hours=1)
 
     # One completed Pomodoro (25m) + one unrelated done vault micro-session

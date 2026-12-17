@@ -27,9 +27,10 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import KbConcept, Topic, TopicDependency, TutorMessage, TutorSession
+from app.models import KbConcept, KbDocument, Topic, TopicDependency, TutorMessage, TutorSession
 from app.services import ai_client
 from app.services.kb import KbService
+from app.services.kb import citations
 from app.services.kb import grounding
 from app.services.kb import memory as memory_service
 from app.services.kb.budget import budget_allows, record_generation
@@ -407,6 +408,68 @@ def _cited(answer: str, items: list[dict]) -> bool:
     return bool(_cited_items(answer, items))
 
 
+_MARKER_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
+_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+
+
+def _answer_claims(answer: str):
+    """(claim, marker) for each citation marker: the sentence the marker follows.
+
+    A marker written after a full stop cites the sentence that ends there, so that
+    final terminator is set aside before the sentence boundary is searched for.
+    """
+    for m in _MARKER_RE.finditer(answer):
+        pre = answer[:m.start()].rstrip()
+        body = pre[:-1] if pre.endswith((".", "!", "?")) else pre
+        ends = [e.end() for e in _SENTENCE_END_RE.finditer(body)]
+        start = ends[-1] if ends else 0
+        yield _MARKER_RE.sub(" ", body[start:]).strip(), m.group()
+
+
+def _page_boundaries(db: Session, document_id: int) -> list[tuple[int, int]]:
+    doc = db.get(KbDocument, document_id)
+    stored = (KbService.json_loads(doc.metadata_json) or {}).get("page_boundaries") if doc else None
+    return [tuple(b) for b in stored or []]
+
+
+def _answer_pages(db: Session, answer: str, items: list[dict]) -> dict[int, int]:
+    """Block number -> PDF page of the ANSWER sentence that cites it (verification 00).
+
+    The sentence is matched inside that block's own text. A block whose sentence is
+    not located gets no entry, so its citation shows no page rather than a guess.
+    """
+    pages: dict[int, int] = {}
+    bounds_by_doc: dict[int, list[tuple[int, int]]] = {}
+    for claim, marker in _answer_claims(answer):
+        if not claim:
+            continue
+        for c in grounding.map_citations(marker, items)["citations"]:
+            n = c["n"]
+            item = items[n - 1]
+            if n in pages or item.get("doc_type") != "pdf":
+                continue
+            doc_id = item.get("document_id")
+            if doc_id not in bounds_by_doc:
+                bounds_by_doc[doc_id] = _page_boundaries(db, doc_id)
+            idx = citations.locate_sentence(item.get("content") or "", claim)
+            if idx is None:
+                continue
+            page = citations.resolve_page("pdf", (item.get("char_start") or 0) + idx, bounds_by_doc[doc_id])
+            if page is not None:
+                pages[n] = page
+    return pages
+
+
+def _cited_sources(db: Session, answer: str, items: list[dict]) -> list[dict]:
+    """The cited blocks, each with the page of its citing sentence (sync and stream done)."""
+    numbers = [c["n"] for c in grounding.map_citations(answer, items)["citations"]]
+    pages = _answer_pages(db, answer, items)
+    sources = _sources_dict([items[n - 1] for n in numbers])
+    for entry, n in zip(sources, numbers):
+        entry["page"] = pages.get(n)
+    return sources
+
+
 def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, dict]:
     """Deep Solve (GAP-08): bounded plan, steps and replan. Each model call is budget-checked."""
 
@@ -471,7 +534,8 @@ def _finish_turn(
     _log_recalls(db, user_id, answer, turn.known_set)
 
     # Sources are the blocks the answer cites; every retrieved block stays inspectable (W3-2).
-    sources = _sources_dict(_cited_items(answer, turn.items))
+    # A cited block's page comes from the answer sentence that cites it (verification 00).
+    sources = _cited_sources(db, answer, turn.items)
     save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
     save_message(db, user_id, turn.session, "assistant", answer, sources=sources, mode=mode, state=state)
     # Phase 10 (Rule A, Idea 100): meter every tutor turn into ai_logs.

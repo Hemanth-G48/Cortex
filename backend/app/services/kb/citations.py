@@ -90,6 +90,36 @@ def locate_cited_page(
     return resolve_page(doc_type, chunk_start + offset, page_boundaries)
 
 
+def locate_sentence(block_text: str, sentence: str) -> int | None:
+    """Offset of an answer sentence inside a block's text, or None when it is not there.
+
+    The sentence's words must appear in order, ignoring case and punctuation. Failing
+    that, the block sentence sharing at least 60% of the answer sentence's content
+    words is taken as its paraphrase. Below that, nothing is located.
+    shortcut: word overlap, not semantic match; a loose paraphrase is not located.
+    """
+    words = _WORD_RE.findall((sentence or "").lower())
+    if not words or not block_text:
+        return None
+    exact = re.search(r"\b" + r"\W+".join(re.escape(w) for w in words), block_text, re.IGNORECASE)
+    if exact:
+        return exact.start()
+    wanted = {w for w in words if w not in _STOPWORDS}
+    if not wanted:
+        return None
+    best, best_score = None, 0
+    for m in _SENTENCE_RE.finditer(block_text):
+        raw = m.group()
+        if not raw.strip():
+            continue
+        score = len(wanted & set(_WORD_RE.findall(raw.lower())))
+        if score > best_score:
+            best, best_score = m.start() + (len(raw) - len(raw.lstrip())), score
+    if best is not None and best_score >= 0.6 * len(wanted):
+        return best
+    return None
+
+
 def open_in_vault_target(source_path: str | None, source_type: str = "local_dir") -> str | None:
     """Build the open-in-vault target (phrase 46).
 

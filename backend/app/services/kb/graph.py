@@ -25,6 +25,7 @@ from app.models import KbConcept, KbDocument, KbDocumentTag, KbEdge, KbTag
 from app.schemas.kb import KbGraphEdge, KbGraphNode, KbGraphResponse
 from app.services.kb import KbService, utcnow
 from app.services.kb.retirement import RETIRED_STATUSES
+from app.services.kb.tag_approval import approved_tag_clause
 
 logger = logging.getLogger(__name__)
 
@@ -798,7 +799,7 @@ def build_graph(
             KbDocumentTag, KbDocument.id == KbDocumentTag.document_id
         ).join(
             KbTag, KbDocumentTag.tag_id == KbTag.id
-        ).filter(KbTag.name == tag)
+        ).filter(KbTag.name == tag, approved_tag_clause())
 
     if concept is not None:
         doc_q = doc_q.join(

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbConcept
+from app.services.kb.budget import record_generation
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +114,8 @@ def _llm_rewrite(db: Session, user_id: int, query: str) -> str | None:
             )
         )
         text = (rewritten or "").strip()
+        if text:
+            record_generation(db, user_id, "rewrite")  # W6b-1: a model answer only
         return _normalize(text) if text and len(text) >= 2 else None
     except Exception as exc:  # noqa: BLE001 — never fail retrieval on AI flake
         logger.warning("LLM query rewrite failed: %s", exc)

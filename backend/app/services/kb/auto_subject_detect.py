@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models import KbDocument, KbDocumentTag, KbTag
 from app.services.kb import utcnow
+from app.services.kb.tag_approval import ensure_rule_link
 
 # Common academic subject patterns (case-insensitive)
 SUBJECT_PATTERNS = [
@@ -320,25 +321,7 @@ def auto_tag_documents(
             
             tag_id = existing_course_tags[tag_name]
             
-            # Check if document already has this tag
-            existing_doc_tag = (
-                db.query(KbDocumentTag)
-                .filter(
-                    KbDocumentTag.document_id == doc.id,
-                    KbDocumentTag.tag_id == tag_id,
-                )
-                .first()
-            )
-            
-            if not existing_doc_tag:
-                # Add the tag
-                doc_tag = KbDocumentTag(
-                    user_id=user_id,
-                    document_id=doc.id,
-                    tag_id=tag_id,
-                    provenance="rule",
-                )
-                db.add(doc_tag)
+            if ensure_rule_link(db, user_id, doc.id, tag_id):
                 tagged_count += 1
         
         # Mark document as dirty for reindexing

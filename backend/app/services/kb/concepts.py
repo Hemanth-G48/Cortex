@@ -23,6 +23,7 @@ from app.models.kb.concept import KbConcept
 from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import budget_allows
 from app.services.kb import KbService, graph, utcnow
+from app.services.kb.budget import background_gate, record_generation
 
 logger = logging.getLogger(__name__)
 
@@ -142,13 +143,15 @@ def tfidf_concepts(db: Session, doc: KbDocument, top_n: int = 8) -> list[str]:
 def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
     """Extract concepts for a document (phrase 43).
 
-    If AI is available and the daily budget allows, call the LLM with a
-    compact chunk summary requesting [{concept, definition, aliases}].
+    If AI is available and the background indexing cap allows, call the LLM
+    with a compact chunk summary requesting [{concept, definition, aliases}].
     Otherwise (or on any failure) fall back to the deterministic TF-IDF
-    path. Never raises.
+    path. Never raises. Index-time work: metered as ``index_concepts``.
     """
     # Try AI path first.
-    if ai_available() and budget_allows(db, doc.user_id):
+    if ai_available() and budget_allows(db, doc.user_id) and background_gate(
+        db, doc.user_id, background=True
+    ):
         try:
             chunks = (
                 db.query(KbChunk)
@@ -169,6 +172,9 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
                 f"Return a JSON array.\n\nSummary:\n{summary}"
             )
             result = generate_json(prompt, max_tokens=1500, temperature=0.3)
+            if result is not None:
+                # W6b-1: meter only a model answer; a refused or failed call returns None.
+                record_generation(db, doc.user_id, "index_concepts")
             if isinstance(result, list):
                 concepts: list[KbConcept] = []
                 for item in result[:8]:

@@ -30,6 +30,7 @@ from app.models import KbChunk, KbDocument, KbDocumentTag, KbTag
 from app.services import outbound
 from app.services.kb import KbService, citations, embedding_space, fts, grounding, vector_index
 from app.services.kb.retirement import RETIRED_STATUSES
+from app.services.kb.tag_approval import approved_tag_clause
 
 logger = logging.getLogger(__name__)
 
@@ -311,6 +312,7 @@ def _resolve_chunks(
                     .filter(
                         KbDocumentTag.user_id == user_id,
                         KbTag.name == filters.tag.strip().lstrip("#").lower(),
+                        approved_tag_clause(),
                     )
                 )
                 query = query.filter(KbDocument.id.in_(tagged))

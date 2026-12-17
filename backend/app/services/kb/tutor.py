@@ -123,7 +123,7 @@ def context_blocks(items: list[dict]) -> str:
     Built by the shared ``grounding`` module from the full chunk text, so the
     model reads the retrieved passage rather than a 24-token highlight.
     """
-    return grounding.build_context(items)
+    return grounding.build_context(items, text_fn=grounding.display_text)
 
 
 def _sources_dict(items: list[dict]) -> list[dict]:
@@ -666,7 +666,7 @@ def _fallback_answer(message: str, items: list[dict]) -> str:
         src = grounding.source_label(item)
         # The passage itself as one plain line — not the search highlight,
         # whose <mark> tags would show up raw in the chat.
-        snippet = grounding.preview(grounding.passage_text(item), 300)
+        snippet = grounding.preview(grounding.display_text(item), 300)
         lines.append(f"{i}. [source: {src}] {snippet}")
     lines.append("(Deterministic answer — AI generation is disabled.)")
     return "\n".join(lines)

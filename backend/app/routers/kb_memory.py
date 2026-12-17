@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import EpisodicMemory, User
+from app.models import EpisodicMemory, User, UserMemory
 from app.services.kb import KbService
 from app.services.kb import memory_longterm as memory_service
 from app.services.users import current_user
@@ -60,3 +60,18 @@ def run_consolidation(
     result = memory_service.run(db, current_user.id)
     db.commit()
     return result
+
+
+@router.delete("/memory/tutor")
+def clear_tutor_memory(
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """W5-2: remove only user_memory rows whose source is "tutor". Quiz and practice evidence stays (D9)."""
+    deleted = (
+        db.query(UserMemory)
+        .filter(UserMemory.user_id == current_user.id, UserMemory.source == "tutor")
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"deleted": deleted}

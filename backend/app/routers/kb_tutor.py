@@ -195,3 +195,21 @@ def tutor_transcript(
             for m in rows
         ],
     }
+
+
+@router.delete("/tutor/sessions/{session_id}")
+def delete_tutor_session(
+    session_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """W5-2: clear one of the caller's Tutor sessions and its messages. Learning events are kept (D9)."""
+    session = db.get(TutorSession, session_id)
+    if session is None or session.user_id != current_user.id:
+        raise HTTPException(404, "Tutor session not found")
+    db.query(TutorMessage).filter(
+        TutorMessage.session_id == session_id, TutorMessage.user_id == current_user.id,
+    ).delete(synchronize_session=False)
+    db.delete(session)
+    db.commit()
+    return {"deleted": True}

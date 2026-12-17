@@ -266,3 +266,62 @@ class TestIsolation:
         r = client.post("/api/kb/tutor/chat", json={"message": "probability"}, headers=_auth(t_b))
         # User B's memory is empty → no known context → references stripped.
         assert "as you saw in your notes on probability" not in r.json()["answer"]
+
+
+class TestClearRoutes:
+    """W5-2: a user can clear their own Tutor sessions and Tutor-sourced memory. Learning events are kept (D9)."""
+
+    def test_clear_session_removes_only_owned_messages(self, client, db_session):
+        from app.models import TutorMessage, TutorSession
+        from app.services.security import decode_bearer_token
+
+        token_a = _signup(client, db_session, "clr-a", "clr-a@test.com")
+        user_a = decode_bearer_token(token_a)["user_id"]
+        token_b = _signup(client, db_session, "clr-b", "clr-b@test.com")
+        user_b = decode_bearer_token(token_b)["user_id"]
+        sess_a = TutorSession(user_id=user_a)
+        sess_b = TutorSession(user_id=user_b)
+        db_session.add_all([sess_a, sess_b])
+        db_session.flush()
+        db_session.add_all([
+            TutorMessage(session_id=sess_a.id, user_id=user_a, role="user", content="a question"),
+            TutorMessage(session_id=sess_b.id, user_id=user_b, role="user", content="b question"),
+        ])
+        db_session.commit()
+
+        r = client.delete(f"/api/kb/tutor/sessions/{sess_a.id}", headers=_auth(token_b))
+        assert r.status_code == 404, "another user must not clear this session"
+        assert db_session.query(TutorMessage).filter_by(session_id=sess_a.id).count() == 1
+
+        r = client.delete(f"/api/kb/tutor/sessions/{sess_a.id}", headers=_auth(token_a))
+        assert r.status_code == 200, r.text
+        assert db_session.query(TutorMessage).filter_by(session_id=sess_a.id).count() == 0
+        assert db_session.query(TutorSession).filter_by(id=sess_a.id).count() == 0
+        assert db_session.query(TutorMessage).filter_by(session_id=sess_b.id).count() == 1
+
+    def test_clear_tutor_memory_keeps_quiz_events(self, client, db_session):
+        from app.models import KbConcept, LearningEvent, UserMemory
+        from app.services.kb import utcnow
+        from app.services.security import decode_bearer_token
+
+        token = _signup(client, db_session, "clr-m", "clr-m@test.com")
+        user_id = decode_bearer_token(token)["user_id"]
+        c_tutor = KbConcept(user_id=user_id, canonical_name="linear regression")
+        c_quiz = KbConcept(user_id=user_id, canonical_name="probability")
+        db_session.add_all([c_tutor, c_quiz])
+        db_session.flush()
+        db_session.add_all([
+            UserMemory(user_id=user_id, concept_id=c_tutor.id, strength=0.5, exposure_count=1,
+                       last_seen=utcnow(), source="tutor"),
+            UserMemory(user_id=user_id, concept_id=c_quiz.id, strength=0.7, exposure_count=2,
+                       last_seen=utcnow(), source="quiz"),
+        ])
+        db_session.add(LearningEvent(user_id=user_id, topic_id=None, event_type="quiz", value=1.0))
+        db_session.commit()
+
+        r = client.delete("/api/kb/memory/tutor", headers=_auth(token))
+        assert r.status_code == 200, r.text
+        assert r.json()["deleted"] == 1
+        remaining = {m.concept_id for m in db_session.query(UserMemory).filter_by(user_id=user_id)}
+        assert remaining == {c_quiz.id}
+        assert db_session.query(LearningEvent).filter_by(user_id=user_id, event_type="quiz").count() == 1

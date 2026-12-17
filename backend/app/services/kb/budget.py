@@ -34,6 +34,8 @@ GEN_KINDS = (
     "book",
     # Wave 2 — Writer (Feature 4a): one real LLM call per generated draft.
     "writer",
+    # Phase 5 W6b-1: LLM calls that were previously not metered.
+    "concepts", "rerank", "rewrite", "tags", "metadata",
 )
 
 

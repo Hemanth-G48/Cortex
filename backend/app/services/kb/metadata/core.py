@@ -18,6 +18,7 @@ from app.config import settings
 from app.models import KbDocument, KbDocumentTag, KbTag
 from app.services.ai_client import generate_json
 from app.services.kb import KbService
+from app.services.kb.budget import record_generation
 from app.schemas.kb import KbMetadataProposal, KbMetadataUpdate
 
 logger = logging.getLogger(__name__)
@@ -236,6 +237,8 @@ def propose_metadata(
                 f"Text (first 2000 chars): {(doc.extracted_text or '')[:2000]}"
             )
             result = generate_json(prompt, max_tokens=500, temperature=0.2)
+            if result is not None:
+                record_generation(db, doc.user_id, "metadata")  # W6b-1: a model answer only
             if isinstance(result, dict):
                 llm_author = result.get("author") or None
                 llm_language = result.get("language") or None

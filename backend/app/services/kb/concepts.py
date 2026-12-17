@@ -23,6 +23,7 @@ from app.models.kb.concept import KbConcept
 from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import budget_allows
 from app.services.kb import KbService, graph, utcnow
+from app.services.kb.budget import record_generation
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,9 @@ def extract_concepts(db: Session, doc: KbDocument) -> list[KbConcept]:
                 f"Return a JSON array.\n\nSummary:\n{summary}"
             )
             result = generate_json(prompt, max_tokens=1500, temperature=0.3)
+            if result is not None:
+                # W6b-1: meter only a model answer; a refused or failed call returns None.
+                record_generation(db, doc.user_id, "concepts")
             if isinstance(result, list):
                 concepts: list[KbConcept] = []
                 for item in result[:8]:

@@ -15,6 +15,7 @@ from app.config import settings
 from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import embedding_budget
 from app.services.kb import KbService
+from app.services.kb.budget import record_generation
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -300,6 +301,8 @@ def propose_tags(db: Session, doc: KbDocument) -> list:
                 f"{prompt_text}"
             )
             result = generate_json(prompt, max_tokens=512, temperature=0.3)
+            if result is not None:
+                record_generation(db, user_id, "tags")  # W6b-1: a model answer only
             if isinstance(result, list):
                 ai_suggested_names = [str(item).strip() for item in result if isinstance(item, str) and item.strip()]
                 used_ai = True

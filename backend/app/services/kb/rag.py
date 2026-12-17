@@ -146,6 +146,8 @@ def _llm_rerank(db: Session, user_id: int, items: list[dict], query: str) -> lis
         f"array of chunk ids, most relevant first.\nQUERY: {query}\nEXCERPTS:\n{lines}"
     )
     parsed = ai_client.generate_json(prompt, max_tokens=400)
+    if parsed is not None:
+        record_generation(db, user_id, "rerank")  # W6b-1: a model answer only
     if isinstance(parsed, list):
         ids = [int(x) for x in parsed if isinstance(x, (int, float)) or str(x).lstrip('-').isdigit()]
         return ids

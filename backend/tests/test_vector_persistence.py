@@ -238,3 +238,33 @@ class TestStats:
         assert stats_result["dirty_documents"] == 1
         assert stats_result["document_count"] == 1
         assert stats_result["chunk_count"] == 0
+
+
+class TestStatsScope:
+    def test_token_stats_scoped_to_user(self, vp_session, tmp_path):
+        """W7-3: total_tokens counts only the requesting user's chunks, not every user's."""
+        user_a, _doc, _chunks = _setup_user_doc(vp_session, str(tmp_path))  # 6 tokens
+        user_b = User(name="VP B", username="vp-b", email="vp-b@test.com", role="student")
+        vp_session.add(user_b)
+        vp_session.flush()
+        source_b = KbSource(
+            user_id=user_b.id, name="b-source", source_type="local_dir",
+            root_path=str(tmp_path), enabled=True,
+        )
+        vp_session.add(source_b)
+        vp_session.flush()
+        doc_b = KbDocument(
+            user_id=user_b.id, source_id=source_b.id, path_rel="b/notes.md", title="B",
+            doc_type="md", extracted_text="B text", char_count=6, status="unchanged",
+            embedding_dirty=False,
+        )
+        vp_session.add(doc_b)
+        vp_session.flush()
+        vp_session.add(KbChunk(
+            user_id=user_b.id, document_id=doc_b.id, seq=0, content="B text",
+            char_start=0, char_end=6, token_estimate=1000,
+        ))
+        vp_session.commit()
+
+        assert stats(vp_session, user_a.id)["total_tokens"] == 6
+        assert stats(vp_session, user_b.id)["total_tokens"] == 1000

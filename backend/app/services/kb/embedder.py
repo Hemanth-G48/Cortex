@@ -311,6 +311,7 @@ def stats(db: Session, user_id: int) -> dict:
 
     total_tokens = (
         db.query(func.sum(KbChunk.token_estimate))
+        .filter(KbChunk.user_id == user_id)
         .scalar()
     ) or 0
 

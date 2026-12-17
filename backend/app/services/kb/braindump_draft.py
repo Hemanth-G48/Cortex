@@ -13,11 +13,12 @@ import logging
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import KbDocument, KbTag, KbDocumentTag
+from app.models import KbDocument, KbTag
 from app.services.ai_fallback import demo_braindump_split
 from app.services.kb import KbService
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.pipeline import re_chunk
+from app.services.kb.tag_approval import ensure_rule_link
 
 logger = logging.getLogger(__name__)
 
@@ -125,24 +126,7 @@ def file_draft(
             tag = KbTag(user_id=user_id, name=name, kind="rule")
             db.add(tag)
             db.flush()
-        exists = (
-            db.query(KbDocumentTag)
-            .filter(
-                KbDocumentTag.user_id == user_id,
-                KbDocumentTag.document_id == doc.id,
-                KbDocumentTag.tag_id == tag.id,
-            )
-            .first()
-        )
-        if exists is None:
-            db.add(
-                KbDocumentTag(
-                    user_id=user_id,
-                    document_id=doc.id,
-                    tag_id=tag.id,
-                    provenance="rule",
-                )
-            )
+        ensure_rule_link(db, user_id, doc.id, tag.id)
 
     meta = KbService.json_loads(doc.metadata_json) or {}
     meta.pop("origin", None)

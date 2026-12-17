@@ -27,6 +27,7 @@ from app.config import settings
 from app.models import CategorizeSuggestion, KbDocument, KbDocumentTag, KbTag
 from app.services.kb import utcnow
 from app.services.kb.auto_subject_detect import detect_subjects_from_document
+from app.services.kb.tag_approval import ensure_rule_link
 from app.services.kb.tagger import create_document_tag
 
 # Rule-tag name marking a document as already triaged (never re-queued).
@@ -71,25 +72,8 @@ def _mark_triage_done(db: Session, doc: KbDocument, tag: KbTag | None = None) ->
     """
     if tag is None:
         tag = _resolve_triage_tag(db, doc.user_id)
-    exists = (
-        db.query(KbDocumentTag.id)
-        .filter(
-            KbDocumentTag.document_id == doc.id,
-            KbDocumentTag.user_id == doc.user_id,
-            KbDocumentTag.tag_id == tag.id,
-        )
-        .first()
-    )
-    if exists is None:
-        db.add(
-            KbDocumentTag(
-                user_id=doc.user_id,
-                document_id=doc.id,
-                tag_id=tag.id,
-                provenance="rule",
-            )
-        )
-        db.flush()
+    ensure_rule_link(db, doc.user_id, doc.id, tag.id)
+    db.flush()
 
 
 def _doc_tags(db: Session, user_id: int, doc_id: int) -> list[str]:

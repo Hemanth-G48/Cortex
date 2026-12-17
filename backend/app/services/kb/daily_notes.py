@@ -20,9 +20,9 @@ from app.models import (
     DailyScheduleItem,
     JournalEntry,
     KbDocument,
-    KbDocumentTag,
     KbTag,
 )
+from app.services.kb.tag_approval import ensure_rule_link
 
 # The ``kind`` stored on the auto-created KbTag (rules survive re-tagging).
 _DAILY_KIND = "rule"
@@ -79,27 +79,9 @@ def tag_daily_note(db: Session, doc: KbDocument) -> bool:
         tag = KbTag(user_id=doc.user_id, name=name, kind=_DAILY_KIND)
         db.add(tag)
         db.flush()
-    exists = (
-        db.query(KbDocumentTag)
-        .filter(
-            KbDocumentTag.user_id == doc.user_id,
-            KbDocumentTag.document_id == doc.id,
-            KbDocumentTag.tag_id == tag.id,
-        )
-        .first()
-    )
-    if exists is None:
-        db.add(
-            KbDocumentTag(
-                user_id=doc.user_id,
-                document_id=doc.id,
-                tag_id=tag.id,
-                provenance="rule",
-            )
-        )
-        db.flush()
-        return True
-    return False
+    added = ensure_rule_link(db, doc.user_id, doc.id, tag.id)
+    db.flush()
+    return added
 
 
 def get_daily_notes(

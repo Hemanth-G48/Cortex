@@ -16,6 +16,7 @@ from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import embedding_budget
 from app.services.kb import KbService
 from app.services.kb.budget import background_gate, record_model_answer
+from app.services.kb.tag_approval import ensure_rule_link
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -110,7 +111,9 @@ def seed_inline_tags(db: Session, doc: KbDocument) -> list[int]:
 
     Creates-or-reuses ``KbTag`` rows with ``kind="inline"`` and
     ``KbDocumentTag`` rows with ``provenance="rule"`` (idempotent).
-    Inline/rule tags are never suggested for deletion. Returns tag ids.
+    A user's own ``#tag`` replaces an unapproved AI link on the same note
+    (``ai`` becomes ``rule``), so the user's tag stays visible. Inline/rule
+    tags are never suggested for deletion. Returns tag ids.
     """
     user_id = doc.user_id
     tag_names: set[str] = set()
@@ -143,15 +146,7 @@ def seed_inline_tags(db: Session, doc: KbDocument) -> list[int]:
     tag_ids: list[int] = []
     for name in tag_names:
         tag = _create_or_reuse_tag(db, user_id, name, kind="inline")
-        # Idempotent: skip if document_tags row already exists.
-        if not _existing_document_tag(db, user_id, doc.id, tag.id):
-            doc_tag = KbDocumentTag(
-                user_id=user_id,
-                document_id=doc.id,
-                tag_id=tag.id,
-                provenance="rule",
-            )
-            db.add(doc_tag)
+        ensure_rule_link(db, user_id, doc.id, tag.id)
         tag_ids.append(tag.id)
 
     # Flush so the rule rows are visible to later queries even in

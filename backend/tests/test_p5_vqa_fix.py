@@ -186,3 +186,17 @@ class TestNearDuplicateSourcesCollapse:
         turn = tutor._start_turn(db_session, user_id, "what is backprop", None)
 
         assert [i["document_id"] for i in turn.items] == [other["document_id"]]
+
+    def test_every_chunk_of_the_kept_note_stays_in_context(self, db_session, user_id, gradient_group,
+                                                           allow_budget, monkeypatch):
+        # Two chunks of one note are not near-duplicates: only the other note of the group is dropped.
+        canonical, copy, other = gradient_group
+        ranked = [_hit(canonical, 1, "Gradient descent steps against the loss."),
+                  _hit(copy, 2, "Gradient descent steps against the loss, lecture copy."),
+                  _hit(canonical, 4, "A later section of the canonical note on learning rates."),
+                  _hit(other, 3, "Backprop applies the chain rule.")]
+        monkeypatch.setattr(tutor, "retrieve_chunks", lambda db, uid, q, limit=None: ranked)
+
+        turn = tutor._start_turn(db_session, user_id, "what is gradient descent", None)
+
+        assert [i["chunk_id"] for i in turn.items] == [1, 4, 3]

@@ -340,12 +340,13 @@ def _presentable(db: Session, user_id: int, found: list[dict]) -> list[dict]:
     """
     blocks = [item for item in found if grounding.display_text(item)]
     canonical = neardup.canonical_document_ids(db, user_id, {item.get("document_id") for item in blocks})
-    kept, seen = [], set()
+    # The best-ranked note of each group is the one kept; all of its chunks stay.
+    kept_note: dict[int, int] = {}
+    kept = []
     for item in blocks:
         doc = item.get("document_id")
-        key = canonical.get(doc, doc)
-        if key not in seen:
-            seen.add(key)
+        group = canonical.get(doc, doc)
+        if kept_note.setdefault(group, doc) == doc:
             kept.append(item)
     return kept
 

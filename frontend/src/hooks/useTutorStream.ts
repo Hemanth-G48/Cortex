@@ -5,7 +5,7 @@ import type { TutorChatResponse, TutorSource } from '../services/api/types/tutor
 export interface TutorStreamBody {
   message: string;
   session_id?: number | null;
-  mode?: 'chat' | 'solve';
+  mode?: 'chat' | 'solve' | 'hint' | 'check';
 }
 
 /**

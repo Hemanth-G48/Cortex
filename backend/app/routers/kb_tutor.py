@@ -34,7 +34,8 @@ class TutorChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
     session_id: int | None = None
     # GAP-08: "solve" runs the bounded plan/step/replan loop and returns its steps.
-    mode: Literal["chat", "solve"] = "chat"
+    # W4-1: "hint" guides without the full answer; "check" ends with one understanding question.
+    mode: Literal["chat", "solve", "hint", "check"] = "chat"
 
 
 @router.post("/tutor/chat")

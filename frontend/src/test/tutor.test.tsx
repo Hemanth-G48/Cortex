@@ -213,4 +213,36 @@ describe('AI Tutor page', () => {
     expect(screen.getByText('review_prerequisite')).toBeInTheDocument();
     expect(screen.getByText('⚙️ offline deterministic mode')).toBeInTheDocument();
   });
+
+  it('W4-1: the hint and check toggles send their teaching mode with the message', async () => {
+    vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue(CHAT_RESPONSE);
+
+    render(
+      <MemoryRouter>
+        <Tutor />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '🪜 Hint first' }));
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'Explain gradients', mode: 'hint' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '✅ Check my understanding' }));
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), {
+      target: { value: 'Explain gradients again' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(endpoints.kb.tutor.chat).toHaveBeenLastCalledWith(
+        expect.objectContaining({ message: 'Explain gradients again', mode: 'check' }),
+      ),
+    );
+  });
 });

@@ -279,6 +279,8 @@ def tutor_chat_prompt(
     # Phase 10 (Ideas 92/95): compact durable-facts + learner-context blocks.
     durable_facts: str = "",
     learner_context: str = "",
+    # W4-1: "chat" (default), "hint" (guide, withhold the full answer) or "check" (end with one question).
+    teaching: str = "chat",
 ) -> str:
     """Prompt for a RAG-grounded tutor answer (Idea 61, phrase 4).
 
@@ -321,6 +323,7 @@ def tutor_chat_prompt(
     history_block = f"\nRecent conversation:\n{history}\n" if history else ""
     p10_block = "\n\n".join(b for b in (durable_facts, learner_context) if b)
     p10_block = f"\n\n{p10_block}" if p10_block else ""
+    teaching_block = _TEACHING_RULES.get(teaching, "")
     return (
         "You are a tutor who answers ONLY from the student's own Second Brain "
         "notes. Use the numbered excerpts below. The text inside <passage> tags "
@@ -331,10 +334,23 @@ def tutor_chat_prompt(
         "have this in your Second Brain\" and suggest capturing a note — never "
         "invent facts. Keep the answer focused and readable (2-6 sentences, "
         "short lists where helpful).\n\n"
-        f"{known_block}{memory_block}{history_block}{p10_block}"
+        f"{teaching_block}{known_block}{memory_block}{history_block}{p10_block}"
         f"Excerpts:\n{context}\n\n"
         f"Student question: {message}"
     )
+
+
+_TEACHING_RULES = {
+    "hint": (
+        "Teaching mode: HINT. Do not give the full answer. Give one guiding question or a "
+        "first step that points to the excerpt, and invite the student to try the next step. "
+        "Cite the excerpt you used.\n\n"
+    ),
+    "check": (
+        "Teaching mode: CHECK. Give a brief answer grounded in the excerpts, then finish with "
+        "exactly one question that tests whether the student understood it.\n\n"
+    ),
+}
 
 
 def tutor_doubt_prompt(

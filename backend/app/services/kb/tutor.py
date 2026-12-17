@@ -289,6 +289,8 @@ class _Turn:
     retrieved: list = field(default_factory=list)
     # Set when the reply is an abstention or a retrieval failure (W3-3).
     reason: str | None = None
+    # Teaching mode for the chat prompt (W4-1): "chat", "hint" or "check".
+    teaching: str = "chat"
 
 
 # Abstention (D6). A question abstains when none of its content words appears in the
@@ -350,6 +352,7 @@ def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
     return tutor_chat_prompt(
         turn.message, turn.blocks, memory=turn.memory, history=turn.history, known_context=turn.known_context,
         insist_cite=insist_cite, durable_facts=turn.durable_facts, learner_context=turn.learner_context,
+        teaching=turn.teaching,
     )
 
 
@@ -544,6 +547,7 @@ def tutor_chat(
 ) -> dict:
     """Full RAG chat turn (phrases 3–9). ``mode="solve"`` runs the bounded Deep Solve loop (GAP-08)."""
     turn = _start_turn(db, user_id, message, session_id)
+    turn.teaching = mode
     if not turn.items:
         return _finish_empty(db, user_id, turn, mode)
     if mode == "solve":
@@ -603,6 +607,7 @@ def tutor_chat_events(db: Session, user_id: int, message: str, session_id: int |
     ``tutor_chat``; the client replaces the streamed text with ``done.answer``, which is sanitised.
     """
     turn = _start_turn(db, user_id, message, session_id)
+    turn.teaching = mode
     # Before the answer only the retrieved list is known; ``done.sources`` is the cited subset (W3-2).
     yield "sources", {
         "session_id": turn.session.id,

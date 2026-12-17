@@ -354,27 +354,27 @@ def link_mentions_edges(
 
     Selection. ``concepts`` are the concepts extracted for ``doc`` (ingestion).
     When omitted: a note that was extracted links exactly its stored extraction
-    (``doc.mention_concept_ids``), so a reindex selects what ingestion selected;
-    a note never extracted links the known concepts its text mentions.
+    (``doc.mention_concept_ids``), so a reindex selects what ingestion selected.
+    A note with no stored extraction (``mention_concept_ids`` NULL, ingested before
+    W2) reindexes exactly as base did (``_link_mentions_as_base``).
 
-    Weight. A concept is linked when its name or an alias occurs in the text;
-    weight = occurrences / words in the document, clamped to [0.05, 1.0] (the
-    ingestion formula). Every candidate is stored; readers hide weights below
-    ``KB_EDGE_MIN_WEIGHT``. Idempotent.
+    Weight, stored extraction path. A concept is linked when its name or an alias
+    occurs in the text; weight = occurrences / words in the document, clamped to
+    [0.05, 1.0] (the ingestion formula). Every candidate is stored; readers hide
+    weights below ``KB_EDGE_MIN_WEIGHT``. Idempotent.
     """
     if not doc.extracted_text:
         return []
     if concepts is None:
         if doc.mention_concept_ids is None:
-            concepts = db.query(KbConcept).filter(KbConcept.user_id == user_id).all()
-        else:
-            ids = KbService.json_loads(doc.mention_concept_ids) or []
-            concepts = (
-                db.query(KbConcept)
-                .filter(KbConcept.user_id == user_id, KbConcept.id.in_(ids))
-                .all()
-                if ids else []
-            )
+            return _link_mentions_as_base(db, user_id, doc)
+        ids = KbService.json_loads(doc.mention_concept_ids) or []
+        concepts = (
+            db.query(KbConcept)
+            .filter(KbConcept.user_id == user_id, KbConcept.id.in_(ids))
+            .all()
+            if ids else []
+        )
 
     text = doc.extracted_text
     total_words = max(1, len(re.findall(r"\b\w+\b", text)))
@@ -419,6 +419,54 @@ def link_mentions_edges(
             "KB_EDGE_MIN_WEIGHT=%s and hidden from graph readers: %s",
             doc.id, len(hidden), settings.KB_EDGE_MIN_WEIGHT, "; ".join(hidden),
         )
+    return edges
+
+
+def _link_mentions_as_base(db: Session, user_id: int, doc: KbDocument) -> list[KbEdge]:
+    """Base 41ac00e's reindex writer, unchanged, for a note with no stored extraction.
+
+    Every vault concept whose name or alias occurs in the text (substring count);
+    weight = share of all matches, rounded to 4 places; the default write-time floor
+    (``KB_EDGE_MIN_WEIGHT``) applies, so rows below it are not written; provenance
+    ``rule``. Kept only for legacy rows, so their reindex matches base.
+    """
+    concepts = db.query(KbConcept).filter(KbConcept.user_id == user_id).all()
+    if not concepts:
+        return []
+
+    name_to_concept: list[tuple[str, KbConcept]] = []
+    for concept in concepts:
+        name_to_concept.append((concept.canonical_name.lower(), concept))
+        aliases = KbService.json_loads(concept.aliases) or []
+        for alias in aliases:
+            name_to_concept.append((alias.lower(), concept))
+
+    text_lower = doc.extracted_text.lower()
+    mention_counts: dict[int, int] = defaultdict(int)
+    total_mentions = 0
+    for name_lower, concept in name_to_concept:
+        count = text_lower.count(name_lower)
+        if count > 0:
+            mention_counts[concept.id] += count
+            total_mentions += count
+    if total_mentions == 0:
+        return []
+
+    edges: list[KbEdge] = []
+    for concept_id, count in mention_counts.items():
+        edge = add_edge(
+            db,
+            user_id,
+            doc.id,
+            target_concept_id=concept_id,
+            relation="MENTIONS",
+            weight=round(count / total_mentions, 4),
+            provenance="rule",
+            target_type="concept",
+            overwrite=True,
+        )
+        if edge is not None:
+            edges.append(edge)
     return edges
 
 

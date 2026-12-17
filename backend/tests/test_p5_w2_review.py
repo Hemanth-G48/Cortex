@@ -187,3 +187,40 @@ class TestMentionsPerDocument:
         beta = db_session.query(KbEdge).filter(KbEdge.source_document_id == b.id,
                                                KbEdge.relation == "MENTIONS").one()
         assert beta.weight == pytest.approx(2 / words)
+
+
+class TestLegacyNullExtractionReindexesAsBase:
+    """A note with no stored extraction (mention_concept_ids NULL, e.g. ingested before
+    W2) must reindex exactly as base did: every vault concept whose name or alias occurs
+    in the text, weight = share of matches, the 0.3 floor applied at write time."""
+
+    def test_null_extraction_reindex_matches_base_edges(self, db_session: Session):
+        user = User(name="W2 legacy", username="w2-legacy", email="w2-legacy@test.com", role="student")
+        db_session.add(user)
+        db_session.flush()
+        gd = KbConcept(user_id=user.id, canonical_name="gradient descent")
+        ml = KbConcept(user_id=user.id, canonical_name="machine learning")
+        rf = KbConcept(user_id=user.id, canonical_name="random forest")
+        db_session.add_all([gd, ml, rf])
+        db_session.flush()
+        doc = KbDocument(
+            user_id=user.id, path_rel="legacy.md", title="Legacy", doc_type="md", status="active",
+            extracted_text=(
+                "Gradient descent updates weights. Machine learning uses gradient descent to fit models. "
+                "Random forest is a different model family. Gradient descent again."
+            ),
+        )
+        db_session.add(doc)
+        db_session.commit()
+        assert doc.mention_concept_ids is None
+
+        graph.link_mentions_edges(db_session, user.id, doc)
+
+        rows = {
+            (e.target_concept_id, round(e.weight, 4), e.provenance)
+            for e in db_session.query(KbEdge).filter(KbEdge.source_document_id == doc.id,
+                                                     KbEdge.relation == "MENTIONS")
+        }
+        # Base 41ac00e on this fixture: one row, gradient descent 3/5 = 0.6, rule.
+        # machine learning and random forest are 0.2 and fall under the 0.3 floor.
+        assert rows == {(gd.id, 0.6, "rule")}

@@ -175,16 +175,18 @@ def verify_citations(answer: str, items: list[dict]) -> dict:
 
 
 def faithfulness(answer: str, items: list[dict]) -> float:
-    """0–1 support from the block the answer cites: the share of its content words that block holds.
+    """0–1: the share of the answer's cited sentences that the block their marker names supports.
 
-    Only a marker that names a supplied block counts (W3-1), and only the named block is
-    scored, so an answer citing an unrelated block scores 0 (citefix). No valid marker: 0.
+    A marker counts only if it names a supplied block (W3-1), and only that block is checked
+    against its sentence (citefix). An answer with no supported citation scores 0.
     """
     if not answer or not items:
         return 0.0
-    words = grounding.content_words(answer)
-    named = grounding.map_citations(answer, items)["citations"]
-    return round(max((grounding.support(words, items[c["n"] - 1]) for c in named), default=0.0), 4)
+    pairs = grounding.cited_pairs(answer, items)
+    if not pairs:
+        return 0.0
+    flags = grounding.supported(pairs, items)
+    return round(sum(flags) / len(flags), 4)
 
 
 def generate_grounded(

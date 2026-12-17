@@ -398,46 +398,12 @@ def _supported_numbers(answer: str, items: list[dict]) -> list[int]:
 
     A marker on an unrelated block, or on no retrieved block, cites nothing.
     """
-    numbers: set[int] = set()
-    for claim, marker in _answer_claims(answer):
-        words = grounding.content_words(claim)
-        for c in grounding.map_citations(marker, items)["citations"]:
-            if grounding.support(words, items[c["n"] - 1]) >= grounding.SUPPORT_MIN:
-                numbers.add(c["n"])
-    return sorted(numbers)
+    return grounding.supported_numbers(answer, items)
 
 
 def _cited(answer: str, items: list[dict]) -> bool:
     """True when the answer carries a supported citation to a retrieved block (W3-1, citefix)."""
     return bool(_supported_numbers(answer, items))
-
-
-_MARKER_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
-_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
-
-
-_LINE_LEAD_RE = re.compile(r"(?:[-*]|\d+[.)])?")
-
-
-def _answer_claims(answer: str):
-    """(claim, marker) for each citation marker: the sentence the marker follows.
-
-    A marker written after a full stop cites the sentence that ends there, so that
-    final terminator is set aside before the sentence boundary is searched for. A marker
-    that opens its line (list form, as in the deterministic fallback) cites the rest of the line.
-    """
-    for m in _MARKER_RE.finditer(answer):
-        line_start = answer.rfind("\n", 0, m.start()) + 1
-        if _LINE_LEAD_RE.fullmatch(answer[line_start:m.start()].strip()):
-            line_end = answer.find("\n", m.end())
-            rest = answer[m.end(): len(answer) if line_end < 0 else line_end]
-            yield _MARKER_RE.sub(" ", rest).strip(), m.group()
-            continue
-        pre = answer[:m.start()].rstrip()
-        body = pre[:-1] if pre.endswith((".", "!", "?")) else pre
-        ends = [e.end() for e in _SENTENCE_END_RE.finditer(body)]
-        start = ends[-1] if ends else 0
-        yield _MARKER_RE.sub(" ", body[start:]).strip(), m.group()
 
 
 def _page_boundaries(db: Session, document_id: int) -> list[tuple[int, int]]:
@@ -454,7 +420,7 @@ def _answer_pages(db: Session, answer: str, items: list[dict]) -> dict[int, int]
     """
     pages: dict[int, int] = {}
     bounds_by_doc: dict[int, list[tuple[int, int]]] = {}
-    for claim, marker in _answer_claims(answer):
+    for claim, marker in grounding.answer_claims(answer):
         if not claim:
             continue
         for c in grounding.map_citations(marker, items)["citations"]:

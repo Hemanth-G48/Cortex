@@ -901,6 +901,8 @@ export const endpoints = {
       }) => api.post<TutorDoubtResponse>('/kb/tutor/doubt', d),
       sessions: () => api.get<{ items: TutorSessionItem[] }>('/kb/tutor/sessions'),
       transcript: (sessionId: number) => api.get<TutorTranscriptResponse>(`/kb/tutor/sessions/${sessionId}`),
+      // W5-2: clears one of the caller's sessions and its messages.
+      delete: (sessionId: number) => api.del<{ deleted: boolean }>(`/kb/tutor/sessions/${sessionId}`),
     },
     practice: {
       generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>

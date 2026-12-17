@@ -55,6 +55,7 @@ vi.mock('../services/api', () => ({
         doubt: vi.fn(),
         sessions: vi.fn(),
         transcript: vi.fn(),
+        delete: vi.fn(),
       },
       memory: { get: vi.fn() },
     },
@@ -277,5 +278,54 @@ describe('AI Tutor page', () => {
         expect.not.objectContaining({ document_id: expect.anything() }),
       ),
     );
+  });
+
+  describe('VQA defect 6: delete this session', () => {
+    const SESSION = { id: 42, title: 'Gradient descent', message_count: 2 };
+
+    /** Renders the page with one past session opened, so the delete control is shown. */
+    const openPastSession = async () => {
+      vi.mocked(endpoints.kb.tutor.sessions).mockResolvedValue({ items: [SESSION] } as never);
+      vi.mocked(endpoints.kb.tutor.transcript).mockResolvedValue({ items: [] } as never);
+      render(
+        <MemoryRouter initialEntries={['/tutor']}>
+          <Tutor />
+        </MemoryRouter>,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Gradient descent' }));
+      return screen.findByRole('button', { name: 'Delete this session' });
+    };
+
+    it('confirms, calls DELETE for the open session, clears the chat and refreshes the session chips', async () => {
+      vi.mocked(endpoints.kb.tutor.delete).mockResolvedValue({ deleted: true });
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const deleteButton = await openPastSession();
+
+      // After the delete, the reload no longer returns the session.
+      vi.mocked(endpoints.kb.tutor.sessions).mockResolvedValue({ items: [] } as never);
+      fireEvent.click(deleteButton);
+
+      await waitFor(() => expect(endpoints.kb.tutor.delete).toHaveBeenCalledWith(42));
+      expect(confirm).toHaveBeenCalledWith('Delete this Tutor session? This cannot be undone.');
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Gradient descent' })).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByRole('button', { name: 'Delete this session' })).not.toBeInTheDocument();
+      expect(vi.mocked(endpoints.kb.tutor.sessions).mock.calls.length).toBeGreaterThanOrEqual(2);
+      confirm.mockRestore();
+    });
+
+    it('cancelling the confirm does nothing: no request, the session and its chip stay', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const deleteButton = await openPastSession();
+
+      fireEvent.click(deleteButton);
+
+      expect(confirm).toHaveBeenCalled();
+      expect(endpoints.kb.tutor.delete).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Delete this session' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Gradient descent' })).toBeInTheDocument();
+      confirm.mockRestore();
+    });
   });
 });

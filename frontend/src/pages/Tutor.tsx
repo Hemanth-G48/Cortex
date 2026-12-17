@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import {
@@ -139,6 +140,11 @@ const DoubtPanel = ({ response }: { response: TutorDoubtResponse }) => {
 
 export const Tutor = () => {
   const [mode, setMode] = useState<'chat' | 'solve' | 'hint' | 'check' | 'doubt'>('chat');
+  // W5-3: "Ask Tutor about this note" opens the Tutor limited to one document.
+  const location = useLocation();
+  const [scopeDocId, setScopeDocId] = useState<number | null>(
+    () => (location.state as { documentId?: number } | null)?.documentId ?? null,
+  );
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -192,7 +198,7 @@ export const Tutor = () => {
         // W4-1: hint and check are chat turns with a different teaching instruction.
         setStreamText('');
         const res = await streamTutorTurn(
-          { message: text, session_id: sessionId, mode },
+          { message: text, session_id: sessionId, mode, ...(scopeDocId !== null ? { document_id: scopeDocId } : {}) },
           { onToken: (piece) => setStreamText((prev) => (prev ?? '') + piece) },
         );
         setSessionId(res.session_id);
@@ -269,6 +275,18 @@ export const Tutor = () => {
               {k.concept}
             </span>
           ))}
+        </div>
+      )}
+
+      {scopeDocId !== null && (
+        <div
+          role="status"
+          style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}
+        >
+          📄 Answering from one note only
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setScopeDocId(null)}>
+            Use all notes
+          </button>
         </div>
       )}
 

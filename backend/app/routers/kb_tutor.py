@@ -36,6 +36,8 @@ class TutorChatRequest(BaseModel):
     # GAP-08: "solve" runs the bounded plan/step/replan loop and returns its steps.
     # W4-1: "hint" guides without the full answer; "check" ends with one understanding question.
     mode: Literal["chat", "solve", "hint", "check"] = "chat"
+    # W5-3: optional note scope; retrieval then uses only that owned document.
+    document_id: int | None = None
 
 
 @router.post("/tutor/chat")
@@ -44,7 +46,9 @@ def tutor_chat(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    result = tutor_service.tutor_chat(db, current_user.id, body.message, body.session_id, mode=body.mode)
+    result = tutor_service.tutor_chat(
+        db, current_user.id, body.message, body.session_id, mode=body.mode, document_id=body.document_id,
+    )
     db.commit()
     return result
 
@@ -57,7 +61,7 @@ def _stream_events(body: TutorChatRequest, db: Session, user_id: int):
     failed = False
     try:
         for event, payload in tutor_service.tutor_chat_events(
-            db, user_id, body.message, body.session_id, mode=body.mode
+            db, user_id, body.message, body.session_id, mode=body.mode, document_id=body.document_id,
         ):
             if event == "error":
                 failed = True
@@ -81,6 +85,7 @@ def tutor_chat_stream(
     # Check an existing session before the stream starts, so an unknown id is a 404, not an error event.
     if body.session_id is not None:
         tutor_service.get_or_create_session(db, current_user.id, body.session_id)
+    tutor_service.require_document(db, current_user.id, body.document_id)
     return StreamingResponse(
         _stream_events(body, db, current_user.id),
         media_type="text/event-stream",

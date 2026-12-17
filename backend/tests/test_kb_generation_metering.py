@@ -59,7 +59,7 @@ def test_concept_extraction_records_generation(db_session, uid, monkeypatch):
         lambda *a, **k: [{"concept": "Photosynthesis", "definition": "x", "aliases": []}],
     )
     concepts.extract_concepts(db_session, _doc(db_session, uid))
-    assert _kinds(db_session, uid) == ["concepts"]
+    assert _kinds(db_session, uid) == ["index_concepts"]
 
 
 def test_rerank_records_generation(db_session, uid, monkeypatch):
@@ -100,8 +100,8 @@ def test_metadata_proposal_records_generation(db_session, uid, monkeypatch):
         core, "generate_json",
         lambda *a, **k: {"author": "Ann", "language": "en", "source_url": None},
     )
-    core.propose_metadata(db_session, _doc(db_session, uid), use_llm=True)
-    assert _kinds(db_session, uid) == ["metadata"]
+    core.propose_metadata(db_session, _doc(db_session, uid), use_llm=True, background=True)
+    assert _kinds(db_session, uid) == ["index_metadata"]
 
 
 def test_empty_model_result_records_nothing(db_session, uid, monkeypatch):

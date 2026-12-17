@@ -12,11 +12,15 @@ call (not after a fallback).
 
 from __future__ import annotations
 
+import logging
+
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbGenerationLog
 from app.services.kb import utcnow
+
+logger = logging.getLogger(__name__)
 
 # Kinds recorded by Phase 4/5/6 features (mirrors KbGenerationLog.kind values).
 GEN_KINDS = (
@@ -34,25 +38,40 @@ GEN_KINDS = (
     "book",
     # Wave 2 — Writer (Feature 4a): one real LLM call per generated draft.
     "writer",
-    # Phase 5 W6b-1: LLM calls that were previously not metered.
-    "concepts", "rerank", "rewrite", "tags", "metadata",
+    # Phase 5 W6b-1: interactive LLM calls that were previously not metered.
+    "rerank", "rewrite", "tags", "metadata",
+    # Background indexing (own cap, KB_BACKGROUND_GEN_LIMIT). Never counted against
+    # the interactive cap; see BACKGROUND_KINDS.
+    "index_concepts", "index_tags", "index_metadata",
 )
+
+# Kinds written by background indexing. The interactive cap ignores them, and they
+# have their own cap. Default for that cap is applied by the orchestrator (see config).
+BACKGROUND_KINDS = ("index_concepts", "index_tags", "index_metadata")
 
 
 def _day_start():
     return utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def generation_budget(db: Session, user_id: int) -> dict:
-    """Per-user daily generation meter for Phase 4 features."""
-    count = (
-        db.query(KbGenerationLog)
-        .filter(
-            KbGenerationLog.user_id == user_id,
-            KbGenerationLog.created_at >= _day_start(),
-        )
-        .count()
+def _count_today(db: Session, user_id: int, *, kinds_in=None, kinds_not_in=None) -> int:
+    query = db.query(KbGenerationLog).filter(
+        KbGenerationLog.user_id == user_id,
+        KbGenerationLog.created_at >= _day_start(),
     )
+    if kinds_in is not None:
+        query = query.filter(KbGenerationLog.kind.in_(kinds_in))
+    if kinds_not_in is not None:
+        query = query.filter(KbGenerationLog.kind.notin_(kinds_not_in))
+    return query.count()
+
+
+def generation_budget(db: Session, user_id: int) -> dict:
+    """Per-user daily interactive generation meter (``KB_DAILY_GEN_LIMIT``).
+
+    Background indexing kinds are excluded: they have their own cap.
+    """
+    count = _count_today(db, user_id, kinds_not_in=BACKGROUND_KINDS)
     limit = settings.KB_DAILY_GEN_LIMIT
     return {
         "today": count,
@@ -62,8 +81,42 @@ def generation_budget(db: Session, user_id: int) -> dict:
 
 
 def budget_allows(db: Session, user_id: int, amount: int = 1) -> bool:
-    """True when ``amount`` more real generations fit in today's cap."""
+    """True when ``amount`` more interactive generations fit in today's cap."""
     return generation_budget(db, user_id)["remaining"] >= amount
+
+
+def background_budget(db: Session, user_id: int) -> dict:
+    """Per-user daily background indexing meter (``KB_BACKGROUND_GEN_LIMIT``)."""
+    count = _count_today(db, user_id, kinds_in=BACKGROUND_KINDS)
+    limit = settings.KB_BACKGROUND_GEN_LIMIT
+    return {
+        "today": count,
+        "limit": limit,
+        "remaining": max(0, limit - count),
+    }
+
+
+def background_allows(db: Session, user_id: int, amount: int = 1) -> bool:
+    """True when ``amount`` more background generations fit in today's background cap."""
+    return background_budget(db, user_id)["remaining"] >= amount
+
+
+def background_gate(db: Session, user_id: int, *, background: bool) -> bool:
+    """Whether an index-time model call may run. Interactive calls are never gated here.
+
+    When the background cap is spent, the caller uses its deterministic fallback. The
+    fallback is logged and nothing is raised.
+    """
+    if not background:
+        return True
+    if background_allows(db, user_id):
+        return True
+    logger.info(
+        "background generation cap reached for user %s (%s/day); indexing uses its "
+        "deterministic fallback",
+        user_id, settings.KB_BACKGROUND_GEN_LIMIT,
+    )
+    return False
 
 
 def record_generation(db: Session, user_id: int, kind: str) -> None:
@@ -75,3 +128,8 @@ def record_generation(db: Session, user_id: int, kind: str) -> None:
         db.flush()
     except Exception:  # noqa: BLE001 — budget meter must never break the flow
         db.rollback()
+
+
+def record_model_answer(db: Session, user_id: int, kind: str, *, background: bool = False) -> None:
+    """Record one model answer under its interactive kind, or its ``index_*`` kind."""
+    record_generation(db, user_id, f"index_{kind}" if background else kind)

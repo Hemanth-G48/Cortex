@@ -18,7 +18,7 @@ from app.config import settings
 from app.models import KbDocument, KbDocumentTag, KbTag
 from app.services.ai_client import generate_json
 from app.services.kb import KbService
-from app.services.kb.budget import record_generation
+from app.services.kb.budget import background_gate, record_model_answer
 from app.schemas.kb import KbMetadataProposal, KbMetadataUpdate
 
 logger = logging.getLogger(__name__)
@@ -193,7 +193,7 @@ def extract_frontmatter(db: Session, doc: KbDocument) -> dict:
 # ---------------------------------------------------------------------------
 
 def propose_metadata(
-    db: Session, doc: KbDocument, *, use_llm: bool = True
+    db: Session, doc: KbDocument, *, use_llm: bool = True, background: bool = False
 ) -> KbMetadataProposal:
     """Propose metadata for a document, merging frontmatter + LLM + heuristics.
 
@@ -225,7 +225,12 @@ def propose_metadata(
     llm_source_url: str | None = None
     llm_language: str | None = None
 
-    if use_llm and settings.AI_ENABLED and (needs_author or needs_source_url or needs_language):
+    if (
+        use_llm
+        and settings.AI_ENABLED
+        and (needs_author or needs_source_url or needs_language)
+        and background_gate(db, doc.user_id, background=background)
+    ):
         try:
             prompt = (
                 "Extract metadata from the following document text. "
@@ -238,7 +243,7 @@ def propose_metadata(
             )
             result = generate_json(prompt, max_tokens=500, temperature=0.2)
             if result is not None:
-                record_generation(db, doc.user_id, "metadata")  # W6b-1: a model answer only
+                record_model_answer(db, doc.user_id, "metadata", background=background)  # W6b-1: a model answer only
             if isinstance(result, dict):
                 llm_author = result.get("author") or None
                 llm_language = result.get("language") or None
@@ -311,7 +316,7 @@ def enrich_metadata(db: Session, doc: KbDocument) -> None:
     existing_meta = KbService.json_loads(doc.metadata_json) or {}
     manual_overrides = existing_meta.get("manual") or {}
 
-    proposal = propose_metadata(db, doc)
+    proposal = propose_metadata(db, doc, background=True)
     fm = extract_frontmatter(db, doc)
 
     resolved: dict[str, Any] = {}

@@ -15,7 +15,7 @@ from app.config import settings
 from app.services.ai_client import ai_available, generate_json
 from app.services.embeddings import embedding_budget
 from app.services.kb import KbService
-from app.services.kb.budget import record_generation
+from app.services.kb.budget import background_gate, record_model_answer
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -230,8 +230,11 @@ def tfidf_tag_candidates(db: Session, doc: KbDocument, top_n: int = 6) -> list[s
 # Phrase 33 — propose tags
 # ---------------------------------------------------------------------------
 
-def propose_tags(db: Session, doc: KbDocument) -> list:
+def propose_tags(db: Session, doc: KbDocument, *, background: bool = False) -> list:
     """Return a list of ``KbTagSuggestion`` dicts for *doc*.
+
+    ``background=True`` is the index-time path: it is metered as ``index_tags`` and
+    falls back to term frequency when the background cap is spent.
 
     Rule tags (provenance ``"rule"``, confidence 1.0) come first.
     Then, if AI is available and the embedding budget allows, an LLM
@@ -273,7 +276,7 @@ def propose_tags(db: Session, doc: KbDocument) -> list:
 
     if ai_available():
         budget = embedding_budget(db, user_id)
-        if budget["remaining"] > 0:
+        if budget["remaining"] > 0 and background_gate(db, user_id, background=background):
             # Gather the first few chunks, capped by the remaining budget.
             max_tokens = min(budget["remaining"] * 4, 4000)  # rough token cap
             chunks = (
@@ -302,7 +305,7 @@ def propose_tags(db: Session, doc: KbDocument) -> list:
             )
             result = generate_json(prompt, max_tokens=512, temperature=0.3)
             if result is not None:
-                record_generation(db, user_id, "tags")  # W6b-1: a model answer only
+                record_model_answer(db, user_id, "tags", background=background)  # W6b-1: a model answer only
             if isinstance(result, list):
                 ai_suggested_names = [str(item).strip() for item in result if isinstance(item, str) and item.strip()]
                 used_ai = True
@@ -538,7 +541,7 @@ def auto_tag_document(db: Session, doc: KbDocument) -> None:
     safe way to tell which rule tags the note's text is responsible for.
     """
     seed_inline_tags(db, doc)
-    suggestions = propose_tags(db, doc)
+    suggestions = propose_tags(db, doc, background=True)
     # Persist AI-suggested rows as provenance="ai" so the GET endpoint
     # can surface them without re-calling the LLM on every request.
     user_id = doc.user_id

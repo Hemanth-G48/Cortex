@@ -198,6 +198,12 @@ class Settings(BaseSettings):
     # guard pattern. Deterministic fallbacks are exempt (they never hit the
     # provider), mirroring the demo-summary exemption.
     KB_DAILY_GEN_LIMIT: int = 20
+    # Background indexing calls (concepts, tags, metadata enrichment during reindex) have
+    # their own per-user daily cap and never spend KB_DAILY_GEN_LIMIT. Default 200 (owner
+    # undecided; orchestrator default): two calls per note (concepts + tags), so about 100
+    # notes a day get AI indexing and the rest use the deterministic fallback. Interactive
+    # features keep their full allowance.
+    KB_BACKGROUND_GEN_LIMIT: int = 200
     # Note-quality scoring (Idea 39): weight per component. Must sum to 1.0;
     # the ``kb_quality_weights`` property re-normalizes defensively.
     KB_QUALITY_WEIGHTS: dict[str, float] = {

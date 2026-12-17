@@ -22,6 +22,7 @@ from app.models import (
     Exam,
     KbConcept,
     LearningEvent,
+    StudyPlan,
     SubjectProfile,
     Topic,
     UserMemory,
@@ -196,6 +197,32 @@ def _memory_summary(db: Session, user_id: int) -> dict:
 # --------------------------------------------------------------------------- #
 
 
+def _study_plan(db: Session, user_id: int) -> dict | None:
+    """W5-6: the newest study plan only (summary fields, not the whole plan)."""
+    plan = db.query(StudyPlan).filter(StudyPlan.user_id == user_id).order_by(StudyPlan.id.desc()).first()
+    if plan is None:
+        return None
+    return {
+        "id": plan.id,
+        "subject": plan.subject,
+        "exam_date": plan.exam_date,
+        "weeks": len(KbService.json_loads(plan.weeks_json) or []),
+    }
+
+
+def _active_course(db: Session, user_id: int, active: dict | None) -> dict | None:
+    """W5-6: the user's course for the active subject (shortcut: matched by curriculum subject only)."""
+    if not active or not active.get("subject_id"):
+        return None
+    course = (
+        db.query(Course)
+        .filter(Course.user_id == user_id, Course.curriculum_subject_id == active["subject_id"])
+        .order_by(Course.id)
+        .first()
+    )
+    return {"id": course.id, "title": course.title} if course else None
+
+
 def build_bundle(db: Session, user_id: int) -> dict:
     """Assemble the full context bundle (phrases 42, 46)."""
     override = get_override(db, user_id)
@@ -216,6 +243,8 @@ def build_bundle(db: Session, user_id: int) -> dict:
         "session_length_mins": prefs.get("session_length_mins", 30),
         "memory": _memory_summary(db, user_id),
         "override": override,
+        "study_plan": _study_plan(db, user_id),
+        "active_course": _active_course(db, user_id, active),
     }
 
 

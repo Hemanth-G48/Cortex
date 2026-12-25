@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Grades } from '../pages/Grades';
 import { endpoints } from '../services/api';
+import { expectModalContract } from './modalContract';
 
 // Mock the whole API module — the page fetches on mount.
 vi.mock('../services/api', () => {
@@ -163,5 +164,27 @@ describe('FN-04 Grades data integrity', () => {
     fireEvent.click(within(modal).getByRole('button', { name: 'Add Grade' }));
 
     await waitFor(() => expect(within(modal).getByRole('alert')).toHaveTextContent(/Could not save/));
+  });
+});
+
+describe('DS-1 Grades dialogs use the shared Modal', () => {
+  const open = async () => {
+    render(<Grades />);
+    await waitFor(() => expect(screen.getByText('3.70')).toBeInTheDocument());
+  };
+
+  it('p7_grades_add_course_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getByRole('button', { name: '＋ Add Course' }), 'Add Course');
+  });
+
+  it('p7_grades_add_grade_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getAllByRole('button', { name: '＋ Grade' })[0], 'Add Grade');
+  });
+
+  it('p7_grades_weights_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getAllByRole('button', { name: '⚖ Weights' })[0], 'Weighted Categories');
   });
 });

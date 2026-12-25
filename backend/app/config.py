@@ -253,6 +253,9 @@ class Settings(BaseSettings):
     # difficulty tier after each answer (IRT-lite, phrase 63).
     KB_ADAPTIVE_RAISE_ACC: float = 0.7
     KB_ADAPTIVE_LOWER_ACC: float = 0.4
+    # P6-23: a question answered within the last N practice answers on the topic is not served again
+    # unless the mistake queue asks for it. Default applied by the orchestrator, owner not yet decided.
+    KB_ADAPTIVE_RECENT_WINDOW: int = 5
     # Capture/revision XP (Idea 69): amounts per trigger, zero-defaults so the
     # feature ships disabled for determinism (phrase 85).
     KB_XP_REWARDS: dict[str, int] = {

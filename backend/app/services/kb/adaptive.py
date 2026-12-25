@@ -115,26 +115,42 @@ def select_tier(db: Session, user_id: int, topic_id: int) -> dict:
     }
 
 
-def select_question(
-    db: Session,
-    user_id: int,
-    topic_id: int,
-    tier: str,
-) -> PracticeQuestion | None:
-    """Return the next approved question for the topic at ``tier`` (H2).
+def _practice_topics(db: Session, user_id: int, topic_id: int) -> list[int]:
+    """Topic ids to draw a question from, best first (P6-23).
 
-    Selection rotates through the approved pool in stable id order and
-    persists the rotation cursor in the existing ``last_result`` JSON so
-    consecutive session calls at the same tier advance instead of repeating
-    ``pool[0]``. The cursor is scoped per (user, topic) by AdaptiveState.
+    Open prerequisites come first, the weakest by learner state and confidence first (the same
+    weakness as ``next_action``: an unassessed prerequisite is uncertain, not weak). A prerequisite
+    the learner deferred is skipped (D18, default applied by the orchestrator, owner not yet decided).
+    The topic itself is always the last candidate.
     """
+    from app.services.kb.mastery import gates_for_topics
+    from app.services.kb.next_action import _prereqs, _unmet, _weakness
+
+    prereq_ids = _prereqs(db, user_id, topic_id)
+    topics = db.query(Topic).filter(Topic.user_id == user_id, Topic.id.in_(prereq_ids)).all() if prereq_ids else []
+    gates = gates_for_topics(db, user_id, topics)
+    open_ids = [pid for pid in _unmet(gates, [t.id for t in topics]) if not gates[pid]["deferred"]]
+    open_ids.sort(key=lambda pid: (-_weakness(gates[pid]), pid))
+    return [*open_ids, topic_id]
+
+
+def _pick_for_topic(db: Session, user_id: int, topic_id: int, tier: str) -> PracticeQuestion | None:
+    """Rotate through the topic's approved pool, skipping questions answered recently (P6-23)."""
+    from app.services.kb import practice_review as review_service
     from app.services.kb import questions as questions_service
 
-    pool = questions_service.ordered_approved_for_topic(
-        db, user_id, topic_id, difficulty=tier
+    window = settings.KB_ADAPTIVE_RECENT_WINDOW
+    # The mistake queue may ask for a recently answered question again.
+    due = {q.id for _, q in review_service.due_items(db, user_id, topic_id=topic_id, limit=50)}
+    skip = questions_service.recent_question_ids(db, user_id, topic_id, window) - due
+    ordered = questions_service.ordered_approved_for_topic
+    # Fall back to repeats only when nothing unseen is left, so a short pool never starves.
+    pool = (
+        ordered(db, user_id, topic_id, difficulty=tier, exclude_ids=skip)
+        or ordered(db, user_id, topic_id, exclude_ids=skip)
+        or ordered(db, user_id, topic_id, difficulty=tier)
+        or ordered(db, user_id, topic_id)
     )
-    if not pool:
-        pool = questions_service.ordered_approved_for_topic(db, user_id, topic_id)
     if not pool:
         return None
 
@@ -152,6 +168,28 @@ def select_question(
     state.last_result = KbService.json_dumps(last)
     db.flush()
     return question
+
+
+def select_question(
+    db: Session,
+    user_id: int,
+    topic_id: int,
+    tier: str,
+) -> PracticeQuestion | None:
+    """Return the next approved question for the topic at ``tier`` (H2, P6-23).
+
+    When a prerequisite is still open the question comes from the weakest open prerequisite that
+    has an approved question; otherwise from the topic. Within a topic, selection rotates through
+    the approved pool in stable id order and persists the rotation cursor in the existing
+    ``last_result`` JSON, so consecutive calls advance instead of repeating ``pool[0]``. Questions
+    answered in the last ``KB_ADAPTIVE_RECENT_WINDOW`` answers are skipped unless the mistake queue
+    asks for them. The cursor is scoped per (user, topic) by AdaptiveState.
+    """
+    for candidate in _practice_topics(db, user_id, topic_id):
+        question = _pick_for_topic(db, user_id, candidate, tier)
+        if question is not None:
+            return question
+    return None
 
 
 def record_answer(

@@ -23,7 +23,12 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filedId, setFiledId] = useState<number | null>(null);
+  // A failed load leaves the saved dump unknown: editing stays off until a reload succeeds,
+  // so a keystroke cannot overwrite it.
+  const [loadFailed, setLoadFailed] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Latest value still waiting for the debounce; flushed on unmount.
+  const pendingRef = useRef<string | null>(null);
   const isMountedRef = useRef(true);
 
   const load = useCallback(async () => {
@@ -32,10 +37,14 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
       if (isMountedRef.current) {
         setContent(res.content ?? '');
         setLinkedDocId(res.linked_document_id ?? null);
+        setLoadFailed(false);
         setStatus('synced');
       }
     } catch {
-      if (isMountedRef.current) setStatus('error');
+      if (isMountedRef.current) {
+        setLoadFailed(true);
+        setStatus('error');
+      }
     }
   }, []);
 
@@ -57,7 +66,9 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
   const debouncedSave = useCallback((value: string) => {
     if (timerRef.current) clearTimeout(timerRef.current);
     setStatus('saving');
+    pendingRef.current = value;
     timerRef.current = setTimeout(async () => {
+      pendingRef.current = null;
       try {
         const res = await brainDumpApi.save(value);
         if (isMountedRef.current) {
@@ -93,6 +104,10 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
     return () => {
       isMountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
+      // Unmounted inside the debounce window: send the pending value now.
+      // Nothing is mounted to show an error on, so a failed flush stays silent.
+      if (pendingRef.current !== null) void brainDumpApi.save(pendingRef.current).catch(() => {});
+      pendingRef.current = null;
     };
   }, []);
 
@@ -155,11 +170,17 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
       <textarea
         value={content}
         onChange={handleChange}
+        disabled={loadFailed}
         placeholder="Dump your thoughts here…"
         rows={6}
         style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
         className="form-input"
       />
+      {loadFailed && (
+        <button type="button" className="btn btn-sm btn-ghost" style={{ marginTop: '0.4rem' }} onClick={() => void load()}>
+          Retry
+        </button>
+      )}
 
       {/* Phase 4 (Idea 40): draft → note filing card */}
       {filedId != null ? (

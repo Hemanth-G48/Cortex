@@ -50,7 +50,7 @@ beforeEach(() => {
 describe('Practice result (P7 W6)', () => {
   it('p7_practice_result_links_topic', async () => {
     render(<MemoryRouter><Practice /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Adaptive/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);

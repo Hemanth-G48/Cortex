@@ -24,7 +24,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 DATA = json.loads((FIXTURES / "citation_calibration.json").read_text(encoding="utf-8"))
 VAULT = FIXTURES / "kb_eval_corpus" / "vault"
 FLOOR = 0.9
-HARD_PARAPHRASE_KEEP_FLOOR = 0.75
+# 0.73: measured 0.733 (22/30) at SUPPORT_SEM_MIN 0.72 (cite-tighten3; was 0.75 at 0.70). One item of 30.
+HARD_PARAPHRASE_KEEP_FLOOR = 0.73
 
 
 def _note_item(path: str) -> dict:

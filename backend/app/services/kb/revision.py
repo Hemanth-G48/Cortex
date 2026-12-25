@@ -19,13 +19,14 @@ and ``repetitions`` is the successful-review counter.
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DailyScheduleItem, RevisionSchedule, Topic
 from app.services.kb import review_strategies, utcnow
+from app.services.kb.day_window import day_bounds_utc, local_day, local_today
 from app.services.kb.mastery import log_event
 from app.services.srs import (
     card_from_state,
@@ -234,7 +235,7 @@ def _item(rs: RevisionSchedule, t: Topic) -> dict:
         "interval_days": rs.interval_days,
         "ease": rs.ease,
         "repetitions": rs.repetitions,
-        "due_date": rs.due_date.date().isoformat() if rs.due_date else None,
+        "due_date": local_day(rs.due_date).isoformat() if rs.due_date else None,  # the owner's day, as the queue shows
         # GAP-02 strategy snapshot (additive).
         "desired_retention": rs.desired_retention,
         "strategy_preset": rs.strategy_preset,
@@ -253,9 +254,12 @@ def revision_queue(db: Session, user_id: int, on: date | None = None, *, states:
     changed, so FSRS state and the stored due date are preserved.
     Cap and cutoff are defaults applied by the orchestrator, owner not yet decided (D23).
     """
-    now = on or date.today()
-    bound = now if isinstance(now, datetime) else datetime.combine(now, time.max)
-    today = bound.date()
+    now = on or local_today()
+    if isinstance(now, datetime):
+        bound, today = now, local_day(now)
+    else:
+        today = now
+        bound = day_bounds_utc(now)[1] - timedelta(microseconds=1)  # last instant of the owner's local day, naive UTC
     cap, cutoff = max(1, int(settings.REVISION_DAILY_CAP)), max(0, int(settings.REVISION_OVERDUE_CUTOFF_DAYS))
     rows = (
         db.query(RevisionSchedule, Topic)
@@ -270,10 +274,10 @@ def revision_queue(db: Session, user_id: int, on: date | None = None, *, states:
         if rs.due_date is not None and rs.due_date <= bound:
             backlog.append((rs, t))
         elif rs.due_date is not None:
-            load[rs.due_date.date()] = load.get(rs.due_date.date(), 0) + 1
+            load[local_day(rs.due_date)] = load.get(local_day(rs.due_date), 0) + 1
 
     def overdue(rs: RevisionSchedule) -> int:
-        return max(0, (today - rs.due_date.date()).days)
+        return max(0, (today - local_day(rs.due_date)).days)
 
     inputs = _priority_inputs(db, user_id, [t for _, t in backlog], states) if backlog else {}
     scored = {}
@@ -319,7 +323,7 @@ def materialize_due(db: Session, user_id: int, on: date | None = None) -> int:
     Idempotent: a schedule block for the same day + topic is skipped. At most the daily cap of review
     blocks exist for the day (P6-14), however often this runs.
     """
-    on = on or date.today()
+    on = on or local_today()
     room = max(1, int(settings.REVISION_DAILY_CAP)) - (
         db.query(DailyScheduleItem)
         .filter(
@@ -396,7 +400,7 @@ def schedule_payload(rs: RevisionSchedule, now: datetime | None = None) -> dict:
         "interval_days": rs.interval_days,
         "ease": rs.ease,
         "repetitions": rs.repetitions,
-        "due_date": rs.due_date.date().isoformat() if rs.due_date else None,
+        "due_date": local_day(rs.due_date).isoformat() if rs.due_date else None,
         "last_reviewed_at": rs.last_reviewed_at.isoformat() if rs.last_reviewed_at else None,
         # FSRS state (new, additive — old clients ignore it).
         "stability": round(rs.stability, 4) if rs.stability is not None else None,

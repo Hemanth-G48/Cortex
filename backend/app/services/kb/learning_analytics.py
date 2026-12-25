@@ -21,6 +21,7 @@ from app.models.kb.learning_plan import LearningTask
 from app.models.kb.practice_interaction import PracticeInteraction
 from app.models.kb.revision_schedule import RevisionSchedule
 from app.services.kb import exam_readiness, learner_state, utcnow
+from app.services.kb.day_window import local_day
 from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES, STATES
 
 WINDOW_DAYS = 28  # default applied by the orchestrator, owner not yet decided
@@ -86,6 +87,8 @@ def _weak_topic_distribution(states: list[dict]) -> dict:
 
 
 def _mastery_trend(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    # shortcut: weeks use the UTC day (SQL date()), not the owner's local day. The recorded golden pins these buckets;
+    # a local-day bucket moves Sunday-evening IST events into the next week. Upgrade after the owner decides.
     day = func.date(LearningEvent.created_at)
     rows = (
         db.query(LearningEvent.topic_id, day, func.count(LearningEvent.id))
@@ -101,8 +104,7 @@ def _mastery_trend(db: Session, user_id: int, start: datetime, now: datetime) ->
     )
     per_week: dict[tuple[int, date], int] = defaultdict(int)
     for topic_id, day_value, n in rows:
-        week = _week_start(date.fromisoformat(str(day_value)))
-        per_week[(topic_id, week)] += n
+        per_week[(topic_id, _week_start(date.fromisoformat(str(day_value))))] += n
     value = [
         {"topic_id": topic_id, "week_start": week.isoformat(), "observed_results": n}
         for (topic_id, week), n in sorted(per_week.items())
@@ -183,16 +185,17 @@ def _practice_accuracy(db: Session, user_id: int, start: datetime, now: datetime
 
 
 def _consistency(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
-    days = (
-        db.query(func.count(func.distinct(func.date(LearningEvent.created_at))))
+    stamps = (
+        db.query(LearningEvent.created_at)
         .filter(
             LearningEvent.user_id == user_id,
             LearningEvent.event_type.in_(OBSERVED_EVENT_TYPES),
             LearningEvent.created_at >= start,
             LearningEvent.created_at <= now,
         )
-        .scalar()
+        .all()
     )
+    days = len({local_day(created_at) for (created_at,) in stamps})  # owner's local days, not UTC dates
     return {"definition": DEFINITIONS["consistency"], "unit": "days", "value": days}
 
 
@@ -225,6 +228,9 @@ def _readiness_evidence(db: Session, user_id: int, by_subject: dict[int, list[di
 def analytics_for_user(db: Session, user_id: int, *, now: datetime | None = None) -> dict:
     """Evidence-only learning analytics for one user. Every metric carries its definition string."""
     now = now or utcnow()  # UTC, like the stored created_at values
+    # shortcut: the 28-day window starts at UTC midnight while day buckets use the owner's local day. Moving the start
+    # to owner midnight (5.5h earlier in IST) changes the recorded analytics golden (revision_completion 0.5811 ->
+    # 0.5867). Upgrade once the owner decides the window edge.
     start = datetime.combine(now.date() - timedelta(days=WINDOW_DAYS - 1), time.min)  # 28 calendar days incl. today
     by_subject = learner_state.user_states(db, user_id, now=now)  # one pass for every subject
     states = [st for sid in sorted(by_subject) for st in by_subject[sid]]

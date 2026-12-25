@@ -13,7 +13,7 @@ existing Phase 4/6 services (daily notes, revision, next-action, sessions).
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -35,6 +35,7 @@ from app.services.analytics import focus_minutes_by_day
 from app.services.kb import learner_state, study_priority, utcnow, weekly_review
 from app.services.kb import mastery as mastery_service
 from app.services.kb.daily_notes import get_today
+from app.services.kb.day_window import day_bounds_utc, local_today
 from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES
 from app.services.kb.next_action import recommend
 from app.services.kb.revision import revision_queue
@@ -45,11 +46,6 @@ _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Su
 PRIORITY_TOPICS_LIMIT = 5
 UPCOMING_ASSESSMENT_DAYS = 14
 UPCOMING_ASSESSMENT_LIMIT = 5
-
-
-def _day_bounds(day: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(day, time.min)
-    return start, start + timedelta(days=1)
 
 
 def _deadline_dict(row: Assignment | Exam | Task) -> dict:
@@ -186,9 +182,9 @@ def _progress(db: Session, user_id: int, day: date, focus_by_day: dict[str, floa
     """Today and this calendar week (Monday to Sunday). Display only; never a mastery input."""
     week_start = day - timedelta(days=day.weekday())
     week_days = [week_start + timedelta(days=i) for i in range(7)]
-    today_start, today_end = _day_bounds(day)
-    week_start_dt, _ = _day_bounds(week_start)
-    _, week_end_dt = _day_bounds(week_days[-1])
+    today_start, today_end = day_bounds_utc(day)  # stored instants are UTC; the day is the owner's local day
+    week_start_dt, _ = day_bounds_utc(week_start)
+    _, week_end_dt = day_bounds_utc(week_days[-1])
     today = _activity_counts(db, user_id, today_start, today_end)
     today["focus_minutes"] = focus_by_day.get(day.isoformat(), 0)
     week = _activity_counts(db, user_id, week_start_dt, week_end_dt)
@@ -198,8 +194,8 @@ def _progress(db: Session, user_id: int, day: date, focus_by_day: dict[str, floa
 
 def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     """One payload for the Today page (morning plan + evening close)."""
-    day = day or date.today()
-    start, end = _day_bounds(day)
+    day = day or local_today()
+    start, end = day_bounds_utc(day)
     gates, states, mastery = _shared_reads(db, user_id)
 
     # ── Evening: what happened today ──

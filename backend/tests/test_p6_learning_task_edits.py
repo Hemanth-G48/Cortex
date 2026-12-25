@@ -210,3 +210,14 @@ def test_p6_learning_tasks_migration_old_schema(tmp_path, monkeypatch):
         assert conn.execute(text("PRAGMA integrity_check")).scalar() == "ok"
         # The pre-change columns still read and write (what the previous code does).
         conn.execute(text("SELECT id, plan_id, user_id, title, done FROM learning_tasks")).fetchall()
+
+
+def test_p6_garbage_est_time_cannot_break_scheduling(db_session):
+    """est_time is editable now, so a malformed estimate must never stop the plan from being scheduled."""
+    for bad in ("1.2.3h", ".h", "..m", "9" * 60 + "h"):
+        assert 5 <= rs.parse_est_minutes(bad, "reading") <= rs.MINUTES_CAP, bad
+    db = db_session
+    plan = _plan(db, 3, tag="ed3")
+    planner.update_task(db, plan.user_id, _task(db, plan, 0).id, {"est_time": "1.2.3h"})
+    db.commit()
+    assert sum(len(d["tasks"]) for d in rs.build_schedule(db, plan, daily_hours=2)["days"]) == 3

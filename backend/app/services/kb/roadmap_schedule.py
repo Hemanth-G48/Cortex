@@ -78,14 +78,14 @@ def parse_est_minutes(est_time: str | None, resource_type: str | None = None) ->
     text = (est_time or "").strip().lower()
     if text:
         total = 0.0
-        for amount, unit in re.findall(r"([\d.]+)\s*(h|hr|hrs|hours|m|min|mins|minutes)", text):
+        for amount, unit in re.findall(r"(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours|m|min|mins|minutes)", text):
             value = float(amount)
             if unit.startswith("h"):
                 total += value * 60
             else:
                 total += value
         if total > 0:
-            return max(5, int(round(total)))
+            return max(5, min(MINUTES_CAP, int(round(total))))
     return _default_minutes(resource_type)
 
 

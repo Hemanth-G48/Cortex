@@ -91,7 +91,7 @@ export const Admin = () => {
       <div className="page-section">
         <h2>Institutions</h2>
         {institutions === null ? (
-          SkeletonTable(4)
+          <SkeletonTable rows={4} />
         ) : institutions.length === 0 ? (
           <EmptyState icon="🏛️" title="No institutions yet" message="Create the first institution below." />
         ) : (

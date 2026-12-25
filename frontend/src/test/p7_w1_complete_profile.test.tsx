@@ -5,7 +5,9 @@ import { CompleteProfile } from '../pages/CompleteProfile';
 import { endpoints } from '../services/api';
 
 vi.mock('../hooks/useProfile', () => ({ useProfile: () => ({ loading: false, refresh: vi.fn() }) }));
-vi.mock('../hooks/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+// Stable like the real provider's useCallback: a fresh vi.fn() per render re-fires every effect that lists `toast`.
+const toast = vi.fn();
+vi.mock('../hooks/useToast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('../services/api', () => ({
   endpoints: {
     curriculum: { institutions: vi.fn(), programs: vi.fn() },

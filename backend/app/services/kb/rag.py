@@ -251,6 +251,8 @@ def generate_grounded(
         "grounded": score >= FAITHFULNESS_THRESHOLD,
         "ai_used": ai_used,
         "regenerated": regenerated,
+        # X-CITE: cited blocks that disagree (the answer is still returned; the UI may say "Sources disagree").
+        "conflicts": grounding.conflicts(answer, items),
     }
 
 

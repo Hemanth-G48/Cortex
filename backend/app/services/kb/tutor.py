@@ -565,6 +565,8 @@ def _finish_turn(
         "empty_retrieval": False,
         "ai_used": used_ai,
         "cited": _cited(answer, turn.items),
+        # X-CITE: cited blocks that disagree; the answer is returned unchanged (see grounding.conflicts).
+        "conflicts": grounding.conflicts(answer, turn.items),
         "reason": reason,
         "mode": mode,
         "steps": (state or {}).get("steps", []),

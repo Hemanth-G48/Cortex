@@ -78,6 +78,14 @@ def _allow(monkeypatch):
     monkeypatch.setattr(tutor, "record_generation", lambda *a, **k: None)
 
 
+def test_p5x_claim_after_a_marker_starts_after_it():
+    """A marker closes the claim it follows: the second clause of 'A [1], but B [2].' is 'but B', not 'A ... but B'."""
+    claims = list(grounding.answer_claims("The exam is on 12 March [1], but another note says 19 March [2]."))
+    assert [marker for _, marker in claims] == ["[1]", "[2]"]
+    assert "12" not in claims[1][0]
+    assert "19 March" in claims[1][0]
+
+
 def test_p5x_conflicting_sources_flagged_numbers():
     flags = grounding.conflicts(EXAM_CONFLICT, EXAM)
     assert [f["blocks"] for f in flags] == [[1, 2]]

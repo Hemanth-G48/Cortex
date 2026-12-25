@@ -619,12 +619,12 @@ export const LearningPlanner = () => {
         {showConnect && (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '0.5rem', marginTop: '0.6rem', alignItems: 'end' }}>
             <div>
-              <label style={{ ...styles.label, marginBottom: '0.2rem' }}>PortSwigger email</label>
-              <input style={styles.input} type="email" value={sessionEmail} onChange={(e) => setSessionEmail(e.target.value)} placeholder="you@example.com" autoComplete="username" />
+              <label htmlFor="lp-session-email" style={{ ...styles.label, marginBottom: '0.2rem' }}>PortSwigger email</label>
+              <input id="lp-session-email" style={styles.input} type="email" value={sessionEmail} onChange={(e) => setSessionEmail(e.target.value)} placeholder="you@example.com" autoComplete="username" />
             </div>
             <div>
-              <label style={{ ...styles.label, marginBottom: '0.2rem' }}>Password</label>
-              <input style={styles.input} type="password" value={sessionPassword} onChange={(e) => setSessionPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" />
+              <label htmlFor="lp-session-password" style={{ ...styles.label, marginBottom: '0.2rem' }}>Password</label>
+              <input id="lp-session-password" style={styles.input} type="password" value={sessionPassword} onChange={(e) => setSessionPassword(e.target.value)} placeholder="••••••••" autoComplete="current-password" />
             </div>
             <div style={{ display: 'flex', gap: '0.4rem' }}>
               <button type="button" className="btn btn-primary btn-sm" disabled={sessionBusy} onClick={() => void handleSessionLogin()}>
@@ -729,12 +729,13 @@ export const LearningPlanner = () => {
           <h3 style={{ fontSize: '0.9rem', margin: '0 0 0.9rem' }}>🎯 New learning plan</h3>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
             <div>
-              <label style={styles.label}>Learning goal</label>
-              <input style={styles.input} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Complete all PortSwigger Web Security learning paths" />
+              <label htmlFor="lp-goal" style={styles.label}>Learning goal</label>
+              <input id="lp-goal" style={styles.input} value={goal}onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Complete all PortSwigger Web Security learning paths" />
             </div>
             <div>
-              <label style={styles.label}>Source URL — one per line: <code>name | URL</code></label>
+              <label htmlFor="lp-resources" style={styles.label}>Source URL — one per line: <code>name | URL</code></label>
               <textarea
+                id="lp-resources"
                 style={styles.textarea}
                 value={resourcesRaw}
                 onChange={(e) => setResourcesRaw(e.target.value)}
@@ -743,18 +744,18 @@ export const LearningPlanner = () => {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
               <div>
-                <label style={styles.label}>I already know (comma-separated)</label>
-                <input style={styles.input} value={knownRaw} onChange={(e) => setKnownRaw(e.target.value)} placeholder="HTTP basics, Burp Suite, XSS, CSRF" />
+                <label htmlFor="lp-known" style={styles.label}>I already know (comma-separated)</label>
+                <input id="lp-known" style={styles.input} value={knownRaw} onChange={(e) => setKnownRaw(e.target.value)} placeholder="HTTP basics, Burp Suite, XSS, CSRF" />
               </div>
               <div>
-                <label style={styles.label}>I don't know (comma-separated)</label>
-                <input style={styles.input} value={unknownRaw} onChange={(e) => setUnknownRaw(e.target.value)} placeholder="SSRF, XXE, Deserialization" />
+                <label htmlFor="lp-unknown" style={styles.label}>I don't know (comma-separated)</label>
+                <input id="lp-unknown" style={styles.input} value={unknownRaw} onChange={(e) => setUnknownRaw(e.target.value)} placeholder="SSRF, XXE, Deserialization" />
               </div>
             </div>
             {goals.length > 0 && (
               <div>
-                <label style={styles.label}>Optional: match a catalog goal (uses your Second Brain evidence)</label>
-                <select style={styles.input} value={goalKey} onChange={(e) => setGoalKey(e.target.value)}>
+                <label htmlFor="lp-goal-key" style={styles.label}>Optional: match a catalog goal (uses your Second Brain evidence)</label>
+                <select id="lp-goal-key" style={styles.input} value={goalKey} onChange={(e) => setGoalKey(e.target.value)}>
                   <option value="">— none —</option>
                   {goals.map((g) => (
                     <option key={g.key} value={g.key} title={g.description}>{g.title}</option>
@@ -763,8 +764,8 @@ export const LearningPlanner = () => {
               </div>
             )}
             <div>
-              <label style={styles.label}>Optional notes</label>
-              <input style={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. aiming for bug bounty / OSCP" />
+              <label htmlFor="lp-notes" style={styles.label}>Optional notes</label>
+              <input id="lp-notes" style={styles.input} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. aiming for bug bounty / OSCP" />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn" disabled={busy !== null} onClick={() => void discover()}>
@@ -928,6 +929,7 @@ export const LearningPlanner = () => {
                           key={m.key}
                           type="button"
                           onClick={() => setScheduleMode(m.key)}
+                          aria-pressed={scheduleMode === m.key}
                           title={m.hint}
                           style={{
                             ...styles.chip,
@@ -946,28 +948,28 @@ export const LearningPlanner = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.5rem', alignItems: 'end' }}>
                       {(scheduleMode === 'daily_hours' || scheduleMode === 'hybrid') && (
                         <div>
-                          <label style={styles.label}>Hours per day</label>
-                          <input style={styles.input} type="number" min={0.25} max={12} step={0.25} value={dailyHours} onChange={(e) => setDailyHours(e.target.value)} />
+                          <label htmlFor="lp-hours-per-day" style={styles.label}>Hours per day</label>
+                          <input id="lp-hours-per-day" style={styles.input} type="number" min={0.25} max={12} step={0.25} value={dailyHours} onChange={(e) => setDailyHours(e.target.value)} />
                         </div>
                       )}
                       {(scheduleMode === 'modules_per_day' || scheduleMode === 'hybrid') && (
                         <div>
-                          <label style={styles.label}>Tasks / modules per day</label>
-                          <input style={styles.input} type="number" min={1} max={30} step={1} value={modulesPerDay} onChange={(e) => setModulesPerDay(e.target.value)} />
+                          <label htmlFor="lp-modules-per-day" style={styles.label}>Tasks / modules per day</label>
+                          <input id="lp-modules-per-day" style={styles.input} type="number" min={1} max={30} step={1} value={modulesPerDay} onChange={(e) => setModulesPerDay(e.target.value)} />
                         </div>
                       )}
                       {scheduleMode === 'time_slots' && (
                         <div>
-                          <label style={styles.label}>Daily time slots (comma-separated)</label>
-                          <input style={styles.input} value={timeSlotsRaw} onChange={(e) => setTimeSlotsRaw(e.target.value)} placeholder="07:00-08:00, 20:00-21:00" />
+                          <label htmlFor="lp-time-slots" style={styles.label}>Daily time slots (comma-separated)</label>
+                          <input id="lp-time-slots" style={styles.input} value={timeSlotsRaw} onChange={(e) => setTimeSlotsRaw(e.target.value)} placeholder="07:00-08:00, 20:00-21:00" />
                         </div>
                       )}
                       {scheduleMode === 'ai_instruction' && (
                         <div style={{ gridColumn: '1 / -1' }}>
-                          <label style={styles.label}>Describe how you want to study</label>
+                          <label htmlFor="lp-study-desc" style={styles.label}>Describe how you want to study</label>
                           <textarea
                             style={styles.textarea}
-                            value={instruction}
+                            id="lp-study-desc" value={instruction}
                             onChange={(e) => setInstruction(e.target.value)}
                             placeholder={'e.g. 1 hour every morning at 7am, plus 2 hours on Saturday. No more than 3 topics a day — I like deep dives.'}
                           />
@@ -1200,7 +1202,7 @@ export const LearningPlanner = () => {
                   {p.goal}
                 </button>
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{fmtDate(p.created_at)}</span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removePlan(p.id)}>🗑</button>
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`Delete plan ${p.goal}`} onClick={() => void removePlan(p.id)}>🗑</button>
               </div>
             ))
           )}

@@ -42,19 +42,23 @@ export const Workflows = () => {
   // Vault Health Audit state
   const [audit, setAudit] = useState<HealthAudit | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditNotice, setAuditNotice] = useState<string | null>(null);
+  const [auditNotice, setAuditNotice] = useState<{ text: string; error: boolean } | null>(null);
+  // A failed audit is unknown, not healthy: it stays out of the sections and shows its own error.
+  const [auditError, setAuditError] = useState(false);
 
   // Focus/Readiness Loop state
   const [focus, setFocus] = useState<FocusBoard | null>(null);
   const [focusBusy, setFocusBusy] = useState<number | null>(null);
-  const [focusNotice, setFocusNotice] = useState<string | null>(null);
+  const [focusNotice, setFocusNotice] = useState<{ text: string; error: boolean } | null>(null);
 
   const loadAudit = useCallback(async () => {
     try {
       const res = await endpoints.kb.healthAudit.audit();
       setAudit(res);
+      setAuditError(false);
     } catch {
       setAudit(null);
+      setAuditError(true);
     }
   }, []);
 
@@ -75,10 +79,10 @@ export const Workflows = () => {
     setAuditNotice(null);
     try {
       const res = await endpoints.kb.healthAudit.rescan();
-      setAuditNotice(`Re-scanned the vault · health score ${res.health_score}/100 · ${res.created_outdated} new outdated-note flag(s).`);
+      setAuditNotice({ text: `Re-scanned the vault · health score ${res.health_score}/100 · ${res.created_outdated} new outdated-note flag(s).`, error: false });
       void loadAudit();
     } catch (e) {
-      setAuditNotice(e instanceof Error ? e.message : 'Re-scan failed');
+      setAuditNotice({ text: e instanceof Error ? e.message : 'Re-scan failed', error: true });
     } finally {
       setAuditBusy(false);
     }
@@ -89,7 +93,7 @@ export const Workflows = () => {
       await endpoints.kb.healthAudit.dismissMissing(s.id);
       void loadAudit();
     } catch (e) {
-      setAuditNotice(e instanceof Error ? e.message : 'Could not dismiss');
+      setAuditNotice({ text: e instanceof Error ? e.message : 'Could not dismiss', error: true });
     }
   };
 
@@ -98,7 +102,7 @@ export const Workflows = () => {
       await endpoints.kb.healthAudit.resolveOutdated(n.id, action);
       void loadAudit();
     } catch (e) {
-      setAuditNotice(e instanceof Error ? e.message : 'Could not resolve');
+      setAuditNotice({ text: e instanceof Error ? e.message : 'Could not resolve', error: true });
     }
   };
 
@@ -107,7 +111,7 @@ export const Workflows = () => {
       await endpoints.kb.healthAudit.archiveDuplicate(d.document_id);
       void loadAudit();
     } catch (e) {
-      setAuditNotice(e instanceof Error ? e.message : 'Could not archive');
+      setAuditNotice({ text: e instanceof Error ? e.message : 'Could not archive', error: true });
     }
   };
 
@@ -116,14 +120,15 @@ export const Workflows = () => {
     setFocusNotice(null);
     try {
       const res = await endpoints.kb.focus.start(topicId);
-      setFocusNotice(
-        `⏱ Started a ${res.session.duration_mins}-minute session: ${res.session.practice_task}. Finish it in the Pomodoro view to log it.`,
-      );
+      setFocusNotice({
+        text: `⏱ Started a ${res.session.duration_mins}-minute session: ${res.session.practice_task}. Finish it in the Pomodoro view to log it.`,
+        error: false,
+      });
       // Defect #64 fix: re-fetch the focus board after starting so the
       // active-state toggle reflects without a page reload.
       void loadFocus();
     } catch (e) {
-      setFocusNotice(e instanceof Error ? e.message : 'Could not start session');
+      setFocusNotice({ text: e instanceof Error ? e.message : 'Could not start session', error: true });
     } finally {
       setFocusBusy(null);
     }
@@ -179,8 +184,16 @@ export const Workflows = () => {
         Every action below is an explicit button press.
       </p>
 
-      {auditNotice && <div className="notice notice-success" style={{ marginBottom: '0.75rem' }}>{auditNotice}</div>}
-      {focusNotice && <div className="notice notice-success" style={{ marginBottom: '0.75rem' }}>{focusNotice}</div>}
+      {auditNotice && (
+        <div className={`notice ${auditNotice.error ? 'notice-error' : 'notice-success'}`} role={auditNotice.error ? 'alert' : undefined} style={{ marginBottom: '0.75rem' }}>
+          {auditNotice.text}
+        </div>
+      )}
+      {focusNotice && (
+        <div className={`notice ${focusNotice.error ? 'notice-error' : 'notice-success'}`} role={focusNotice.error ? 'alert' : undefined} style={{ marginBottom: '0.75rem' }}>
+          {focusNotice.text}
+        </div>
+      )}
 
       {/* ── Focus / Readiness Loop ── */}
       <div className="card" style={{ ...styles.card, borderLeft: '3px solid var(--accent)' }}>
@@ -271,6 +284,14 @@ export const Workflows = () => {
           </div>
         )}
 
+        {auditError && (
+          <div className="notice notice-error" role="alert" style={{ marginBottom: '0.5rem' }}>
+            Could not load the vault health audit.{' '}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void loadAudit()}>Retry</button>
+          </div>
+        )}
+        {audit && (
+          <>
         <h4 style={{ fontSize: '0.8rem', margin: '0.7rem 0 0.2rem' }}>📝 Missing notes ({audit?.counts.missing_notes ?? 0})</h4>
         {!audit?.sections.missing_notes.length ? <p style={styles.empty}>Nothing missing — every studied concept has a note.</p> : audit.sections.missing_notes.map(missingRow)}
 
@@ -282,6 +303,8 @@ export const Workflows = () => {
 
         <h4 style={{ fontSize: '0.8rem', margin: '0.7rem 0 0.2rem' }}>📉 Low-quality notes ({audit?.counts.low_quality ?? 0})</h4>
         {!audit?.sections.low_quality.length ? <p style={styles.empty}>No low-quality notes — the vault looks healthy.</p> : audit.sections.low_quality.map(qualityRow)}
+          </>
+        )}
       </div>
     </div>
   );

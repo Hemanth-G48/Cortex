@@ -19,7 +19,7 @@ from app.services import ai_client, ai_fallback
 from app.services.kb import KbService, utcnow
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.dependencies import topological_order
-from app.services.kb.mastery import mastery_by_topic
+from app.services.kb import learner_state, study_priority
 from app.services.prompts import study_plan_prompt
 
 DEFAULT_HOURS_PER_DAY = 2.0
@@ -183,15 +183,16 @@ def _exam_date(db: Session, profile: SubjectProfile, exam: Exam | None) -> date:
     return date.today() + timedelta(days=14)
 
 
-def _topic_weight(topic: Topic, mastery: dict[int, dict]) -> float:
+def _topic_weight(topic: Topic, states: dict[int, dict]) -> float:
     """Grading-scheme + weakness weight (phrases 22–23).
 
-    Base weight from difficulty (E:1, M:1.5, H:2), scaled by weakness
-    (1 − mastery) so the least-mastered topics get the most time.
+    Base weight from difficulty (E:1, M:1.5, H:2), scaled by the need to study from the learner
+    state (P6-18): observed results only, never study minutes or self-ratings. An unassessed
+    topic is uncertain, not weak.
     """
     diff = {"E": 1.0, "M": 1.5, "H": 2.0}.get(topic.difficulty or "M", 1.0)
-    m = mastery.get(topic.id, {}).get("score", 0.0)
-    weakness = max(0.3, 1.0 - m)  # floor so strong topics keep some time
+    own = states.get(topic.id, {})
+    weakness = max(0.3, study_priority.need(own.get("state"), own.get("confidence") or 0.0))  # floor: strong topics keep some time
     return round(diff * weakness, 3)
 
 
@@ -214,11 +215,11 @@ def generate_exam_prep(
         days_left = 365
 
     topics = _ordered_topics(db, user_id, subject_id)
-    mastery = mastery_by_topic(db, user_id, [t.id for t in topics])
+    states = {s["topic_id"]: s for s in learner_state.subject_states(db, user_id, subject_id)}
     # Hardest/most-weighted first, bucketed into daily slots (phrase 24).
     weighted = sorted(
         topics,
-        key=lambda t: _topic_weight(t, mastery),
+        key=lambda t: _topic_weight(t, states),
         reverse=True,
     )
     slots = min(days_left, len(weighted)) if weighted else 0

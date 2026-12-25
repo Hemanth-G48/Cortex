@@ -254,6 +254,42 @@ def create_schedule(
     return {"schedule": schedule}
 
 
+@router.post("/{plan_id}/schedule/accept")
+def accept_schedule(
+    plan_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Explicit user action: apply the proposed schedule (P6-21). 409 when nothing is proposed."""
+    plan = _plan_or_404(db, current_user.id, plan_id)
+    from app.services.kb import roadmap_schedule as rs
+
+    try:
+        rs.accept_proposal(db, plan)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"schedule": rs.schedule_dict(db, plan)}
+
+
+@router.post("/{plan_id}/schedule/reject")
+def reject_schedule(
+    plan_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Explicit user action: drop the proposed schedule and keep the current one. 409 when nothing is proposed."""
+    plan = _plan_or_404(db, current_user.id, plan_id)
+    from app.services.kb import roadmap_schedule as rs
+
+    try:
+        rs.reject_proposal(db, plan)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"schedule": rs.schedule_dict(db, plan)}
+
+
 @router.delete("/{plan_id}/schedule")
 def clear_schedule(
     plan_id: int,
@@ -444,6 +480,34 @@ def toggle_task(
     """Check/uncheck a roadmap task (persistent progress)."""
     _plan_or_404(db, current_user.id, plan_id)
     task = planner.toggle_task(db, current_user.id, task_id, body.done)
+    if task is None:
+        raise HTTPException(404, "Task not found")
+    db.commit()
+    return {"ok": True, "task": planner.task_dict(task)}
+
+
+class UpdateTaskRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    description: str | None = Field(default=None, max_length=4000)
+    est_time: str | None = Field(default=None, max_length=60)
+
+
+@router.patch("/{plan_id}/tasks/{task_id}")
+def update_task(
+    plan_id: int,
+    task_id: int,
+    body: UpdateTaskRequest,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Edit a roadmap task. An edited task keeps its day when the schedule is regenerated (P6-20)."""
+    _plan_or_404(db, current_user.id, plan_id)
+    try:
+        task = planner.update_task(
+            db, current_user.id, task_id, body.model_dump(exclude_none=True), plan_id=plan_id
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if task is None:
         raise HTTPException(404, "Task not found")
     db.commit()

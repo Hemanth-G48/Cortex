@@ -82,6 +82,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # resource/path a roadmap task points at (progress per path).
         ("resource_id", "INTEGER"),
         ("path_id", "INTEGER"),
+        # P6-20: manual-edit marker and missed-day counter (both nullable, additive).
+        ("user_edited_at", "DATETIME"),
+        ("missed_count", "INTEGER DEFAULT 0"),
     ],
     "learning_plans": [
         # Layer-1 source snapshot (Learning Path Planner): the real platform

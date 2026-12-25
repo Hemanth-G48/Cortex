@@ -366,6 +366,10 @@ export const endpoints = {
     list: () => api.get<PomodoroSession[]>('/pomodoro-sessions'),
     create: (d: Partial<PomodoroSession>) => api.post<PomodoroSession>('/pomodoro-sessions', d),
   },
+  weeklyReset: {
+    // POST /api/weekly-reset creates this week's quests. Wired by WeeklyReview (D-P7-14; default applied by the orchestrator, owner not yet decided).
+    run: () => api.post<{ message: string }>('/weekly-reset'),
+  },
   fitness: {
     workouts: () => api.get<Workout[]>('/workouts'),
     createWorkout: (d: Partial<Workout>) => api.post<Workout>('/workouts', { ...d, user_id: 1 }),

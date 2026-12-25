@@ -47,6 +47,14 @@ Base = declarative_base()
 # any new column added to a model must be registered here as an ALTER TABLE.
 COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "kb_eval_runs": [("config_json", "TEXT"), ("metrics_json", "TEXT")],
+    # Phase 6 (P6-01): provenance for learner evidence. All nullable; old rows stay NULL
+    # until the P6-03 backfill. Old code ignores these columns.
+    "learning_events": [
+        ("source_type", "VARCHAR(40)"),
+        ("source_id", "INTEGER"),
+        ("evidence_kind", "VARCHAR(16)"),
+        ("event_key", "VARCHAR(120)"),
+    ],
     "notes": [
         ("pinned", "BOOLEAN DEFAULT 0"),
         ("updated_at", "DATETIME"),

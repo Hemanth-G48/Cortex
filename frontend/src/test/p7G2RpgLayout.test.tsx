@@ -14,4 +14,9 @@ describe('RpgLayout (F-02, F-20)', () => {
     expect(container.querySelector('.rpg-sidebar')).toBeNull();
     expect(container.querySelector('main.rpg-main p')?.textContent).toBe('page body');
   });
+
+  it('has no leftover 73px offset under the in-flow header (F-02)', () => {
+    const { container } = render(<RpgLayout><p>x</p></RpgLayout>);
+    expect(container.innerHTML).not.toContain('margin-top: 73px');
+  });
 });

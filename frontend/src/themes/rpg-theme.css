@@ -371,6 +371,7 @@
 
 .rpg-layout {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: var(--rpg-bg-main);
   color: var(--rpg-text-primary);

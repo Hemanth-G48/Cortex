@@ -9,7 +9,7 @@ export const RpgLayout = ({ children }: RpgLayoutProps) => {
   return (
     <div className="theme-rpg rpg-layout">
       <RpgHeader />
-      <div style={{ display: 'flex', flex: 1, marginTop: '73px' }}>
+      <div style={{ display: 'flex', flex: 1 }}>
         <main className="rpg-main">
           {children}
         </main>

@@ -26,3 +26,9 @@ describe('Quest Centre RPG tokens (F-03)', () => {
     expect(page).toMatch(/<div id="quest-centre-root" className="theme-rpg">/);
   });
 });
+
+describe('rpg layout stacks its header above the content (F-02)', () => {
+  it('uses a column so RpgHeader cannot take a 376px row beside the page', () => {
+    expect(rpgCss).toMatch(/\.rpg-layout\s*\{[^}]*flex-direction:\s*column/);
+  });
+});

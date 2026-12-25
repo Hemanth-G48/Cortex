@@ -12,6 +12,13 @@ describe('rpg-theme.css (F-02, F-20)', () => {
   });
 });
 
+describe('qc-* tokens outside the quest-centre theme (F-05)', () => {
+  // --qc-* are declared only under [data-theme='quest-centre'], so qc-btn fills vanished elsewhere.
+  it('declares --qc-gold on :root as well', () => {
+    expect(read('../styles/theme.css')).toMatch(/:root\s*\{[^}]*--qc-gold:\s*#fbbf24/);
+  });
+});
+
 describe('Quest Centre RPG tokens (F-03)', () => {
   // The RPG palette lives only under .theme-rpg; the RPG buttons on this page had no fill without it.
   it('puts the theme-rpg class on the Quest Centre root', () => {

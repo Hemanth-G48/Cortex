@@ -3619,3 +3619,13 @@ a.dash-row-title:hover { text-decoration: underline; }
     min-width: 0;
   }
 }
+
+/* ── phase7-g-2 (F-05): qc-* tokens also on :root, so qc-btn and qc-cal-tab keep their fills on
+   habit-tracker and rpg-dashboard. Values match [data-theme='quest-centre'] above. ── */
+:root {
+  --qc-gold: #fbbf24;
+  --qc-success: #22c55e;
+  --qc-progress: #3b82f6;
+  --qc-locked: #ef4444;
+  --qc-border: #282a2d;
+}

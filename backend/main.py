@@ -50,7 +50,7 @@ from app.routers import (
     leaderboard,
     writer,
 )
-from app.seed import seed_database
+from app.seed import is_fresh_database, seed_database
 from app.seed.student_planar import seed_student_planar
 
 
@@ -67,11 +67,13 @@ async def lifespan(app: FastAPI):
     from app.database import SessionLocal
     db = SessionLocal()
     try:
-        seed_database(db)
+        # Decided once, before any seed write: demo rows only on an empty database.
+        fresh = is_fresh_database(db)
+        seed_database(db, fresh=fresh)
         # STUDENT-PLANAR demo data (reading shelf, demo teacher/student, daily
         # schedule day, brain dump, assignment taxonomy) — live app only, so
         # test isolation is preserved (tests call seed_database directly).
-        seed_student_planar(db)
+        seed_student_planar(db, fresh=fresh)
         # Second Brain (Phase 1): resume jobs interrupted by a restart (Idea 10,
         # phrase 95). Idempotent — safe on every boot; skipped under pytest so
         # tests never touch the app's SQLite file.

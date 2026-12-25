@@ -31,6 +31,17 @@ const styles = {
   list: { margin: 0, paddingLeft: '1.1rem', fontSize: '0.76rem', color: 'var(--text-secondary)' },
 };
 
+// The model often repeats a point with different case or spacing; keep the first.
+const uniqueKeyPoints = (items: string[]): string[] => {
+  const seen = new Set<string>();
+  return items.filter((k) => {
+    const norm = k.trim().toLowerCase();
+    if (!norm || seen.has(norm)) return false;
+    seen.add(norm);
+    return true;
+  });
+};
+
 export const SummaryPanel = ({ documentId }: Props) => {
   const [data, setData] = useState<KbSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,11 +93,11 @@ export const SummaryPanel = ({ documentId }: Props) => {
         <>
           <p style={styles.body}>{data.summary.content}</p>
 
-          {data.summary.key_points.length > 0 && (
+          {uniqueKeyPoints(data.summary.key_points).length > 0 && (
             <>
               <div style={styles.sub}>Key points</div>
               <ul style={styles.list}>
-                {data.summary.key_points.map((k, i) => (
+                {uniqueKeyPoints(data.summary.key_points).map((k, i) => (
                   <li key={i}>{k}</li>
                 ))}
               </ul>

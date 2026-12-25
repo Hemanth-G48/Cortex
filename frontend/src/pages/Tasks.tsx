@@ -4,13 +4,13 @@ import { endpoints } from '../services/api';
 import type { Task } from '../services/api';
 import { TaskList } from '../components/taskmanager/TaskList';
 import { SkeletonCard } from '../components/shared/Skeleton';
-import type { MiniTodoItem } from '../components/taskmanager/MiniTodoList';
 
-type VaultTask = MiniTodoItem;
+// Vault captures are read-only notes, not tasks: they carry no status, priority or owner.
+type VaultCapture = { id: string; title: string };
 
 export const Tasks = () => {
   const [dbTasks, setDbTasks] = useState<Task[]>([]);
-  const [vaultTasks, setVaultTasks] = useState<VaultTask[]>([]);
+  const [vaultTasks, setVaultTasks] = useState<VaultCapture[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -27,16 +27,9 @@ export const Tasks = () => {
       // Defect #34 fix: also merge tasks parsed from second_brain/daily-life/*.md
       // via GET /api/kb/daily-notes?date=today (kb/daily_notes.py parser).
       const today = await endpoints.kb.dailyNotes.today().catch(() => null);
-      const vault: VaultTask[] = (today?.documents ?? []).map((d) => ({
+      const vault: VaultCapture[] = (today?.documents ?? []).map((d) => ({
         id: `vault-${d.id}`,
         title: d.title ?? 'Untitled capture',
-        subject_tag: null,
-        priority_tag: d.quality_score === null ? null : 'Medium',
-        priority_quadrant: null,
-        due_date: null,
-        status: 'In progress' as const,
-        user_id: 1,
-        project_id: null,
       }));
       setVaultTasks(vault);
     } catch {
@@ -49,32 +42,30 @@ export const Tasks = () => {
 
   useEffect(() => { load(); }, [load]);
 
-  const merged = useMemo<VaultTask[]>(() => [...vaultTasks, ...dbTasks], [vaultTasks, dbTasks]);
+  // Defect #8 fix: search + status/priority filters over real tasks.
+  const q = search.trim().toLowerCase();
+  const filteredDb = useMemo(
+    () =>
+      dbTasks.filter((t) => {
+        if (statusFilter === 'pending' && t.status === 'Completed') return false;
+        if (statusFilter === 'completed' && t.status !== 'Completed') return false;
+        if (priorityFilter !== 'all' && (t.priority_tag ?? '').toLowerCase() !== priorityFilter) return false;
+        if (q && !t.title.toLowerCase().includes(q) && !(t.subject_tag ?? '').toLowerCase().includes(q)) return false;
+        return true;
+      }),
+    [dbTasks, q, statusFilter, priorityFilter],
+  );
+  const filteredVault = vaultTasks.filter((t) => !q || t.title.toLowerCase().includes(q));
 
-  // Defect #8 fix: search + status/priority filters.
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return merged.filter((t) => {
-      if (statusFilter === 'pending' && t.status === 'Completed') return false;
-      if (statusFilter === 'completed' && t.status !== 'Completed') return false;
-      if (priorityFilter !== 'all' && (t.priority_tag ?? '').toLowerCase() !== priorityFilter) return false;
-      if (q && !t.title.toLowerCase().includes(q) && !(t.subject_tag ?? '').toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [merged, search, statusFilter, priorityFilter]);
-
-  // Real DB tasks drive the editable list; vault captures render separately.
-  const filteredDb = filtered.filter((t): t is Task => typeof t.id === 'number');
-  const filteredVault = filtered.filter((t) => typeof t.id !== 'number');
-
-  const pending = merged.filter((t) => t.status !== 'Completed').length;
-  const completed = merged.filter((t) => t.status === 'Completed').length;
+  // Tiles count real tasks only; captures are not tasks.
+  const pending = dbTasks.filter((t) => t.status !== 'Completed').length;
+  const completed = dbTasks.filter((t) => t.status === 'Completed').length;
 
   return (
     <div>
       <Header title="Tasks" />
       <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Total</div><div className="value">{merged.length}</div></div>
+        <div className="stat-tile"><div className="label">Total</div><div className="value">{dbTasks.length}</div></div>
         <div className="stat-tile"><div className="label">Pending</div><div className="value">{pending}</div></div>
         <div className="stat-tile"><div className="label">Completed</div><div className="value">{completed}</div></div>
       </div>
@@ -110,13 +101,12 @@ export const Tasks = () => {
       {vaultTasks.length > 0 && filteredVault.length > 0 && (
         <div className="card" style={{ marginBottom: '1rem' }}>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-            📥 Captured today from your vault (read-only — promote them to tasks from the Vault page)
+            📥 Captured today from your vault (read-only; not counted in the totals above)
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             {filteredVault.map((t) => (
-              <div key={t.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <div key={t.id} style={{ fontSize: '0.85rem' }}>
                 <span>{t.title}</span>
-                <span className="badge badge-info">{t.status}</span>
               </div>
             ))}
           </div>

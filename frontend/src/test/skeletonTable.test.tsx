@@ -9,8 +9,8 @@ describe('SkeletonTable', () => {
     expect(container.querySelectorAll('.skeleton')).toHaveLength(5);
   });
 
-  it('keeps the positional call form used by unmigrated pages', () => {
-    const { container } = render(<>{SkeletonTable(2)}</>);
-    expect(container.querySelectorAll('.skeleton')).toHaveLength(3);
+  it('defaults to three body rows when rows is omitted', () => {
+    const { container } = render(<SkeletonTable />);
+    expect(container.querySelectorAll('.skeleton')).toHaveLength(4);
   });
 });

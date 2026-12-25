@@ -28,13 +28,8 @@ interface SkeletonTableProps {
   rows?: number;
 }
 
-/**
- * Usable as JSX (`<SkeletonTable rows={4} />`). The positional form
- * `SkeletonTable(4)` is kept only because QuizHistory, Exams, Fitness and
- * Schedule still call it that way; migrate those to JSX (follow-up).
- */
-export const SkeletonTable = (arg: number | SkeletonTableProps = 3) => {
-  const rows = typeof arg === 'number' ? arg : (arg.rows ?? 3);
+/** JSX only: `<SkeletonTable rows={4} />`. The positional form was removed in SH-05. */
+export const SkeletonTable = ({ rows = 3 }: SkeletonTableProps = {}) => {
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
       <SkeletonBox height={12} width="100%" />

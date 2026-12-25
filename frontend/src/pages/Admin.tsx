@@ -23,8 +23,16 @@ export const Admin = () => {
   const [progId, setProgId] = useState<number | null>(null);
   const [subjId, setSubjId] = useState<number | null>(null);
 
+  // A failed load shows an error with Retry, not a skeleton that never clears (W3).
+  const [institutionsError, setInstitutionsError] = useState(false);
   const loadInstitutions = useCallback(() => {
-    endpoints.admin.allInstitutions().then(setInstitutions).catch(() => toast('Could not load institutions', 'error'));
+    setInstitutionsError(false);
+    endpoints.admin.allInstitutions()
+      .then(setInstitutions)
+      .catch(() => {
+        setInstitutionsError(true);
+        toast('Could not load institutions', 'error');
+      });
   }, [toast]);
 
   useEffect(() => {
@@ -90,7 +98,14 @@ export const Admin = () => {
       {/* Institutions table */}
       <div className="page-section">
         <h2>Institutions</h2>
-        {institutions === null ? (
+        {institutionsError ? (
+          <EmptyState
+            icon="⚠️"
+            title="Could not load institutions"
+            message="The institution list failed to load. Retry to try again."
+            onRetry={loadInstitutions}
+          />
+        ) : institutions === null ? (
           SkeletonTable(4)
         ) : institutions.length === 0 ? (
           <EmptyState icon="🏛️" title="No institutions yet" message="Create the first institution below." />

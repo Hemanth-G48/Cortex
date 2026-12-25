@@ -143,7 +143,8 @@ export const Dashboard = () => {
             {greeting}, {profile?.name ?? 'there'} 👋
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{dateLabel}</div>
-          {!loading && (
+          {/* DASH-1: counts and "All clear" are shown only for a successful load. */}
+          {!loading && !error && (
             <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
               {overdueTasks.length > 0 && (
                 <span className="dash-chip" style={chipStyle.danger}>⏰ {overdueTasks.length} task{overdueTasks.length === 1 ? '' : 's'} overdue</span>
@@ -175,7 +176,7 @@ export const Dashboard = () => {
         <div className="dashboard-grid-2col">
           <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
         </div>
-      ) : (
+      ) : error ? null : (
         <>
           {/* ── 2 + 3. Priorities and today's schedule ──────────────────── */}
           <div className="dashboard-grid-2col">

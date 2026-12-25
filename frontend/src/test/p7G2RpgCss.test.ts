@@ -11,3 +11,11 @@ describe('rpg-theme.css (F-02, F-20)', () => {
     expect(rpgCss).not.toMatch(/\.rpg-sidebar\s*\{/);
   });
 });
+
+describe('Quest Centre RPG tokens (F-03)', () => {
+  // The RPG palette lives only under .theme-rpg; the RPG buttons on this page had no fill without it.
+  it('puts the theme-rpg class on the Quest Centre root', () => {
+    const page = read('../pages/QuestCentreDashboard.tsx');
+    expect(page).toMatch(/<div id="quest-centre-root" className="theme-rpg">/);
+  });
+});

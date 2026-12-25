@@ -496,17 +496,17 @@ def _disagree(a: str, b: str) -> str | None:
 def conflicts(answer: str | None, items: list[dict]) -> list[dict]:
     """Pairs of cited blocks whose supporting sentences disagree: ``[{"blocks": [i, j], "reason": ...}]``.
 
-    Only supported citations count. Each cited block contributes the sentence that best matches each claim
-    it supports; two blocks conflict when one of their sentences disagrees with one of the other's. The
-    answer is not changed here: the caller returns it together with this flag.
+    Every cited block counts, supported claim or not: its best-matching sentence is the evidence. A claim
+    that fails the support gate can still name the block whose sentence disagrees, and unrelated blocks
+    are kept out by the same-subject test. Two blocks conflict when one of their sentences disagrees with
+    one of the other's. The answer is not changed here: the caller returns it together with this flag.
     """
     pairs = cited_pairs(answer or "", items)
     if len(pairs) < 2:
         return []
     evidence: dict[int, list[str]] = {}
-    for (claim, n), ok in zip(pairs, supported(pairs, items)):
-        if ok:
-            evidence.setdefault(n, []).append(_best_sentence(claim, items[n - 1]))
+    for claim, n in pairs:
+        evidence.setdefault(n, []).append(_best_sentence(claim, items[n - 1]))
     out = []
     for i, j in combinations(sorted(evidence), 2):
         reason = None

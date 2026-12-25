@@ -13,6 +13,7 @@ import { TodayCaptures } from '../components/kb/TodayCaptures';
 import { DashSection, type DashItem } from '../components/dashboard/DashSection';
 import { NextBestAction } from '../components/dashboard/NextBestAction';
 import { ExamReadinessCard } from '../components/dashboard/ExamReadinessCard';
+import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useExamReadiness } from '../hooks/useExamReadiness';
 import { byPriorityThenDue, dueInfo, pickNextAction, toneStyle } from '../components/dashboard/dashUtils';
 import type { Task } from '../services/api';
@@ -336,6 +337,16 @@ export const Dashboard = () => {
       )}
       {readiness.status === 'empty' && (
         <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>Exam readiness: not enough observed results yet.</p>
+      )}
+
+      {/* ── 2c. Daily loop (P6-INT-4): from the Today payload already loaded here; no extra request ── */}
+      {today.status === 'ok' && today.data && (
+        <div style={{ marginBottom: '1rem' }}>
+          <DailyLoopSections
+            data={today.data}
+            excludeWeakTopicIds={(weekly.data?.weak_topics ?? []).map((w) => w.topic_id)}
+          />
+        </div>
       )}
 
       {/* ── 3. Overviews ────────────────────────────────────────────────── */}

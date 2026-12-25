@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
 import { StateLabel } from '../components/mastery/StateLabel';
+import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useToast } from '../hooks/useToast';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
@@ -172,6 +173,12 @@ export const Today = () => {
 
       {/* Cards need loaded data; on a failed load they would show empty headings as if the day were empty. */}
       {data && <div style={styles.grid}>
+        {/* ── Daily loop (P6-INT-4): renders nothing on an older backend ── */}
+        <DailyLoopSections
+          data={data}
+          excludeDueTopicIds={(morning?.reviews_due ?? []).map((r) => r.topic_id)}
+        />
+
         {/* ── Morning review ── */}
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🌅 Morning review</h3>

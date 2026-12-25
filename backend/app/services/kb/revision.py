@@ -196,20 +196,24 @@ def revision_priority(schedule: dict, state: str | None, prereq_gaps: int, exam_
     }
 
 
-def _priority_inputs(db: Session, user_id: int, topics: list[Topic]) -> dict[int, tuple[str | None, int, int | None]]:
+def _priority_inputs(
+    db: Session, user_id: int, topics: list[Topic], states: dict[int, list[dict]] | None = None,
+) -> dict[int, tuple[str | None, int, int | None]]:
     """topic_id -> (state, unmet prerequisite count, days to exam), batched per subject (read-only).
 
     State and gates come from the learner-state facade; unmet prerequisites reuse the ``next_action`` helpers
     and exam proximity reuses ``forecast._exam_days``. Imported here because those modules import this one.
+    ``states`` is a ``learner_state.user_states`` result; when omitted it is read once here, not once per subject.
     """
     from app.services.kb import learner_state
     from app.services.kb.forecast import _exam_days
     from app.services.kb.next_action import _prereqs
 
+    states = learner_state.user_states(db, user_id) if states is None else states
     by_subject: dict[int, dict[int, dict]] = {}
     exam: dict[int, int | None] = {}
     for sid in {t.subject_id for t in topics}:
-        by_subject[sid] = {p["topic_id"]: p for p in learner_state.subject_states(db, user_id, sid)}
+        by_subject[sid] = {p["topic_id"]: p for p in states.get(sid, [])}
         exam[sid] = _exam_days(db, user_id, sid)
     out = {}
     for t in topics:
@@ -238,7 +242,7 @@ def _item(rs: RevisionSchedule, t: Topic) -> dict:
     }
 
 
-def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
+def revision_queue(db: Session, user_id: int, on: date | None = None, *, states: dict | None = None) -> dict:
     """The capped revision queue (P6-14): ``due`` today, ``upcoming`` re-spaced overflow, ``cap``, ``cutoff_days``.
 
     Reviews due on or before ``on`` are placed on days with room: at most ``REVISION_DAILY_CAP`` per day, counting
@@ -271,7 +275,7 @@ def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
     def overdue(rs: RevisionSchedule) -> int:
         return max(0, (today - rs.due_date.date()).days)
 
-    inputs = _priority_inputs(db, user_id, [t for _, t in backlog]) if backlog else {}
+    inputs = _priority_inputs(db, user_id, [t for _, t in backlog], states) if backlog else {}
     scored = {}
     for rs, t in backlog:
         scored[rs.id] = revision_priority({"overdue_days": overdue(rs)}, *inputs[t.id])
@@ -299,14 +303,14 @@ def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
     return {"due": due, "upcoming": upcoming, "cap": cap, "cutoff_days": cutoff}
 
 
-def due_reviews(db: Session, user_id: int, on: date | None = None) -> list[dict]:
+def due_reviews(db: Session, user_id: int, on: date | None = None, *, states: dict | None = None) -> list[dict]:
     """The user's revision queue (phrase 15): due today or earlier, at most the daily cap (P6-14).
 
     When ``on`` is a ``date`` the bound is the *end* of that day, so a topic
     scheduled later today (e.g. ``utcnow()``) still counts as due today.
     Overflow past the cap is in ``revision_queue(...)["upcoming"]``.
     """
-    return revision_queue(db, user_id, on=on)["due"]
+    return revision_queue(db, user_id, on=on, states=states)["due"]
 
 
 def materialize_due(db: Session, user_id: int, on: date | None = None) -> int:

@@ -73,7 +73,8 @@ def readiness_for_subject(db: Session, user_id: int, subject_id: int) -> dict:
     """Readiness buckets for one subject. Read-only; no grade, no percentage."""
     topics = db.query(Topic).filter(Topic.user_id == user_id, Topic.subject_id == subject_id).order_by(Topic.id).all()
     names = {t.id: t.name for t in topics}
-    states = {s["topic_id"]: s for s in learner_state.subject_states(db, user_id, subject_id)}
+    all_states = learner_state.user_states(db, user_id)  # one read for every subject; the review queue needs them too
+    states = {s["topic_id"]: s for s in all_states.get(subject_id, [])}
     exam_days = _exam_days(db, user_id, subject_id)
     weighting = "known" if _has_course_weights(db, user_id, subject_id) else "unknown"
     buckets = readiness_buckets(db, user_id, topics, states)
@@ -81,7 +82,7 @@ def readiness_for_subject(db: Session, user_id: int, subject_id: int) -> dict:
     review = [
         {"topic_id": i["topic_id"], "name": i["topic_name"], "priority": i["priority"],
          "reason": i["priority_reason"], "overdue_days": i["overdue_days"]}
-        for i in revision.revision_queue(db, user_id)["due"] if i["topic_id"] in names
+        for i in revision.revision_queue(db, user_id, states=all_states)["due"] if i["topic_id"] in names
     ]
 
     assessed = sum(1 for s in states.values() if s.get("state") in ASSESSED_STATES)

@@ -82,10 +82,15 @@ def _payload(topic: Topic, gate: dict, last_review: str | None, schedule: Revisi
     }
 
 
-def _states_for(db: Session, user_id: int, topics: list[Topic], now: datetime | None) -> list[dict]:
-    """Payloads for ``topics`` in the given order, with one gate load, one review query, one schedule query."""
+def _states_for(
+    db: Session, user_id: int, topics: list[Topic], now: datetime | None, gates: dict[int, dict] | None = None,
+) -> list[dict]:
+    """Payloads for ``topics`` in the given order, with one gate load, one review query, one schedule query.
+
+    ``gates`` (topic id -> gate, covering ``topics``) skips the gate load when the caller already has them.
+    """
     ids = [t.id for t in topics]
-    gates = mastery_service.gates_for_topics(db, user_id, topics)
+    gates = mastery_service.gates_for_topics(db, user_id, topics) if gates is None else gates
     reviews = _last_successful_reviews(db, user_id, ids)
     schedules = _schedules(db, user_id, ids)
     return [_payload(t, gates[t.id], reviews.get(t.id), schedules.get(t.id), now) for t in topics]
@@ -115,14 +120,17 @@ def subject_states(db: Session, user_id: int, subject_id: int, *, now: datetime 
     return _states_for(db, user_id, topics, now)
 
 
-def user_states(db: Session, user_id: int, *, now: datetime | None = None) -> dict[int, list[dict]]:
+def user_states(
+    db: Session, user_id: int, *, now: datetime | None = None, gates: dict[int, dict] | None = None,
+) -> dict[int, list[dict]]:
     """Learner states for all of the user's topics, grouped by subject id (topic id order within a subject).
 
-    The same payloads ``subject_states`` returns per subject, computed in one pass for every subject.
+    The same payloads ``subject_states`` returns per subject, computed in one pass for every subject. ``gates`` takes
+    ``mastery.gates_for_topics`` over all of the user's topics, when the caller already has them.
     """
     topics = db.query(Topic).filter(Topic.user_id == user_id).order_by(Topic.subject_id, Topic.id).all()
     subject_of = {t.id: t.subject_id for t in topics}
     grouped: dict[int, list[dict]] = defaultdict(list)
-    for payload in _states_for(db, user_id, topics, now):
+    for payload in _states_for(db, user_id, topics, now, gates):
         grouped[subject_of[payload["topic_id"]]].append(payload)
     return dict(grouped)

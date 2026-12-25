@@ -57,7 +57,8 @@ def _learning_events(db: Session, user_id: int, start: datetime, end: datetime) 
     )
 
 
-def _weak_topics(db: Session, user_id: int, limit: int = 8) -> list[dict]:
+def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | None = None) -> list[dict]:
+    """Weakest topics. ``mastery`` takes a ``mastery_by_topic`` result that covers these topics, if the caller has one."""
     from app.models import Topic
 
     topics = (
@@ -67,7 +68,8 @@ def _weak_topics(db: Session, user_id: int, limit: int = 8) -> list[dict]:
     )
     if not topics:
         return []
-    mastery = mastery_by_topic(db, user_id, [t.id for t in topics])
+    if mastery is None:
+        mastery = mastery_by_topic(db, user_id, [t.id for t in topics])
     weak = [
         {
             "topic_id": t.id,

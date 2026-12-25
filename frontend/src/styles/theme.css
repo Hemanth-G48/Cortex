@@ -140,6 +140,9 @@ a:hover { color: var(--accent-hover); }
   min-width: 0;
   margin-left: 240px;
   padding: 2rem;
+  /* The bottom padding keeps the last controls (Tutor Send) clear of the fixed
+     AI-assistant and quick-capture buttons, which sit in the bottom-right 5.5rem. */
+  padding-bottom: 6rem;
   max-width: 1200px;
   animation: fadeIn 0.25s ease;
 }
@@ -1234,7 +1237,7 @@ input::placeholder, textarea::placeholder {
 
 @media (max-width: 768px) {
   .sidebar { width: 200px; }
-  .main-content { margin-left: 200px; padding: 1.25rem; }
+  .main-content { margin-left: 200px; padding: 1.25rem 1.25rem 6rem; }
   .card-grid { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid-2col { grid-template-columns: 1fr; }
@@ -1249,7 +1252,7 @@ input::placeholder, textarea::placeholder {
   .sidebar-link span:first-child { font-size: 1.1rem; }
   .sidebar-link span:not(:first-child) { display: none; }
   .sidebar-nav .nav-group-label { display: none; }
-  .main-content { margin-left: 56px; padding: 1rem; }
+  .main-content { margin-left: 56px; padding: 1rem 1rem 6rem; }
   .stat-grid { grid-template-columns: 1fr; }
   .stat-tile .value { font-size: 1.25rem; }
   .calendar-week { grid-template-columns: 1fr; }
@@ -1681,6 +1684,8 @@ textarea:focus-visible,
 
 .theme-switcher {
   display: flex;
+  /* Nine buttons are wider than the 200px sidebar content box: wrap, never clip (VQA 7). */
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.35rem 0.4rem;
@@ -1691,7 +1696,8 @@ textarea:focus-visible,
 }
 
 .theme-switcher-btn {
-  flex: 1;
+  flex: 1 0 1.9rem;
+  min-width: 0;
   border: none;
   background: transparent;
   border-radius: 6px;

@@ -4,7 +4,8 @@ A thin read path over the existing services: the gate from ``mastery`` (``topic_
 ``gates_for_topics``), the schedule from ``revision.revision_state``, and the last successful review
 from ``learning_events``. It computes no mastery itself and writes nothing.
 
-``state`` (the six-state label) and ``confidence`` come from P6-09 and are ``None`` until then.
+``state`` (the six-state label), ``confidence`` and ``method`` come from the gate (P6-09). ``reason`` is
+the gate's sentence; ``state_reason`` explains the state.
 """
 
 from __future__ import annotations
@@ -39,17 +40,19 @@ def _payload(db: Session, user_id: int, topic: Topic, gate: dict) -> dict:
     schedule = revision_service.revision_state(db, user_id, topic.id)
     return {
         "topic_id": topic.id,
-        "state": None,  # six-state mastery label: P6-09
+        "state": gate["state"],
         "stage": gate["stage"],
         "cleared": gate["cleared"],
         "cleared_by": gate["cleared_by"],
         "n_raw": gate["n_raw"],
         "n_days": gate["n_days"],
         "n_items": gate["n_items"],
-        "confidence": None,  # computed on read in P6-09
+        "confidence": gate["confidence"],
+        "method": gate["method"],
         "last_successful_review": _last_successful_review(db, user_id, topic.id),
         "next_review": schedule["due_date"] if schedule else None,
         "reason": gate["reason"],
+        "state_reason": gate["state_reason"],
     }
 
 

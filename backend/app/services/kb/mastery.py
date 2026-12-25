@@ -202,6 +202,9 @@ def refresh_gate(db: Session, user_id: int, topic: Topic) -> dict:
     """Recompute the gate and store stage, gate JSON and timestamp on ``topic``."""
     gate = topic_gate(db, user_id, topic)
     topic.mastery_stage = gate["stage"]
+    # P6-09 (D4, D12): display state and method only; confidence and counts are computed on read.
+    topic.mastery_state = gate["state"]
+    topic.mastery_method = gate["method"]
     topic.mastery_gate_json = json.dumps(gate, sort_keys=True)
     topic.mastery_updated_at = utcnow()
     return gate

@@ -82,7 +82,8 @@ def test_p6_last_successful_review_is_latest_grade_three_or_more(db_session):
     assert state["last_successful_review"].startswith("2026-12-10")
     # Self-ratings never move the gate.
     assert state["n_raw"] == 0
-    assert state["state"] is None and state["confidence"] is None  # P6-09 fills these
+    # P6-09 fills the placeholders: self-ratings alone leave the topic not assessed, confidence 0.
+    assert state["state"] == "not_assessed" and state["confidence"] == 0.0
 
 
 def test_p6_subject_states_lists_topics_of_subject(db_session):

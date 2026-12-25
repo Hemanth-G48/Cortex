@@ -42,6 +42,27 @@ MIN_DISTINCT_ITEMS = 3
 # ``grade`` results count at 0.6 weight (W4 D-5). Other observed results count at 1.0.
 GRADE_WEIGHT = 0.6
 
+# P6-09 decisions D2, D4, D11, D12 (default applied by the orchestrator, owner not yet decided):
+# one estimator (the gate score below), six display states, confidence computed on read.
+# Band cut-offs follow LEARNER_STATE_ARCHITECTURE section 5. The score is recency-weighted by
+# result order, never by elapsed days, so inactivity changes nothing (ground rule 3; D35 note in
+# the eval report).
+MASTERY_METHOD = "gate-recency-v1"
+STATES: tuple[str, ...] = (
+    "not_assessed",
+    "insufficient_evidence",
+    "learning",
+    "developing",
+    "proficient",
+    "strong",
+)
+LEARNING_MAX = 0.40
+DEVELOPING_MAX = 0.60
+PROFICIENT_MAX = 0.80
+STRONG_MIN_CONFIDENCE = 0.60
+# confidence = n_eff / (n_eff + CONFIDENCE_PRIOR); an unvalidated constant (architecture section 5).
+CONFIDENCE_PRIOR = 3.0
+
 # Only these event types are observed correctness (server-graded or quiz/mock).
 # ``revision`` is a self-rating and ``session``/``study``/``lab``/``outcome`` are activity.
 OBSERVED_EVENT_TYPES = frozenset({"practice", "quiz", "grade"})
@@ -117,6 +138,60 @@ def _normalise(observations: Sequence[tuple]) -> list[tuple[date, float, float, 
     return out
 
 
+def confidence_for(n_eff: float) -> float:
+    """Evidence confidence in 0..1 from the effective item count (computed on read, D12)."""
+    return max(0.0, n_eff) / (max(0.0, n_eff) + CONFIDENCE_PRIOR)
+
+
+def state_for(
+    score: float,
+    n_raw: int,
+    n_days: int,
+    confidence: float,
+    n_items: int | None = None,
+) -> str:
+    """The six-state label from the gate score and its evidence counts (P6-09).
+
+    ``not_assessed`` has no observed result. ``insufficient_evidence`` has fewer than
+    ``MIN_EVIDENCE`` results, fewer than ``MIN_EVIDENCE_DAYS`` days, or (when ``n_items`` is given)
+    fewer than ``MIN_DISTINCT_ITEMS`` distinct items. Above that the score picks the band. A score of
+    0.80 or more is ``strong`` only with confidence >= 0.60; otherwise it is ``proficient``
+    (default applied by the orchestrator, owner not yet decided: the spec leaves that case open).
+    """
+    if n_raw <= 0:
+        return "not_assessed"
+    if n_raw < MIN_EVIDENCE or n_days < MIN_EVIDENCE_DAYS:
+        return "insufficient_evidence"
+    if n_items is not None and n_items < MIN_DISTINCT_ITEMS:
+        return "insufficient_evidence"
+    if score < LEARNING_MAX:
+        return "learning"
+    if score < DEVELOPING_MAX:
+        return "developing"
+    if score < PROFICIENT_MAX:
+        return "proficient"
+    return "strong" if confidence >= STRONG_MIN_CONFIDENCE else "proficient"
+
+
+def state_reason(state: str, score: float, n_raw: int, n_days: int, n_items: int, confidence: float) -> str:
+    """One fixed-template sentence that explains the state from the stored evidence."""
+    counts = f"{n_raw} observed result(s) on {n_days} day(s) from {n_items} item(s)"
+    if state == "not_assessed":
+        return "No observed results yet."
+    if state == "insufficient_evidence":
+        return (
+            f"{counts}; needs {MIN_EVIDENCE} on {MIN_EVIDENCE_DAYS} days "
+            f"and {MIN_DISTINCT_ITEMS} distinct items."
+        )
+    label = state.replace("_", " ")
+    if state == "proficient" and score >= PROFICIENT_MAX:
+        return (
+            f"{counts}; score {score:.2f} but confidence {confidence:.2f} "
+            f"is below {STRONG_MIN_CONFIDENCE:.2f}, so not strong yet."
+        )
+    return f"{counts}; score {score:.2f}, confidence {confidence:.2f}: {label}."
+
+
 def evaluate_gate(
     knowledge_type: str,
     observations: Sequence[tuple[date, float]],
@@ -143,6 +218,12 @@ def evaluate_gate(
     n_days = len({day for day, *_ in obs})
     n_items = len({item for *_, item in obs})
     score = observed_score(values, weights)
+    # Effective items: each distinct item counts once, at its highest weight (repeats add nothing).
+    best: dict = {}
+    for _, _, weight, item in obs:
+        best[item] = max(best.get(item, 0.0), weight)
+    confidence = confidence_for(sum(best.values()))
+    state = state_for(score, n_raw, n_days, confidence, n_items)
     evidence_ok = n_raw >= MIN_EVIDENCE and n_days >= MIN_EVIDENCE_DAYS and n_items >= MIN_DISTINCT_ITEMS
     quantitative = threshold is not None
     met_by_evidence = quantitative and evidence_ok and score >= threshold
@@ -191,6 +272,10 @@ def evaluate_gate(
         "n_raw": n_raw,
         "n_days": n_days,
         "n_items": n_items,
+        "confidence": round(confidence, 4),
+        "state": state,
+        "method": MASTERY_METHOD,
+        "state_reason": state_reason(state, score, n_raw, n_days, n_items, confidence),
         "evidence_ok": evidence_ok,
         "cleared": cleared,
         "cleared_by": cleared_by,
@@ -211,6 +296,11 @@ __all__ = [
     "MIN_EVIDENCE",
     "MIN_EVIDENCE_DAYS",
     "OBSERVED_EVENT_TYPES",
+    "MASTERY_METHOD",
+    "STATES",
+    "confidence_for",
+    "state_for",
+    "state_reason",
     "STAGES",
     "OVERRIDE_ACTIONS",
     "gate_threshold",

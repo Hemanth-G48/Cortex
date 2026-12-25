@@ -57,6 +57,9 @@ class Topic(Base):
     mastery_stage = Column(String(20), default="not_started")
     mastery_gate_json = Column(Text, nullable=True)
     mastery_updated_at = Column(DateTime, nullable=True)
+    # P6-09 (additive, nullable): six-state display label and the method that produced it.
+    mastery_state = Column(String(20), nullable=True)
+    mastery_method = Column(String(20), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 
     __table_args__ = (

@@ -274,6 +274,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("mastery_stage", "VARCHAR(20) DEFAULT 'not_started'"),
         ("mastery_gate_json", "TEXT"),
         ("mastery_updated_at", "DATETIME"),
+        # P6-09 (additive): six-state label and method; old rows stay NULL until next refresh.
+        ("mastery_state", "VARCHAR(20)"),
+        ("mastery_method", "VARCHAR(20)"),
     ],
     # Phase 9 (Automation, Ideas 81–90): summary staleness + sync adapters
     # are declared in the merged kb_documents / kb_sources entries above.

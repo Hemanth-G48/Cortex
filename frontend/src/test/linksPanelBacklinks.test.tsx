@@ -20,6 +20,11 @@ describe('LinksPanel backlinks', () => {
     expect(onOpenDocument).toHaveBeenCalledWith(7);
   });
 
+  it('draws the backlink entry without an outlined border (F-21)', () => {
+    render(<LinksPanel {...base} links={links({ backlinks: [bl(7, 'Overfitting')], backlinks_total: 1 })} />);
+    expect(screen.getByText('Overfitting').style.borderStyle).toBe('none');
+  });
+
   it('shows the empty state only for a successful empty response', () => {
     render(<LinksPanel {...base} links={links({ backlinks: [], backlinks_total: 0 })} />);
     expect(screen.getByText('No other notes link to this one.')).toBeTruthy();

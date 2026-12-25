@@ -201,7 +201,7 @@ export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge, onOp
                 <button
                   type="button"
                   className="btn btn-sm btn-ghost"
-                  style={{ ...tinyButton, fontSize: '0.72rem', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
+                  style={{ ...tinyButton, border: 'none', fontSize: '0.72rem', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
                   title={b.path ?? undefined}
                   onClick={() => onOpenDocument(b.id)}
                 >

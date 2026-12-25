@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { KbSearchItem } from '../../services/api';
+import { stripFrontMatter } from '../../utils/frontMatter';
 
 const MARK_RE = /<mark>|<\/mark>/g;
 
@@ -54,6 +55,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
   const page = item.page ?? null;
   const path = item.source_path || item.title || `doc ${item.document_id}`;
   const sources = item.sources?.length ? item.sources : [];
+  const snippetBody = stripFrontMatter(item.snippet);
 
   const handleOpen = () => {
     onOpen?.(item);
@@ -117,10 +119,12 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
         {item.doc_date && <span>· {item.doc_date}</span>}
       </div>
 
-      {/* Highlighted snippet */}
-      <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text-primary)' }}>
-        <HighlightedSnippet snippet={item.snippet} />
-      </p>
+      {/* Highlighted snippet. A snippet that is only front matter has no text to show, so no line is drawn (F-04, F-22). */}
+      {snippetBody !== '' && (
+        <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text-primary)' }}>
+          <HighlightedSnippet snippet={snippetBody} />
+        </p>
+      )}
 
       {/* Actions: open + feedback */}
       <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginTop: '0.15rem' }}>

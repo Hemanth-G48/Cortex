@@ -18,6 +18,9 @@ export const Analytics = () => {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [weekly, setWeekly] = useState<WeeklyFocus[]>([]);
   const [heatmap, setHeatmap] = useState<HeatmapDay[]>([]);
+  // A failed call is said out loud, never shown as "no data" (W3 load-state pass).
+  const [habitCalendarFailed, setHabitCalendarFailed] = useState(false);
+  const [heatmapFailed, setHeatmapFailed] = useState(false);
   const [gpaData, setGpaData] = useState<GPAResponse | null>(null);
   const [grades, setGrades] = useState<Grade[]>([]);
   const [trendCourse, setTrendCourse] = useState<number | null>(null);
@@ -54,12 +57,12 @@ export const Analytics = () => {
         endpoints.analytics.heatmap(weeksForRange.heatmap).catch(() => null),
         endpoints.grades.gpa().catch(() => null),
         endpoints.grades.list().catch(() => null),
-        endpoints.habits.calendar('good', heatmapStart, toIso(new Date())).catch(() => []),
+        endpoints.habits.calendar('good', heatmapStart, toIso(new Date())).catch(() => null),
         endpoints.kb.dailyNotes.today().catch(() => null),
       ]);
       setHabitDays(
         new Set(
-          habitLogs.flatMap((day) => (day.logs.length > 0 ? [day.date] : [])),
+          (habitLogs ?? []).flatMap((day) => (day.logs.length > 0 ? [day.date] : [])),
         ),
       );
       // The daily-notes feed is day-scoped today; mark that date when the day
@@ -72,6 +75,8 @@ export const Analytics = () => {
       setSummary(s);
       setWeekly(w ?? []);
       setHeatmap(h ?? []);
+      setHabitCalendarFailed(habitLogs === null);
+      setHeatmapFailed(h === null);
       setGpaData(gpa);
       setGrades(grs ?? []);
       setTrendCourse((cur) => cur ?? gpa?.courses[0]?.course_id ?? null);
@@ -187,9 +192,14 @@ export const Analytics = () => {
       {/* 52-week heatmap */}
       <div className="card">
         <h2 className="widget-title" style={{ marginBottom: '0.75rem' }}>
-          🔥 Focus Heatmap (last {Math.max(8, Math.round(heatmap.length / 7))} weeks)
+          🔥 Focus Heatmap{heatmapFailed ? ' (could not be loaded)' : ` (last ${Math.max(8, Math.round(heatmap.length / 7))} weeks)`}
         </h2>
         <StudyHeatmap days={heatmap} habitDays={habitDays} noteDays={noteDays} />
+        {habitCalendarFailed && (
+          <p className="vault-muted" style={{ fontSize: '0.8rem', marginTop: '0.5rem' }}>
+            Habit calendar could not be loaded, so habit days are not shown.
+          </p>
+        )}
       </div>
     </div>
   );

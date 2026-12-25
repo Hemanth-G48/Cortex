@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -17,13 +17,15 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
+  // Captured in render: children with autoFocus take focus during commit, before this component's effects run (F-16).
+  const [opener] = useState<HTMLElement | null>(() => document.activeElement as HTMLElement | null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const previous = opener;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 

@@ -3,6 +3,7 @@ import { EditIcon, VaultHeader } from '../components/vault';
 import { useToast } from '../hooks/useToast';
 import { endpoints } from '../services/api';
 import type { Habit, HabitLog, HabitStats } from '../services/api';
+import { confirmDelete } from '../utils/confirm';
 
 interface EditingLog {
   id: number;
@@ -83,6 +84,7 @@ export const HabitLogs = () => {
   };
 
   const remove = (log: HabitLog) => {
+    if (!confirmDelete('this habit log')) return;
     setError(null);
     endpoints.habits.deleteLog(log.id)
       .then(() => {

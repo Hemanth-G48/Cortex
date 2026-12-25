@@ -37,9 +37,9 @@ DEFINITIONS = {
         "28 days. Study, session, lab and self-report events are excluded."
     ),
     "revision_completion": (
-        "Explicit reviews (revision events written when the learner grades a review) in the last 28 days, divided "
-        "by revision schedule rows that fell due in the same window. Null when nothing fell due. Can exceed 1 when "
-        "the learner reviews items that were not due."
+        "Items with at least one explicit review (a revision event written when the learner grades a review) in the "
+        "last 28 days, divided by items that fell due in the window or were reviewed in it. Counted per item, so the "
+        "value is between 0 and 1. Null when no item is due. The raw event count is reported separately."
     ),
     "practice_accuracy": (
         "Verified practice answers in the last 28 days: answered rows with a deterministic (server-graded) verdict. "
@@ -129,6 +129,7 @@ def _revision_completion(db: Session, user_id: int, start: datetime, now: dateti
         )
         .scalar()
     )
+    # Items, not events: a schedule row is one item, so repeated reviews of it cannot push the ratio past 1.
     # A schedule row keeps only its current due date, so a reviewed item has moved forward. It still counts as due
     # here, or its review would sit in the numerator with no matching denominator.
     reviewed_topics = select(LearningEvent.topic_id).where(
@@ -137,6 +138,10 @@ def _revision_completion(db: Session, user_id: int, start: datetime, now: dateti
         LearningEvent.created_at >= start,
         LearningEvent.created_at <= now,
     )
+    reviewed = db.query(func.count(RevisionSchedule.id)).filter(
+        RevisionSchedule.user_id == user_id,
+        RevisionSchedule.topic_id.in_(reviewed_topics),
+    ).scalar()
     due = (
         db.query(func.count(RevisionSchedule.id))
         .filter(
@@ -150,10 +155,11 @@ def _revision_completion(db: Session, user_id: int, start: datetime, now: dateti
     )
     return {
         "definition": DEFINITIONS["revision_completion"],
-        "unit": "ratio 0-1 (can exceed 1), or null",
-        "value": _ratio(explicit, due),
+        "unit": "ratio 0-1, or null",
+        "value": _ratio(reviewed, due),
         "explicit_reviews": explicit,
-        "reviews_due": due,
+        "items_reviewed": reviewed,
+        "items_due": due,
     }
 
 

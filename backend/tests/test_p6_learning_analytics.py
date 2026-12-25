@@ -118,8 +118,28 @@ def test_p6_completion_counts_explicit_reviews_only(db_session):
     metric = learning_analytics.analytics_for_user(db, user.id, now=NOW)["metrics"]["revision_completion"]
 
     assert metric["explicit_reviews"] == 2
-    assert metric["reviews_due"] == 3
+    assert metric["items_reviewed"] == 2
+    assert metric["items_due"] == 3
     assert metric["value"] == 2 / 3
+
+
+def test_p6_completion_ratio_counts_items_not_repeat_reviews(db_session):
+    db = db_session
+    user = _user(db)
+    reviewed, pending = _topic(db, user, "Reviewed often"), _topic(db, user, "Never reviewed")
+    for topic in (reviewed, pending):
+        db.add(RevisionSchedule(user_id=user.id, topic_id=topic.id, interval_days=1,
+                                due_date=NOW - timedelta(days=1)))
+    db.commit()
+    for i in range(5):
+        _event(db, user.id, NOW - timedelta(hours=i + 1), event_type="revision", topic=reviewed)
+
+    metric = learning_analytics.analytics_for_user(db, user.id, now=NOW)["metrics"]["revision_completion"]
+
+    assert metric["explicit_reviews"] == 5
+    assert metric["items_reviewed"] == 1
+    assert metric["items_due"] == 2
+    assert metric["value"] == 0.5
 
 
 def test_p6_completion_keeps_reviewed_items_in_denominator(db_session):
@@ -138,7 +158,8 @@ def test_p6_completion_keeps_reviewed_items_in_denominator(db_session):
     metric = learning_analytics.analytics_for_user(db, user.id, now=NOW)["metrics"]["revision_completion"]
 
     assert metric["explicit_reviews"] == 1
-    assert metric["reviews_due"] == 1
+    assert metric["items_reviewed"] == 1
+    assert metric["items_due"] == 1
     assert metric["value"] == 1.0
 
 

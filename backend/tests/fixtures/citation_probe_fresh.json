@@ -1,0 +1,516 @@
+{
+ "about": "Fresh validation items for the citation probe, written AFTER the thresholds were chosen and never used to choose them. Same format as citation-probe-data.json; ids 1001+ (parity split not used).",
+ "corpus": "backend/tests/fixtures/kb_eval_corpus/vault",
+ "items": [
+  {
+   "id": 1001,
+   "kind": "paraphrase",
+   "answer": "Breaking a big document into overlapping segments keeps every retrieved piece within what the model can read at once. [1]",
+   "cited_block": "ai/chunking.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1002,
+   "kind": "paraphrase",
+   "answer": "The model is told to reply using only the passages that were fetched, and a good answer names which ones it relied on. [1]",
+   "cited_block": "ai/rag.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1003,
+   "kind": "paraphrase",
+   "answer": "Because the range is halved with every comparison, finding an item among n sorted entries needs about log2 n checks. [1]",
+   "cited_block": "algo/binary-search.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1004,
+   "kind": "paraphrase",
+   "answer": "A heap-based priority queue ordered by current best distance makes shortest-path search run in O((V + E) log V). [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1005,
+   "kind": "paraphrase",
+   "answer": "Overlapping subproblems are solved once and stored, whether you recurse with memoisation or fill a table bottom-up. [1]",
+   "cited_block": "algo/dynamic-programming.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1006,
+   "kind": "paraphrase",
+   "answer": "Put quantified achievements at the top and limit an entry-level CV to one page. [1]",
+   "cited_block": "career/cv-tips.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1007,
+   "kind": "paraphrase",
+   "answer": "Dense bread usually means the dough did not proof long enough, while a collapsed loaf was proofed too long. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1008,
+   "kind": "paraphrase",
+   "answer": "Cook red lentils gently with turmeric and garlic, then top with cumin seeds sizzled in ghee. [1]",
+   "cited_block": "cooking/dal-recipe.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1009,
+   "kind": "paraphrase",
+   "answer": "An index turns a table scan into a logarithmic-time lookup, but every write has to maintain it, so too many indexes slow inserts. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1010,
+   "kind": "paraphrase",
+   "answer": "Tables are split until each non-key column depends only on the key, and third normal form is the common goal for transactional designs. [1]",
+   "cited_block": "db/normalization.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1011,
+   "kind": "paraphrase",
+   "answer": "Atomicity, consistency, isolation and durability are the ACID guarantees; serializable is the strictest isolation level. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1012,
+   "kind": "paraphrase",
+   "answer": "Asymptotic notation ignores constant factors, so an n log n sort wins over an n squared one once inputs are large. [1]",
+   "cited_block": "eng/big-o.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1013,
+   "kind": "paraphrase",
+   "answer": "Owning every company in a market index is cheap, and over decades fees eat into returns. [1]",
+   "cited_block": "finance/index-funds.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1014,
+   "kind": "paraphrase",
+   "answer": "Eight rounds of a hard minute followed by two easy minutes is tough but achievable. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1015,
+   "kind": "paraphrase",
+   "answer": "A damp, regularly turned heap rots faster, and you need both nitrogen-rich green waste and carbon-rich brown waste. [1]",
+   "cited_block": "garden/composting-decomposition.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1016,
+   "kind": "paraphrase",
+   "answer": "A steady wake-up time, dimmer lights in the last hour before bed and a cool bedroom all help you sleep. [1]",
+   "cited_block": "health/sleep-hygiene.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1017,
+   "kind": "paraphrase",
+   "answer": "Gravel and paving stones were laid in layers, and many of the straight routes survive. [1]",
+   "cited_block": "history/roman-roads.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1018,
+   "kind": "paraphrase",
+   "answer": "Folds are held out one at a time and the validation scores averaged; stratified folds preserve class proportions. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1019,
+   "kind": "paraphrase",
+   "answer": "When a model fits noise rather than structure, validation error rises as training error keeps dropping; more data, early stopping and regularisation help. [1]",
+   "cited_block": "ml/overfitting.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1020,
+   "kind": "paraphrase",
+   "answer": "Penalising the squared weights is L2, while L1 zeroes some weights and gives sparse models; both reduce variance. [1]",
+   "cited_block": "ml/regularisation.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1021,
+   "kind": "paraphrase",
+   "answer": "Recursive resolvers ask authoritative servers to turn a name into an IP address, and caching for the TTL explains slow propagation of changes. [1]",
+   "cited_block": "net/dns.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1022,
+   "kind": "paraphrase",
+   "answer": "If you break any one of the four required conditions, such as circular wait by ordering locks, deadlock cannot occur. [1]",
+   "cited_block": "os/deadlock.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1023,
+   "kind": "paraphrase",
+   "answer": "A page fault brings a missing page in from disk, and the TLB caches recent address translations. [1]",
+   "cited_block": "os/virtual-memory.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1024,
+   "kind": "paraphrase",
+   "answer": "Use bcrypt or Argon2 with a unique salt for each user so precomputed rainbow tables are useless. [1]",
+   "cited_block": "sec/password-hashing.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1025,
+   "kind": "paraphrase",
+   "answer": "The posterior combines the prior with the likelihood of the evidence, which is why a good test for a rare disease still yields mostly false positives. [1]",
+   "cited_block": "stats/bayes-theorem.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1026,
+   "kind": "paraphrase",
+   "answer": "Flashcard software gives each card an ease factor, lengthens the gap after each success and resets it after a failure. [1]",
+   "cited_block": "study/spaced-repetition.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1027,
+   "kind": "paraphrase",
+   "answer": "Train your whole body three times weekly with squats, presses, rows and deadlifts, doing five reps for three sets. [1]",
+   "cited_block": "fitness/strength-program.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1028,
+   "kind": "paraphrase",
+   "answer": "Praise or treat the dog almost instantly and quit each short session while it still wants more. [1]",
+   "cited_block": "pets/dog-training.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1029,
+   "kind": "paraphrase",
+   "answer": "Pack a spare pair of footwear, a waterproof jacket, a plug converter and a photocopy of your passport. [1]",
+   "cited_block": "travel/packing-list.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1030,
+   "kind": "paraphrase",
+   "answer": "Start with a ten-minute scale warm-up, then slowly drill your trickiest passage before playing the piece straight through. [1]",
+   "cited_block": "music/practice-routine.md",
+   "expected": "keep",
+   "source": "fresh"
+  },
+  {
+   "id": 1031,
+   "kind": "wrong-related",
+   "answer": "Looking up a row through the index takes logarithmic time, so the table need not be scanned. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "reject",
+   "claim_from": "db/b-tree-indexes.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1032,
+   "kind": "wrong-related",
+   "answer": "Adding a penalty on weight size to the loss curbs variance. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "reject",
+   "claim_from": "ml/regularisation.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1033,
+   "kind": "wrong-related",
+   "answer": "Each ready task gets a fixed slice of CPU time in rotation. [1]",
+   "cited_block": "os/virtual-memory.md",
+   "expected": "reject",
+   "claim_from": "os/round-robin.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1034,
+   "kind": "wrong-related",
+   "answer": "A connection closes with FIN messages and the closer waits in TIME_WAIT. [1]",
+   "cited_block": "net/dns.md",
+   "expected": "reject",
+   "claim_from": "net/tcp-handshake.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1035,
+   "kind": "wrong-related",
+   "answer": "Breaking text into words, subwords or characters is the first step before modelling. [1]",
+   "cited_block": "nlp/word-embeddings.md",
+   "expected": "reject",
+   "claim_from": "nlp/tokenization.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1036,
+   "kind": "wrong-related",
+   "answer": "Comparing with the middle element each time halves what is left to search. [1]",
+   "cited_block": "algo/dynamic-programming.md",
+   "expected": "reject",
+   "claim_from": "algo/binary-search.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1037,
+   "kind": "wrong-related",
+   "answer": "Constant factors are ignored when describing growth of running time. [1]",
+   "cited_block": "eng/unit-testing.md",
+   "expected": "reject",
+   "claim_from": "eng/big-o.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1038,
+   "kind": "wrong-related",
+   "answer": "Simmer lentils with turmeric and garlic until soft. [1]",
+   "cited_block": "cooking/pancakes.md",
+   "expected": "reject",
+   "claim_from": "cooking/dal-recipe.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1039,
+   "kind": "wrong-related",
+   "answer": "Do squats, presses, rows and deadlifts three times a week. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "reject",
+   "claim_from": "fitness/strength-program.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1040,
+   "kind": "wrong-related",
+   "answer": "Set aside several months of essential costs in an account you can reach quickly. [1]",
+   "cited_block": "finance/monthly-budget.md",
+   "expected": "reject",
+   "claim_from": "finance/emergency-fund.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1041,
+   "kind": "wrong-related",
+   "answer": "Dim the lights before bed and keep the bedroom cool for better sleep. [1]",
+   "cited_block": "health/hydration.md",
+   "expected": "reject",
+   "claim_from": "health/sleep-hygiene.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1042,
+   "kind": "wrong-related",
+   "answer": "Transport encryption relies on certificates issued by trusted authorities. [1]",
+   "cited_block": "sec/password-hashing.md",
+   "expected": "reject",
+   "claim_from": "sec/tls.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1043,
+   "kind": "wrong-related",
+   "answer": "A rare condition makes even an accurate test produce mostly false alarms. [1]",
+   "cited_block": "stats/confidence-intervals.md",
+   "expected": "reject",
+   "claim_from": "stats/bayes-theorem.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1044,
+   "kind": "wrong-related",
+   "answer": "Momentum accumulates past gradients to smooth the updates. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "fresh"
+  },
+  {
+   "id": 1045,
+   "kind": "wrong-related",
+   "answer": "Writing flashcards by hand improves memory for definitions. [1]",
+   "cited_block": "study/pomodoro.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "fresh"
+  },
+  {
+   "id": 1046,
+   "kind": "wrong-unrelated",
+   "answer": "Prepare three stories about past projects before an interview. [1]",
+   "cited_block": "history/silk-road.md",
+   "expected": "reject",
+   "claim_from": "career/interview-prep-general.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1047,
+   "kind": "wrong-unrelated",
+   "answer": "Rest the batter ten minutes before frying. [1]",
+   "cited_block": "hobby/chess-openings.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1048,
+   "kind": "wrong-unrelated",
+   "answer": "Binary search halves the sorted range on every comparison. [1]",
+   "cited_block": "home/cleaning-schedule.md",
+   "expected": "reject",
+   "claim_from": "algo/binary-search.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1049,
+   "kind": "wrong-unrelated",
+   "answer": "A B-tree keeps keys ordered for logarithmic lookups. [1]",
+   "cited_block": "pets/aquarium-setup.md",
+   "expected": "reject",
+   "claim_from": "db/b-tree-indexes.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1050,
+   "kind": "wrong-unrelated",
+   "answer": "Drink more water in hot weather. [1]",
+   "cited_block": "music/chord-progressions.md",
+   "expected": "reject",
+   "claim_from": "health/hydration.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1051,
+   "kind": "wrong-unrelated",
+   "answer": "Gradient descent steps against the gradient scaled by a learning rate. [1]",
+   "cited_block": "travel/lisbon-budget.md",
+   "expected": "reject",
+   "claim_from": "ml/gradient-descent.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1052,
+   "kind": "wrong-unrelated",
+   "answer": "Hold the dough until it nearly doubles, then shape it. [1]",
+   "cited_block": "garden/tomato-care.md",
+   "expected": "reject",
+   "claim_from": "cooking/sourdough.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1053,
+   "kind": "wrong-unrelated",
+   "answer": "Roman roads were laid in layers of gravel. [1]",
+   "cited_block": "career/interview-prep-general.md",
+   "expected": "reject",
+   "claim_from": "history/roman-roads.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1054,
+   "kind": "wrong-unrelated",
+   "answer": "Pale yellow urine is a quick hydration check. [1]",
+   "cited_block": "ai/chunking.md",
+   "expected": "reject",
+   "claim_from": "health/hydration.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1055,
+   "kind": "wrong-unrelated",
+   "answer": "Pinch out the side shoots on indeterminate tomatoes. [1]",
+   "cited_block": "os/round-robin.md",
+   "expected": "reject",
+   "claim_from": "garden/tomato-care.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1056,
+   "kind": "wrong-unrelated",
+   "answer": "Wash dark clothes cold and air-dry wool flat. [1]",
+   "cited_block": "nlp/stemming.md",
+   "expected": "reject",
+   "claim_from": "home/laundry-tips.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1057,
+   "kind": "wrong-unrelated",
+   "answer": "Aperture and shutter speed set how much light reaches the sensor. [1]",
+   "cited_block": "eng/git-rebase.md",
+   "expected": "reject",
+   "claim_from": "hobby/photography-exposure.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1058,
+   "kind": "wrong-unrelated",
+   "answer": "The Italian game develops the bishop early. [1]",
+   "cited_block": "stats/bayes-theorem.md",
+   "expected": "reject",
+   "claim_from": "hobby/chess-openings.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1059,
+   "kind": "wrong-unrelated",
+   "answer": "Always lock objects in the same order to avoid deadlock. [1]",
+   "cited_block": "cooking/sourdough.md",
+   "expected": "reject",
+   "claim_from": "os/deadlock.md",
+   "source": "fresh"
+  },
+  {
+   "id": 1060,
+   "kind": "wrong-unrelated",
+   "answer": "Water the base of the plant and stake it early. [1]",
+   "cited_block": "finance/emergency-fund.md",
+   "expected": "reject",
+   "claim_from": "garden/tomato-care.md",
+   "source": "fresh"
+  }
+ ]
+}

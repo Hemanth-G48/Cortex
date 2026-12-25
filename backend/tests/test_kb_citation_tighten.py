@@ -183,3 +183,111 @@ def test_a_word_every_block_uses_is_not_distinctive():
     sunny = _block("Sunny days stay long in summer.", "n/4.md", 4)
     claim = "Sunny days stay long in summer, and the water supply is steady."
     assert grounding.distinctive_missing(grounding.content_words(claim), 3, [a, b, c, sunny]) == 0
+
+
+# --- the probe set: tests/fixtures/citation_probe_data.json (copy of cortex-data/tools/citation-probe-data.json) ---
+# 98 correct and 94 wrong-block answers over the fixture corpus, split by id parity: even = calibration (the
+# thresholds were chosen on it), odd = held-out. citation_probe_fresh.json was written after the thresholds were
+# set and never used to set them. Floors are the measured rates minus a margin.
+import json  # noqa: E402
+import random  # noqa: E402
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from app.config import settings  # noqa: E402
+
+FIXTURES = Path(__file__).parent / "fixtures"
+VAULT = FIXTURES / "kb_eval_corpus" / "vault"
+PROBE = json.loads((FIXTURES / "citation_probe_data.json").read_text(encoding="utf-8"))["items"]
+FRESH = json.loads((FIXTURES / "citation_probe_fresh.json").read_text(encoding="utf-8"))["items"]
+# Notes that restate another note: never used as filler blocks, since they could support a claim.
+_RESTATING = {"ml/gradient-descent-copy.md", "ml/gradient-descent-archived-copy.md", "ml/overfitting-archived-copy.md",
+              "sec/tls-lecture.md", "sec/tls.md", "ai/rag-draft.md", "study/old-flashcard-draft.md",
+              "3f1c8a0e5b9d4e2f8a6c7d1e0b9a4c53.md"}
+
+
+def _note(path: str) -> dict:
+    text = (VAULT / path).read_text(encoding="utf-8")
+    text = re.sub(r"^---.*?---\s*", "", text, flags=re.S)
+    text = re.sub(r"^#.*$", "", text, count=1, flags=re.M)
+    body = re.sub(r"\s+", " ", text).strip()
+    return _block(body, path)
+
+
+def _retrieved(item: dict, size: int) -> list[dict]:
+    """The cited note first; with size > 1 also the note the claim came from, two neighbours and other notes."""
+    paths = [item["cited_block"]]
+    if size > 1:
+        if item.get("claim_from") and item["claim_from"] != item["cited_block"]:
+            paths.append(item["claim_from"])
+        pool = sorted(str(p.relative_to(VAULT)) for p in VAULT.rglob("*.md"))
+        rng = random.Random(item["id"])
+        folder = item["cited_block"].split("/")[0]
+        near = [p for p in pool if p.split("/")[0] == folder and p not in paths and p not in _RESTATING]
+        rng.shuffle(near)
+        paths += near[:2]
+        far = [p for p in pool if p not in paths and p not in _RESTATING and p.split("/")[0] != folder]
+        rng.shuffle(far)
+        paths = (paths + far)[:max(size, len(paths))]
+    return [_note(p) for p in paths]
+
+
+def _rates(items: list[dict], size: int) -> dict[str, float]:
+    kept = {k: [] for k in ("paraphrase", "wrong-related", "wrong-unrelated")}
+    for it in items:
+        if it["kind"] in kept:
+            kept[it["kind"]].append(1 in grounding.supported_numbers(it["answer"], _retrieved(it, size)))
+    wrong = kept["wrong-related"] + kept["wrong-unrelated"]
+    return {"keep": sum(kept["paraphrase"]) / len(kept["paraphrase"]),
+            "reject": 1 - sum(wrong) / len(wrong),
+            "related": 1 - sum(kept["wrong-related"]) / len(kept["wrong-related"])}
+
+
+def test_probe_set_is_sized_and_split_by_parity():
+    kinds = [it["kind"] for it in PROBE]
+    assert kinds.count("paraphrase") >= 60 and kinds.count("wrong-related") >= 30 and kinds.count("wrong-unrelated") >= 30
+    assert len({it["id"] for it in PROBE}) == len(PROBE)
+    for kind in ("paraphrase", "wrong-related", "wrong-unrelated"):
+        even = sum(it["id"] % 2 == 0 for it in PROBE if it["kind"] == kind)
+        assert even * 2 == kinds.count(kind), f"{kind}: not a 50/50 parity split"
+    assert all((VAULT / it["cited_block"]).exists() for it in PROBE + FRESH)
+
+
+@pytest.mark.parametrize("size", [1, 5])
+def test_lexical_rule_floors_on_the_held_out_half(size):
+    """Hash embedder (no real model): the documented fallback. Weaker on wrong blocks, same keep rate."""
+    rates = _rates([it for it in PROBE if it["id"] % 2 == 1], size)
+    assert rates["keep"] >= 0.90, rates
+    assert rates["reject"] >= 0.80 and rates["related"] >= 0.70, rates
+
+
+def _real_model(monkeypatch):
+    monkeypatch.setattr(settings, "EMBEDDINGS_BACKEND", "fastembed")
+    if spaces.configured().provider != spaces.FASTEMBED_PROVIDER:
+        pytest.skip("the local fastembed model is not configured")
+    try:
+        spaces.embed(spaces.configured(), ["warm up"])
+    except spaces.EmbeddingUnavailable as exc:
+        pytest.skip(f"fastembed model unavailable: {exc}")
+
+
+def test_real_model_meets_the_targets_with_a_retrieved_set(monkeypatch):
+    """Targets (held-out): keep >= 0.90, wrong rejected >= 0.90, related-topic rejected >= 0.80, five retrieved blocks."""
+    _real_model(monkeypatch)
+    rates = _rates([it for it in PROBE if it["id"] % 2 == 1], 5)
+    assert rates["keep"] >= 0.90 and rates["reject"] >= 0.90 and rates["related"] >= 0.80, rates
+
+
+def test_real_model_alone_keeps_and_rejects_related_topics(monkeypatch):
+    """The cited block alone (no other blocks to judge rarity): wrong-block reject is 0.87 on held-out, below the 0.90
+    target, so the floor here is 0.85. Keep and related-topic floors are the targets."""
+    _real_model(monkeypatch)
+    for items in ([it for it in PROBE if it["id"] % 2 == 1], FRESH):
+        rates = _rates(items, 1)
+        assert rates["keep"] >= 0.90 and rates["related"] >= 0.80 and rates["reject"] >= 0.85, rates
+
+
+def test_real_model_on_the_fresh_set_meets_the_targets_with_a_retrieved_set(monkeypatch):
+    _real_model(monkeypatch)
+    rates = _rates(FRESH, 5)
+    assert rates["keep"] >= 0.90 and rates["reject"] >= 0.90 and rates["related"] >= 0.80, rates

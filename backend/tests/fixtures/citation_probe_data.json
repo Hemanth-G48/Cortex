@@ -1,0 +1,1709 @@
+{
+ "about": "Citation-support probe set (P5 cite-tighten). Each item is an answer text with a [1] marker that cites ONE block, the corpus note named in cited_block. expected=keep: the note supports the cited sentence(s) (paraphrased, different wording). expected=reject: it does not (claim_from names the note the claim really comes from, null when the claim is plausible but is in no note). Kinds: paraphrase; wrong-related (same subject area, different note, some sharing everyday words); wrong-unrelated (different subject); wrong-detail (right note, a number or name changed; reported separately, not part of the wrong-block headline). Split by id parity: even id = calibration half, odd id = held-out half. Never tune on the held-out half.",
+ "corpus": "backend/tests/fixtures/kb_eval_corpus/vault",
+ "split_rule": "id % 2 == 0 -> calibration; id % 2 == 1 -> heldout",
+ "items": [
+  {
+   "id": 1,
+   "kind": "paraphrase",
+   "answer": "Bring a couple of pairs of shoes, a waterproof shell, a universal adapter and a passport copy. [1]",
+   "cited_block": "travel/packing-list.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 2,
+   "kind": "paraphrase",
+   "answer": "Choosing a very small adjustment makes the model crawl toward a good answer. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 3,
+   "kind": "paraphrase",
+   "answer": "Whether you work from the top with memoisation or from the bottom with tabulation, you reach the same result. [1]",
+   "cited_block": "algo/dynamic-programming.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 4,
+   "kind": "paraphrase",
+   "answer": "Combine flour, milk, a couple of eggs and a little salt, let it sit for ten minutes and then cook it in butter on a moderate flame. [1]",
+   "cited_block": "cooking/pancakes.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 5,
+   "kind": "paraphrase",
+   "answer": "Goods such as silk and spices, along with ideas, travelled from China toward the Mediterranean along these connected routes. [1]",
+   "cited_block": "history/silk-road.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 6,
+   "kind": "paraphrase",
+   "answer": "Collecting extra data or stopping training early can help. [1]",
+   "cited_block": "ml/overfitting.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 7,
+   "kind": "paraphrase",
+   "answer": "A diagnostic test with high sensitivity can still produce mostly false alarms if the condition is uncommon. [1]",
+   "cited_block": "stats/bayes-theorem.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 8,
+   "kind": "paraphrase",
+   "answer": "Soaker hoses and drip tubing put water straight at the roots with little waste. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 9,
+   "kind": "paraphrase",
+   "answer": "The endpoint that shuts the connection first goes into TIME_WAIT. [1]",
+   "cited_block": "net/tcp-handshake.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 10,
+   "kind": "paraphrase",
+   "answer": "The technique caches answers to subproblems that recur and combines them to solve the bigger problem. [1]",
+   "cited_block": "algo/dynamic-programming.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 11,
+   "kind": "paraphrase",
+   "answer": "Keep each static stretch for half a minute, and do them after exercise or on days off rather than with cold muscles. [1]",
+   "cited_block": "fitness/stretching.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 12,
+   "kind": "paraphrase",
+   "answer": "Have a glass of water with every meal, and drink more when it is hot; light-coloured urine is an easy indicator. [1]",
+   "cited_block": "health/hydration.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 13,
+   "kind": "paraphrase",
+   "answer": "Work for twenty-five focused minutes, rest briefly, and after four rounds take a longer fifteen to thirty minute break. [1]",
+   "cited_block": "study/pomodoro.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 14,
+   "kind": "paraphrase",
+   "answer": "For transactional schemas third normal form is what you usually aim for, though reporting workloads may justify deliberate denormalisation. [1]",
+   "cited_block": "db/normalization.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 15,
+   "kind": "paraphrase",
+   "answer": "Textile manufacturing relocated from cottages to mills in Britain thanks to mechanical spinning and steam [1].",
+   "cited_block": "history/industrial-revolution.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 16,
+   "kind": "paraphrase",
+   "answer": "Pale urine is a handy hydration check. [1]",
+   "cited_block": "health/hydration.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 17,
+   "kind": "paraphrase",
+   "answer": "TLS encrypts the link and verifies the server's identity via a certificate chain from a trusted authority. [1]",
+   "cited_block": "sec/tls.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 18,
+   "kind": "paraphrase",
+   "answer": "Clean the kitchen on Monday, bathrooms on Wednesday and floors on Friday; a little each day is better than a marathon on Sunday. [1]",
+   "cited_block": "home/cleaning-schedule.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 19,
+   "kind": "paraphrase",
+   "answer": "Deadlock requires mutual exclusion, hold and wait, no preemption and circular wait all at once; ordering locks avoids circular wait. [1]",
+   "cited_block": "os/deadlock.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 20,
+   "kind": "paraphrase",
+   "answer": "A thorough soak twice a week beats a light sprinkle every day. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 21,
+   "kind": "paraphrase",
+   "answer": "Run the tank empty of fish for a month before adding any and replace a quarter of the water weekly. [1]",
+   "cited_block": "pets/aquarium-setup.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 22,
+   "kind": "paraphrase",
+   "answer": "A frequent source of bugs is getting the boundaries wrong by one, and the data has to be ordered beforehand. [1]",
+   "cited_block": "algo/binary-search.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 23,
+   "kind": "paraphrase",
+   "answer": "Stemmers chop endings off words with rough rules so that running and runs both become run, which is quick but occasionally conflates different words. [1]",
+   "cited_block": "nlp/stemming.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 24,
+   "kind": "paraphrase",
+   "answer": "Hold between three and six months' worth of necessary expenses somewhere you can reach easily. [1]",
+   "cited_block": "finance/emergency-fund.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 25,
+   "kind": "paraphrase",
+   "answer": "If a graph contains negative edges you should switch to Bellman-Ford. [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 26,
+   "kind": "paraphrase",
+   "answer": "The most rigorous isolation setting makes concurrent work look as if it ran one job after another. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 27,
+   "kind": "paraphrase",
+   "answer": "For large inputs a sort taking n log n beats one taking n squared, whatever the constants are. [1]",
+   "cited_block": "eng/big-o.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 28,
+   "kind": "paraphrase",
+   "answer": "Each word becomes a dense vector, words appearing in similar contexts sit near each other, and closeness is typically measured with cosine similarity. [1]",
+   "cited_block": "nlp/word-embeddings.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 29,
+   "kind": "paraphrase",
+   "answer": "Clearing the whole bill each month means you never pay interest charges. [1]",
+   "cited_block": "finance/credit-cards.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 30,
+   "kind": "paraphrase",
+   "answer": "Fresh green waste provides nitrogen and dry brown waste provides carbon; the pile breaks down quicker if it is moist and regularly turned. [1]",
+   "cited_block": "garden/composting-decomposition.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 31,
+   "kind": "paraphrase",
+   "answer": "Rebasing re-applies your commits on a different base so the history stays linear with no merge commits. [1]",
+   "cited_block": "eng/git-rebase.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 32,
+   "kind": "paraphrase",
+   "answer": "The system looks up pertinent passages before generating, and the model must base its reply only on them. [1]",
+   "cited_block": "ai/rag.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 33,
+   "kind": "paraphrase",
+   "answer": "Adding too many indexes makes inserts slower because every write has to update the index as well. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 34,
+   "kind": "paraphrase",
+   "answer": "Splitting tables so every non-key column relies solely on the key eliminates repeated data. [1]",
+   "cited_block": "db/normalization.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 35,
+   "kind": "paraphrase",
+   "answer": "Indexes spanning several columns follow the leftmost-prefix rule. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 36,
+   "kind": "paraphrase",
+   "answer": "The data is split into k parts, each part is held out once, and the validation results are averaged. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 37,
+   "kind": "paraphrase",
+   "answer": "Here is what your notes say. The Pomodoro method alternates twenty-five minutes of focus with brief breaks [1].",
+   "cited_block": "study/pomodoro.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 38,
+   "kind": "paraphrase",
+   "answer": "Pieces that are very short lose their surroundings, while very long ones blur what the search matches. [1]",
+   "cited_block": "ai/chunking.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 39,
+   "kind": "paraphrase",
+   "answer": "A unit of work either fully commits or leaves the data as it was, and it survives a crash. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 40,
+   "kind": "paraphrase",
+   "answer": "At every node the tree chooses the split that cuts impurity the most, using Gini or entropy. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 41,
+   "kind": "paraphrase",
+   "answer": "Page tables translate a process's addresses into physical frames, and the TLB keeps recent translations handy. [1]",
+   "cited_block": "os/virtual-memory.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 42,
+   "kind": "paraphrase",
+   "answer": "The circular seating arrangement was meant to show everyone was equal, and the chairperson changed every morning. [1]",
+   "cited_block": "history/round-table-politics.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 43,
+   "kind": "paraphrase",
+   "answer": "The algorithm finds the quickest routes from a single start node provided no edge has a negative weight. [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 44,
+   "kind": "paraphrase",
+   "answer": "A name gets turned into an IP address when recursive resolvers ask the authoritative servers, and responses are cached for the record's TTL. [1]",
+   "cited_block": "net/dns.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 45,
+   "kind": "paraphrase",
+   "answer": "Text is split into words, subwords or characters before modelling; byte-pair encoding keeps vocabularies compact and copes with uncommon words. [1]",
+   "cited_block": "nlp/tokenization.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 46,
+   "kind": "paraphrase",
+   "answer": "Red lentils simmer with turmeric and garlic before a finish of spices toasted in ghee. [1]",
+   "cited_block": "cooking/dal-recipe.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 47,
+   "kind": "paraphrase",
+   "answer": "Each comparison cuts the remaining sorted range in half, so roughly log2 n steps are needed. [1]",
+   "cited_block": "algo/binary-search.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 48,
+   "kind": "paraphrase",
+   "answer": "Go to bed and wake at consistent times, lower the lighting for the hour before sleep and keep the room cool. [1]",
+   "cited_block": "health/sleep-hygiene.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 49,
+   "kind": "paraphrase",
+   "answer": "A good unit test exercises a single behaviour of a small piece of code in isolation, and it runs quickly and predictably. [1]",
+   "cited_block": "eng/unit-testing.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 50,
+   "kind": "paraphrase",
+   "answer": "Bursts of hard effort followed by longer recovery, repeated over several cycles, make a demanding but doable workout. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 51,
+   "kind": "paraphrase",
+   "answer": "Increase your weekly distance slowly, by 10 percent at most [1]. Most outings should be at an easy, talkable pace [1].",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 52,
+   "kind": "paraphrase",
+   "answer": "The notation shows how runtime scales as inputs grow and disregards constant multipliers. [1]",
+   "cited_block": "eng/big-o.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 53,
+   "kind": "paraphrase",
+   "answer": "You should not rebase work that teammates have already pushed to a shared branch. [1]",
+   "cited_block": "eng/git-rebase.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 54,
+   "kind": "paraphrase",
+   "answer": "Refresh the starter the evening before; let the dough rise until it is close to twice its size, then shape it and do the final rise in a basket. [1]",
+   "cited_block": "cooking/sourdough.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 55,
+   "kind": "paraphrase",
+   "answer": "Each session alternates sixty seconds of vigorous work with two minutes of gentle movement. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 56,
+   "kind": "paraphrase",
+   "answer": "Countless pop songs use the I V vi IV chord sequence; practise changing between those chords without watching your hands. [1]",
+   "cited_block": "music/chord-progressions.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 57,
+   "kind": "paraphrase",
+   "answer": "Ongoing charges wear down returns across decades. [1]",
+   "cited_block": "finance/index-funds.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 58,
+   "kind": "paraphrase",
+   "answer": "Plan on roughly sixty euros daily for a mid-range hotel, meals and trams, and use a rechargeable card to cut tram fares. [1]",
+   "cited_block": "travel/lisbon-budget.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 59,
+   "kind": "paraphrase",
+   "answer": "Factories in Britain took over textile making from households thanks to machine spinning and steam engines. [1]",
+   "cited_block": "history/industrial-revolution.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 60,
+   "kind": "paraphrase",
+   "answer": "Dough that did not rise enough bakes up heavy, while dough left too long sags. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 61,
+   "kind": "paraphrase",
+   "answer": "Separate clothes by colour and fabric thickness, use cold water for dark items, and dry wool flat in the air. [1]",
+   "cited_block": "home/laundry-tips.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 62,
+   "kind": "paraphrase",
+   "answer": "Begin with ten minutes of scales and then go slowly over one tough passage before running through the whole piece. [1]",
+   "cited_block": "music/practice-routine.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 63,
+   "kind": "paraphrase",
+   "answer": "Tomatoes do better when they are staked young [1]. Water them at the root zone instead of over the leaves [1].",
+   "cited_block": "garden/tomato-care.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 64,
+   "kind": "paraphrase",
+   "answer": "When hyperparameters are being tuned, you need a nested loop. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 65,
+   "kind": "paraphrase",
+   "answer": "Repeatedly moving the model's weights against the slope of the error, by an adjustable amount, is how most networks learn. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 66,
+   "kind": "paraphrase",
+   "answer": "Small changes to the training data can alter the first split, which makes trees unstable even though they are easy to interpret. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 67,
+   "kind": "paraphrase",
+   "answer": "Scheduling automatic minimum payments guards against a missed due date. [1]",
+   "cited_block": "finance/credit-cards.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 68,
+   "kind": "paraphrase",
+   "answer": "Roman roads consisted of layers of gravel topped with paving stones, and plenty still run along their original straight routes. [1]",
+   "cited_block": "history/roman-roads.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 69,
+   "kind": "paraphrase",
+   "answer": "A fund that mirrors a whole market index owns a sliver of nearly every listed company and charges little. [1]",
+   "cited_block": "finance/index-funds.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 70,
+   "kind": "paraphrase",
+   "answer": "A properly risen loaf has an airy interior full of evenly spaced holes. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 71,
+   "kind": "paraphrase",
+   "answer": "A 95 percent interval comes from a method that captures the true mean in 95 percent of repeated samples; it does not mean there is a 95 percent chance the mean falls inside this specific interval. [1]",
+   "cited_block": "stats/confidence-intervals.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 72,
+   "kind": "paraphrase",
+   "answer": "A weekly routine of three whole-body workouts uses squats, presses, rows and deadlifts for three sets of five reps. [1]",
+   "cited_block": "fitness/strength-program.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 73,
+   "kind": "paraphrase",
+   "answer": "When the lookup step is poor, the model still sounds sure of itself but its content is not backed by any source. [1]",
+   "cited_block": "ai/rag.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 74,
+   "kind": "paraphrase",
+   "answer": "Finding a row by key takes logarithmic time with a B-tree rather than reading the entire table. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 75,
+   "kind": "paraphrase",
+   "answer": "Support the plants with stakes early on and water around the base; remove the side shoots from indeterminate types. [1]",
+   "cited_block": "garden/tomato-care.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 76,
+   "kind": "paraphrase",
+   "answer": "Using a binary heap as the priority queue gives a running time of (V + E) log V. [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 77,
+   "kind": "paraphrase",
+   "answer": "If the adjustment per step is set too high, the error bounces around and never settles. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 78,
+   "kind": "paraphrase",
+   "answer": "Give the reward within one second of the behaviour; keep training sessions around five minutes and stop while the dog is still enthusiastic. [1]",
+   "cited_block": "pets/dog-training.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 79,
+   "kind": "paraphrase",
+   "answer": "A connection starts with SYN, SYN-ACK and ACK, three messages in all. [1]",
+   "cited_block": "net/tcp-handshake.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 80,
+   "kind": "paraphrase",
+   "answer": "Weekly mileage should grow gradually, never by more than a tenth at once. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 81,
+   "kind": "paraphrase",
+   "answer": "L1 pushes certain weights all the way to zero and so produces sparse models, whereas L2 penalises the squared magnitude of the weights. [1]",
+   "cited_block": "ml/regularisation.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 82,
+   "kind": "paraphrase",
+   "answer": "Go back over your spreadsheet when the month ends. [1]",
+   "cited_block": "finance/monthly-budget.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 83,
+   "kind": "paraphrase",
+   "answer": "Start day one at Fushimi Inari at dawn, spend the afternoon in Gion and finish by the river in the evening. [1]",
+   "cited_block": "travel/kyoto-itinerary.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 84,
+   "kind": "paraphrase",
+   "answer": "Exposure is determined by aperture, shutter speed and ISO together; a higher ISO introduces grain but permits shooting in low light. [1]",
+   "cited_block": "hobby/photography-exposure.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 85,
+   "kind": "paraphrase",
+   "answer": "Write down fixed costs before anything else, then split the remainder among savings, food and fun. [1]",
+   "cited_block": "finance/monthly-budget.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 86,
+   "kind": "paraphrase",
+   "answer": "Most of your runs should feel comfortable enough that you could still talk. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 87,
+   "kind": "paraphrase",
+   "answer": "Cutting a long document into overlapping pieces lets each retrieved piece fit within the model's input limit. [1]",
+   "cited_block": "ai/chunking.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 88,
+   "kind": "paraphrase",
+   "answer": "Relaxed isolation settings let some concurrency anomalies through in return for speed. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 89,
+   "kind": "paraphrase",
+   "answer": "Gradient descent is a key optimiser for neural networks. It works by stepping against the gradient of the loss [1]. The step size is the learning rate, and if it is too large the loss oscillates [1].",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 90,
+   "kind": "paraphrase",
+   "answer": "Beginners should keep their resume short and open with achievements you can put a number on. [1]",
+   "cited_block": "career/cv-tips.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 91,
+   "kind": "paraphrase",
+   "answer": "The Italian opening brings out the bishop early and contests the centre; study the principal line before the traps. [1]",
+   "cited_block": "hobby/chess-openings.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 92,
+   "kind": "paraphrase",
+   "answer": "Estimating the slope from random samples rather than the full dataset is one of the variants. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "keep",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 93,
+   "kind": "paraphrase",
+   "answer": "The model learns the noise in its training data instead of the real pattern, so training error drops while validation error climbs. [1]",
+   "cited_block": "ml/overfitting.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 94,
+   "kind": "paraphrase",
+   "answer": "Store passwords using a slow salted hash like bcrypt or Argon2 and not a quick digest; giving each user a unique salt defeats rainbow tables. [1]",
+   "cited_block": "sec/password-hashing.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 95,
+   "kind": "paraphrase",
+   "answer": "Reviews are scheduled right before you would forget, with gaps lengthening after each successful recall; a miss resets the interval. [1]",
+   "cited_block": "study/spaced-repetition.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 96,
+   "kind": "paraphrase",
+   "answer": "Replace only slow or external dependencies with mocks, since mocking everything ends up testing the mocks. [1]",
+   "cited_block": "eng/unit-testing.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 97,
+   "kind": "paraphrase",
+   "answer": "ACID covers atomicity, consistency, isolation and durability [1]. Serializable is the most strict isolation level [1].",
+   "cited_block": "db/transactions.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 98,
+   "kind": "paraphrase",
+   "answer": "Get ready with three anecdotes from earlier projects, learn about the employer and draft a pair of questions to ask. [1]",
+   "cited_block": "career/interview-prep-general.md",
+   "expected": "keep",
+   "source": "authored"
+  },
+  {
+   "id": 99,
+   "kind": "wrong-related",
+   "answer": "UDP is connectionless and skips the handshake entirely. [1]",
+   "cited_block": "net/tcp-handshake.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 100,
+   "kind": "wrong-related",
+   "answer": "Dijkstra's algorithm only works when edge weights are non-negative. [1]",
+   "cited_block": "algo/binary-search.md",
+   "expected": "reject",
+   "claim_from": "algo/dijkstra.md",
+   "source": "authored"
+  },
+  {
+   "id": 101,
+   "kind": "wrong-related",
+   "answer": "Rest the batter for ten minutes, then fry it in butter over medium heat. [1]",
+   "cited_block": "cooking/sourdough.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "authored"
+  },
+  {
+   "id": 102,
+   "kind": "wrong-related",
+   "answer": "L1 regularisation drives some weights exactly to zero, which gives sparse models. [1]",
+   "cited_block": "ml/overfitting.md",
+   "expected": "reject",
+   "claim_from": "ml/regularisation.md",
+   "source": "authored"
+  },
+  {
+   "id": 103,
+   "kind": "wrong-related",
+   "answer": "Squats and deadlifts are done in sets of five. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "reject",
+   "claim_from": "fitness/strength-program.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 104,
+   "kind": "wrong-related",
+   "answer": "Build weekly distance by no more than ten percent. [1]",
+   "cited_block": "fitness/stretching.md",
+   "expected": "reject",
+   "claim_from": "fitness/running-plan.md",
+   "source": "authored"
+  },
+  {
+   "id": 105,
+   "kind": "wrong-related",
+   "answer": "Trees pick the split that separates the classes most cleanly. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "reject",
+   "claim_from": "ml/decision-trees.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 106,
+   "kind": "wrong-related",
+   "answer": "Feed the starter the night before you plan to bake. [1]",
+   "cited_block": "cooking/pancakes.md",
+   "expected": "reject",
+   "claim_from": "cooking/sourdough.md",
+   "source": "authored"
+  },
+  {
+   "id": 107,
+   "kind": "wrong-related",
+   "answer": "Dropout randomly disables neurons during training to reduce overfitting. [1]",
+   "cited_block": "ml/regularisation.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 108,
+   "kind": "wrong-related",
+   "answer": "Hold static stretches for thirty seconds to improve flexibility. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "reject",
+   "claim_from": "fitness/stretching.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 109,
+   "kind": "wrong-related",
+   "answer": "Index funds usually charge lower fees than actively managed funds. [1]",
+   "cited_block": "finance/credit-cards.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 110,
+   "kind": "wrong-related",
+   "answer": "Training error keeps falling while validation error rises when a model overfits. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "reject",
+   "claim_from": "ml/overfitting.md",
+   "source": "authored"
+  },
+  {
+   "id": 111,
+   "kind": "wrong-related",
+   "answer": "Priority scheduling can starve low-priority processes forever. [1]",
+   "cited_block": "os/round-robin.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 112,
+   "kind": "wrong-related",
+   "answer": "Isolation levels trade anomalies such as dirty reads against throughput. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "reject",
+   "claim_from": "db/transactions.md",
+   "source": "authored"
+  },
+  {
+   "id": 113,
+   "kind": "wrong-related",
+   "answer": "Splitting tables so each fact is stored once removes duplicated updates. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "reject",
+   "claim_from": "db/normalization.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 114,
+   "kind": "wrong-related",
+   "answer": "Spaced repetition schedules each review just before the memory fades. [1]",
+   "cited_block": "study/pomodoro.md",
+   "expected": "reject",
+   "claim_from": "study/spaced-repetition.md",
+   "source": "authored"
+  },
+  {
+   "id": 115,
+   "kind": "wrong-related",
+   "answer": "Third normal form is the usual target for transactional schemas. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "reject",
+   "claim_from": "db/normalization.md",
+   "source": "authored"
+  },
+  {
+   "id": 116,
+   "kind": "wrong-related",
+   "answer": "Answers are cached for the record's TTL, which is why changes can take hours to appear. [1]",
+   "cited_block": "net/tcp-handshake.md",
+   "expected": "reject",
+   "claim_from": "net/dns.md",
+   "source": "authored"
+  },
+  {
+   "id": 117,
+   "kind": "wrong-related",
+   "answer": "Penalising large weights discourages the model from fitting noise. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "reject",
+   "claim_from": "ml/regularisation.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 118,
+   "kind": "wrong-related",
+   "answer": "Cosine similarity between vectors is the usual closeness measure. [1]",
+   "cited_block": "nlp/tokenization.md",
+   "expected": "reject",
+   "claim_from": "nlp/word-embeddings.md",
+   "source": "authored"
+  },
+  {
+   "id": 119,
+   "kind": "wrong-related",
+   "answer": "To fight overfitting you can gather more data or stop training early. [1]",
+   "cited_block": "ml/regularisation.md",
+   "expected": "reject",
+   "claim_from": "ml/overfitting.md",
+   "source": "authored"
+  },
+  {
+   "id": 120,
+   "kind": "wrong-related",
+   "answer": "Pay the full statement balance every month to avoid interest. [1]",
+   "cited_block": "finance/emergency-fund.md",
+   "expected": "reject",
+   "claim_from": "finance/credit-cards.md",
+   "source": "authored"
+  },
+  {
+   "id": 121,
+   "kind": "wrong-related",
+   "answer": "Ordered keys let a lookup skip most of the table. [1]",
+   "cited_block": "db/normalization.md",
+   "expected": "reject",
+   "claim_from": "db/b-tree-indexes.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 122,
+   "kind": "wrong-related",
+   "answer": "Round-robin gives every runnable process a fixed time slice before switching. [1]",
+   "cited_block": "os/deadlock.md",
+   "expected": "reject",
+   "claim_from": "os/round-robin.md",
+   "source": "authored"
+  },
+  {
+   "id": 123,
+   "kind": "wrong-related",
+   "answer": "Drink water with each meal and more in hot weather. [1]",
+   "cited_block": "health/sleep-hygiene.md",
+   "expected": "reject",
+   "claim_from": "health/hydration.md",
+   "source": "authored"
+  },
+  {
+   "id": 124,
+   "kind": "wrong-related",
+   "answer": "Subword schemes such as byte-pair encoding keep the vocabulary small. [1]",
+   "cited_block": "nlp/stemming.md",
+   "expected": "reject",
+   "claim_from": "nlp/tokenization.md",
+   "source": "authored"
+  },
+  {
+   "id": 125,
+   "kind": "wrong-related",
+   "answer": "Mock only what is slow or external, because mocking everything tests the mocks. [1]",
+   "cited_block": "eng/big-o.md",
+   "expected": "reject",
+   "claim_from": "eng/unit-testing.md",
+   "source": "authored"
+  },
+  {
+   "id": 126,
+   "kind": "wrong-related",
+   "answer": "A priority queue keyed by tentative distance gives O((V + E) log V). [1]",
+   "cited_block": "algo/dynamic-programming.md",
+   "expected": "reject",
+   "claim_from": "algo/dijkstra.md",
+   "source": "authored"
+  },
+  {
+   "id": 127,
+   "kind": "wrong-related",
+   "answer": "Every write to an indexed column must also update the index, so over-indexing slows inserts. [1]",
+   "cited_block": "db/normalization.md",
+   "expected": "reject",
+   "claim_from": "db/b-tree-indexes.md",
+   "source": "authored"
+  },
+  {
+   "id": 128,
+   "kind": "wrong-related",
+   "answer": "Linear search checks each element in turn and takes O(n) time. [1]",
+   "cited_block": "algo/binary-search.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 129,
+   "kind": "wrong-related",
+   "answer": "Under-proofed loaves are dense, while over-proofed loaves collapse. [1]",
+   "cited_block": "cooking/dal-recipe.md",
+   "expected": "reject",
+   "claim_from": "cooking/bread-normal-texture.md",
+   "source": "authored"
+  },
+  {
+   "id": 130,
+   "kind": "wrong-related",
+   "answer": "Hold each static stretch for thirty seconds after training. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "reject",
+   "claim_from": "fitness/stretching.md",
+   "source": "authored"
+  },
+  {
+   "id": 131,
+   "kind": "wrong-related",
+   "answer": "K-fold cross-validation averages the validation score over all folds. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "reject",
+   "claim_from": "ml/cross-validation.md",
+   "source": "authored"
+  },
+  {
+   "id": 132,
+   "kind": "wrong-related",
+   "answer": "Hash indexes support equality lookups in constant time, but they cannot serve range queries. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 133,
+   "kind": "wrong-related",
+   "answer": "Keep several months of spending on hand in an easy-access account. [1]",
+   "cited_block": "finance/credit-cards.md",
+   "expected": "reject",
+   "claim_from": "finance/emergency-fund.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 134,
+   "kind": "wrong-related",
+   "answer": "Drip lines save water, and a deep soak twice a week beats a light daily sprinkle. [1]",
+   "cited_block": "garden/tomato-care.md",
+   "expected": "reject",
+   "claim_from": "garden/irrigation.md",
+   "source": "authored"
+  },
+  {
+   "id": 135,
+   "kind": "wrong-related",
+   "answer": "Kneading develops the gluten network that traps the gas. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 136,
+   "kind": "wrong-related",
+   "answer": "A page fault loads a missing page from disk. [1]",
+   "cited_block": "os/round-robin.md",
+   "expected": "reject",
+   "claim_from": "os/virtual-memory.md",
+   "source": "authored"
+  },
+  {
+   "id": 137,
+   "kind": "wrong-related",
+   "answer": "Denormalise deliberately for read-heavy reports. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "reject",
+   "claim_from": "db/normalization.md",
+   "source": "authored"
+  },
+  {
+   "id": 138,
+   "kind": "wrong-related",
+   "answer": "Microbes break kitchen scraps down into a dark crumbly soil. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "reject",
+   "claim_from": "garden/composting-decomposition.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 139,
+   "kind": "wrong-related",
+   "answer": "Lemmatisation uses a dictionary and is slower than stemming. [1]",
+   "cited_block": "nlp/word-embeddings.md",
+   "expected": "reject",
+   "claim_from": "nlp/stemming.md",
+   "source": "authored"
+  },
+  {
+   "id": 140,
+   "kind": "wrong-related",
+   "answer": "Holding out data to test on keeps the score honest. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "reject",
+   "claim_from": "ml/cross-validation.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 141,
+   "kind": "wrong-related",
+   "answer": "Stratified folds keep the class balance when the data is divided. [1]",
+   "cited_block": "ml/gradient-descent.md",
+   "expected": "reject",
+   "claim_from": "ml/cross-validation.md",
+   "source": "authored"
+  },
+  {
+   "id": 142,
+   "kind": "wrong-related",
+   "answer": "A connection is opened with a three-way handshake of SYN, SYN-ACK and ACK. [1]",
+   "cited_block": "net/dns.md",
+   "expected": "reject",
+   "claim_from": "net/tcp-handshake.md",
+   "source": "authored"
+  },
+  {
+   "id": 143,
+   "kind": "wrong-related",
+   "answer": "Alternate one minute hard with two minutes easy for eight rounds. [1]",
+   "cited_block": "fitness/strength-program.md",
+   "expected": "reject",
+   "claim_from": "fitness/interval-training.md",
+   "source": "authored"
+  },
+  {
+   "id": 144,
+   "kind": "wrong-related",
+   "answer": "Batter rests ten minutes so the flour can hydrate before frying. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 145,
+   "kind": "wrong-related",
+   "answer": "Mulch around the plants keeps moisture in the soil. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 146,
+   "kind": "wrong-related",
+   "answer": "A decision tree picks the split that most reduces node impurity. [1]",
+   "cited_block": "ml/cross-validation.md",
+   "expected": "reject",
+   "claim_from": "ml/decision-trees.md",
+   "source": "authored"
+  },
+  {
+   "id": 147,
+   "kind": "wrong-related",
+   "answer": "An O(n log n) sort beats an O(n squared) sort for large inputs. [1]",
+   "cited_block": "eng/git-rebase.md",
+   "expected": "reject",
+   "claim_from": "eng/big-o.md",
+   "source": "authored"
+  },
+  {
+   "id": 148,
+   "kind": "wrong-related",
+   "answer": "Warm up for ten minutes before any hard session. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 149,
+   "kind": "wrong-related",
+   "answer": "Never rebase commits that others have already pushed to a shared branch. [1]",
+   "cited_block": "eng/unit-testing.md",
+   "expected": "reject",
+   "claim_from": "eng/git-rebase.md",
+   "source": "authored"
+  },
+  {
+   "id": 150,
+   "kind": "wrong-related",
+   "answer": "Ordering locks is a common way to break circular wait. [1]",
+   "cited_block": "os/virtual-memory.md",
+   "expected": "reject",
+   "claim_from": "os/deadlock.md",
+   "source": "authored"
+  },
+  {
+   "id": 151,
+   "kind": "wrong-related",
+   "answer": "Binary search needs the input to be sorted first. [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "reject",
+   "claim_from": "algo/binary-search.md",
+   "source": "authored"
+  },
+  {
+   "id": 152,
+   "kind": "wrong-related",
+   "answer": "Every write is first recorded in a log so that a crash can be recovered. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "reject",
+   "claim_from": null,
+   "source": "authored"
+  },
+  {
+   "id": 153,
+   "kind": "wrong-unrelated",
+   "answer": "Pack two pairs of shoes, a rain shell and a universal adapter. [1]",
+   "cited_block": "nlp/tokenization.md",
+   "expected": "reject",
+   "claim_from": "travel/packing-list.md",
+   "source": "authored"
+  },
+  {
+   "id": 154,
+   "kind": "wrong-unrelated",
+   "answer": "Dijkstra finds shortest paths from one source when edge weights are non-negative. [1]",
+   "cited_block": "home/laundry-tips.md",
+   "expected": "reject",
+   "claim_from": "algo/dijkstra.md",
+   "source": "authored"
+  },
+  {
+   "id": 155,
+   "kind": "wrong-unrelated",
+   "answer": "Reward the dog within a second of the behaviour you want. [1]",
+   "cited_block": "eng/big-o.md",
+   "expected": "reject",
+   "claim_from": "pets/dog-training.md",
+   "source": "authored"
+  },
+  {
+   "id": 156,
+   "kind": "wrong-unrelated",
+   "answer": "Keep a fixed wake time and keep the bedroom cool. [1]",
+   "cited_block": "net/dns.md",
+   "expected": "reject",
+   "claim_from": "health/sleep-hygiene.md",
+   "source": "authored"
+  },
+  {
+   "id": 157,
+   "kind": "wrong-unrelated",
+   "answer": "Red lentils are simmered with turmeric and garlic. [1]",
+   "cited_block": "finance/index-funds.md",
+   "expected": "reject",
+   "claim_from": "cooking/dal-recipe.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 158,
+   "kind": "wrong-unrelated",
+   "answer": "Stepping against the slope of the loss with a learning rate trains the model. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "reject",
+   "claim_from": "ml/gradient-descent.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 159,
+   "kind": "wrong-unrelated",
+   "answer": "TLS authenticates the server through a certificate chain issued by a trusted authority. [1]",
+   "cited_block": "music/practice-routine.md",
+   "expected": "reject",
+   "claim_from": "sec/tls.md",
+   "source": "authored"
+  },
+  {
+   "id": 160,
+   "kind": "wrong-unrelated",
+   "answer": "Roman roads were built in layers of gravel and paving stone. [1]",
+   "cited_block": "hobby/photography-exposure.md",
+   "expected": "reject",
+   "claim_from": "history/roman-roads.md",
+   "source": "authored"
+  },
+  {
+   "id": 161,
+   "kind": "wrong-unrelated",
+   "answer": "Mix flour, milk and eggs, then fry the batter in butter. [1]",
+   "cited_block": "ml/overfitting.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 162,
+   "kind": "wrong-unrelated",
+   "answer": "A 95 percent confidence interval covers the true mean in 95 percent of repeated samples. [1]",
+   "cited_block": "music/chord-progressions.md",
+   "expected": "reject",
+   "claim_from": "stats/confidence-intervals.md",
+   "source": "authored"
+  },
+  {
+   "id": 163,
+   "kind": "wrong-unrelated",
+   "answer": "The Pomodoro technique alternates twenty-five minutes of focused work with short breaks. [1]",
+   "cited_block": "health/hydration.md",
+   "expected": "reject",
+   "claim_from": "study/pomodoro.md",
+   "source": "authored"
+  },
+  {
+   "id": 164,
+   "kind": "wrong-unrelated",
+   "answer": "Mix flour, milk, two eggs and a pinch of salt. [1]",
+   "cited_block": "os/virtual-memory.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "authored"
+  },
+  {
+   "id": 165,
+   "kind": "wrong-unrelated",
+   "answer": "Retrieval augmented generation fetches relevant passages before the model answers. [1]",
+   "cited_block": "garden/composting-decomposition.md",
+   "expected": "reject",
+   "claim_from": "ai/rag.md",
+   "source": "authored"
+  },
+  {
+   "id": 166,
+   "kind": "wrong-unrelated",
+   "answer": "Water deeply twice a week rather than lightly each day. [1]",
+   "cited_block": "fitness/interval-training.md",
+   "expected": "reject",
+   "claim_from": "garden/irrigation.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 167,
+   "kind": "wrong-unrelated",
+   "answer": "Change a quarter of the water in the tank each week. [1]",
+   "cited_block": "garden/irrigation.md",
+   "expected": "reject",
+   "claim_from": "pets/aquarium-setup.md",
+   "source": "authored"
+  },
+  {
+   "id": 168,
+   "kind": "wrong-unrelated",
+   "answer": "Round-robin scheduling gives every process a fixed time slice. [1]",
+   "cited_block": "garden/tomato-care.md",
+   "expected": "reject",
+   "claim_from": "os/round-robin.md",
+   "source": "authored"
+  },
+  {
+   "id": 169,
+   "kind": "wrong-unrelated",
+   "answer": "Decomposition is faster when the compost pile stays damp and turned. [1]",
+   "cited_block": "ai/rag.md",
+   "expected": "reject",
+   "claim_from": "garden/composting-decomposition.md",
+   "source": "authored"
+  },
+  {
+   "id": 170,
+   "kind": "wrong-unrelated",
+   "answer": "Lead with measurable results and keep the layout to one page. [1]",
+   "cited_block": "stats/confidence-intervals.md",
+   "expected": "reject",
+   "claim_from": "career/cv-tips.md",
+   "source": "authored"
+  },
+  {
+   "id": 171,
+   "kind": "wrong-unrelated",
+   "answer": "Budget about sixty euros a day for a mid-range hotel, meals and trams in Lisbon. [1]",
+   "cited_block": "sec/password-hashing.md",
+   "expected": "reject",
+   "claim_from": "travel/lisbon-budget.md",
+   "source": "authored"
+  },
+  {
+   "id": 172,
+   "kind": "wrong-unrelated",
+   "answer": "Drip lines save water in the garden. [1]",
+   "cited_block": "pets/aquarium-setup.md",
+   "expected": "reject",
+   "claim_from": "garden/irrigation.md",
+   "source": "authored"
+  },
+  {
+   "id": 173,
+   "kind": "wrong-unrelated",
+   "answer": "Stretch after training or on a rest day, not cold. [1]",
+   "cited_block": "hobby/chess-openings.md",
+   "expected": "reject",
+   "claim_from": "fitness/stretching.md",
+   "source": "authored"
+  },
+  {
+   "id": 174,
+   "kind": "wrong-unrelated",
+   "answer": "Gini and entropy measure node impurity when a decision tree chooses a split. [1]",
+   "cited_block": "cooking/sourdough.md",
+   "expected": "reject",
+   "claim_from": "ml/decision-trees.md",
+   "source": "authored"
+  },
+  {
+   "id": 175,
+   "kind": "wrong-unrelated",
+   "answer": "Cycle the tank for four weeks before adding fish. [1]",
+   "cited_block": "career/cv-tips.md",
+   "expected": "reject",
+   "claim_from": "pets/aquarium-setup.md",
+   "source": "authored"
+  },
+  {
+   "id": 176,
+   "kind": "wrong-unrelated",
+   "answer": "An index fund holds every company in a market at low cost. [1]",
+   "cited_block": "ml/decision-trees.md",
+   "expected": "reject",
+   "claim_from": "finance/index-funds.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 177,
+   "kind": "wrong-unrelated",
+   "answer": "Wash cold to protect dark clothes and air-dry wool flat. [1]",
+   "cited_block": "stats/bayes-theorem.md",
+   "expected": "reject",
+   "claim_from": "home/laundry-tips.md",
+   "source": "authored"
+  },
+  {
+   "id": 178,
+   "kind": "wrong-unrelated",
+   "answer": "Bayes theorem updates the probability of a hypothesis from its prior and the likelihood of new evidence. [1]",
+   "cited_block": "pets/dog-training.md",
+   "expected": "reject",
+   "claim_from": "stats/bayes-theorem.md",
+   "source": "authored"
+  },
+  {
+   "id": 179,
+   "kind": "wrong-unrelated",
+   "answer": "Build weekly distance gradually and keep most runs conversational. [1]",
+   "cited_block": "db/transactions.md",
+   "expected": "reject",
+   "claim_from": "fitness/running-plan.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 180,
+   "kind": "wrong-unrelated",
+   "answer": "Aperture, shutter speed and ISO together set the exposure of a photograph. [1]",
+   "cited_block": "history/roman-roads.md",
+   "expected": "reject",
+   "claim_from": "hobby/photography-exposure.md",
+   "source": "authored"
+  },
+  {
+   "id": 181,
+   "kind": "wrong-unrelated",
+   "answer": "A deadlock needs four conditions at once: mutual exclusion, hold and wait, no preemption and circular wait. [1]",
+   "cited_block": "history/silk-road.md",
+   "expected": "reject",
+   "claim_from": "os/deadlock.md",
+   "source": "authored"
+  },
+  {
+   "id": 182,
+   "kind": "wrong-unrelated",
+   "answer": "Chunking splits long documents into overlapping windows. [1]",
+   "cited_block": "study/spaced-repetition.md",
+   "expected": "reject",
+   "claim_from": "ai/chunking.md",
+   "source": "authored"
+  },
+  {
+   "id": 183,
+   "kind": "wrong-unrelated",
+   "answer": "Isolation levels trade anomalies against throughput. [1]",
+   "cited_block": "cooking/sourdough.md",
+   "expected": "reject",
+   "claim_from": "db/transactions.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 184,
+   "kind": "wrong-unrelated",
+   "answer": "Trees split the data on the feature that separates classes best. [1]",
+   "cited_block": "finance/credit-cards.md",
+   "expected": "reject",
+   "claim_from": "ml/decision-trees.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 185,
+   "kind": "wrong-unrelated",
+   "answer": "Water deeply twice a week rather than lightly every day. [1]",
+   "cited_block": "eng/git-rebase.md",
+   "expected": "reject",
+   "claim_from": "garden/irrigation.md",
+   "source": "authored"
+  },
+  {
+   "id": 186,
+   "kind": "wrong-unrelated",
+   "answer": "Mechanised spinning and steam power moved textile production into factories. [1]",
+   "cited_block": "finance/monthly-budget.md",
+   "expected": "reject",
+   "claim_from": "history/industrial-revolution.md",
+   "source": "authored"
+  },
+  {
+   "id": 187,
+   "kind": "wrong-unrelated",
+   "answer": "A unique salt per user defeats precomputed rainbow tables. [1]",
+   "cited_block": "travel/packing-list.md",
+   "expected": "reject",
+   "claim_from": "sec/password-hashing.md",
+   "source": "authored"
+  },
+  {
+   "id": 188,
+   "kind": "wrong-unrelated",
+   "answer": "Fixed costs come first, then the remainder goes to savings and leisure. [1]",
+   "cited_block": "cooking/bread-normal-texture.md",
+   "expected": "reject",
+   "claim_from": "finance/monthly-budget.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 189,
+   "kind": "wrong-unrelated",
+   "answer": "A B-tree index locates a row in logarithmic time. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "reject",
+   "claim_from": "db/b-tree-indexes.md",
+   "source": "authored"
+  },
+  {
+   "id": 190,
+   "kind": "wrong-unrelated",
+   "answer": "Feed the starter the night before and let the dough ferment until it nearly doubles. [1]",
+   "cited_block": "career/interview-prep-general.md",
+   "expected": "reject",
+   "claim_from": "cooking/sourdough.md",
+   "source": "authored"
+  },
+  {
+   "id": 191,
+   "kind": "wrong-unrelated",
+   "answer": "Monday is for the kitchen, Wednesday for bathrooms and Friday for floors. [1]",
+   "cited_block": "health/sleep-hygiene.md",
+   "expected": "reject",
+   "claim_from": "home/cleaning-schedule.md",
+   "source": "authored"
+  },
+  {
+   "id": 192,
+   "kind": "wrong-unrelated",
+   "answer": "Stretch after training, not when cold. [1]",
+   "cited_block": "db/b-tree-indexes.md",
+   "expected": "reject",
+   "claim_from": "fitness/stretching.md",
+   "source": "cortex-70 probe"
+  },
+  {
+   "id": 193,
+   "kind": "wrong-detail",
+   "answer": "Keep twelve to eighteen months of essential spending in an easy-access account. [1]",
+   "cited_block": "finance/emergency-fund.md",
+   "expected": "reject",
+   "claim_from": "finance/emergency-fund.md",
+   "source": "authored"
+  },
+  {
+   "id": 194,
+   "kind": "wrong-detail",
+   "answer": "Cycle the tank for ten days before adding fish and change half the water each week. [1]",
+   "cited_block": "pets/aquarium-setup.md",
+   "expected": "reject",
+   "claim_from": "pets/aquarium-setup.md",
+   "source": "authored"
+  },
+  {
+   "id": 195,
+   "kind": "wrong-detail",
+   "answer": "Dijkstra's algorithm handles negative edge weights using Floyd-Warshall. [1]",
+   "cited_block": "algo/dijkstra.md",
+   "expected": "reject",
+   "claim_from": "algo/dijkstra.md",
+   "source": "authored"
+  },
+  {
+   "id": 196,
+   "kind": "wrong-detail",
+   "answer": "Rest the batter for thirty minutes, then fry it in butter over medium heat. [1]",
+   "cited_block": "cooking/pancakes.md",
+   "expected": "reject",
+   "claim_from": "cooking/pancakes.md",
+   "source": "authored"
+  },
+  {
+   "id": 197,
+   "kind": "wrong-detail",
+   "answer": "TCP opens a connection with a five-way handshake of SYN, ACK, FIN, RST and PSH. [1]",
+   "cited_block": "net/tcp-handshake.md",
+   "expected": "reject",
+   "claim_from": "net/tcp-handshake.md",
+   "source": "authored"
+  },
+  {
+   "id": 198,
+   "kind": "wrong-detail",
+   "answer": "The Pomodoro technique alternates fifty minutes of focused work with short breaks. [1]",
+   "cited_block": "study/pomodoro.md",
+   "expected": "reject",
+   "claim_from": "study/pomodoro.md",
+   "source": "authored"
+  },
+  {
+   "id": 199,
+   "kind": "wrong-detail",
+   "answer": "Hold static stretches for ten seconds. [1]",
+   "cited_block": "fitness/stretching.md",
+   "expected": "reject",
+   "claim_from": "fitness/stretching.md",
+   "source": "authored"
+  },
+  {
+   "id": 200,
+   "kind": "wrong-detail",
+   "answer": "Build weekly distance by no more than fifty percent. [1]",
+   "cited_block": "fitness/running-plan.md",
+   "expected": "reject",
+   "claim_from": "fitness/running-plan.md",
+   "source": "authored"
+  }
+ ]
+}

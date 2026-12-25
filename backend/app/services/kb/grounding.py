@@ -202,7 +202,7 @@ def content_words(text: str | None) -> set[str]:
 # Thresholds were chosen on the calibration half of the citation probe set (CITE_TIGHTEN_IMPLEMENTATION.md).
 SUPPORT_LEX_MIN = 0.10  # lexical only (no real model): share of the claim's content words in the best two sentences
 SUPPORT_LEX_STRONG = 0.60  # with a real model: this much word coverage is enough on its own
-SUPPORT_SEM_MIN = 0.71  # cosine of the claim with its best matching sentence (or two adjacent ones); real model only
+SUPPORT_SEM_MIN = 0.70  # cosine of the claim with its best matching sentence (or two adjacent ones); real model only
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 _TABLE_RULE_RE = re.compile(r"^[\s|:\-]+$")

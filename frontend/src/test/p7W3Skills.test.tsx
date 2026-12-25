@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Skills } from '../pages/Skills';
 import { endpoints } from '../services/api';
+import { expectModalContract } from './modalContract';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -32,5 +33,17 @@ describe('Skills page load state (W3)', () => {
     // The error is the only message: a failed load is not "No skills mapped yet".
     expect(await screen.findByText('Skills service down')).toBeInTheDocument();
     expect(screen.queryByText('No skills mapped yet')).not.toBeInTheDocument();
+  });
+});
+
+describe('DS-1 Skills export dialog uses the shared Modal', () => {
+  it('p7_skills_export_modal_contract', async () => {
+    vi.mocked(endpoints.kb.skills.profile).mockResolvedValue({ skills: [] } as never);
+    vi.mocked(endpoints.subjects.list).mockResolvedValue({ items: [] } as never);
+    vi.mocked(endpoints.kb.skills.export).mockResolvedValue({ content: '# Skill portfolio' } as never);
+
+    renderPage();
+
+    await expectModalContract(await screen.findByRole('button', { name: '⬇ Markdown' }), 'Skill portfolio (markdown)');
   });
 });

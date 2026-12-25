@@ -3,6 +3,9 @@
 ``build_paper`` assembles a MockTest from the subject's grading scheme
 (section weights) and topic difficulty: approved bank questions are reused
 first, missing ones are generated on demand (budget-capped, phrase 35).
+Generated candidates enter a paper only after the pipeline's validate step
+(F2), labelled ``source=generated``, and stay ``pending`` (never approved here).
+A paper that cannot be filled is shorter, and ``short_by`` says by how much.
 ``start``/``submit`` run a server-side-timed attempt (phrase 36) and return
 per-section + per-topic accuracy analytics (phrase 37).
 """
@@ -17,12 +20,27 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import MockTest, MockTestAttempt, PracticeQuestion, SubjectProfile, Topic
 from app.services.kb import KbService, utcnow
+from app.services.kb import question_pipeline
 from app.services.kb import questions as questions_service
 from app.services.kb.mastery import log_event
 
 logger = logging.getLogger(__name__)
 
 PENDING, ACTIVE, COMPLETED = "draft", "active", "completed"
+
+
+def _validated(row) -> bool:
+    """F2: a generated candidate passes the pipeline's validate step, or it is not used in a paper."""
+    raw = {
+        "question": row.question,
+        "options": KbService.json_loads(row.options) or [],
+        "answer": row.answer,
+        "explanation": row.explanation,
+        "bloom_level": row.bloom_level,
+        "accepted_answers": KbService.json_loads(row.accepted_answers_json) or [],
+    }
+    candidate, _ = question_pipeline.validate_candidate(raw, row.question_type or "choice")
+    return candidate is not None
 
 
 def _subject_topics(db: Session, user_id: int, subject_id: int) -> list[Topic]:
@@ -95,6 +113,7 @@ def build_paper(
         by_unit[t.id] = unit_title
 
     qids: list[int] = []
+    generated_ids: set[int] = set()
     for topic, count in zip(topics, counts):
         bank = questions_service.approved_for_topic(db, user_id, topic.id)
         picked = 0
@@ -103,16 +122,21 @@ def build_paper(
                 break
             qids.append(q.id)
             picked += 1
-        # Generate missing on demand (phrase 35) and auto-approve for the paper.
+        # Generate missing on demand (phrase 35). Default applied by the orchestrator, owner not yet
+        # decided: validated generated questions may enter the paper, labelled source=generated; they stay
+        # pending, so the approval rule (P6-26) still holds for practice. Invalid candidates are skipped.
         while picked < count:
             generated = questions_service.generate_for_topic(
                 db, user_id, topic, count=count - picked, difficulty=topic.difficulty or "M"
             )
             if not generated:
                 break
-            for q in generated:
-                q.status = "approved"
+            valid = [q for q in generated if _validated(q)]
+            if not valid:
+                break
+            for q in valid[: count - picked]:
                 qids.append(q.id)
+                generated_ids.add(q.id)
                 picked += 1
 
     questions = db.query(PracticeQuestion).filter(PracticeQuestion.id.in_(qids)).all()
@@ -120,7 +144,8 @@ def build_paper(
     paper_questions = [
         {"id": q.id, "topic_id": q.topic_id, "question": q.question,
          "options": KbService.json_loads(q.options) or [], "answer": q.answer,
-         "explanation": q.explanation, "difficulty": q.difficulty}
+         "explanation": q.explanation, "difficulty": q.difficulty,
+         "source": "generated" if q.id in generated_ids else "approved"}
         for q in questions
     ]
 
@@ -130,6 +155,9 @@ def build_paper(
             for s in sections
         ],
         "questions": paper_questions,
+        # F2: a paper that could not be filled with validated questions says how many short it is.
+        "requested": total,
+        "short_by": total - len(qids),
     }
     # Fallback: put all questions in section 0 when unit mapping is empty.
     if not any(s["question_ids"] for s in structure["sections"]):
@@ -314,10 +342,12 @@ def mock_dict(mock: MockTest) -> dict:
         "status": mock.status,
         "sections": structure.get("sections", []),
         "question_count": len(structure.get("questions", [])),
-        # Exam-run surface: id/topic/question/options/difficulty only — the
+        "requested_count": structure.get("requested"),
+        "short_by": structure.get("short_by", 0),
+        # Exam-run surface: id/topic/question/options/difficulty/source only — the
         # answer + explanation are stripped so the frontend can't leak them.
         "questions": [
-            {k: q[k] for k in ("id", "topic_id", "question", "options", "difficulty") if k in q}
+            {k: q[k] for k in ("id", "topic_id", "question", "options", "difficulty", "source") if k in q}
             for q in structure.get("questions", [])
         ],
         "created_at": mock.created_at.isoformat() if mock.created_at else None,

@@ -32,6 +32,9 @@ UNCERTAIN_WEAKNESS = 0.7
 STATE_WEAKNESS = {"learning": 1.0, "developing": 0.6, "proficient": 0.3, "strong": 0.0}
 # A topic counts as subject "coverage" in these learner states.
 COVERED_STATES = frozenset({"proficient", "strong"})
+# F6: a covered topic is not recommended as filler at this confidence or higher. Default applied by the
+# orchestrator, owner not yet decided (same 0.6 as the E05 "false recommendation" check).
+COVERED_CONFIDENCE = 0.6
 
 
 def _prereqs(db: Session, user_id: int, topic_id: int) -> list[int]:
@@ -156,6 +159,9 @@ def recommend(
         gate = gates[t.id]
         if gate["deferred"]:
             # GAP-01: a learner-deferred objective is not recommended until resumed.
+            continue
+        if gate["state"] in COVERED_STATES and (gate["confidence"] or 0) >= COVERED_CONFIDENCE:
+            # F6: already covered, so it is not filler. Read from the same gate the learner-state facade reports.
             continue
         # GAP-01: gate-aware readiness; every prerequisite's evidence gate must be cleared.
         unmet = _unmet(gates, prereqs[t.id])

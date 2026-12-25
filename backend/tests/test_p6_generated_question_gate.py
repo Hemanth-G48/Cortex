@@ -1,10 +1,11 @@
-"""P6-26 — generated-question gate (tests only; no product code changed).
+"""P6-26 — generated-question gate.
 
-Generated questions are stored ``pending`` by ``questions.generate_for_topic``
-(through ``question_pipeline``) and may reach practice only after
-``questions.approve_question``. These tests exercise each place that serves
-practice questions. Two paths let an unapproved question through today; they
-are recorded as ``xfail(strict=True)`` and are NOT fixed here.
+Generated questions are stored ``pending`` by ``questions.generate_for_topic`` (through
+``question_pipeline``) and may reach practice only after ``questions.approve_question``. These tests
+exercise each place that serves or uses generated questions. F2 (fix A) closed the two paths that used to
+let an unapproved question through: mock papers and the quizzer agent. Under the owner default (not yet
+decided), a validated generated question may sit in a mock paper, labelled ``source=generated``; it
+stays ``pending`` and is never practice until approved.
 """
 
 from __future__ import annotations
@@ -85,6 +86,16 @@ def _user_id(db_session, uname=USERNAME):
     return db_session.query(User).filter(User.username == uname).one().id
 
 
+def _build(client, token, subject_id, question_count=5):
+    r = client.post(
+        "/api/kb/mocks/build",
+        json={"subject_id": subject_id, "question_count": question_count},
+        headers=_auth(token),
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["mock"]
+
+
 def test_p6_unapproved_generated_question_not_served(client, db_session):
     """Pending questions are not served by the session router, review queue or adaptive selection."""
     token = _signup(client)
@@ -143,43 +154,22 @@ def test_p6_source_reference_kept_on_approval(client, db_session):
     assert approved.topic_id == topic["id"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "mocks.build_paper sets status='approved' on freshly generated questions "
-        "(app/services/kb/mocks.py:114) without a learner approval"
-    ),
-)
 def test_p6_unapproved_generated_question_not_served_in_mock_paper(client, db_session):
-    """Mock paper must not contain questions generated during build that the learner never approved."""
+    """Generated questions in a mock paper are validated, labelled source=generated, and stay pending."""
     token = _signup(client)
     profile, _ = _first_topic(client, token)
-    uid = _user_id(db_session)
-    r = client.post(
-        "/api/kb/mocks/build",
-        json={"subject_id": profile["curriculum_subject_id"], "question_count": 5},
-        headers=_auth(token),
-    )
-    assert r.status_code == 200, r.text
-    mock_id = r.json()["mock"]["id"]
+    mock = _build(client, token, profile["curriculum_subject_id"])
 
-    generated_ids = {q.id for q in db_session.query(PracticeQuestion).filter(PracticeQuestion.user_id == uid).all()}
-    assert generated_ids, "build should have generated candidate questions"
-
-    row = db_session.get(MockTest, mock_id)
-    paper_ids = {q["id"] for q in json.loads(row.structure_json)["questions"]}
-    assert paper_ids.isdisjoint(generated_ids)
+    row = db_session.get(MockTest, mock["id"])
+    paper = json.loads(row.structure_json)["questions"]
+    generated = [q for q in paper if q["source"] == "generated"]
+    assert generated, "build should have used validated generated candidates"
+    for q in generated:
+        assert db_session.get(PracticeQuestion, q["id"]).status == "pending"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "agents._agent_quizzer returns freshly generated pending candidates as practice items "
-        "(app/services/kb/agents.py:75) and they are composed into the learner's practice set"
-    ),
-)
 def test_p6_unapproved_generated_question_not_served_by_agent_quizzer(client, db_session):
-    """Quizzer agent output must list only learner-approved questions."""
+    """Quizzer candidates are marked pending and requires_approval; their rows stay pending (not practice)."""
     token = _signup(client)
     _, topic = _first_topic(client, token)
     uid = _user_id(db_session)
@@ -187,9 +177,52 @@ def test_p6_unapproved_generated_question_not_served_by_agent_quizzer(client, db
     result = agents_service._agent_quizzer(db_session, uid, {"topic_id": topic["id"], "count": 2})
     assert result["items"], "quizzer should return questions"
     for item in result["items"]:
+        assert item["status"] == "pending"
+        assert item["requires_approval"] is True
         row = (
             db_session.query(PracticeQuestion)
             .filter(PracticeQuestion.user_id == uid, PracticeQuestion.question == item["question"])
             .one()
         )
-        assert row.status == "approved"
+        assert row.status == "pending"
+
+
+def test_p6_mock_paper_uses_validated_questions_only(client, db_session, monkeypatch):
+    """A generated candidate that fails the validate step never reaches the paper; the paper is short."""
+    token = _signup(client)
+    profile, _ = _first_topic(client, token)
+    monkeypatch.setattr(
+        "app.services.kb.question_pipeline.validate_candidate",
+        lambda raw, question_type: (None, "rejected by test"),
+    )
+    mock = _build(client, token, profile["curriculum_subject_id"], question_count=5)
+
+    assert mock["question_count"] == 0
+    assert mock["short_by"] == 5
+    assert mock["requested_count"] == 5
+
+
+def test_p6_mock_paper_short_when_bank_empty(client, db_session, monkeypatch):
+    """With no approved bank and no generation, the paper is shorter and says by how much."""
+    token = _signup(client)
+    profile, _ = _first_topic(client, token)
+    monkeypatch.setattr("app.services.kb.questions.generate_for_topic", lambda *a, **k: [])
+    mock = _build(client, token, profile["curriculum_subject_id"], question_count=5)
+
+    assert mock["question_count"] == 0
+    assert mock["short_by"] == 5
+    assert mock["requested_count"] == 5
+
+
+def test_p6_quizzer_items_marked_pending(client, db_session):
+    """Quizzer items are pending with requires_approval, and the composed study plan lists none as practice."""
+    token = _signup(client)
+    _, topic = _first_topic(client, token)
+    uid = _user_id(db_session)
+
+    result = agents_service._agent_quizzer(db_session, uid, {"topic_id": topic["id"], "count": 2})
+    assert result["items"]
+    assert all(i["status"] == "pending" and i["requires_approval"] is True for i in result["items"])
+
+    text = agents_service._compose_result([], [{"agent": "quizzer", "output": result}])
+    assert "Practice set" not in text

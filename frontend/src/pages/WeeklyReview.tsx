@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
+import { LearningAnalyticsPanel } from '../components/analytics/LearningAnalyticsPanel';
 import { endpoints, type WeeklyReviewResponse } from '../services/api';
 
 const styles = {
@@ -125,6 +126,10 @@ export const WeeklyReview = () => {
       <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
         {data?.week_label ?? ''} — a guided end-of-week ritual: review what you did, reflect on how it went, then plan next week.
       </p>
+      {/* P6-INT-3: learning analytics with definitions on hover and focus. */}
+      <div style={{ marginBottom: '1rem' }}>
+        <LearningAnalyticsPanel />
+      </div>
 
       {notice && (
         <div

@@ -197,16 +197,59 @@ def content_words(text: str | None) -> set[str]:
     return _tokens(_MARKER_LIKE_RE.sub(" ", text or ""))
 
 
-# Calibrated on tests/fixtures/citation_calibration.json (CITE_FIX_IMPLEMENTATION.md).
-SUPPORT_LEX_MIN = 0.10  # share of the sentence's content words that the block holds
-SUPPORT_SEM_MIN = 0.63  # cosine with the block; used only when a real embedding model is configured
+# Support is judged against the best sentences of the CITED block, never the block as a whole: a long
+# block holds many everyday words, and spread over its sentences they would "support" any claim.
+# Thresholds were chosen on the calibration half of the citation probe set (CITE_TIGHTEN_IMPLEMENTATION.md).
+SUPPORT_LEX_MIN = 0.10  # lexical only (no real model): share of the claim's content words in the best two sentences
+SUPPORT_LEX_STRONG = 0.60  # with a real model: this much word coverage is enough on its own
+SUPPORT_SEM_MIN = 0.71  # cosine of the claim with its best matching sentence (or two adjacent ones); real model only
+
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+_TABLE_RULE_RE = re.compile(r"^[\s|:\-]+$")
+_LIST_LEAD_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+
+
+def block_sentences(item: dict) -> list[str]:
+    """The sentences of one block as a reader sees them: no front matter, headings or table rules.
+
+    Hard-wrapped lines of a paragraph join up; a list item or table row is a unit of its own.
+    """
+    text = plain_links(strip_front_matter(passage_text(item)))
+    units: list[str] = []
+    para: list[str] = []
+
+    def flush():
+        if para:
+            units.append(" ".join(para))
+            para.clear()
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or _TABLE_RULE_RE.match(line):
+            flush()
+        elif line.startswith("|"):
+            flush()
+            units.append(" ".join(cell.strip() for cell in line.strip("|").split("|") if cell.strip()))
+        elif _LIST_LEAD_RE.match(raw):
+            flush()
+            units.append(_LIST_LEAD_RE.sub("", raw).strip())
+        else:
+            para.append(line)
+    flush()
+    return [s.strip() for unit in units for s in _SENTENCE_SPLIT_RE.split(unit) if s.strip()]
+
+
+def _windows(sentences: list[str]) -> list[str]:
+    """Each sentence, and each pair of neighbours (a long claim can join two adjacent facts)."""
+    return sentences + [f"{a} {b}" for a, b in zip(sentences, sentences[1:])]
 
 
 def support(words: set[str], item: dict) -> float:
-    """Share of the sentence's content words that one block's passage holds; 0 when there are none."""
+    """Share of the claim's content words held by the best two sentences of one block; 0 when there are none."""
     if not words:
         return 0.0
-    return len(words & _tokens(passage_text(item))) / len(words)
+    best = sorted((_tokens(s) for s in block_sentences(item)), key=lambda t: -len(words & t))[:2]
+    return len(words & set().union(*best)) / len(words) if best else 0.0
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -216,10 +259,11 @@ def _cosine(a: list[float], b: list[float]) -> float:
 
 
 def semantic_scores(pairs: list[tuple[str, int]], items: list[dict]) -> list[float] | None:
-    """Cosine of each (sentence, block number) pair under the configured embedding model.
+    """Cosine of each (claim, block number) pair under the configured embedding model.
 
-    None when no real model is configured or it cannot embed: the hash embedder is token-based
-    and too weak to count, so lexical support must stand on its own there.
+    The claim is compared with each sentence of its block (and each pair of neighbouring sentences);
+    the best match is the score. None when no real model is configured or it cannot embed: the hash
+    embedder is token-based and too weak to count, so lexical support must stand on its own there.
     """
     from app.services.kb import embedding_space as spaces  # lazy: the KB space imports this package
 
@@ -227,27 +271,31 @@ def semantic_scores(pairs: list[tuple[str, int]], items: list[dict]) -> list[flo
         space = spaces.configured()
         if space.provider == spaces.HASH_PROVIDER:
             return None
-        sentences = sorted({claim for claim, _ in pairs})
-        blocks = sorted({n for _, n in pairs})
-        vectors = spaces.embed(space, sentences + [passage_text(items[n - 1]) for n in blocks])
+        claims = sorted({claim for claim, _ in pairs})
+        windows = {n: _windows(block_sentences(items[n - 1])) for n in {n for _, n in pairs}}
+        texts = claims + sorted({w for ws in windows.values() for w in ws})
+        vectors = dict(zip(texts, spaces.embed(space, texts)))
     except Exception:  # noqa: BLE001 — no model available: lexical support only
         return None
-    row = {claim: i for i, claim in enumerate(sentences)}
-    col = {n: len(sentences) + j for j, n in enumerate(blocks)}
-    return [_cosine(vectors[row[claim]], vectors[col[n]]) for claim, n in pairs]
+    return [max((_cosine(vectors[claim], vectors[w]) for w in windows[n]), default=0.0) for claim, n in pairs]
 
 
 def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
-    """For each (sentence, block number): does that block support the sentence?
+    """For each (claim, block number): does that block support the claim?
 
-    Supported when the lexical share reaches SUPPORT_LEX_MIN, or, with a real model, when the
-    cosine reaches SUPPORT_SEM_MIN. Either leg alone is enough.
+    With a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
+    or share most of its words with the block's best sentences (SUPPORT_LEX_STRONG). Without one the
+    lexical share alone decides (SUPPORT_LEX_MIN): it is the weakest rule here and lets a claim through
+    on a few shared words, so it is documented as the conservative-by-name, permissive-in-fact fallback.
     """
     sem = semantic_scores(pairs, items) if pairs else None
     flags = []
     for i, (claim, n) in enumerate(pairs):
-        lexical = support(content_words(claim), items[n - 1]) >= SUPPORT_LEX_MIN
-        flags.append(lexical or (sem is not None and sem[i] >= SUPPORT_SEM_MIN))
+        lexical = support(content_words(claim), items[n - 1])
+        if sem is None:
+            flags.append(lexical >= SUPPORT_LEX_MIN)
+        else:
+            flags.append(sem[i] >= SUPPORT_SEM_MIN or lexical >= SUPPORT_LEX_STRONG)
     return flags
 
 
@@ -381,6 +429,7 @@ def strip_unresolved(answer: str | None, items: list[dict]) -> str:
 
 __all__ = [
     "MAX_PASSAGE_CHARS",
+    "block_sentences",
     "build_context",
     "map_citations",
     "strip_unresolved",

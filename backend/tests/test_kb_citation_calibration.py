@@ -24,6 +24,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 DATA = json.loads((FIXTURES / "citation_calibration.json").read_text(encoding="utf-8"))
 VAULT = FIXTURES / "kb_eval_corpus" / "vault"
 FLOOR = 0.9
+HARD_PARAPHRASE_KEEP_FLOOR = 0.75
 
 
 def _note_item(path: str) -> dict:
@@ -84,7 +85,9 @@ def test_rag_keeps_grounding_for_correct_paraphrases(split, monkeypatch):
 def test_semantic_leg_keeps_a_paraphrase_the_words_do_not_share(monkeypatch):
     claim = "Verdant foliage turns illumination into sugar."
     block = _note_item("garden/irrigation.md")
-    vectors = {claim: [1.0, 0.0, 0.0], block["content"]: [0.9, 0.44, 0.0]}  # cosine about 0.90
+    first, second = grounding.block_sentences(block)
+    vectors = {claim: [1.0, 0.0, 0.0], first: [0.9, 0.44, 0.0], second: [0.0, 1.0, 0.0],  # one sentence at cosine about 0.90
+               f"{first} {second}": [0.5, 0.5, 0.0]}
     monkeypatch.setattr(spaces, "configured", lambda: spaces.Space(spaces.FASTEMBED_PROVIDER, "m", 3))
     monkeypatch.setattr(spaces, "embed", lambda space, texts: [vectors[t] for t in texts])
     assert grounding.support(grounding.content_words(claim), block) == 0.0
@@ -123,9 +126,12 @@ def test_real_model_meets_the_floors_on_both_splits(monkeypatch):
         spaces.embed(spaces.configured(), ["warm up"])
     except spaces.EmbeddingUnavailable as exc:
         pytest.skip(f"fastembed model unavailable: {exc}")
+    # This set's paraphrases are thesaurus-hard (word overlap near zero). The sentence-level rule trades some of
+    # their keep rate for rejecting wrong blocks (CITE_TIGHTEN_IMPLEMENTATION.md); the probe set in
+    # test_kb_citation_tighten.py carries the 0.9 keep floor.
     for split in ("calib", "valid"):
         keep = [r for r in _rows(split, "paraphrase")]
         wrong = _rows(split, "wrong-related") + _rows(split, "wrong-unrelated")
         kept = sum(_supported(r) for r in keep) / len(keep)
         rejected = sum(not _supported(r) for r in wrong) / len(wrong)
-        assert kept >= FLOOR and rejected >= FLOOR, f"{split}: keep {kept:.3f}, reject {rejected:.3f}"
+        assert kept >= HARD_PARAPHRASE_KEEP_FLOOR and rejected >= FLOOR, f"{split}: keep {kept:.3f}, reject {rejected:.3f}"

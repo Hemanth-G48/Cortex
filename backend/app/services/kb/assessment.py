@@ -226,7 +226,12 @@ def grade_interaction(
     if claimed != 1:
         raise HTTPException(409, "This question was already answered.")
 
-    state = adaptive_service.record_answer(db, user_id, row.topic_id, row.tier or "M", verdict.correct)
+    # Server-graded, claim-once evidence: the key makes the single event durable (P6-06).
+    state = adaptive_service.record_answer(
+        db, user_id, row.topic_id, row.tier or "M", verdict.correct,
+        source_type="practice_interaction", source_id=row.id,
+        event_key=f"practice:{row.id}", evidence_kind="observed",
+    )
     review_service.record_graded(db, user_id, question.id, verdict.correct)
     payload = {
         "interaction_id": row.id,

@@ -152,8 +152,23 @@ def select_question(
     return question
 
 
-def record_answer(db: Session, user_id: int, topic_id: int, tier: str, correct: bool) -> dict:
-    """Record one answer and apply the IRT-lite tier update (phrases 63–65)."""
+def record_answer(
+    db: Session,
+    user_id: int,
+    topic_id: int,
+    tier: str,
+    correct: bool,
+    *,
+    source_type: str | None = None,
+    source_id: int | None = None,
+    event_key: str | None = None,
+    evidence_kind: str | None = None,
+) -> dict:
+    """Record one answer and apply the IRT-lite tier update (phrases 63–65).
+
+    The provenance kwargs (P6-06) are passed through to ``log_event``; a repeated
+    ``event_key`` writes no second event.
+    """
     topic = db.get(Topic, topic_id)
     if topic is None or topic.user_id != user_id:
         from fastapi import HTTPException
@@ -192,7 +207,10 @@ def record_answer(db: Session, user_id: int, topic_id: int, tier: str, correct: 
     )
 
     # Learning event (phrase 65): value = accuracy-ish correctness signal.
-    log_event(db, user_id, event_type="practice", topic_id=topic_id, value=1.0 if correct else 0.0)
+    log_event(
+        db, user_id, event_type="practice", topic_id=topic_id, value=1.0 if correct else 0.0,
+        source_type=source_type, source_id=source_id, evidence_kind=evidence_kind, event_key=event_key,
+    )
     db.flush()
     return {
         "topic_id": topic_id,

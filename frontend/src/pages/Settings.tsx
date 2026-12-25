@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
 import { endpoints, profileApi } from '../services/api';
 import type { AIHealth } from '../services/api';
@@ -7,6 +7,8 @@ import AIProviderSettings from '../components/settings/AIProviderSettings';
 import ModelPicker from '../components/settings/ModelPicker';
 import { LearningPreferences } from '../components/kb/LearningPreferences';
 import { useProfile } from '../hooks/useProfile';
+import { Notice } from '../components/shared/Notice';
+import { localIso } from '../utils/localDate';
 
 const AI_MODEL_KEY = 'slos-ai-model';
 
@@ -24,6 +26,9 @@ export const Settings = () => {
   const { profile: user } = useProfile();
   const [aiHealth, setAiHealth] = useState<AIHealth | null>(null);
   const [aiModels, setAiModels] = useState<string[]>([]);
+  // A failed model list is an error with Retry, not a silently hidden picker.
+  const [modelsError, setModelsError] = useState(false);
+  const [exportDropped, setExportDropped] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>(() => localStorage.getItem(AI_MODEL_KEY) ?? '');
   // Defect #65 fix: explicit save instead of instant silent writes.
   const [draftModel, setDraftModel] = useState<string>(selectedModel);
@@ -35,9 +40,14 @@ export const Settings = () => {
   const [replaceDb, setReplaceDb] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
 
+  const loadModels = useCallback(() => {
+    setModelsError(false);
+    endpoints.ai.models().then((r) => setAiModels(r.models)).catch(() => setModelsError(true));
+  }, []);
+
   useEffect(() => {
     endpoints.ai.health().then(setAiHealth).catch(() => setAiHealth(null));
-    endpoints.ai.models().then((r) => setAiModels(r.models)).catch(() => setAiModels([]));
+    loadModels();
     // Defect #96 fix: load the server-persisted model preference.
     profileApi.getPrefs()
       .then((r) => {
@@ -49,7 +59,7 @@ export const Settings = () => {
         }
       })
       .catch(() => { /* offline: keep the localStorage value */ });
-  }, []);
+  }, [loadModels]);
 
   // Defect #65 fix: model changes are staged until "Save" is clicked.
   const saveModel = async (model: string = draftModel) => {
@@ -93,19 +103,24 @@ export const Settings = () => {
       ['schedule', () => endpoints.schedule.list()],
       ['google-status', () => endpoints.google.status()],
       // Defect #66 fix: KB data (documents + sources) included in the export.
-      ['kb-documents', () => endpoints.kb.documents.list({}).then((r) => r.items ?? r).catch(() => null)],
-      ['kb-sources', () => endpoints.kb.sources.list().then((r) => r.items ?? r).catch(() => null)],
+      ['kb-documents', () => endpoints.kb.documents.list({}).then((r) => r.items ?? r)],
+      ['kb-sources', () => endpoints.kb.sources.list().then((r) => r.items ?? r)],
     ];
     const out: Record<string, unknown> = { exported_at: new Date().toISOString() };
     const results = await Promise.allSettled(keys.map(([k, fn]) => fn().then((v) => [k, v] as const)));
-    results.forEach((r) => {
+    const dropped: string[] = [];
+    results.forEach((r, i) => {
       if (r.status === 'fulfilled') out[r.value[0]] = r.value[1];
+      else dropped.push(keys[i][0]);
     });
+    // A section that failed is left out of the file; name it instead of dropping it silently.
+    setExportDropped(dropped);
     const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `slos-data-${new Date().toISOString().split('T')[0]}.json`;
+    // Local date, not UTC: toISOString() names yesterday's file before 05:30 IST.
+    a.download = `slos-data-${localIso()}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -176,6 +191,12 @@ export const Settings = () => {
               </span>
               {aiHealth?.available && aiHealth.mode ? <span className="muted">mode: {aiHealth.mode}</span> : null}
             </div>
+            {modelsError && (
+              <p className="muted">
+                <span style={{ color: 'var(--danger)' }}>Could not load the AI model list.</span>{' '}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={loadModels}>Retry model list</button>
+              </p>
+            )}
             {aiModels.length > 0 && (
               <div className="field-row">
                 <label htmlFor="ai-model">
@@ -250,6 +271,9 @@ export const Settings = () => {
               <span className="emoji">⬇️</span> {exporting ? 'Exporting…' : 'Export JSON'}
             </button>
           </div>
+          {exportDropped.length > 0 && (
+            <Notice kind="error">Could not include in the export: {exportDropped.join(', ')}. Try the export again.</Notice>
+          )}
         </Section>
 
         <Section title="🗄️ Vault Backup">

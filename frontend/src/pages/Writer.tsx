@@ -117,6 +117,8 @@ export const Writer = () => {
   const [options, setOptions] = useState<WriterOptions | null>(null);
   const [drafts, setDrafts] = useState<WriterDraftSummary[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(true);
+  // A failed drafts list is an error with Retry, not an empty list (W3 load-state pattern).
+  const [draftsError, setDraftsError] = useState(false);
   const [notes, setNotes] = useState<KbDocument[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -205,11 +207,12 @@ export const Writer = () => {
 
   const loadDrafts = useCallback(async () => {
     setDraftsLoading(true);
+    setDraftsError(false);
     try {
       const rows = await writerApi.list();
       setDrafts(rows);
-    } catch (err) {
-      setError(formatError(err));
+    } catch {
+      setDraftsError(true);
     } finally {
       setDraftsLoading(false);
     }
@@ -688,6 +691,11 @@ export const Writer = () => {
           </div>
           {draftsLoading ? (
             <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>Loading drafts…</p>
+          ) : draftsError ? (
+            <p style={{ color: 'var(--danger)', marginTop: '0.75rem' }}>
+              Could not load your drafts.{' '}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void loadDrafts()}>Retry</button>
+            </p>
           ) : drafts.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>
               No drafts yet. Pick notes and generate your first draft.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -10,16 +10,24 @@ import {
   YAxis,
 } from 'recharts';
 import { Header } from '../components/layout/Header';
+import { EmptyState } from '../components/shared/EmptyState';
 import { endpoints } from '../services/api';
 import type { SleepSummary } from '../services/api';
 
 /** Mood & Sleep screen — last-7-days chart over the existing sleep routes. */
 export const SleepScreen = () => {
   const [summary, setSummary] = useState<SleepSummary | null>(null);
+  // A failed load is an error with Retry, not "Loading…" forever (W3).
+  const [loadError, setLoadError] = useState(false);
+
+  const load = useCallback(() => {
+    setLoadError(false);
+    endpoints.sleep.summary().then(setSummary).catch(() => setLoadError(true));
+  }, []);
 
   useEffect(() => {
-    endpoints.sleep.summary().then(setSummary).catch(() => {});
-  }, []);
+    load();
+  }, [load]);
 
   const week = summary?.week ?? [];
   const hasData = week.some((d) => d.hours !== null);
@@ -29,10 +37,13 @@ export const SleepScreen = () => {
       <Header title="Mood & Sleep" />
       <div className="page-section">
         <h2>Sleep — last 7 days</h2>
-        {!summary && <div className="vault-muted">Loading…</div>}
+        {loadError ? (
+          <EmptyState icon="⚠️" title="Could not load sleep data" message="The sleep summary failed to load. Retry to try again." onRetry={load} />
+        ) : !summary && <div className="vault-muted">Loading…</div>}
+        {/* The copy names no logging screen: none exists in the app yet (W3 load-state pass). */}
         {summary && !hasData && (
           <div className="card" data-testid="sleep-empty-state">
-            No sleep logged yet. Log bedtime and wake time to see your week here.
+            No sleep logged yet.
           </div>
         )}
         {summary && hasData && (

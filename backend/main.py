@@ -39,7 +39,7 @@ from app.routers import (
     kb_auto_subjects,
     kb_book_gaps,
     kb_agents, kb_memory, kb_context, kb_research,
-    kb_recommendations, kb_reflections, kb_forecast, kb_observability, kb_exam_readiness,
+    kb_recommendations, kb_reflections, kb_forecast, kb_observability, kb_exam_readiness, kb_learning_analytics,
     kb_today, kb_triage, kb_backup, kb_weekly_review,
     kb_learning_plans,
     kb_health_audit, kb_focus,
@@ -234,6 +234,7 @@ app.include_router(kb_recommendations.router)
 app.include_router(kb_reflections.router)
 app.include_router(kb_forecast.router)
 app.include_router(kb_exam_readiness.router)
+app.include_router(kb_learning_analytics.router)
 app.include_router(kb_observability.router)
 app.include_router(kb_today.router)
 app.include_router(kb_triage.router)

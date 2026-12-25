@@ -229,6 +229,23 @@ export const KnowledgeGraph = () => {
           {graphData.total_nodes ?? 0} nodes · {graphData.total_edges ?? 0} edges
         </p>
       )}
+
+      {/* Text alternative to the canvas, which cannot be used from the keyboard. */}
+      {fgNodes.length > 0 && (
+        <ul aria-label="Graph nodes" style={{ marginTop: '0.75rem', listStyle: 'none', padding: 0, display: 'grid', gap: '0.25rem' }}>
+          {fgNodes.map((n) => (
+            <li key={n.id} style={{ fontSize: '0.8rem' }}>
+              {n.id.startsWith('doc:') ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleNodeClick(n)}>
+                  {n.label}
+                </button>
+              ) : (
+                <span>{n.label} · {n.kind}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

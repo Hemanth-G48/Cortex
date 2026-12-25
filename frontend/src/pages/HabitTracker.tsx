@@ -5,6 +5,7 @@ import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
+import { useToast } from '../hooks/useToast';
 import type { Habit, TodayOverview } from '../services/api';
 
 /**
@@ -52,12 +53,15 @@ export const HabitTracker = () => {
   // Defect #12 fix: keep in sync with changes made on the Vault dashboard.
   useEffect(() => onHabitChange(load), [load]);
 
+  const { toast } = useToast();
+
   const handleLog = (habitId: number) => {
     endpoints.habits.logToday(habitId).then(() => {
       load();
       // Defect #77 fix: tell the Vault dashboard heatmap about the new log.
       notifyHabitChange();
-    });
+    })
+      .catch(() => toast('Could not log habit', 'error'));
   };
 
   const handleDelete = (id: number) => {
@@ -139,7 +143,7 @@ export const HabitTracker = () => {
       <div className="stat-grid">
         <div className="stat-tile"><div className="label">Total Habits</div><div className="value">{habits.length}</div></div>
         <div className="stat-tile"><div className="label">Total Streaks</div><div className="value">{totalStreaks}</div></div>
-        <div className="stat-tile"><div className="label">Top Streak</div><div className="value">{sorted[0]?.longest_streak ?? 0}d</div></div>
+        <div className="stat-tile"><div className="label">Top Streak</div><div className="value">{Math.max(0, ...habits.map((h) => h.longest_streak))}d</div></div>
       </div>
       <div className="card-grid">
         {loading ? (

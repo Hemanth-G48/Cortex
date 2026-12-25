@@ -15,6 +15,7 @@ import {
 import { ProgressBarsQC } from '../components/questcentre/ProgressBarsQC';
 import { SkeletonBox } from '../components/shared/Skeleton';
 
+import { ClipScroller } from '../components/shared/ClipScroller';
 /**
  * Gamified Habit Tracker dashboard (spec): fixed-sidebar layout — cinematic
  * header, Status-Window / Pomodoro / Rewards sidebar, Quick-Action +
@@ -94,9 +95,9 @@ export const GamifiedHabitTracker = () => {
           {/* ── Row 2: Daily Good Habits (Phases 69-76) ── */}
           <section className="ht-row">
             {loading && !data.goodHabits.length ? (
-              <div className="ht-habit-scroll">
+              <ClipScroller className="ht-habit-scroll" label="Habit cards">
                 {[0, 1, 2, 3].map((i) => <div key={i} className="ht-skeleton-card" />)}
-              </div>
+              </ClipScroller>
             ) : (
               <HtDailyGoodHabits
                 habits={data.goodHabits}
@@ -110,9 +111,9 @@ export const GamifiedHabitTracker = () => {
           {/* ── Row 3: Daily Bad Habits (Phases 77-84) ── */}
           <section className="ht-row">
             {loading && !data.badHabits.length ? (
-              <div className="ht-habit-scroll">
+              <ClipScroller className="ht-habit-scroll" label="Habit cards">
                 {[0, 1, 2, 3].map((i) => <div key={i} className="ht-skeleton-card" />)}
-              </div>
+              </ClipScroller>
             ) : (
               <HtDailyBadHabits
                 habits={data.badHabits}

@@ -4,6 +4,7 @@ import { useToast } from '../../hooks/useToast';
 import { Modal } from '../shared/Modal';
 import type { SplitDay, WeekActualDay, Workout } from '../../services/api';
 
+import { ClipScroller } from '../shared/ClipScroller';
 interface Props {
   week1: SplitDay[];
   week2: SplitDay[];
@@ -105,7 +106,7 @@ export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props
           </span>
         </div>
       ) : (
-        <div className="fh-split-scroll">
+        <ClipScroller className="fh-split-scroll" label="Weekly split days">
           {days.length === 0 && (
             <div className="fh-empty" style={{ flex: 1 }}>
               <span className="fh-empty-icon" aria-hidden="true">📅</span>
@@ -148,7 +149,7 @@ export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props
             </div>
             );
           })}
-        </div>
+        </ClipScroller>
       )}
 
       {showLog && (

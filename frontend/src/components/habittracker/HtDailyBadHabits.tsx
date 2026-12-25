@@ -5,6 +5,7 @@ import { HtTabs } from './HtTabs';
 import { HtBadHabitCard } from './HtBadHabitCard';
 import type { Habit, HabitCalendarDay, HabitTodayItem } from '../../services/api';
 
+import { ClipScroller } from '../shared/ClipScroller';
 interface Props {
   habits: Habit[];
   todayItems: HabitTodayItem[];
@@ -131,7 +132,7 @@ export const HtDailyBadHabits = ({ habits, todayItems, overviewDays, onChanged }
           </span>
         </div>
       ) : (
-        <div className="ht-habit-scroll">
+        <ClipScroller className="ht-habit-scroll" label="Bad habit cards">
           {visible.map((h) => (
             <HtBadHabitCard
               key={h.id}
@@ -142,7 +143,7 @@ export const HtDailyBadHabits = ({ habits, todayItems, overviewDays, onChanged }
               daysCaught={caughtByHabit[h.id]}
             />
           ))}
-        </div>
+        </ClipScroller>
       )}
     </div>
   );

@@ -75,4 +75,8 @@ class LearningTask(Base):
     resource_id = Column(Integer, ForeignKey("learning_resources.id"), nullable=True, index=True)
     path_id = Column(Integer, ForeignKey("learning_paths.id"), nullable=True, index=True)
     done = Column(Boolean, default=False)
+    # P6-20: set when the learner edits the task; regeneration keeps such a task on its day.
+    user_edited_at = Column(DateTime, nullable=True)
+    # P6-20: how many schedule cycles this task's day passed undone (nullable, default 0).
+    missed_count = Column(Integer, nullable=True, default=0)
     created_at = Column(DateTime, server_default=func.now())

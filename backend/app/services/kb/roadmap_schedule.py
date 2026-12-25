@@ -151,8 +151,9 @@ def _task_minutes(task: LearningTask) -> int:
 # ---------------------------------------------------------------------------
 
 
-def _day_task_dict(task: LearningTask) -> dict:
+def _day_task_dict(task: LearningTask, marks: dict | None = None) -> dict:
     return {
+        **(marks or {}),
         "task_id": task.id,
         "phase": task.phase,
         "phase_title": task.phase_title,
@@ -172,23 +173,29 @@ def _bucket(
     budget_minutes: int | None = None,
     max_per_day: int | None = None,
     capacity=None,
+    pinned: dict[int, list[LearningTask]] | None = None,
 ) -> list[tuple[int, list[LearningTask]]]:
     """Pack ordered tasks into days: ``[(day_offset, tasks)]``, offset 0 being today.
+
+    ``pinned`` (P6-20) maps a day offset to tasks that must stay on that day (the learner edited them); they use
+    that day's minutes first and the rest are packed around them.
 
     ``capacity(offset)`` (P6-19) is that day's free minutes after the learner's commitments; a day with none is
     skipped. Without it every day has ``budget_minutes``. A task longer than a whole day still gets a day to itself.
     """
     days: list[tuple[int, list[LearningTask]]] = []
+    pinned = pinned or {}
+    last_pin = max(pinned, default=-1)
     offset, i = 0, 0
-    while i < len(tasks):
+    while i < len(tasks) or offset <= last_pin:
         if offset > HORIZON_DAYS:
             raise ValueError("No free study time found in the next year — check your commitments")
         cap = budget_minutes if capacity is None else capacity(offset)
-        if cap is not None and cap <= 0:
+        if cap is not None and cap <= 0 and offset not in pinned:
             offset += 1
             continue
-        current: list[LearningTask] = []
-        minutes = 0
+        current: list[LearningTask] = list(pinned.get(offset, []))
+        minutes = sum(_task_minutes(t) for t in current)
         while i < len(tasks):
             m = _task_minutes(tasks[i])
             if current and ((cap is not None and minutes + m > cap) or (max_per_day is not None and len(current) >= max_per_day)):
@@ -196,27 +203,29 @@ def _bucket(
             current.append(tasks[i])
             minutes += m
             i += 1
-        days.append((offset, current))
+        if current:
+            days.append((offset, current))
         offset += 1
     return days
 
 
 def _buckets_for_mode(
-    tasks: list[LearningTask], mode: str, params: dict, capacity=None
+    tasks: list[LearningTask], mode: str, params: dict, capacity=None, pinned=None
 ) -> list[tuple[int, list[LearningTask]]]:
     if mode == "modules_per_day":
         # Assumed availability (D24) also bounds the minutes; an explicit module count does not.
         budget = params["budget_minutes"] if params["availability_assumed"] else None
-        return _bucket(tasks, budget_minutes=budget, max_per_day=params["modules_per_day"], capacity=capacity)
+        return _bucket(tasks, budget_minutes=budget, max_per_day=params["modules_per_day"], capacity=capacity, pinned=pinned)
     if mode == "hybrid":
         return _bucket(
             tasks,
             budget_minutes=params["budget_minutes"],
             max_per_day=params["modules_per_day"],
             capacity=capacity,
+            pinned=pinned,
         )
     # daily_hours + time_slots both pack by time budget.
-    return _bucket(tasks, budget_minutes=params["budget_minutes"], max_per_day=MAX_TASKS_PER_DAY, capacity=capacity)
+    return _bucket(tasks, budget_minutes=params["budget_minutes"], max_per_day=MAX_TASKS_PER_DAY, capacity=capacity, pinned=pinned)
 
 
 def _free_windows(slots: list[str], busy: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -262,13 +271,16 @@ def _day_free(db: Session, user_id: int, offset: int, mode: str, params: dict) -
 
 
 def _days_payload(
-    buckets: list[tuple[int, list[LearningTask]]], slots: list[str], day_slots: dict[int, list[str]] | None = None
+    buckets: list[tuple[int, list[LearningTask]]],
+    slots: list[str],
+    day_slots: dict[int, list[str]] | None = None,
+    marks: dict[int, dict] | None = None,
 ) -> list[dict]:
     start = date.today()
     out: list[dict] = []
     for index, (offset, tasks) in enumerate(buckets, start=1):
         d = start + timedelta(days=offset)
-        day_tasks = [_day_task_dict(t) for t in tasks]
+        day_tasks = [_day_task_dict(t, (marks or {}).get(t.id)) for t in tasks]
         total = sum(t["minutes"] for t in day_tasks)
         out.append(
             {
@@ -375,6 +387,19 @@ RULES:
 # ---------------------------------------------------------------------------
 
 
+def _stored_dates(plan: LearningPlan) -> dict[int, date]:
+    """task_id -> the day it sits on in the stored schedule (empty when there is none). Read-only."""
+    try:
+        stored = json.loads(plan.schedule_json or "{}")
+        return {
+            st["task_id"]: date.fromisoformat(day["date"])
+            for day in stored.get("days") or []
+            for st in day.get("tasks") or []
+        }
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
 def build_schedule(
     db: Session,
     plan: LearningPlan,
@@ -428,6 +453,22 @@ def build_schedule(
         db.flush()
         return schedule
 
+    # P6-20. A task whose day passed undone is missed: counted once for this cycle and placed again (the new day is
+    # in the future, so a repeat in the same cycle finds nothing missed). A task the learner edited keeps the day it
+    # has in the stored schedule. Done tasks are never scheduled and never counted.
+    today = date.today()
+    placed = _stored_dates(plan)
+    missed = [t for t in todo if placed.get(t.id, today) < today]
+    for t in missed:
+        t.missed_count = (t.missed_count or 0) + 1
+    pinned: dict[int, list[LearningTask]] = {}
+    for t in todo:
+        if t.user_edited_at and placed.get(t.id, date.min) >= today:
+            pinned.setdefault((placed[t.id] - today).days, []).append(t)
+    pinned_ids = {t.id for ts in pinned.values() for t in ts}
+    marks = {t.id: {"pinned": True} for t in todo if t.id in pinned_ids}
+    marks.update({t.id: {"rescheduled_from": placed[t.id].isoformat(), "missed_count": t.missed_count} for t in missed})
+
     engine = "deterministic"
     slots: list[str] = []
 
@@ -458,8 +499,8 @@ def build_schedule(
         day_slots[offset] = windows
         return free
 
-    buckets = _buckets_for_mode(todo, mode, params, capacity)
-    days = _days_payload(buckets, slots, day_slots if mode == "time_slots" else None)
+    buckets = _buckets_for_mode([t for t in todo if t.id not in pinned_ids], mode, params, capacity, pinned)
+    days = _days_payload(buckets, slots, day_slots if mode == "time_slots" else None, marks)
     schedule = _assemble(db, plan, mode, params, engine, days)
     plan.schedule_json = json.dumps(schedule)
     db.flush()

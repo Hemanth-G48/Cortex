@@ -913,6 +913,8 @@ def task_dict(t: LearningTask) -> dict:
         "path_id": t.path_id,
         "source_crawled": t.source_crawled,
         "done": t.done,
+        "user_edited_at": t.user_edited_at.isoformat() if t.user_edited_at else None,
+        "missed_count": t.missed_count or 0,
     }
 
 
@@ -1047,5 +1049,37 @@ def toggle_task(db: Session, user_id: int, task_id: int, done: bool) -> Learning
     if task is None:
         return None
     task.done = bool(done)
+    db.flush()
+    return task
+
+
+EDITABLE_TASK_FIELDS = ("title", "description", "est_time")
+
+
+def update_task(
+    db: Session, user_id: int, task_id: int, fields: dict, *, plan_id: int | None = None
+) -> LearningTask | None:
+    """Edit a roadmap task (P6-20). Returns None for a task that is not this user's (or not in ``plan_id``).
+
+    Only ``title``, ``description`` and ``est_time`` are editable. Setting any of them marks the task
+    ``user_edited_at``, so schedule regeneration keeps it on its day. Other keys are ignored and a call with
+    nothing editable is not an edit. A blank title raises ``ValueError`` and changes nothing.
+    """
+    q = db.query(LearningTask).filter(LearningTask.id == task_id, LearningTask.user_id == user_id)
+    task = (q.filter(LearningTask.plan_id == plan_id) if plan_id is not None else q).first()
+    if task is None:
+        return None
+    changes = {k: fields[k] for k in EDITABLE_TASK_FIELDS if fields.get(k) is not None}
+    if "title" in changes:
+        changes["title"] = str(changes["title"]).strip()[:300]
+        if not changes["title"]:
+            raise ValueError("A task needs a title")
+    if "est_time" in changes:
+        changes["est_time"] = str(changes["est_time"]).strip()[:60] or None
+    if not changes:
+        return task
+    for key, value in changes.items():
+        setattr(task, key, value)
+    task.user_edited_at = utcnow()
     db.flush()
     return task

@@ -450,6 +450,34 @@ def toggle_task(
     return {"ok": True, "task": planner.task_dict(task)}
 
 
+class UpdateTaskRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=300)
+    description: str | None = Field(default=None, max_length=4000)
+    est_time: str | None = Field(default=None, max_length=60)
+
+
+@router.patch("/{plan_id}/tasks/{task_id}")
+def update_task(
+    plan_id: int,
+    task_id: int,
+    body: UpdateTaskRequest,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Edit a roadmap task. An edited task keeps its day when the schedule is regenerated (P6-20)."""
+    _plan_or_404(db, current_user.id, plan_id)
+    try:
+        task = planner.update_task(
+            db, current_user.id, task_id, body.model_dump(exclude_none=True), plan_id=plan_id
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if task is None:
+        raise HTTPException(404, "Task not found")
+    db.commit()
+    return {"ok": True, "task": planner.task_dict(task)}
+
+
 @router.delete("/{plan_id}")
 def delete_plan(
     plan_id: int,

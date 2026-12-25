@@ -31,11 +31,23 @@ export const GoalsSetting = () => {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A failed goals load shows one message, not also "No goals yet" (W3 load-state pass).
+  const [goalsLoadFailed, setGoalsLoadFailed] = useState(false);
 
   const [suggestedGoals, setSuggestedGoals] = useState<string[]>([]);
 
   const load = () => {
-    endpoints.goals.list().then(setGoals).catch(() => setError('Failed to load goals'));
+    endpoints.goals.list()
+      .then((g) => {
+        setGoals(g);
+        setGoalsLoadFailed(false);
+        // Clear this page's own stale load message after a later successful load.
+        setError((e) => (e === 'Failed to load goals' ? null : e));
+      })
+      .catch(() => {
+        setGoalsLoadFailed(true);
+        setError('Failed to load goals');
+      });
     endpoints.habits.list().then(setHabits).catch(() => {});
     // Defect #51 fix: pre-fill goal suggestions from the weekly review engine
     // so the page is not limited to direct goals/habits lists.
@@ -217,7 +229,7 @@ export const GoalsSetting = () => {
           </div>
         )}
 
-        {goals.length === 0 && !showForm && (
+        {goals.length === 0 && !showForm && !goalsLoadFailed && (
           <div className="vault-muted">No goals yet. Create your first goal above.</div>
         )}
 

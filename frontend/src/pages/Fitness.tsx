@@ -54,7 +54,7 @@ export const Fitness = () => {
       setWorkoutError('Minutes must be a whole number above 0.');
       return;
     }
-    // Calories are optional: blank means not recorded.
+    // Calories are optional: blank means not recorded. Required and optional fields are a default (default applied by the orchestrator, owner not yet decided).
     const caloriesBlank = workoutForm.calories.trim() === '';
     const calories = caloriesBlank ? null : wholeAtLeast(workoutForm.calories, 0);
     if (!caloriesBlank && calories === null) {

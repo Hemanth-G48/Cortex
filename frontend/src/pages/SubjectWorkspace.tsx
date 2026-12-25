@@ -934,6 +934,7 @@ function RoadmapTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy:
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                 {w.topics.map((name, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+                    {/* Roadmap status is read-only until topic state exists (default applied by the orchestrator, owner not yet decided: D-P7-13). */}
                     <span aria-hidden style={{ color: 'var(--text-muted)' }}>•</span>
                     <span>{name}</span>
                   </div>

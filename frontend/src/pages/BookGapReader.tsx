@@ -199,6 +199,7 @@ function TopicRow({
   );
 }
 
+// Item name opens the detail modal (default applied by the orchestrator, owner not yet decided: D-P7-12).
 function GapItemCard({
   item,
   onOpen,

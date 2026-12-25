@@ -43,6 +43,7 @@ export const Quests = () => {
     if (!form.title.trim()) return;
     const xp = Number(form.xp_reward);
     if (!Number.isInteger(xp) || xp <= 0) {
+      // No owner rule for XP: whole number above 0 (default applied by the orchestrator, owner not yet decided).
       setFormError('XP must be a whole number above 0.');
       return;
     }

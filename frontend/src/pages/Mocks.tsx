@@ -318,6 +318,7 @@ export const Mocks = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {Object.entries(result.per_topic).map(([tid, b]) => (
                 <div key={tid} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  {/* Fallback label when a topic name is missing (default applied by the orchestrator, owner not yet decided). */}
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', minWidth: 80 }}>{topicNames[Number(tid)] ?? 'Unnamed topic'}</span>
                   <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--bg-hover)', overflow: 'hidden' }}>
                     <div style={{ width: `${(b.correct / Math.max(1, b.total)) * 100}%`, height: '100%', background: b.correct === b.total ? '#10b981' : '#f59e0b' }} />

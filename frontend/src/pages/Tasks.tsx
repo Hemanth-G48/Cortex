@@ -5,7 +5,7 @@ import type { Task } from '../services/api';
 import { TaskList } from '../components/taskmanager/TaskList';
 import { SkeletonCard } from '../components/shared/Skeleton';
 
-// Vault captures are read-only notes, not tasks: they carry no status, priority or owner.
+// Vault captures are read-only notes, not tasks: they carry no status, priority or owner. Copy names no promote action (default applied by the orchestrator, owner not yet decided: D-P7-09).
 type VaultCapture = { id: string; title: string };
 
 export const Tasks = () => {

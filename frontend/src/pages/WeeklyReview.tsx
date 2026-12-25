@@ -248,6 +248,7 @@ export const WeeklyReview = () => {
 
           <div style={styles.subBlock}>WEEKLY QUESTS</div>
           <div style={{ margin: '0.4rem 0' }}>
+            {/* Wires the existing POST /weekly-reset (default applied by the orchestrator, owner not yet decided: D-P7-14). */}
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => void runWeeklyReset()}>⚔️ Run weekly reset</button>
           </div>
           {data?.weekly_quests.length === 0 ? (

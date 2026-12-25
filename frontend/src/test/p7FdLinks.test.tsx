@@ -27,6 +27,7 @@ vi.mock('../services/api', () => ({
     materials: { list: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20 }) },
     quizzes: { history: vi.fn().mockResolvedValue([]) },
     courses: {
+      list: vi.fn().mockResolvedValue([]),
       content: vi.fn(),
       gaps: vi.fn(),
       analyzeGaps: vi.fn(),

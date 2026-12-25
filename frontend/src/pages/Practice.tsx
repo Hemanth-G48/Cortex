@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
@@ -468,6 +469,10 @@ export const Practice = () => {
                   {lastResult.tier_moved
                     ? `🎉 Tier moved up! Accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`
                     : `Recorded — accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`}
+                  {/* No topic route exists; the subject page lists this topic. */}
+                  {subjectId != null && (
+                    <div style={{ marginTop: '0.35rem' }}><Link to={`/subjects/${subjectId}`}>Open subject</Link></div>
+                  )}
                 </div>
               )}
               <button type="button" className="btn btn-primary" onClick={() => void startAdaptive()} disabled={busy}>

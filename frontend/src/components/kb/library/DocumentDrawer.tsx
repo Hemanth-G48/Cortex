@@ -10,6 +10,7 @@ import { DocumentTagsEditor } from './DocumentTagsEditor';
 import { CitationsPanel, ConnectSuggestions, LinksPanel } from './DocumentLinksPanel';
 import { formatDateTime, mutedText } from './format';
 import { Chip, InlineError, Modal } from './primitives';
+import { stripFrontMatter } from '../../../utils/frontMatter';
 
 const CHUNKS_SHOWN = 30;
 const VERSIONS_SHOWN = 6;
@@ -88,30 +89,34 @@ function DocumentHeader({ doc }: { doc: KbDocument }) {
   );
 }
 
-function ChunksList({ chunks }: { chunks: KbChunk[] }) {
+export function ChunksList({ chunks }: { chunks: KbChunk[] }) {
+  // F-04: a chunk that is only front matter has no body to show, so it is left out (count included).
+  const bodies = chunks
+    .map((c) => ({ c, text: stripFrontMatter(c.content) }))
+    .filter((x) => x.text !== '');
   return (
     <>
-      <h4 style={{ fontSize: '0.85rem', margin: '0.75rem 0 0.35rem' }}>🧩 Chunks ({chunks.length})</h4>
+      <h4 style={{ fontSize: '0.85rem', margin: '0.75rem 0 0.35rem' }}>🧩 Chunks ({bodies.length})</h4>
       <div
         tabIndex={0}
         role="group"
         aria-label="Chunks"
         style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: 220, overflowY: 'auto' }}
       >
-        {chunks.slice(0, CHUNKS_SHOWN).map((c) => (
+        {bodies.slice(0, CHUNKS_SHOWN).map(({ c, text }) => (
           <div key={c.id} style={{ fontSize: '0.75rem', borderLeft: '3px solid var(--accent, #2563eb)', paddingLeft: '0.6rem' }}>
             <div style={{ color: 'var(--text-secondary)', fontSize: '0.65rem' }}>
               #{c.seq} {c.heading_path ?? '—'} · {c.token_estimate} tok · {c.char_start}–{c.char_end}
             </div>
             <div style={{ opacity: 0.85 }}>
-              {c.content.slice(0, 160)}
-              {c.content.length > 160 ? '…' : ''}
+              {text.slice(0, 160)}
+              {text.length > 160 ? '…' : ''}
             </div>
           </div>
         ))}
-        {chunks.length > CHUNKS_SHOWN && (
+        {bodies.length > CHUNKS_SHOWN && (
           <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-            … and {chunks.length - CHUNKS_SHOWN} more
+            … and {bodies.length - CHUNKS_SHOWN} more
           </span>
         )}
       </div>

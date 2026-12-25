@@ -116,22 +116,16 @@ describe('Today (start-session flow)', () => {
     expect(screen.getByText(/Explain SQL Injection in your own words/)).toBeInTheDocument();
   });
 
-  it('launches a pomodoro from the running session', async () => {
+  it('p7_today_pomodoro_opens_timer_page_not_session', async () => {
     vi.mocked(endpoints.kb.sessions.start).mockResolvedValue({ session });
-    vi.mocked(endpoints.kb.sessions.pomodoro).mockResolvedValue({
-      ok: true,
-      pomodoro_id: 9,
-      duration_minutes: 25,
-      task_description: 'Explain SQL Injection…',
-    });
     renderPage();
     await waitFor(() => expect(screen.getByTestId('start-session-7')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('start-session-7'));
     await waitFor(() => expect(screen.getByTestId('launched-session')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /Launch pomodoro/ }));
-    await waitFor(() => expect(endpoints.kb.sessions.pomodoro).toHaveBeenCalledWith(42));
-    expect(screen.getByText(/Pomodoro launched \(25m\)/)).toBeInTheDocument();
+    // The timer page owns pomodoros: Today links there and creates no session.
+    expect(screen.getByRole('link', { name: '🍅 Open pomodoro timer' })).toHaveAttribute('href', '/pomodoro');
+    expect(endpoints.kb.sessions.pomodoro).not.toHaveBeenCalled();
   });
 
   it('completes the session and refreshes the overview', async () => {

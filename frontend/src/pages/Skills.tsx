@@ -110,7 +110,8 @@ export const Skills = () => {
       </div>
 
       {skills.length === 0 ? (
-        <EmptyState icon="🛠️" title="No skills mapped yet" message="Map a confirmed subject to build your skill profile — or complete an interview to seed it." />
+        // A failed load is the error above, never "No skills mapped yet" (W3 load-state pass).
+        error ? null : <EmptyState icon="🛠️" title="No skills mapped yet" message="Map a confirmed subject to build your skill profile — or complete an interview to seed it." />
       ) : (
         <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
           {skills.map((s) => (

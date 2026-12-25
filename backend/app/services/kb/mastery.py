@@ -20,6 +20,8 @@ from app.models.kb.practice_interaction import PracticeInteraction
 from app.services.kb import utcnow
 from app.services.kb.mastery_policy import (
     DEFAULT_KNOWLEDGE_TYPE,
+    GRADE_WEIGHT,
+    OBSERVED_EVENT_TYPES,
     OVERRIDE_ACTIONS,
     evaluate_gate,
     observed_outcomes,
@@ -28,10 +30,8 @@ from app.services.kb.mastery_policy import (
 # Classification thresholds (phrase 73).
 WEAK_MAX = 0.4
 STRONG_MIN = 0.75
-# A topic needs at least this many evidence events to leave ``unknown``.
+# A topic needs at least this many observed results to leave ``unknown``.
 MIN_EVIDENCE = 2
-# Mastery decays toward the prior after this many idle days.
-DECAY_DAYS = 14
 
 
 def _existing_by_key(db: Session, user_id: int, event_key: str) -> LearningEvent | None:
@@ -107,7 +107,7 @@ def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
     """Recalculate a topic's mastery score and gate from its events (phrase 71, GAP-01)."""
     events = topic_events(db, user_id, topic_id)
     score = _mastery_from_events(events)
-    classification = classify(score, len(events))
+    classification = classify(score, _observed_count(events))
     topic = db.get(Topic, topic_id)
     if topic is not None and topic.user_id == user_id:
         topic.mastery_score = round(score, 4)
@@ -264,55 +264,35 @@ def clear_override(db: Session, user_id: int, topic: Topic) -> dict:
     return refresh_gate(db, user_id, topic)
 
 
-def _mastery_from_events(events: list[LearningEvent]) -> float:
-    """Bayesian-ish 0–1 score from attempts, accuracy, and recency.
+def _observed_count(events: list[LearningEvent]) -> int:
+    return sum(1 for e in events if e.event_type in OBSERVED_EVENT_TYPES)
 
-    - ``quiz`` events carry accuracy (0–1): posterior = prior + (acc − prior)·w.
-    - ``revision`` events carry grade/5: same update, slightly lower weight.
-    - ``session``/``study`` events carry minutes: small positive boost.
-    - ``lab``/``outcome`` completion markers give a fixed bump.
-    - Idle decay pulls the score back toward the prior.
+
+def _mastery_from_events(events: list[LearningEvent]) -> float:
+    """0-1 score from observed results only (P6-10, D13: default applied by the orchestrator,
+    owner not yet decided).
+
+    - ``quiz`` and ``practice`` events carry correctness (0-1): posterior = prior + (value - prior) * 0.45.
+    - ``grade`` events (AI-graded, ``score / 100``) update at ``GRADE_WEIGHT`` (0.6) of that step (D16).
+    - Self-ratings (``revision``), study minutes (``session``/``study``), labs and outcomes never move it.
+    - No idle decay: inactivity changes nothing (ground rule 3).
+    The result is 0.0 with no observed result, the same value an empty topic has always had.
     """
-    if not events:
-        return 0.0
     prior = 0.3
     score = prior
-    evidence = 0
-    last = events[-1].created_at or utcnow()
-
+    seen = False
     for e in events:
-        kind = e.event_type
-        v = float(e.value or 0.0)
-        if kind == "quiz":
-            acc = max(0.0, min(1.0, v))
-            score = score + (acc - score) * 0.45
-            evidence += 1
-        elif kind == "revision":
-            g = max(0.0, min(1.0, v))
-            score = score + (g - score) * 0.35
-            evidence += 1
-        elif kind == "session":
-            score = score + 0.03 * min(1.0, v / 25.0)
-            evidence += 1
-        elif kind == "study":
-            score = score + 0.02 * min(1.0, v / 30.0)
-            evidence += 1
-        elif kind in ("lab", "outcome"):
-            score = score + 0.08
-            evidence += 1
-    score = max(0.0, min(1.0, score))
-
-    # Recency decay toward the prior (phrase 71: recency factor).
-    age_days = max(0, (utcnow() - last).total_seconds() / 86400.0)
-    if age_days > DECAY_DAYS:
-        decay = min(0.5, (age_days - DECAY_DAYS) / 60.0)
-        score = score - (score - prior) * decay
-        score = max(0.0, min(1.0, score))
-    return score
+        if e.event_type not in OBSERVED_EVENT_TYPES:
+            continue
+        value = max(0.0, min(1.0, float(e.value or 0.0)))
+        step = 0.45 * (GRADE_WEIGHT if e.event_type == "grade" else 1.0)
+        score = score + (value - score) * step
+        seen = True
+    return max(0.0, min(1.0, score)) if seen else 0.0
 
 
 def classify(score: float, evidence: int) -> str:
-    """Weak / strong / unknown with a minimum-evidence guard (phrase 73)."""
+    """Weak / strong / unknown with a minimum observed-evidence guard (phrase 73)."""
     if evidence < MIN_EVIDENCE:
         return "unknown"
     if score < WEAK_MAX:
@@ -327,10 +307,12 @@ def mastery_by_topic(db: Session, user_id: int, topic_ids: list[int]) -> dict[in
     out: dict[int, dict] = {}
     for tid in topic_ids:
         events = topic_events(db, user_id, tid)
+        score = _mastery_from_events(events)
+        evidence = _observed_count(events)
         out[tid] = {
-            "score": round(_mastery_from_events(events), 4),
-            "classification": classify(_mastery_from_events(events), len(events)),
-            "evidence": len(events),
+            "score": round(score, 4),
+            "classification": classify(score, evidence),
+            "evidence": evidence,
         }
     return out
 

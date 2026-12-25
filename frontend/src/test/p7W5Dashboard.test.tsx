@@ -217,3 +217,33 @@ describe('Exams in Productivity', () => {
     expect(within(productivity).getByText('due in 3 days')).toBeInTheDocument();
   });
 });
+
+describe('Dashboard workflow links (DASH-3)', () => {
+  it('p7_dashboard_weak_topic_links_to_unit', async () => {
+    // The weekly-review payload has a KB topic id and no curriculum unit id, so
+    // the one-click target is the topic's practice deep link, not /units/:id
+    // (a different id space).
+    mocked.weekly.mockResolvedValue(
+      weekly([{ topic_id: 9, topic_name: 'Joins', subject_id: 2, score: 0.2, classification: 'weak' }]),
+    );
+    renderDash();
+    const learning = await screen.findByRole('region', { name: 'Learning' });
+    const link = await within(learning).findByRole('link', { name: 'Joins' });
+    expect(link).toHaveAttribute('href', '/practice?topic=9');
+    expect(link.getAttribute('href')).not.toMatch(/^\/units\//);
+  });
+
+  it('p7_dashboard_revision_links_to_due_list', async () => {
+    mocked.today.mockResolvedValue(
+      overview({
+        reviews_due: [
+          { schedule_id: 1, topic_id: 4, topic_name: 'Indexes', subject_id: 2, interval_days: 3, ease: 2.5, repetitions: 1, due_date: isoOffset(0) },
+          { schedule_id: 2, topic_id: 5, topic_name: 'Joins', subject_id: 2, interval_days: 3, ease: 2.5, repetitions: 1, due_date: isoOffset(0) },
+        ],
+      }),
+    );
+    renderDash();
+    const learning = await screen.findByRole('region', { name: 'Learning' });
+    expect(await within(learning).findByRole('link', { name: '2 reviews due' })).toHaveAttribute('href', '/today');
+  });
+});

@@ -131,12 +131,15 @@ export const Dashboard = () => {
       ? [{
           key: 'reviews',
           title: `${reviewsDue.length} review${reviewsDue.length === 1 ? '' : 's'} due`,
+          to: '/today', // DASH-3: the due-review list lives on Today
           chip: { label: 'revise', tone: 'warn' as const },
         }]
       : []),
     ...(weekly.data?.weak_topics ?? []).map((w) => ({
       key: `w-${w.topic_id}`,
       title: w.topic_name,
+      // DASH-3: topic_id is a KB topic id (not a curriculum unit id), so use the topic's practice deep link.
+      to: `/practice?topic=${w.topic_id}`,
       chip: { label: w.classification || 'weak', tone: 'muted' as const },
     })),
   ];

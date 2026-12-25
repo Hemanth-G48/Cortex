@@ -96,4 +96,14 @@ describe('Courses page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Sync Google Classroom/ }));
     await waitFor(() => expect(screen.getByText(/offline demo/)).toBeInTheDocument());
   });
+
+  it('p7_classroom_mock_sync_message_not_import', async () => {
+    vi.mocked(endpoints.classroom.courses).mockResolvedValueOnce({ courses: [{ id: 'c1' }, { id: 'c2' }], source: 'mock' } as never);
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('sync-status')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Sync Google Classroom/ }));
+
+    await waitFor(() => expect(screen.getByText(/nothing was imported/)).toBeInTheDocument());
+    expect(screen.queryByText(/course\(s\) imported/)).not.toBeInTheDocument();
+  });
 });

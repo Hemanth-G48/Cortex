@@ -66,3 +66,35 @@ describe('FN-26 CompleteProfile enrolment state', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your current enrollment');
   });
 });
+
+describe('CompleteProfile programs load state (phase 7, F-C)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(endpoints.curriculum.institutions).mockReset().mockResolvedValue(institutions as never);
+    vi.mocked(endpoints.curriculum.programs).mockReset();
+    vi.mocked(endpoints.enrollment.summary).mockResolvedValue({
+      ...summary,
+      institution_id: null,
+      program_id: null,
+      institution_name: null,
+      program_name: null,
+    } as never);
+  });
+
+  it('p7_complete_profile_programs_failed_has_retry', async () => {
+    vi.mocked(endpoints.curriculum.programs)
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce([{ id: 20, name: 'New Program', code: null }] as never);
+    renderPage();
+
+    const institution = (await screen.findByLabelText('Institution')) as HTMLSelectElement;
+    fireEvent.change(institution, { target: { value: '2' } });
+
+    // A failed programs load is an error with Retry, not "Loading programs…" forever.
+    expect(await screen.findByText(/Could not load programs/)).toBeInTheDocument();
+    expect(screen.queryByText('Loading programs…')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('option', { name: 'New Program' })).toBeInTheDocument();
+  });
+});

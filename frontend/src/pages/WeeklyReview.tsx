@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
-import { api, endpoints, type WeeklyReviewResponse } from '../services/api';
+import { endpoints, type WeeklyReviewResponse } from '../services/api';
 
 const styles = {
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', alignItems: 'start' },
@@ -86,7 +86,7 @@ export const WeeklyReview = () => {
   const runWeeklyReset = async () => {
     setNotice(null);
     try {
-      const res = await api.post<{ message: string }>('/weekly-reset');
+      const res = await endpoints.weeklyReset.run();
       setNotice({ text: res.message, error: false });
       void load();
     } catch (e) {

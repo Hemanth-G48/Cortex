@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { WeeklyReview } from '../pages/WeeklyReview';
-import { endpoints, api } from '../services/api';
+import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -13,8 +13,8 @@ vi.mock('../services/api', () => ({
         confirmGoal: vi.fn(),
       },
     },
+    weeklyReset: { run: vi.fn() },
   },
-  api: { post: vi.fn() },
 }));
 
 const data = {
@@ -59,12 +59,12 @@ describe('FN-21 WeeklyReview errors and reset control', () => {
 
   it('p7_weekly_reset_control_calls_endpoint', async () => {
     vi.mocked(endpoints.kb.weeklyReview.overview).mockResolvedValue(data);
-    vi.mocked(api.post).mockResolvedValue({ message: 'Weekly quests created', quests_created: true });
+    vi.mocked(endpoints.weeklyReset.run).mockResolvedValue({ message: 'Weekly quests created' });
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Run weekly reset/ }));
 
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/weekly-reset'));
+    await waitFor(() => expect(endpoints.weeklyReset.run).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Weekly quests created')).toBeInTheDocument();
   });
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
+import { useToast } from '../hooks/useToast';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
 const styles = {
@@ -34,6 +35,7 @@ export const Today = () => {
   const [reviewing, setReviewing] = useState(false);
   const [dayNotice, setDayNotice] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +91,8 @@ export const Today = () => {
       await dailyScheduleApi.toggle(id);
       await load();
     } catch (e) {
-      setDayNotice(e instanceof Error ? e.message : 'Could not update this block');
+      // Failure is an error toast; the checkbox is re-enabled in finally.
+      toast(e instanceof Error ? e.message : 'Could not update this block', 'error');
     } finally {
       setTogglingId(null);
     }

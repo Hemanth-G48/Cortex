@@ -3,6 +3,7 @@ import { EditIcon, VaultHeader } from '../components/vault';
 import { useToast } from '../hooks/useToast';
 import { endpoints } from '../services/api';
 import type { Goal, Habit } from '../services/api';
+import { confirmDelete } from '../utils/confirm';
 
 interface GoalFormState {
   title: string;
@@ -124,6 +125,7 @@ export const GoalsSetting = () => {
   };
 
   const remove = (id: number) => {
+    if (!confirmDelete('this goal')) return;
     endpoints.goals.delete(id)
       .then(() => {
         toast('Goal deleted', 'info');

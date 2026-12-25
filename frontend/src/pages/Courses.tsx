@@ -4,6 +4,10 @@ import { endpoints } from '../services/api';
 import type { Course, CourseSyncStatus } from '../services/api';
 import { CourseCardsGrid } from '../components/courses/CourseCardsGrid';
 import { AcademicResourcesGrid } from '../components/resources/AcademicResourcesGrid';
+import { Notice } from '../components/shared/Notice';
+import type { NoticeKind } from '../components/shared/Notice';
+import { EmptyState } from '../components/shared/EmptyState';
+import { SkeletonCard } from '../components/shared/Skeleton';
 
 const formatTime = (iso?: string | null) => {
   if (!iso) return 'never';
@@ -15,10 +19,18 @@ export const Courses = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [status, setStatus] = useState<CourseSyncStatus | null>(null);
   const [syncing, setSyncing] = useState<'kb' | 'classroom' | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [result, setResult] = useState<{ kind: NoticeKind; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  // A failed list load is an error, not an empty list (W3 load-state pattern).
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
-    endpoints.courses.list().then(setCourses).catch(() => {});
+    setLoading(true);
+    setLoadError(false);
+    endpoints.courses.list()
+      .then(setCourses)
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
     endpoints.courses.syncStatus().then(setStatus).catch(() => {});
   }, []);
 
@@ -26,17 +38,17 @@ export const Courses = () => {
 
   const syncKb = async () => {
     setSyncing('kb');
-    setMessage(null);
+    setResult(null);
     try {
       const res = await endpoints.courses.syncKb();
       const extra =
         res.course_tags === 0 && res.course_folders === 0
           ? ' No subjects found yet — tag a note with `course:<name>` or keep notes in top-level vault folders.'
           : '';
-      setMessage(`Second Brain synced — ${res.created} created, ${res.updated} updated, ${res.removed} removed${res.course_folders > 0 ? ` (${res.course_folders} from folders)` : ''}.${extra}`);
+      setResult({ kind: 'success', text: `Second Brain synced — ${res.created} created, ${res.updated} updated, ${res.removed} removed${res.course_folders > 0 ? ` (${res.course_folders} from folders)` : ''}.${extra}` });
       load();
     } catch (e) {
-      setMessage((e as Error).message);
+      setResult({ kind: 'error', text: (e as Error).message });
     } finally {
       setSyncing(null);
     }
@@ -44,18 +56,18 @@ export const Courses = () => {
 
   const syncClassroom = async () => {
     setSyncing('classroom');
-    setMessage(null);
+    setResult(null);
     try {
       const res = await endpoints.classroom.courses();
       if (res.source === 'mock') {
         // The mock source never persists courses, so this must not read as an import.
-        setMessage('Google Classroom is not connected (offline demo): nothing was imported. Connect Google to sync live courses.');
+        setResult({ kind: 'info', text: 'Google Classroom is not connected (offline demo): nothing was imported. Connect Google to sync live courses.' });
         return;
       }
-      setMessage(`Google Classroom synced — ${res.courses.length} course(s) imported.`);
+      setResult({ kind: 'success', text: `Google Classroom synced — ${res.courses.length} course(s) imported.` });
       load();
     } catch (e) {
-      setMessage((e as Error).message);
+      setResult({ kind: 'error', text: (e as Error).message });
     } finally {
       setSyncing(null);
     }
@@ -87,11 +99,13 @@ export const Courses = () => {
   return (
     <div>
       <Header title="Courses" />
-      <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Total</div><div className="value">{courses.length}</div></div>
-        <div className="stat-tile"><div className="label">Active</div><div className="value">{inProgress.length}</div></div>
-        <div className="stat-tile"><div className="label">Completed</div><div className="value">{completed.length}</div></div>
-      </div>
+      {!loading && !loadError && (
+        <div className="stat-grid">
+          <div className="stat-tile"><div className="label">Total</div><div className="value">{courses.length}</div></div>
+          <div className="stat-tile"><div className="label">Active</div><div className="value">{inProgress.length}</div></div>
+          <div className="stat-tile"><div className="label">Completed</div><div className="value">{completed.length}</div></div>
+        </div>
+      )}
 
       <div className="sync-actions">
         <button className="btn" onClick={syncKb} disabled={syncing !== null}>
@@ -102,7 +116,7 @@ export const Courses = () => {
         </button>
       </div>
 
-      {message && <div className="notice notice-info">{message}</div>}
+      {result && <Notice kind={result.kind}>{result.text}</Notice>}
 
       {status && (
         <div className="sync-status" data-testid="sync-status">
@@ -117,43 +131,56 @@ export const Courses = () => {
         </div>
       )}
 
-      {/* Every subject fully visible — no horizontal sliding rows. When the
-          vault is completely empty the big “No courses yet” notice below covers
-          everything, so the per-group hints only show for partial states. */}
-      <CourseCardsGrid
-        courses={kbCourses}
-        title="Second Brain"
-        emoji="🧠"
-        emptyHint={courses.length === 0 ? undefined :
-          'No subjects derived from Second Brain yet. Tag a note with '
-          + 'course:<name> (e.g. course:Operating Systems) or keep notes in a top-level vault folder '
-          + '(e.g. “Operating Systems/”), then hit “Sync from Second Brain”.'}
-      />
-      <CourseCardsGrid
-        courses={classroomCourses}
-        title="Google Classroom"
-        emoji="🏫"
-        emptyHint={courses.length === 0 ? undefined :
-          'No Classroom courses linked yet — connect Google Classroom and sync to import your enrolled courses.'}
-      />
-      <CourseCardsGrid
-        courses={manualCourses}
-        title="Manual"
-        emoji="✏️"
-        emptyHint={courses.length === 0 ? undefined :
-          'No manually created courses. Use the admin/curriculum pages to add one.'}
-      />
+      {loading ? (
+        <SkeletonCard />
+      ) : loadError ? (
+        <EmptyState
+          icon="⚠️"
+          title="Could not load courses"
+          message="The course list failed to load. Nothing has been changed."
+          onRetry={load}
+        />
+      ) : (
+        <>
+          {/* Every subject fully visible — no horizontal sliding rows. When the
+              vault is completely empty the big “No courses yet” notice below covers
+              everything, so the per-group hints only show for partial states. */}
+          <CourseCardsGrid
+            courses={kbCourses}
+            title="Second Brain"
+            emoji="🧠"
+            emptyHint={courses.length === 0 ? undefined :
+              'No subjects derived from Second Brain yet. Tag a note with '
+              + 'course:<name> (e.g. course:Operating Systems) or keep notes in a top-level vault folder '
+              + '(e.g. “Operating Systems/”), then hit “Sync from Second Brain”.'}
+          />
+          <CourseCardsGrid
+            courses={classroomCourses}
+            title="Google Classroom"
+            emoji="🏫"
+            emptyHint={courses.length === 0 ? undefined :
+              'No Classroom courses linked yet — connect Google Classroom and sync to import your enrolled courses.'}
+          />
+          <CourseCardsGrid
+            courses={manualCourses}
+            title="Manual"
+            emoji="✏️"
+            emptyHint={courses.length === 0 ? undefined :
+              'No manually created courses. Use the admin/curriculum pages to add one.'}
+          />
 
-      {courses.length === 0 && (
-        <div className="notice notice-info">
-          <strong>No courses yet.</strong> Courses come from three places:
-          <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem' }}>
-            <li>Tag a Second Brain note with <code>course:&lt;name&gt;</code> (e.g. <code>course:Operating Systems</code>) then hit “Sync from Second Brain” — one course per tag.</li>
-            <li>Or simply keep notes in a top-level vault folder (e.g. <code>Operating Systems/</code>) — folders become subjects automatically, no tagging needed.</li>
-            <li>Connect Google Classroom and sync your enrolled courses.</li>
-            <li>Create a course manually on the admin/curriculum pages.</li>
-          </ul>
-        </div>
+          {courses.length === 0 && (
+            <div className="notice notice-info">
+              <strong>No courses yet.</strong> Courses come from three places:
+              <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem' }}>
+                <li>Tag a Second Brain note with <code>course:&lt;name&gt;</code> (e.g. <code>course:Operating Systems</code>) then hit “Sync from Second Brain” — one course per tag.</li>
+                <li>Or simply keep notes in a top-level vault folder (e.g. <code>Operating Systems/</code>) — folders become subjects automatically, no tagging needed.</li>
+                <li>Connect Google Classroom and sync your enrolled courses.</li>
+                <li>Create a course manually on the admin/curriculum pages.</li>
+              </ul>
+            </div>
+          )}
+        </>
       )}
 
       <AcademicResourcesGrid />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { useProfile } from '../hooks/useProfile';
@@ -20,6 +20,8 @@ export const CompleteProfile = () => {
   const [progId, setProgId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [enrollmentError, setEnrollmentError] = useState(false);
+  // A failed programs load is an error with Retry, not "Loading programs…" forever.
+  const [programsError, setProgramsError] = useState(false);
 
   const currentInstId = enrollment?.institution_id ?? null;
   const currentProgId = enrollment?.program_id ?? null;
@@ -31,15 +33,20 @@ export const CompleteProfile = () => {
       .catch(() => setEnrollmentError(true));
   }, [toast]);
 
+  const loadPrograms = useCallback((target: number) => {
+    setPrograms(null);
+    setProgramsError(false);
+    endpoints.curriculum.programs(target).then(setPrograms).catch(() => setProgramsError(true));
+  }, []);
+
   useEffect(() => {
     // Load programs for the freshly picked institution — or for the user's
     // current enrollment when they arrive already enrolled.
     const target = instId ?? currentInstId;
     if (target == null) return;
-    setPrograms(null);
     setProgId(null);
-    endpoints.curriculum.programs(target).then(setPrograms).catch(() => toast('Could not load programs', 'error'));
-  }, [instId, currentInstId, toast]);
+    loadPrograms(target);
+  }, [instId, currentInstId, loadPrograms]);
 
   const canSave = instId != null && progId != null;
 
@@ -119,12 +126,25 @@ export const CompleteProfile = () => {
             onChange={(e) => setProgId(e.target.value ? Number(e.target.value) : null)}
             disabled={!selectedInstitution && !currentInstId}
           >
-            <option value="">{instId != null && programs === null ? 'Loading programs…' : '— Select program —'}</option>
+            <option value="">{instId != null && programs === null && !programsError ? 'Loading programs…' : '— Select program —'}</option>
             {programs?.map((p) => (
               <option key={p.id} value={p.id}>{p.code ? `${p.name} (${p.code})` : p.name}</option>
             ))}
           </select>
         </label>
+
+        {programsError && (
+          <p style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>
+            Could not load programs.{' '}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => { const target = instId ?? currentInstId; if (target != null) loadPrograms(target); }}
+            >
+              Retry
+            </button>
+          </p>
+        )}
 
         {instId != null && programs !== null && programs.length === 0 && (
           <p style={{ fontSize: '0.75rem', color: 'var(--warning)' }}>No active programs for this institution yet.</p>

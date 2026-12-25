@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Settings } from '../pages/Settings';
 import { endpoints, profileApi } from '../services/api';
@@ -39,6 +39,8 @@ vi.mock('../services/api', () => {
     },
     endpoints: {
       kb: {
+        documents: { list: vi.fn().mockResolvedValue({ items: [] }) },
+        sources: { list: vi.fn().mockResolvedValue({ items: [] }) },
         preferences: {
           get: vi.fn().mockResolvedValue({ depth: 'overview', style: 'concise' }),
           update: vi.fn().mockResolvedValue({ depth: 'overview', style: 'concise' }),
@@ -173,5 +175,61 @@ describe('FN-03 Settings backup restore', () => {
     fireEvent.click(screen.getByRole('button', { name: /Restore backup/ }));
     await waitFor(() => expect(endpoints.kb.backup.restore).toHaveBeenCalledTimes(1));
     confirmSpy.mockRestore();
+  });
+});
+
+describe('Settings load state and export (phase 7, F-C)', () => {
+  let downloads: string[];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    downloads = [];
+    URL.createObjectURL = vi.fn(() => 'blob:settings-test');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('p7_settings_models_failed_load_has_retry', async () => {
+    vi.mocked(endpoints.ai.models)
+      .mockRejectedValueOnce(new Error('models down'))
+      .mockResolvedValueOnce({ models: ['oc/gpt-4o-free'], enabled: true } as never);
+    render(<Settings />);
+
+    // A failed model list must say so and offer Retry, not silently hide the picker.
+    expect(await screen.findByText('Could not load the AI model list.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Model override/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry model list' }));
+    expect(await screen.findByLabelText(/Model override/)).toBeInTheDocument();
+  });
+
+  it('p7_settings_export_reports_dropped_sections', async () => {
+    vi.mocked(endpoints.tasks.list).mockRejectedValueOnce(new Error('500'));
+    render(<Settings />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Export JSON/ }));
+    expect(await screen.findByText(/Could not include in the export: tasks/)).toHaveClass('notice-error');
+    expect(downloads).toHaveLength(1);
+  });
+
+  it('p7_settings_export_filename_is_local_date', async () => {
+    // 00:30 on 25 Dec in IST. In UTC this instant is still 24 Dec.
+    vi.stubEnv('TZ', 'Asia/Calcutta');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-25T00:30:00+05:30'));
+    render(<Settings />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Export JSON/ }));
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    expect(downloads[0]).toBe('slos-data-2026-12-25.json');
   });
 });

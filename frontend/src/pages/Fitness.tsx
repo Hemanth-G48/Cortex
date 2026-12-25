@@ -3,6 +3,7 @@ import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import { SkeletonCard, SkeletonTable } from '../components/shared/Skeleton';
 import { EmptyState } from '../components/shared/EmptyState';
+import { localIso } from '../utils/localDate';
 import type { Workout, FitnessGoal } from '../services/api';
 
 export const Fitness = () => {
@@ -15,7 +16,8 @@ export const Fitness = () => {
   // Number fields stay as text until submit so blank or invalid input is rejected, not coerced.
   const [workoutsFailed, setWorkoutsFailed] = useState(false);
   const [goalsFailed, setGoalsFailed] = useState(false);
-  const [workoutForm, setWorkoutForm] = useState({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: '30', calories: '' });
+  // Local day, not UTC: toISOString() gives yesterday's date before 05:30 IST.
+  const [workoutForm, setWorkoutForm] = useState({ date: localIso(), type: 'cardio', duration_minutes: '30', calories: '' });
   const [goalForm, setGoalForm] = useState({ name: '', target: '10', unit: 'km', current: '0' });
   const [workoutError, setWorkoutError] = useState<string | null>(null);
   const [goalError, setGoalError] = useState<string | null>(null);
@@ -29,6 +31,9 @@ export const Fitness = () => {
     ]).then(([w, g]) => {
       // Defect #33 fix: surface failures when both fetches fail.
       if (w === null && g === null) {
+        // Both failed: mark both sections as failed so they never read as "no workouts" or "no goals".
+        setWorkoutsFailed(true);
+        setGoalsFailed(true);
         setError('Could not load fitness data — is the backend running?');
         return;
       }
@@ -69,7 +74,7 @@ export const Fitness = () => {
         duration_minutes: duration,
         calories,
       });
-      setWorkoutForm({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: '30', calories: '' });
+      setWorkoutForm({ date: localIso(), type: 'cardio', duration_minutes: '30', calories: '' });
       setShowWorkout(false);
       load();
     } catch {
@@ -220,7 +225,7 @@ export const Fitness = () => {
         <h2>Workout History</h2>
         <div className="card">
           {loading ? (
-            SkeletonTable(4)
+            <SkeletonTable rows={4} />
           ) : workoutsFailed ? (
             <p style={{ color: 'var(--danger)' }}>Could not load your workouts. <button type="button" className="btn btn-ghost btn-sm" onClick={load}>Retry</button></p>
           ) : workouts.length === 0 ? (

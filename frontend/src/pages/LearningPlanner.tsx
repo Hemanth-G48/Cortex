@@ -30,11 +30,11 @@ const styles = {
   },
   input: {
     fontSize: '0.8rem', padding: '0.4rem 0.6rem', borderRadius: 8, border: '1px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-primary)', outline: 'none', width: '100%',
+    background: 'var(--bg-primary)', color: 'var(--text-primary)', outline: 'none', width: '100%',
   },
   textarea: {
     fontSize: '0.8rem', padding: '0.4rem 0.6rem', borderRadius: 8, border: '1px solid var(--border)',
-    background: 'var(--bg)', color: 'var(--text-primary)', outline: 'none', width: '100%',
+    background: 'var(--bg-primary)', color: 'var(--text-primary)', outline: 'none', width: '100%',
     fontFamily: 'monospace', minHeight: 88, resize: 'vertical' as const,
   },
   label: { fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: '0.3rem', display: 'block' },
@@ -567,7 +567,7 @@ export const LearningPlanner = () => {
     const authed = session?.authenticated;
     if (!needsReverify && !session?.configured && !showConnect) return null;
     return (
-      <div style={{ border: '1px dashed var(--border)', borderRadius: 8, padding: '0.55rem 0.7rem', marginBottom: '0.75rem', background: 'var(--bg)' }}>
+      <div style={{ border: '1px dashed var(--border)', borderRadius: 8, padding: '0.55rem 0.7rem', marginBottom: '0.75rem', background: 'var(--bg-primary)' }}>
         {authed ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span style={{ ...styles.chip, background: 'var(--success-muted)', color: 'var(--success)' }}>🔓 CONNECTED</span>
@@ -934,7 +934,7 @@ export const LearningPlanner = () => {
                           style={{
                             ...styles.chip,
                             background: scheduleMode === m.key ? 'var(--accent)' : 'var(--bg-hover)',
-                            color: scheduleMode === m.key ? 'var(--bg)' : 'var(--text-secondary)',
+                            color: scheduleMode === m.key ? 'var(--bg-primary)' : 'var(--text-secondary)',
                             cursor: 'pointer',
                             border: '1px solid var(--border)',
                             padding: '0.35rem 0.6rem',

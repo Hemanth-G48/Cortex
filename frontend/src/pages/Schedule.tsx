@@ -177,7 +177,7 @@ export const Schedule = () => {
 
       <div className="card">
         {loading ? (
-          SkeletonTable(6)
+          <SkeletonTable rows={6} />
         ) : entries.length === 0 ? (
           <EmptyState
             icon="🗓"

@@ -5,6 +5,7 @@ import { RpgCard } from '../components/rpg/RpgCard';
 import { RpgBadge } from '../components/rpg/RpgBadge';
 import { RpgButton } from '../components/rpg/RpgButton';
 import { RpgTabs } from '../components/rpg/RpgTabs';
+import { Notice } from '../components/shared/Notice';
 import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import type { Reward } from '../services/api';
@@ -36,7 +37,7 @@ export const Rewards = () => {
   const [claimed, setClaimed] = useState<Reward[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>('available');
   const [claimingId, setClaimingId] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; kind: 'success' | 'error' } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Per-list failure: a failed list is never shown as "nothing here" (W3 load-state pass).
@@ -95,12 +96,12 @@ export const Rewards = () => {
     setMessage(null);
     try {
       await endpoints.rewards.claim(rewardId, 1);
-      setMessage(`Reward claimed!`);
+      setMessage({ text: 'Reward claimed!', kind: 'success' });
       endpoints.rewards.list(true).then(setAllRewards).catch(() => {});
       endpoints.rewards.claimed().then(setClaimed).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to claim reward';
-      setMessage(msg);
+      setMessage({ text: msg, kind: 'error' });
     } finally {
       setClaimingId(null);
     }
@@ -121,18 +122,9 @@ export const Rewards = () => {
         </h2>
 
         {message && (
-          <div
-            style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              background: message.startsWith('Claimed') ? 'var(--rpg-success-muted)' : 'var(--rpg-danger-muted)',
-              color: message.startsWith('Claimed') ? 'var(--rpg-success)' : 'var(--rpg-danger)',
-              fontSize: '0.8rem',
-              marginBottom: '12px',
-            }}
-          >
-            {message}
-          </div>
+          <Notice kind={message.kind} style={{ marginBottom: '12px' }}>
+            {message.text}
+          </Notice>
         )}
 
         <RpgTabs tabs={tabs} activeTab={activeTab} onChange={(id) => setActiveTab(id as TabId)} />

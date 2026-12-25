@@ -156,3 +156,31 @@ describe('FN-27 Writer title guards navigation', () => {
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Writer drafts load state (phase 7, F-C)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    documentsList.mockResolvedValue({ items: DOCS, total: DOCS.length, page: 1, page_size: 50 });
+    api.options.mockResolvedValue(OPTIONS);
+    api.get.mockResolvedValue(makeDraft());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('p7_writer_failed_drafts_not_empty', async () => {
+    api.list
+      .mockRejectedValueOnce(new Error('500'))
+      .mockResolvedValueOnce([makeSummary()]);
+    render(<Writer />);
+
+    // A failed drafts list is an error with Retry, not "No drafts yet".
+    expect(await screen.findByText('Could not load your drafts.')).toBeInTheDocument();
+    expect(screen.queryByText(/No drafts yet/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: /Cell draft/ })).toBeInTheDocument();
+    expect(screen.queryByText('Could not load your drafts.')).not.toBeInTheDocument();
+  });
+});

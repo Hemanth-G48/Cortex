@@ -42,6 +42,13 @@ describe('SleepScreen', () => {
     expect(screen.getByText(/2 night\(s\) under/)).toBeInTheDocument();
   });
 
+  it('p7_sleep_chart_has_text_summary', async () => {
+    render(<SleepScreen />);
+    await waitFor(() => expect(screen.getByTestId('sleep-line-chart')).toBeInTheDocument());
+    // DS-5: the chart has a text alternative under it (average, nights under target, last night).
+    expect(screen.getByText(/Average 7\.2h · 2 night\(s\) under the 8h target · Last night 8\.0h/)).toBeInTheDocument();
+  });
+
   it('shows an empty state when there is no sleep data', async () => {
     vi.spyOn(endpoints.sleep, 'summary').mockResolvedValue({
       target_hours: 8,

@@ -3,6 +3,7 @@ import { Header } from '../components/layout/Header';
 import { confirmDelete } from '../utils/confirm';
 import { endpoints } from '../services/api';
 import type { Course, Note } from '../services/api';
+import { localIso } from '../utils/localDate';
 
 /** Tiny markdown-ish renderer (headings, bold, italics, inline code, lists). */
 const renderMarkdown = (text: string) => {
@@ -107,7 +108,7 @@ export const Notes = () => {
         title: 'Untitled',
         content: '',
         course_id: courses[0]?.id ?? 0,
-        created_date: new Date().toISOString().slice(0, 10),
+        created_date: localIso(),
         pinned: false,
       });
       await refresh();
@@ -127,7 +128,7 @@ export const Notes = () => {
         title: title.trim() || 'Untitled',
         content,
         course_id: courseId,
-        created_date: notes.find((n) => n.id === selectedId)?.created_date ?? new Date().toISOString().slice(0, 10),
+        created_date: notes.find((n) => n.id === selectedId)?.created_date ?? localIso(),
       });
       setDirty(false);
       await refresh();

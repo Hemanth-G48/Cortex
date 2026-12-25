@@ -3650,6 +3650,11 @@ input[type="date"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* The picker button (last Tab stop) does not match :focus-visible on the host; focus-within covers it. */
+input[type="date"]:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* ── phase7-g-2 (F-05): qc-* tokens also on :root, so qc-btn and qc-cal-tab keep their fills on
    habit-tracker and rpg-dashboard. Values match [data-theme='quest-centre'] above. ── */

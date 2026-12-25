@@ -150,7 +150,7 @@ export const CommandPalette = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search vault, materials, tasks…  (Ctrl+Shift+K)"
             aria-label="Global search query"
-            style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: '0.95rem', color: 'var(--text, #111)' }}
+            style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontSize: '0.95rem', color: 'var(--text-primary)' }}
           />
           {loading && <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>…</span>}
           <kbd style={{ fontSize: '0.62rem', opacity: 0.6 }}>esc</kbd>
@@ -201,7 +201,7 @@ export const CommandPalette = () => {
                         background: isActive ? 'var(--accent, #2563eb)22' : 'transparent',
                         cursor: 'pointer',
                         fontSize: '0.8rem',
-                        color: 'var(--text, #111)',
+                        color: 'var(--text-primary)',
                       }}
                     >
                       <span style={{ fontSize: '1rem' }}>{DOMAIN_ICONS[domain] ?? '•'}</span>

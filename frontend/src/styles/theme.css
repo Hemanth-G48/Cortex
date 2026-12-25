@@ -3175,7 +3175,7 @@ textarea:focus-visible,
 .outline-item {
   padding: 0.2rem 0;
   font-size: 0.82rem;
-  color: var(--text);
+  color: var(--text-primary);
 }
 .outline-level-1 {
   font-weight: 600;
@@ -3246,7 +3246,7 @@ textarea:focus-visible,
   min-width: 140px;
 }
 .info-value {
-  color: var(--text);
+  color: var(--text-primary);
 }
 @media (max-width: 768px) {
   .course-detail-nav {

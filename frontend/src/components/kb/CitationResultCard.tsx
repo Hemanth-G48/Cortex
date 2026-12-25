@@ -117,7 +117,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
       </div>
 
       {/* Highlighted snippet */}
-      <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text, #111)' }}>
+      <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text-primary)' }}>
         <HighlightedSnippet snippet={item.snippet} />
       </p>
 

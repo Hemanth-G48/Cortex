@@ -51,7 +51,7 @@ const MetricRow = ({ label, definition, children }: { label: string; definition:
           onMouseLeave={() => setOpen(false)}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
-          style={{ padding: '0 0.3rem', lineHeight: 1.2 }}
+          style={{ padding: '0 0.3rem', lineHeight: 1.2, color: 'var(--text-secondary)' }}
         >
           ⓘ
         </button>

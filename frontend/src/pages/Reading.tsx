@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { Header } from '../components/layout/Header';
+import { Modal } from '../components/shared/Modal';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { BookTabs } from '../components/reading/BookTabs';
@@ -148,69 +149,63 @@ export const Reading = () => {
 
       {/* Add Book modal */}
       {showAdd && (
-        <div className="modal-overlay" onClick={() => setShowAdd(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Add Book</h2>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Title *</label>
-            <input
-              className="form-input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Book title"
-              onKeyDown={(e) => e.key === 'Enter' && void handleAdd()}
-              style={{ width: '100%', marginBottom: '0.75rem' }}
-            />
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Author</label>
-            <input
-              className="form-input"
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              placeholder="Author name"
-              style={{ width: '100%', marginBottom: '0.75rem' }}
-            />
-            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Category</label>
-            <select
-              className="form-input"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as 'reading' | 'finished' | 'want')}
-              style={{ width: '100%', marginBottom: '1.25rem' }}
-            >
-              <option value="reading">Reading</option>
-              <option value="finished">Finished</option>
-              <option value="want">Want to Read</option>
-            </select>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAdd(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleAdd()}>Add Book</button>
-            </div>
+        <Modal title="Add Book" onClose={() => setShowAdd(false)}>
+          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Title *</label>
+          <input
+            className="form-input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Book title"
+            onKeyDown={(e) => e.key === 'Enter' && void handleAdd()}
+            style={{ width: '100%', marginBottom: '0.75rem' }}
+          />
+          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Author</label>
+          <input
+            className="form-input"
+            value={author}
+            onChange={(e) => setAuthor(e.target.value)}
+            placeholder="Author name"
+            style={{ width: '100%', marginBottom: '0.75rem' }}
+          />
+          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Category</label>
+          <select
+            className="form-input"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as 'reading' | 'finished' | 'want')}
+            style={{ width: '100%', marginBottom: '1.25rem' }}
+          >
+            <option value="reading">Reading</option>
+            <option value="finished">Finished</option>
+            <option value="want">Want to Read</option>
+          </select>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setShowAdd(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={() => void handleAdd()}>Add Book</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Upload modal */}
       {showUpload && (
-        <div className="modal-overlay" onClick={closeUpload}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Upload PDF</h2>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>Select a .pdf file to upload and add to your reading list (up to {BOOK_MAX_MB} MB).</p>
-            {uploadError && (
-              <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>⚠ {uploadError}</p>
-            )}
-            <input
-              type="file"
-              accept=".pdf"
-              onChange={handleChooseFile}
-              disabled={uploading}
-              style={{ marginBottom: '1.25rem' }}
-            />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>Cancel</button>
-              <button type="button" className="btn btn-primary" disabled={!pendingFile || uploading} onClick={() => void handleUpload()}>
-                {uploading ? 'Uploading…' : 'Upload'}
-              </button>
-            </div>
+        <Modal title="Upload PDF" onClose={closeUpload}>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>Select a .pdf file to upload and add to your reading list (up to {BOOK_MAX_MB} MB).</p>
+          {uploadError && (
+            <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>⚠ {uploadError}</p>
+          )}
+          <input
+            type="file"
+            accept=".pdf"
+            onChange={handleChooseFile}
+            disabled={uploading}
+            style={{ marginBottom: '1.25rem' }}
+          />
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={!pendingFile || uploading} onClick={() => void handleUpload()}>
+              {uploading ? 'Uploading…' : 'Upload'}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* PDF Reader overlay */}

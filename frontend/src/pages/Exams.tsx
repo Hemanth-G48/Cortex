@@ -93,7 +93,7 @@ export const Exams = () => {
 
       <div className="card">
         {loading ? (
-          SkeletonTable(5)
+          <SkeletonTable rows={5} />
         ) : exams.length === 0 ? (
           // A failed load shows only the error banner above, never the empty state.
           error ? null : <EmptyState

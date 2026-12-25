@@ -6,6 +6,7 @@ import { GradeTrendChart } from '../components/grades/GradeTrendChart';
 import { endpoints } from '../services/api';
 import type { AnalyticsSummary, GPAResponse, Grade, HeatmapDay, WeeklyFocus } from '../services/api';
 import { toIso } from '../utils/vaultDates';
+import { localIso } from '../utils/localDate';
 
 const fmtMinutes = (m: number) => {
   if (m < 60) return `${m}m`;
@@ -113,7 +114,7 @@ export const Analytics = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `slos-analytics-${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `slos-analytics-${localIso()}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

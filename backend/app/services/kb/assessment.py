@@ -29,6 +29,7 @@ from app.services.deeptutor.reading_grounding import evidence_key
 from app.services.kb import KbService
 from app.services.kb import adaptive as adaptive_service
 from app.services.kb import practice_review as review_service
+from app.services.kb import revision as revision_service
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.tutor import retrieve_chunks
 
@@ -233,6 +234,7 @@ def grade_interaction(
         event_key=f"practice:{row.id}", evidence_kind="observed",
     )
     review_service.record_graded(db, user_id, question.id, verdict.correct)
+    revision_service.enter_from_evidence(db, user_id, row.topic_id)  # first observed result (P6-13)
     payload = {
         "interaction_id": row.id,
         "status": ANSWERED,

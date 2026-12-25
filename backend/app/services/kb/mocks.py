@@ -274,7 +274,11 @@ def submit_attempt(
             event_key=f"mock_item:{attempt.id}:{qid}",
         )
     from app.services.kb import practice_review as review_service
+    from app.services.kb.revision import enter_from_evidence
 
+    # First observed result puts the topic into the revision schedule (P6-13); idempotent per topic.
+    for tid in {t for _, t, _ in item_results if t is not None}:
+        enter_from_evidence(db, user_id, tid)
     for qid in missed:
         review_service.enqueue_wrong_answer(db, user_id, qid)
     db.flush()

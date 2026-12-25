@@ -147,6 +147,19 @@ def first_review(db: Session, user_id: int, topic: Topic) -> RevisionSchedule:
     return schedule
 
 
+def enter_from_evidence(db: Session, user_id: int, topic_id: int | None) -> RevisionSchedule | None:
+    """Put a topic into the schedule once it has an observed result (P6-13).
+
+    Called explicitly by the observed writers (mock item, practice answer, graded answer), never from
+    ``log_event``. It only creates a missing row: no FSRS review, no grade and no ``revision`` event, and an
+    existing schedule is left untouched. A missing topic or another user's topic is ignored.
+    """
+    if topic_id is None:
+        return None
+    topic = db.query(Topic).filter(Topic.id == int(topic_id), Topic.user_id == user_id).first()
+    return first_review(db, user_id, topic) if topic is not None else None
+
+
 def due_reviews(db: Session, user_id: int, on: date | None = None) -> list[dict]:
     """The user's revision queue (phrase 15): due today or earlier.
 

@@ -10,8 +10,8 @@ interface PerformanceWidgetProps {
   date: string;
   /** Overdue tasks count for the badge. */
   overdueTasks: number;
-  /** "You have N tasks overdue last week". */
-  overdueLastWeek: number;
+  /** "You have N tasks overdue last week". null = not reported; shown as not available, never as 0. */
+  overdueLastWeek: number | null;
   /** Last month's streak graph for the mini line chart (UX #5). */
   streakGraph?: StreakPoint[];
 }
@@ -90,7 +90,9 @@ export const PerformanceWidget = ({ date, overdueTasks, overdueLastWeek, streakG
       </div>
     </div>
     <div className="vault-muted" style={{ marginTop: 10 }}>
-      You have {overdueLastWeek} tasks overdue last week
+      {overdueLastWeek == null
+        ? 'Tasks overdue last week: not available'
+        : `You have ${overdueLastWeek} tasks overdue last week`}
     </div>
     <StreakLineGraph data={streakGraph ?? []} />
   </div>

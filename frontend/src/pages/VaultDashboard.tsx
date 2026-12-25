@@ -281,7 +281,7 @@ export const VaultDashboard = () => {
                 <PerformanceWidget
                   date={new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                   overdueTasks={summary.overdue_tasks}
-                  overdueLastWeek={summary.overdue_last_week ?? 0}
+                  overdueLastWeek={summary.overdue_last_week ?? null}
                   streakGraph={firstHabitStats?.streak_graph ?? []}
                 />
               )}

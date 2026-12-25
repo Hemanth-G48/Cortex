@@ -22,4 +22,12 @@ describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
   it('caps the vault week grid at its card and scrolls it inside (F-06)', () => {
     expect(read('../styles/theme.css')).toMatch(/\.weekgrid\s*\{[^}]*max-width:\s*100%[^}]*overflow-x:\s*auto/);
   });
+
+  it('fitness-hub expense row uses minmax(0, 1fr) beside its 260px donut card (F-07)', () => {
+    expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-expense-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*260px/);
+  });
+
+  it('fitness-hub muscle grid uses six minmax(0, 1fr) tracks (F-07)', () => {
+    expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-muscle-grid\s*\{[^}]*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
+  });
 });

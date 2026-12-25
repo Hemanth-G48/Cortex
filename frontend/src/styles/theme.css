@@ -1282,7 +1282,7 @@ input::placeholder, textarea::placeholder {
 
 /* Change Grid (spec UX): fixed column count driven by --vault-cols (1/2/3/4). */
 .vault-grid.vault-grid-fixed {
-  grid-template-columns: repeat(var(--vault-cols, 3), 1fr);
+  grid-template-columns: repeat(var(--vault-cols, 3), minmax(0, 1fr));
 }
 
 .vault-section {

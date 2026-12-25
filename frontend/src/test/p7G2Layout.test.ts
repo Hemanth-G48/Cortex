@@ -14,4 +14,8 @@ describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
   it('habit-tracker layout column uses minmax(0, 1fr) so the habit card row scrolls inside its box (F-08)', () => {
     expect(read('../styles/habit-tracker.css')).toMatch(/\.ht-layout\s*\{[^}]*grid-template-columns:\s*300px\s+minmax\(0,\s*1fr\)/);
   });
+
+  it('vault fixed grid uses minmax(0, 1fr) so habit cards cannot push the page wider (F-06)', () => {
+    expect(read('../styles/theme.css')).toMatch(/\.vault-grid\.vault-grid-fixed\s*\{[^}]*repeat\(var\(--vault-cols,\s*3\),\s*minmax\(0,\s*1fr\)\)/);
+  });
 });

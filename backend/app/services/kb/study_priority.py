@@ -70,21 +70,25 @@ def rank_topics(items: list[dict]) -> list[dict]:
 NEUTRAL = score_topic({"state": None})
 
 
-def topic_priorities(db: Session, user_id: int, topics: list[Topic]) -> dict[int, dict]:
-    """topic_id -> ``{"score", "reason"}`` from the learner state (read-only; prerequisites stay inside a subject)."""
+def topic_priorities(db: Session, user_id: int, topics: list[Topic], *, states: dict | None = None) -> dict[int, dict]:
+    """topic_id -> ``{"score", "reason"}`` from the learner state (read-only; prerequisites stay inside a subject).
+
+    ``states`` is a ``learner_state.user_states`` result; when omitted it is read once here, not once per subject.
+    """
     from app.services.kb import learner_state, revision
     from app.services.kb.forecast import _exam_days
 
-    review = {i["topic_id"]: i["priority"] for i in revision.revision_queue(db, user_id)["due"]}
+    states = learner_state.user_states(db, user_id) if states is None else states
+    review = {i["topic_id"]: i["priority"] for i in revision.revision_queue(db, user_id, states=states)["due"]}
     out: dict[int, dict] = {}
     for sid in {t.subject_id for t in topics}:
-        states = {s["topic_id"]: s for s in learner_state.subject_states(db, user_id, sid)}
+        own_states = {s["topic_id"]: s for s in states.get(sid, [])}
         deps = db.query(TopicDependency).filter(TopicDependency.user_id == user_id, TopicDependency.subject_id == sid).all()
         exam = _exam_days(db, user_id, sid)
         for topic in (t for t in topics if t.subject_id == sid):
-            own = states.get(topic.id, {})
+            own = own_states.get(topic.id, {})
             # An unknown prerequisite counts as cleared, as in next_action.
-            unmet = sum(1 for d in deps if d.postreq_topic_id == topic.id and not states.get(d.prereq_topic_id, {"cleared": True})["cleared"])
+            unmet = sum(1 for d in deps if d.postreq_topic_id == topic.id and not own_states.get(d.prereq_topic_id, {"cleared": True})["cleared"])
             blocks = sum(1 for d in deps if d.prereq_topic_id == topic.id) if not own.get("cleared", True) else 0
             out[topic.id] = score_topic({
                 "state": own.get("state"), "confidence": own.get("confidence") or 0.0, "blocks": blocks,

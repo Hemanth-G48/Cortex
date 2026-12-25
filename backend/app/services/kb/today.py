@@ -32,7 +32,8 @@ from app.models import (
     Topic,
 )
 from app.services.analytics import focus_minutes_by_day
-from app.services.kb import study_priority, utcnow, weekly_review
+from app.services.kb import learner_state, study_priority, utcnow, weekly_review
+from app.services.kb import mastery as mastery_service
 from app.services.kb.daily_notes import get_today
 from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES
 from app.services.kb.next_action import recommend
@@ -79,7 +80,21 @@ def _deadline_dict(row: Assignment | Exam | Task) -> dict:
     }
 
 
-def _priority_topics(db: Session, user_id: int) -> list[dict]:
+def _shared_reads(db: Session, user_id: int) -> tuple[dict, dict, dict]:
+    """Gates, learner states and mastery scores for all of the user's topics, from one observed-results read.
+
+    Every block of the Today payload reads these, so the observed events are loaded once, not once per subject.
+    """
+    topics = db.query(Topic).filter(Topic.user_id == user_id).order_by(Topic.id).all()
+    ids = [t.id for t in topics]
+    rows = mastery_service.observation_rows(db, user_id, ids)
+    gates = mastery_service.gates_for_topics(db, user_id, topics, rows=rows)
+    states = learner_state.user_states(db, user_id, gates=gates)
+    mastery = mastery_service.mastery_by_topic(db, user_id, ids, rows=rows)
+    return gates, states, mastery
+
+
+def _priority_topics(db: Session, user_id: int, states: dict) -> list[dict]:
     """Top topics by the one study priority order (P6-18). Read-only."""
     topics = (
         db.query(Topic)
@@ -88,7 +103,7 @@ def _priority_topics(db: Session, user_id: int) -> list[dict]:
     )
     if not topics:
         return []
-    scores = study_priority.topic_priorities(db, user_id, topics)
+    scores = study_priority.topic_priorities(db, user_id, topics, states=states)
     ranked = sorted(topics, key=lambda t: -scores[t.id]["score"])  # stable: ties keep topic id order
     return [
         {
@@ -185,6 +200,7 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     """One payload for the Today page (morning plan + evening close)."""
     day = day or date.today()
     start, end = _day_bounds(day)
+    gates, states, mastery = _shared_reads(db, user_id)
 
     # ── Evening: what happened today ──
     # Focus minutes count COMPLETED pomodoros only (a running timer is not yet
@@ -228,9 +244,9 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     focus_minutes = focus_by_day.get(day.isoformat(), 0)
 
     # ── Morning: what to do today ──
-    queue = revision_queue(db, user_id, on=day)
+    queue = revision_queue(db, user_id, on=day, states=states)
     reviews = queue["due"]
-    next_actions = recommend(db, user_id, limit=3)
+    next_actions = recommend(db, user_id, limit=3, gates=gates, states=states)
 
     deadline_rows: list[Assignment | Exam | Task] = []
     courses = {
@@ -361,9 +377,9 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
         "carry_over": carry_over,
         "captured_today_count": len(captured_docs),
         # P6-30 additive keys (no schema change). Ranking and revision reads are the existing services.
-        "priority_topics": _priority_topics(db, user_id),
+        "priority_topics": _priority_topics(db, user_id, states),
         "due_revisions": _due_revision_items(reviews),
         "upcoming_assessments": _upcoming_assessments(db, day, courses),
-        "weak_areas": weekly_review._weak_topics(db, user_id),
+        "weak_areas": weekly_review._weak_topics(db, user_id, mastery=mastery),
         "progress": _progress(db, user_id, day, focus_by_day),
     }

@@ -243,12 +243,17 @@ def observation_rows(db: Session, user_id: int, topic_ids: list[int]) -> dict[in
     return rows
 
 
-def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int, dict]:
-    """Gate per topic with three queries in total (observed results, practice question map, overrides)."""
+def gates_for_topics(
+    db: Session, user_id: int, topics: list[Topic], *, rows: dict[int, list[tuple]] | None = None,
+) -> dict[int, dict]:
+    """Gate per topic with three queries in total (observed results, practice question map, overrides).
+
+    ``rows`` takes an ``observation_rows`` result that covers these topics, so a caller that already read it skips that query.
+    """
     if not topics:
         return {}
     ids = [t.id for t in topics]
-    rows = observation_rows(db, user_id, ids)
+    rows = observation_rows(db, user_id, ids) if rows is None else rows
     overrides = overrides_for_topics(db, user_id, ids)
     return {
         t.id: evaluate_gate(
@@ -306,14 +311,19 @@ def _mastery_from_events(events: list[LearningEvent]) -> float:
     - No idle decay: inactivity changes nothing (ground rule 3).
     The result is 0.0 with no observed result, the same value an empty topic has always had.
     """
+    return _mastery_from_pairs((e.event_type, e.value) for e in events)
+
+
+def _mastery_from_pairs(pairs) -> float:
+    """``_mastery_from_events`` over ``(event_type, value)`` pairs, so batch readers need no ORM objects."""
     prior = 0.3
     score = prior
     seen = False
-    for e in events:
-        if e.event_type not in OBSERVED_EVENT_TYPES:
+    for event_type, raw in pairs:
+        if event_type not in OBSERVED_EVENT_TYPES:
             continue
-        value = max(0.0, min(1.0, float(e.value or 0.0)))
-        step = 0.45 * (GRADE_WEIGHT if e.event_type == "grade" else 1.0)
+        value = max(0.0, min(1.0, float(raw or 0.0)))
+        step = 0.45 * (GRADE_WEIGHT if event_type == "grade" else 1.0)
         score = score + (value - score) * step
         seen = True
     return max(0.0, min(1.0, score)) if seen else 0.0
@@ -330,13 +340,21 @@ def classify(score: float, evidence: int) -> str:
     return "medium"
 
 
-def mastery_by_topic(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, dict]:
-    """``{topic_id: {score, classification, evidence}}`` for many topics."""
+def mastery_by_topic(
+    db: Session, user_id: int, topic_ids: list[int], *, rows: dict[int, list[tuple]] | None = None,
+) -> dict[int, dict]:
+    """``{topic_id: {score, classification, evidence}}`` for many topics.
+
+    One observed-results read for all of them, not every event as ORM rows: the score and the evidence count use
+    observed types only, in the same (created_at, id) order, so the values are unchanged. ``rows`` takes an
+    ``observation_rows`` result for these topics.
+    """
+    rows = observation_rows(db, user_id, topic_ids) if rows is None else rows
     out: dict[int, dict] = {}
     for tid in topic_ids:
-        events = topic_events(db, user_id, tid)
-        score = _mastery_from_events(events)
-        evidence = _observed_count(events)
+        pairs = [(etype, value) for etype, value, _day, _item in rows[tid]]
+        score = _mastery_from_pairs(pairs)
+        evidence = len(pairs)
         out[tid] = {
             "score": round(score, 4),
             "classification": classify(score, evidence),

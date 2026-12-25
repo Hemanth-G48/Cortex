@@ -117,8 +117,14 @@ def recommend(
     subject_ids: list[int] | None = None,
     *,
     limit: int = 3,
+    gates: dict[int, dict] | None = None,
+    states: dict[int, list[dict]] | None = None,
 ) -> list[dict]:
-    """Top cross-subject recommendations with explainable reasons (phrase 45)."""
+    """Top cross-subject recommendations with explainable reasons (phrase 45).
+
+    Optional ``gates`` (must cover the user's topics and their prerequisites) and ``states`` (``user_states``)
+    let a caller that already loaded them skip those reads. Output is the same either way.
+    """
     q = db.query(Topic).filter(
         Topic.user_id == user_id,
         Topic.status.in_(("pending", "confirmed")),
@@ -136,9 +142,9 @@ def recommend(
     extra = (
         db.query(Topic).filter(Topic.user_id == user_id, Topic.id.in_(outside)).all() if outside else []
     )
-    gates = gates_for_topics(db, user_id, topics + extra)
+    gates = gates_for_topics(db, user_id, topics + extra) if gates is None else gates
     names = {t.id: t.name for t in topics + extra}
-    due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today())}
+    due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today(), states=states)}
     weights = settings.kb_recommend_weights
     gap_scores = _gap_scores(db, user_id)
     coverage = _subject_coverage(gates, topics)

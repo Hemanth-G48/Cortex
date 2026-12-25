@@ -47,14 +47,12 @@ def _confidence(assessed: int, total: int, has_evidence: bool, weighting: str) -
     return "medium" if share >= 0.5 else "low"
 
 
-def readiness_for_subject(db: Session, user_id: int, subject_id: int) -> dict:
-    """Readiness buckets for one subject. Read-only; no grade, no percentage."""
-    topics = db.query(Topic).filter(Topic.user_id == user_id, Topic.subject_id == subject_id).order_by(Topic.id).all()
-    names = {t.id: t.name for t in topics}
-    states = {s["topic_id"]: s for s in learner_state.subject_states(db, user_id, subject_id)}
-    exam_days = _exam_days(db, user_id, subject_id)
-    weighting = "known" if _has_course_weights(db, user_id, subject_id) else "unknown"
+def readiness_buckets(db: Session, user_id: int, topics: list[Topic], states: dict[int, dict]) -> dict[str, list[dict]]:
+    """Evidence buckets for one subject's topics. ``states`` maps topic id to its learner-state payload (P6-08).
 
+    Split out so callers that already hold the states (learning analytics) skip the review queue and exam lookups.
+    """
+    names = {t.id: t.name for t in topics}
     buckets: dict[str, list[dict]] = {b: [] for b in ("strong", "weak", "insufficient_evidence", PREREQUISITE_GAPS)}
     for t in topics:
         own = states.get(t.id, {"state": None, "n_raw": 0, "n_days": 0, "state_reason": ""})
@@ -68,6 +66,17 @@ def readiness_for_subject(db: Session, user_id: int, subject_id: int) -> dict:
             "unmet_prerequisites": unmet,
             "reason": own.get("state_reason", ""),
         })
+    return buckets
+
+
+def readiness_for_subject(db: Session, user_id: int, subject_id: int) -> dict:
+    """Readiness buckets for one subject. Read-only; no grade, no percentage."""
+    topics = db.query(Topic).filter(Topic.user_id == user_id, Topic.subject_id == subject_id).order_by(Topic.id).all()
+    names = {t.id: t.name for t in topics}
+    states = {s["topic_id"]: s for s in learner_state.subject_states(db, user_id, subject_id)}
+    exam_days = _exam_days(db, user_id, subject_id)
+    weighting = "known" if _has_course_weights(db, user_id, subject_id) else "unknown"
+    buckets = readiness_buckets(db, user_id, topics, states)
 
     review = [
         {"topic_id": i["topic_id"], "name": i["topic_name"], "priority": i["priority"],

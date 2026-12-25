@@ -70,14 +70,6 @@ def _week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
-def _states(db: Session, user_id: int, now: datetime) -> list[dict]:
-    subject_ids = sorted({sid for (sid,) in db.query(Topic.subject_id).filter(Topic.user_id == user_id).distinct()})
-    states: list[dict] = []
-    for sid in subject_ids:
-        states.extend(learner_state.subject_states(db, user_id, sid, now=now))
-    return states
-
-
 def _topic_progress(states: list[dict]) -> dict:
     counts = dict.fromkeys(STATES, 0)
     for st in states:
@@ -217,11 +209,15 @@ def _planned_vs_completed(db: Session, user_id: int, start: datetime, now: datet
     }
 
 
-def _readiness_evidence(db: Session, user_id: int) -> dict:
-    subject_ids = sorted({sid for (sid,) in db.query(Topic.subject_id).filter(Topic.user_id == user_id).distinct()})
+def _readiness_evidence(db: Session, user_id: int, by_subject: dict[int, list[dict]]) -> dict:
+    """Buckets per subject from the states already loaded (same buckets as ``readiness_for_subject``)."""
+    topics_of: dict[int, list[Topic]] = defaultdict(list)
+    for t in db.query(Topic).filter(Topic.user_id == user_id).order_by(Topic.id).all():
+        topics_of[t.subject_id].append(t)
     value = []
-    for sid in subject_ids:
-        buckets = exam_readiness.readiness_for_subject(db, user_id, sid)["buckets"]
+    for sid in sorted(topics_of):
+        states = {s["topic_id"]: s for s in by_subject.get(sid, [])}
+        buckets = exam_readiness.readiness_buckets(db, user_id, topics_of[sid], states)
         value.append({"subject_id": sid, **{name: len(items) for name, items in buckets.items()}})
     return {"definition": DEFINITIONS["readiness_evidence"], "unit": "topics per bucket", "value": value}
 
@@ -230,7 +226,8 @@ def analytics_for_user(db: Session, user_id: int, *, now: datetime | None = None
     """Evidence-only learning analytics for one user. Every metric carries its definition string."""
     now = now or utcnow()  # UTC, like the stored created_at values
     start = datetime.combine(now.date() - timedelta(days=WINDOW_DAYS - 1), time.min)  # 28 calendar days incl. today
-    states = _states(db, user_id, now)
+    by_subject = learner_state.user_states(db, user_id, now=now)  # one pass for every subject
+    states = [st for sid in sorted(by_subject) for st in by_subject[sid]]
     return {
         "generated_at": now.isoformat(),
         "window_days": WINDOW_DAYS,
@@ -244,6 +241,6 @@ def analytics_for_user(db: Session, user_id: int, *, now: datetime | None = None
             "consistency": _consistency(db, user_id, start, now),
             "planned_vs_completed": _planned_vs_completed(db, user_id, start, now),
             "weak_topic_distribution": _weak_topic_distribution(states),
-            "readiness_evidence": _readiness_evidence(db, user_id),
+            "readiness_evidence": _readiness_evidence(db, user_id, by_subject),
         },
     }

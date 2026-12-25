@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { endpoints, dailyScheduleApi } from '../../services/api';
 import type { DailyScheduleItem } from '../../services/api';
+import { Modal } from '../shared/Modal';
 
 interface ScheduleBlockModalProps {
   open: boolean;
@@ -100,9 +101,7 @@ export const ScheduleBlockModal = ({ open, initial, date, onClose, onSave }: Sch
   if (!open) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2 className="modal-title">{initial ? 'Edit Block' : 'Add Block'}</h2>
+    <Modal title={initial ? 'Edit Block' : 'Add Block'} onClose={onClose}>
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Date</label>
           <input type="date" value={date} onChange={() => {}} readOnly className="form-input" />
@@ -159,7 +158,6 @@ export const ScheduleBlockModal = ({ open, initial, date, onClose, onSave }: Sch
             <button type="submit" className="btn btn-primary">{initial ? 'Update' : 'Save'}</button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 };

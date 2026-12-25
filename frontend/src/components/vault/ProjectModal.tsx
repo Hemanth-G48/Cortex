@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useToast } from '../../hooks/useToast';
+import { Modal } from '../shared/Modal';
 import { endpoints, type Project } from '../../services/api';
 
 interface ProjectModalProps {
@@ -62,16 +63,8 @@ export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) =
   const label: React.CSSProperties = { display: 'block', fontSize: 12, marginBottom: 4, color: 'var(--vault-text-muted)' };
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-      }}
-      onClick={onClose}
-    >
-      <div className="vault-card" style={{ width: 380, maxWidth: '92vw' }} onClick={(e) => e.stopPropagation()}>
-        <div className="vault-heading" style={{ marginBottom: 12 }}>{project ? 'Edit Project' : 'Add New Project'}</div>
-
+    <Modal title={project ? 'Edit Project' : 'Add New Project'} onClose={onClose}>
+      <div style={{ width: 340, maxWidth: '100%' }}>
         <label style={label}>Name</label>
         <input style={field} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
 
@@ -101,6 +94,6 @@ export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) =
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

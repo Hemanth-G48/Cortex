@@ -27,6 +27,6 @@ export const smallInput: CSSProperties = {
   padding: '0.25rem 0.55rem',
   borderRadius: 6,
   border: '1px solid var(--border)',
-  background: 'var(--bg, #fff)',
-  color: 'var(--text)',
+  background: 'var(--bg-primary)',
+  color: 'var(--text-primary)',
 };

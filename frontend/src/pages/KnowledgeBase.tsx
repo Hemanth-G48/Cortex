@@ -61,7 +61,7 @@ export const KnowledgeBase = () => {
               borderRadius: '8px',
               marginBottom: '1rem',
               background: 'var(--accent, #2563eb)22',
-              color: 'var(--text, #111)',
+              color: 'var(--text-primary)',
               fontSize: '0.85rem',
             }}
           >

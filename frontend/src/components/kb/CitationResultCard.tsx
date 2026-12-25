@@ -80,10 +80,11 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', flexWrap: 'wrap' }}>
         <button
           type="button"
-          className="btn btn-sm btn-ghost"
+          className="btn btn-sm"
           onClick={handleOpen}
           title="Open document"
-          style={{ flex: 1, textAlign: 'left', justifyContent: 'flex-start', padding: 0, minWidth: 180 }}
+          // A bare title link: btn-ghost's border drew a full-width outlined bar around it (VQA 12).
+          style={{ flex: 1, textAlign: 'left', justifyContent: 'flex-start', padding: 0, minWidth: 180, border: 'none', background: 'transparent', color: 'var(--text-primary)' }}
         >
           <strong style={{ fontSize: '0.88rem' }}>{item.title || path}</strong>
         </button>

@@ -32,6 +32,6 @@ describe('DS-4 layout defects', () => {
     render(<CitationResultCard item={item} query="gradient" />);
     const title = screen.getByRole('button', { name: 'Gradient descent' });
     expect(title.className).not.toContain('btn-ghost');
-    expect(title.style.border).toMatch(/none|0/);
+    expect(title.style.borderStyle).toBe('none');
   });
 });

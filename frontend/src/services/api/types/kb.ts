@@ -179,6 +179,11 @@ export interface KbMasteryGateTopic {
   evidence_count: number;
   gate: { threshold: number | null; cleared: boolean; missing: string[]; reason: string };
   override: KbMasteryOverride | null;
+  // P6-09/P6-12: six-state label, confidence and reason sentence (absent on older backends).
+  state?: KbLearnerState;
+  confidence?: number;
+  state_reason?: string;
+  method?: string;
 }
 
 export interface KbMasteryOverview {

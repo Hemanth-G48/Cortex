@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
+import { StateLabel } from '../components/mastery/StateLabel';
 import { useToast } from '../hooks/useToast';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
@@ -203,7 +204,8 @@ export const Today = () => {
             <p style={styles.empty}>No study topics yet — import a syllabus or scan your vault.</p>
           ) : (
             morning?.next_actions.map((a) => (
-              <div key={a.topic_id} style={styles.row}>
+              <Fragment key={a.topic_id}>
+              <div style={styles.row}>
                 <span>🎯</span>
                 <Link to={`/subjects/${a.subject_id ?? ''}`} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--accent)', textDecoration: 'none' }}>
                   {a.topic_name}
@@ -219,6 +221,13 @@ export const Today = () => {
                   {startingId === a.topic_id ? 'Starting…' : session?.topic_id === a.topic_id ? 'Running' : '▶ Start'}
                 </button>
               </div>
+              {/* P6-INT-2: the six-state label and its reason, under the topic it describes. */}
+              {a.state && (
+                <div style={{ padding: '0 0 0.4rem 1.6rem' }}>
+                  <StateLabel state={a.state} reason={a.reason} />
+                </div>
+              )}
+              </Fragment>
             ))
           )}
 

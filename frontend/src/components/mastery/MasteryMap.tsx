@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { endpoints } from '../../services/api';
 import type { KbKnowledgeType, KbMasteryGateTopic, KbMasteryStage } from '../../services/api/types/kb';
+import { StateLabel } from './StateLabel';
 
 // GAP-01: per-objective mastery gates for one curriculum subject. The stage and
 // the gate come from the server; this component shows them and sends the
@@ -79,6 +80,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
               <strong>{t.topic_name}</strong> · {STAGE_LABEL[t.stage]}
               {t.override?.action === 'defer' && ' · deferred'}
             </div>
+            <StateLabel state={t.state} reason={t.state_reason} />
             <div style={{ fontSize: 13, opacity: 0.8 }}>{t.gate.reason}</div>
             {!t.gate.cleared && t.gate.missing.length > 0 && (
               <div style={{ fontSize: 13 }}>Still needed: {t.gate.missing.join('; ')}</div>

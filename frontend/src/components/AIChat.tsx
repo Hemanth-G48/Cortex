@@ -103,8 +103,10 @@ export const AIChat = () => {
     }
   }, [messages]);
 
+  // PERF-5: at most one scroll per animation frame, not one per streamed token.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    const frame = requestAnimationFrame(() => bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' }));
+    return () => cancelAnimationFrame(frame);
   }, [messages, typing, open]);
 
   const send = async (text: string) => {

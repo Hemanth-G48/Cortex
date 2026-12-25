@@ -181,7 +181,8 @@ class TestNearDuplicateSourcesCollapse:
         monkeypatch.setattr(tutor, "retrieve_chunks", lambda db, uid, q, limit=None: ranked)
         monkeypatch.setattr(ai_client, "ai_available", lambda: True)
         # Before the collapse [2] was the copy; after it, block 2 is the next distinct note.
-        monkeypatch.setattr(ai_client, "generate", lambda *a, **k: "Gradient descent steps against the loss [1][2].")
+        # Each sentence cites a block that supports it (citefix: a marker on an unsupported block is not a citation).
+        monkeypatch.setattr(ai_client, "generate", lambda *a, **k: "Gradient descent steps against the loss [1]. Backprop applies the chain rule [2].")
 
         result = tutor.tutor_chat(db_session, user_id, "what is gradient descent")
 

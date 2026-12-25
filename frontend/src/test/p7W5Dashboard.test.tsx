@@ -247,3 +247,47 @@ describe('Dashboard workflow links (DASH-3)', () => {
     expect(await within(learning).findByRole('link', { name: '2 reviews due' })).toHaveAttribute('href', '/today');
   });
 });
+
+describe('Dashboard layout controls (PERS-2)', () => {
+  beforeEach(() => localStorage.clear());
+
+  const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+  it('p7_dashboard_hide_section_by_keyboard', async () => {
+    renderDash();
+    const hide = await screen.findByRole('button', { name: 'Hide Learning' });
+    // Native, focusable buttons: Enter and Space activate them in a browser.
+    expect(hide.tagName).toBe('BUTTON');
+    expect(hide).not.toHaveAttribute('tabindex', '-1');
+    hide.focus();
+    expect(hide).toHaveFocus();
+    fireEvent.click(hide);
+
+    expect(screen.queryByRole('region', { name: 'Learning' })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('cortex.dashboard.layout.v1') as string).hidden).toEqual(['learning']);
+    fireEvent.click(screen.getByRole('button', { name: 'Show Learning' }));
+    expect(screen.getByRole('region', { name: 'Learning' })).toBeInTheDocument();
+  });
+
+  it('p7_dashboard_move_section_buttons', async () => {
+    renderDash();
+    await screen.findByRole('region', { name: 'Learning' });
+    expect(headings().slice(0, 4)).toEqual(["Today's plan", 'Learning', 'Deadlines', 'Habits today']);
+    expect(screen.getByRole('button', { name: "Move Today's plan up" })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move Habits today down' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Habits today up' }));
+    expect(headings().slice(0, 4)).toEqual(["Today's plan", 'Learning', 'Habits today', 'Deadlines']);
+    fireEvent.click(screen.getByRole('button', { name: 'Move Learning down' }));
+    expect(headings().slice(0, 4)).toEqual(["Today's plan", 'Habits today', 'Learning', 'Deadlines']);
+  });
+
+  it('restores the default layout from "Reset layout"', async () => {
+    renderDash();
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Learning down' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Habits today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset layout' }));
+    expect(headings().slice(0, 4)).toEqual(["Today's plan", 'Learning', 'Deadlines', 'Habits today']);
+    expect(screen.queryByRole('button', { name: 'Reset layout' })).not.toBeInTheDocument();
+  });
+});

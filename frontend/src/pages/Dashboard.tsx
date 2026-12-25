@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import { useProfile } from '../hooks/useProfile';
 import { useDashboardData, type Source } from '../hooks/useDashboardData';
-import { DASH_SECTION_IDS, type DashSectionId } from '../hooks/useDashboardLayout';
+import { DASH_SECTION_IDS, useDashboardLayout, type DashSectionId } from '../hooks/useDashboardLayout';
 import { localIso } from '../utils/localDate';
 import { BrainDumpWidget } from '../components/BrainDumpWidget';
 import { RemindersList } from '../components/taskmanager/RemindersList';
@@ -39,6 +39,13 @@ const statusOf = (...src: Source<unknown>[]) => ({
   anyFailed: src.some((s) => s.status === 'error'),
 });
 
+const SECTION_TITLES: Record<DashSectionId, string> = {
+  today: "Today's plan",
+  learning: 'Learning',
+  productivity: 'Deadlines',
+  life: 'Habits today',
+};
+
 const StatPill = ({ children }: { children: ReactNode }) => (
   <span className="dash-chip" style={{ ...toneStyle.muted, fontSize: '0.72rem' }}>{children}</span>
 );
@@ -46,6 +53,7 @@ const StatPill = ({ children }: { children: ReactNode }) => (
 export const Dashboard = () => {
   const { profile } = useProfile();
   const data = useDashboardData();
+  const { layout, move, setHidden, reset } = useDashboardLayout();
   const { tasks, assignments, exams, today, weekly, summary, habits } = data;
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -176,7 +184,7 @@ export const Dashboard = () => {
       chip: h.current_streak > 0 ? { label: `🔥 ${h.current_streak}`, tone: 'muted' as const } : undefined,
     }));
 
-  const sections: Record<DashSectionId, ReactNode> = {
+  const sections: Record<DashSectionId, ReactElement<{ controls?: ReactNode }>> = {
     today: (
       <DashSection
         key="today"
@@ -240,6 +248,34 @@ export const Dashboard = () => {
     ),
   };
 
+  // PERS-2: native buttons, so Enter and Space work; no drag, no widget framework.
+  const controlsFor = (id: DashSectionId, visibleIndex: number, visibleCount: number) => (
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        aria-label={`Move ${SECTION_TITLES[id]} up`}
+        disabled={visibleIndex === 0}
+        onClick={() => move(id, 'up')}
+      >↑</button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        aria-label={`Move ${SECTION_TITLES[id]} down`}
+        disabled={visibleIndex === visibleCount - 1}
+        onClick={() => move(id, 'down')}
+      >↓</button>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        aria-label={`Hide ${SECTION_TITLES[id]}`}
+        onClick={() => setHidden(id, true)}
+      >Hide</button>
+    </>
+  );
+  const visibleIds = layout.order.filter((id) => !layout.hidden.includes(id));
+  const isDefaultLayout = layout.hidden.length === 0 && layout.order.every((id, i) => id === DASH_SECTION_IDS[i]);
+
   return (
     <div className="dash-page">
       <Header title="Dashboard" />
@@ -292,8 +328,19 @@ export const Dashboard = () => {
 
       {/* ── 3. Overviews ────────────────────────────────────────────────── */}
       <div className="dashboard-grid-2col">
-        {DASH_SECTION_IDS.map((id) => sections[id])}
+        {visibleIds.map((id, i) => cloneElement(sections[id], { controls: controlsFor(id, i, visibleIds.length) }))}
       </div>
+      {!isDefaultLayout && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', margin: '-0.25rem 0 1rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+          {layout.hidden.length > 0 && <span>Hidden:</span>}
+          {layout.hidden.map((id) => (
+            <button key={id} type="button" className="btn btn-ghost btn-sm" aria-label={`Show ${SECTION_TITLES[id]}`} onClick={() => setHidden(id, false)}>
+              ＋ {SECTION_TITLES[id]}
+            </button>
+          ))}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset layout</button>
+        </div>
+      )}
 
       {/* ── 4. Capture and context ──────────────────────────────────────── */}
       <div className="dashboard-grid-2col">

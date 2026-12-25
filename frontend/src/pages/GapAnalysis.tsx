@@ -6,6 +6,10 @@ import { useGapNote } from '../hooks/useGapNote';
 import { endpoints } from '../services/api';
 import type { GapAnalysisResponse, GapGoalInfo, GapHistorySnapshot } from '../services/api';
 
+/** Gaps listed in the Knowledge Gaps block: the "next" gap is shown separately (W3). */
+const listedGaps = <T extends { name: string }>(gaps: T[], next: { name: string } | null | undefined): T[] =>
+  gaps.filter((g) => g.name !== next?.name);
+
 const statusColor = (status: string) => {
   if (status === 'Strong') return 'var(--success)';
   if (status === 'Developing') return 'var(--warning)';
@@ -167,8 +171,11 @@ export const GapAnalysis = () => {
       ) : (
         <>
           {error && (
-            <div className="notice notice-error" style={{ marginTop: '1rem' }}>
-              {error}
+            <div className="notice notice-error" style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <span>{error}</span>
+              {selected && (
+                <button type="button" className="btn btn-sm" onClick={() => void run(selected)}>Retry</button>
+              )}
             </div>
           )}
           {result && (() => {
@@ -336,12 +343,15 @@ export const GapAnalysis = () => {
 
           {/* ⚠️ Knowledge gaps */}
           <div className="gap-block">
-            <h3>⚠️ Knowledge Gaps ({r.gaps.length})</h3>
+            <h3>⚠️ Knowledge Gaps ({listedGaps(r.gaps, r.next).length})</h3>
             <p className="gap-hint">
               Ranked by importance × how little evidence you have. Open a gap for why, prerequisites, learn/practice steps, and linked notes.
             </p>
+            {listedGaps(r.gaps, r.next).length > 20 && (
+              <p className="gap-hint">Showing the top 20 of {listedGaps(r.gaps, r.next).length}.</p>
+            )}
             <div className="gap-list">
-              {r.gaps.filter((g) => g.name !== r.next?.name).slice(0, 20).map((g) => (
+              {listedGaps(r.gaps, r.next).slice(0, 20).map((g) => (
                 <GapCard
                   key={g.name}
                   gap={g}

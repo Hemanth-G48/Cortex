@@ -131,9 +131,13 @@ def _ordered_tasks(db: Session, plan: LearningPlan, *, ranked: bool = False) -> 
         .order_by(LearningTask.phase.asc(), LearningTask.sort_order.asc(), LearningTask.id.asc())
         .all()
     )
-    if ranked and tasks:
-        tasks = study_priority.order_tasks(tasks, study_priority.task_priorities(db, plan.user_id, tasks))
-    return tasks
+    return _rank(db, plan, tasks)[0] if ranked and tasks else tasks
+
+
+def _rank(db: Session, plan: LearningPlan, tasks: list[LearningTask]) -> tuple[list[LearningTask], dict[int, dict]]:
+    """The tasks in priority order inside each phase, and each task's ``{"score", "reason"}`` (P6-18, P6-22)."""
+    priorities = study_priority.task_priorities(db, plan.user_id, tasks)
+    return study_priority.order_tasks(tasks, priorities), priorities
 
 
 def _fingerprint(tasks: list[LearningTask]) -> str:
@@ -300,7 +304,9 @@ def _days_payload(
 # ---------------------------------------------------------------------------
 
 
-def _ai_days_payload(db: Session, plan: LearningPlan, tasks: list[LearningTask], instruction: str) -> list[dict]:
+def _ai_days_payload(
+    db: Session, plan: LearningPlan, tasks: list[LearningTask], instruction: str, marks: dict[int, dict] | None = None
+) -> list[dict]:
     """Ask the AI to assign task ids to days from the learner's routine.
 
     Strict validation: the AI may only reference existing task ids, each task
@@ -375,7 +381,7 @@ RULES:
         re_chunked.append(flat[cursor : cursor + size])
         cursor += size
     buckets = [b for b in re_chunked if b]
-    days = _days_payload(list(enumerate(buckets)), [])
+    days = _days_payload(list(enumerate(buckets)), [], None, marks)
     for day, note in zip(days, bucket_notes):
         if note:
             day["note"] = note
@@ -467,7 +473,7 @@ def accept_proposal(db: Session, plan: LearningPlan) -> dict:
                 d = date.fromisoformat(current[t.id])
                 target = {"day": 0, "date": d.isoformat(), "label": d.strftime("%a, %b %-d"), "slots": [], "tasks": []}
                 days.append(target)
-            target["tasks"].append(moved or _day_task_dict(t, {"pinned": True}))
+            target["tasks"].append(moved or _day_task_dict(t, {"pinned": True, "reason": "you edited it, so it keeps its day"}))
         days = sorted((d for d in days if d["tasks"]), key=lambda d: d["date"])
         for index, day in enumerate(days, start=1):
             day["day"] = index
@@ -533,10 +539,11 @@ def _build_schedule(
     if mode not in MODES:
         mode = "daily_hours"
 
-    tasks = _ordered_tasks(db, plan, ranked=True)
+    tasks = _ordered_tasks(db, plan)
     if not tasks:
         # No roadmap at all — a discovered-only plan cannot be scheduled.
         raise ValueError("Build the roadmap first — there are no tasks to schedule yet")
+    tasks, priorities = _rank(db, plan, tasks)
     todo = [t for t in tasks if not t.done]
     params = _params_for(mode, daily_hours, modules_per_day, time_slots, instruction)
     if not todo:
@@ -577,15 +584,26 @@ def _build_schedule(
         if t.user_edited_at and placed.get(t.id, date.min) >= today:
             pinned.setdefault((placed[t.id] - today).days, []).append(t)
     pinned_ids = {t.id for ts in pinned.values() for t in ts}
-    marks = {t.id: {"pinned": True} for t in todo if t.id in pinned_ids}
-    marks.update({t.id: {"rescheduled_from": placed[t.id].isoformat(), "missed_count": (t.missed_count or 0) + 1} for t in missed})
+    # P6-22: every task says why it sits where it does (fixed templates, ahead of its priority factors).
+    marks = {}
+    for t in todo:
+        why = [priorities[t.id]["reason"]]
+        if t.id in pinned_ids:
+            why.insert(0, "you edited it, so it keeps its day")
+            marks[t.id] = {"pinned": True}
+        marks.setdefault(t.id, {})["reason"] = "; ".join(why)
+    for t in missed:
+        marks[t.id].update(
+            rescheduled_from=placed[t.id].isoformat(), missed_count=(t.missed_count or 0) + 1,
+            reason=f"missed on {placed[t.id].isoformat()}, placed again; {marks[t.id]['reason']}",
+        )
 
     engine = "deterministic"
     slots: list[str] = []
 
     if mode == "ai_instruction" and instruction and ai_available():
         try:
-            days = _ai_days_payload(db, plan, todo, instruction)
+            days = _ai_days_payload(db, plan, todo, instruction, marks)
             engine = "ai"
         except Exception as exc:  # noqa: BLE001 — AI failure → deterministic fallback
             logger.info("AI schedule fallback (deterministic) — %s", exc)

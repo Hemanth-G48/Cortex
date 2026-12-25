@@ -16,7 +16,7 @@ import re
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import PracticeQuestion, Topic
+from app.models import PracticeInteraction, PracticeQuestion, Topic
 from app.services import ai_client, ai_fallback
 from app.services.kb import KbService
 from app.services.kb.budget import budget_allows, record_generation
@@ -224,8 +224,12 @@ def ordered_approved_for_topic(
     topic_id: int,
     *,
     difficulty: str | None = None,
+    exclude_ids: set[int] | None = None,
 ) -> list[PracticeQuestion]:
-    """Approved questions for a topic in stable id order (H2 rotation pool)."""
+    """Approved questions for a topic in stable id order (H2 rotation pool).
+
+    ``exclude_ids`` drops questions answered recently (P6-23); an empty or missing set drops nothing.
+    """
     q = db.query(PracticeQuestion).filter(
         PracticeQuestion.user_id == user_id,
         PracticeQuestion.topic_id == topic_id,
@@ -233,7 +237,27 @@ def ordered_approved_for_topic(
     )
     if difficulty is not None:
         q = q.filter(PracticeQuestion.difficulty == difficulty)
+    if exclude_ids:
+        q = q.filter(PracticeQuestion.id.notin_(exclude_ids))
     return q.order_by(PracticeQuestion.id.asc()).all()
+
+
+def recent_question_ids(db: Session, user_id: int, topic_id: int, window: int) -> set[int]:
+    """Question ids of the last ``window`` answered practice interactions on the topic (P6-23)."""
+    if window <= 0:
+        return set()
+    rows = (
+        db.query(PracticeInteraction.question_id)
+        .filter(
+            PracticeInteraction.user_id == user_id,
+            PracticeInteraction.topic_id == topic_id,
+            PracticeInteraction.status == "answered",
+        )
+        .order_by(PracticeInteraction.id.desc())
+        .limit(window)
+        .all()
+    )
+    return {r[0] for r in rows}
 
 
 def next_in_rotation(
@@ -265,6 +289,7 @@ __all__ = [
     "public_question_dict",
     "approved_for_topic",
     "ordered_approved_for_topic",
+    "recent_question_ids",
     "next_in_rotation",
     "question_hash",
 ]

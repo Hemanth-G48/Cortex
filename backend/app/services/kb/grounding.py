@@ -288,7 +288,7 @@ _UNITS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
     "seventeen eighteen nineteen".split())}
 _NUM_RE = re.compile(
-    r"(?<![\w.\-/])(?P<num>\d+(?:[.,]\d+)*|(?:" + "|".join(_TENS) + r")(?:[- ](?:" + "|".join(list(_UNITS)[1:10])
+    r"(?<![\w.\-/])(?P<num>\d+(?:[.,]\d+)?|(?:" + "|".join(_TENS) + r")(?:[- ](?:" + "|".join(list(_UNITS)[1:10])
     + r"))?|" + "|".join(sorted(set(_UNITS) - {"zero"}, key=len, reverse=True)) + r")(?!\w)(?:\s+(?P<unit>second|minute|hour|day|week|month)s?\b)?",
     re.IGNORECASE,
 )

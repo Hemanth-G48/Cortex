@@ -300,3 +300,10 @@ def test_real_model_on_the_fresh_set_meets_the_targets_with_a_retrieved_set(monk
     _real_model(monkeypatch)
     rates = _rates(FRESH, 5)
     assert rates["keep"] >= 0.90 and rates["reject"] >= 0.90 and rates["related"] >= 0.80, rates
+
+
+def test_version_numbers_and_odd_digit_runs_do_not_crash_the_number_check():
+    block = _block("Python 3.12.1 fixes the crash. Invoice 1,234,567 was paid in 2024-05-06.")
+    assert grounding.supported([("Python 3.12.1 fixes the crash.", 1)], [block]) == [True]
+    assert grounding.supported([("Invoice 1,234,567 was paid.", 1)], [block]) == [True]
+    assert grounding.supported([("Python 3.13.1 fixes the crash.", 1)], [block]) == [False]

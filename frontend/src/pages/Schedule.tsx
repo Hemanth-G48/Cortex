@@ -129,9 +129,9 @@ export const Schedule = () => {
 
       {showCreate && (
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <input placeholder="Event title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          <input aria-label="Event title" placeholder="Event title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <select value={form.day_of_week} onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })} style={{ width: 'auto' }}>
+            <select aria-label="Day of week" value={form.day_of_week} onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })} style={{ width: 'auto' }}>
               <option value={1}>Monday</option>
               <option value={2}>Tuesday</option>
               <option value={3}>Wednesday</option>
@@ -140,10 +140,10 @@ export const Schedule = () => {
               <option value={6}>Saturday</option>
               <option value={7}>Sunday</option>
             </select>
-            <input type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} style={{ width: 120 }} />
+            <input type="time" aria-label="Start time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} style={{ width: 120 }} />
             <span style={{ alignSelf: 'center' }}>→</span>
-            <input type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} style={{ width: 120 }} />
-            <select value={form.event_type} onChange={(e) => setForm({ ...form, event_type: e.target.value })} style={{ width: 'auto' }}>
+            <input type="time" aria-label="End time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} style={{ width: 120 }} />
+            <select aria-label="Event type" value={form.event_type} onChange={(e) => setForm({ ...form, event_type: e.target.value })} style={{ width: 'auto' }}>
               <option value="class">Class</option>
               <option value="work">Work</option>
               <option value="health">Health</option>
@@ -152,7 +152,7 @@ export const Schedule = () => {
             </select>
             <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!form.title.trim()}>Create</button>
           </div>
-          <input placeholder="Location (optional)" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          <input aria-label="Location (optional)" placeholder="Location (optional)" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
         </div>
       )}
 

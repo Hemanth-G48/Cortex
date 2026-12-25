@@ -12,16 +12,28 @@ interface QuizHistoryProps {
 /** Past quiz attempts with score badges (plan Phase 69). */
 export const QuizHistory = ({ reloadKey }: QuizHistoryProps) => {
   const [history, setHistory] = useState<QuizHistoryItem[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
-    endpoints.quizzes.history().then(setHistory).catch(() => setHistory([]));
+    endpoints.quizzes.history()
+      .then((h) => { setHistory(h); setLoadError(false); })
+      .catch(() => setLoadError(true));
   }, []);
 
   useEffect(() => {
     void load();
   }, [load, reloadKey]);
 
-  if (history === null) return <>{SkeletonTable(2)}</>;
+  if (loadError) {
+    return (
+      <div className="notice notice-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <span>Could not load quiz history.</span>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setLoadError(false); load(); }}>Retry</button>
+      </div>
+    );
+  }
+
+  if (history === null) return <SkeletonTable rows={2} />;
 
   if (history.length === 0) {
     return <EmptyState icon="🧠" title="No quiz attempts yet" message="Generate a quiz above — your scores will show here." />;

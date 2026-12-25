@@ -5,6 +5,7 @@ import { EmptyState } from '../components/shared/EmptyState';
 import { useToast } from '../hooks/useToast';
 import { endpoints } from '../services/api';
 import type { Habit } from '../services/api';
+import { confirmDelete } from '../utils/confirm';
 
 export const ArchiveHabits = () => {
   const { toast } = useToast();
@@ -24,10 +25,12 @@ export const ArchiveHabits = () => {
       .then(() => { toast('Habit restored to active', 'success'); load(); })
       .catch(() => toast('Could not unarchive habit', 'error'));
 
-  const remove = (id: number) =>
-    endpoints.habits.delete(id)
+  const remove = (id: number) => {
+    if (!confirmDelete('this habit')) return;
+    return endpoints.habits.delete(id)
       .then(() => { toast('Habit deleted', 'info'); load(); })
       .catch(() => toast('Could not delete habit', 'error'));
+  };
 
   return (
     <div>
@@ -51,7 +54,7 @@ export const ArchiveHabits = () => {
                 {h.archived_document_id != null && (
                   <>
                     {' · '}
-                    <Link to="/kb" style={{ color: 'var(--accent)' }}>
+                    <Link to="/knowledge-base" style={{ color: 'var(--accent)' }}>
                       view source note
                     </Link>
                   </>

@@ -83,7 +83,7 @@ export const StudyHeatmap = ({ days, habitDays, noteDays }: StudyHeatmapProps) =
         <span>
           {activeDays} active days · {totalMinutes} min total
           {habitDays && habitDays.size > 0 ? ` · ${habitDays.size} habit-log days` : ''}
-          {noteDays && noteDays.size > 0 ? ` · ${noteDays.size} daily notes` : ''}
+          {noteDays && noteDays.size > 0 ? ` · ${noteDays.size} daily notes (today only)` : ''}
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
           Less

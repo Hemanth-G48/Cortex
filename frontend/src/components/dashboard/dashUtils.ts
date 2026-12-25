@@ -1,5 +1,16 @@
+import type { CSSProperties } from 'react';
 import type { KbRecommendItem, Task, TodayScheduleItem } from '../../services/api';
-import type { DashTone } from './DashSection';
+
+/** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
+export const MAX_ITEMS = 3;
+
+export type DashTone = 'danger' | 'warn' | 'muted';
+
+export const toneStyle: Record<DashTone, CSSProperties> = {
+  danger: { background: 'var(--danger-muted, rgba(255,77,106,0.12))', color: 'var(--danger)' },
+  warn: { background: 'var(--warning-muted, rgba(255,214,160,0.12))', color: 'var(--warning)' },
+  muted: { background: 'var(--bg-hover)', color: 'var(--text-secondary)' },
+};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

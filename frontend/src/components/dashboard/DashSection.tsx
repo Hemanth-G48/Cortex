@@ -1,16 +1,6 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-
-/** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
-export const MAX_ITEMS = 3;
-
-export type DashTone = 'danger' | 'warn' | 'muted';
-
-export const toneStyle: Record<DashTone, CSSProperties> = {
-  danger: { background: 'var(--danger-muted, rgba(255,77,106,0.12))', color: 'var(--danger)' },
-  warn: { background: 'var(--warning-muted, rgba(255,214,160,0.12))', color: 'var(--warning)' },
-  muted: { background: 'var(--bg-hover)', color: 'var(--text-secondary)' },
-};
+import { MAX_ITEMS, toneStyle, type DashTone } from './dashUtils';
 
 export interface DashItem {
   key: string;

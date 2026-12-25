@@ -10,9 +10,9 @@ import { BrainDumpWidget } from '../components/BrainDumpWidget';
 import { RemindersList } from '../components/taskmanager/RemindersList';
 import { EnrollmentBadge } from '../components/dashboard/EnrollmentBadge';
 import { TodayCaptures } from '../components/kb/TodayCaptures';
-import { DashSection, toneStyle, type DashItem } from '../components/dashboard/DashSection';
+import { DashSection, type DashItem } from '../components/dashboard/DashSection';
 import { NextBestAction } from '../components/dashboard/NextBestAction';
-import { byPriorityThenDue, dueInfo, pickNextAction } from '../components/dashboard/dashUtils';
+import { byPriorityThenDue, dueInfo, pickNextAction, toneStyle } from '../components/dashboard/dashUtils';
 import type { Task } from '../services/api';
 
 /**

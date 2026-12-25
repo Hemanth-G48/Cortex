@@ -56,6 +56,10 @@ export const Notes = () => {
   const [preview, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Switching or creating a note replaces the open editor; unsaved edits need an explicit OK.
+  const discardOk = () => !dirty || window.confirm('Discard unsaved changes to this note?');
 
   const selectNote = useCallback((n: Note) => {
     setSelectedId(n.id);
@@ -97,6 +101,7 @@ export const Notes = () => {
   }, [notes, search]);
 
   const newNote = async () => {
+    if (!discardOk()) return;
     try {
       const created = await endpoints.notes.create({
         title: 'Untitled',
@@ -116,6 +121,7 @@ export const Notes = () => {
   const save = async () => {
     if (selectedId === null) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await endpoints.notes.update(selectedId, {
         title: title.trim() || 'Untitled',
@@ -126,7 +132,8 @@ export const Notes = () => {
       setDirty(false);
       await refresh();
     } catch {
-      /* silent */
+      // Edits stay in the editor so the user can retry without retyping.
+      setSaveError('Save failed. Your changes are still here; try again.');
     }
     setSaving(false);
   };
@@ -182,7 +189,9 @@ export const Notes = () => {
                 <button
                   key={n.id}
                   type="button"
-                  onClick={() => selectNote(n)}
+                  onClick={() => {
+                    if (n.id === selectedId || discardOk()) selectNote(n);
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '0.6rem 0.75rem',
@@ -265,6 +274,11 @@ export const Notes = () => {
                     {saving ? 'Saving…' : dirty ? '💾 Save' : 'Saved ✓'}
                   </button>
                 </div>
+                {saveError && (
+                  <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '0.4rem' }}>
+                    {saveError}
+                  </div>
+                )}
               </div>
               {preview ? (
                 <div

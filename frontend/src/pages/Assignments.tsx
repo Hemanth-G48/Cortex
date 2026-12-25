@@ -29,6 +29,8 @@ export const Assignments = () => {
   const [courseFilter, setCourseFilter] = useState<string>('');
   const fileRef = useRef<HTMLInputElement>(null);
   const [attachId, setAttachId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -78,28 +80,41 @@ export const Assignments = () => {
   }, [filtered, tab, courseName]);
 
   const setStatus = async (id: number, status: string) => {
+    setBusyId(id);
+    setActionError(null);
     try {
       await endpoints.assignments.setStatus(id, status);
       await refresh();
     } catch {
-      /* silent */
+      setActionError('Could not update this assignment. Try again.');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleComplete = async (id: number) => {
+    setBusyId(id);
+    setActionError(null);
     try {
       await endpoints.assignments.complete(id);
       await refresh();
     } catch {
-      /* silent */
+      setActionError('Could not mark this assignment complete. Try again.');
+    } finally {
+      setBusyId(null);
     }
   };
 
   const handleAttach = async (id: number, file: File) => {
+    setBusyId(id);
+    setActionError(null);
     try {
       await endpoints.assignments.attach(id, file);
       await refresh();
+    } catch {
+      setActionError('File was not attached. Try again.');
     } finally {
+      setBusyId(null);
       setAttachId(null);
       if (fileRef.current) fileRef.current.value = '';
     }
@@ -155,13 +170,13 @@ export const Assignments = () => {
   const actionCell = (a: Assignment) => {
     if (a.status === 'Completed') {
       return (
-        <button className="btn btn-ghost btn-sm" onClick={() => setStatus(a.id, 'In progress')}>
+        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, 'In progress')}>
           Reopen
         </button>
       );
     }
     return (
-      <button className="btn btn-success btn-sm" onClick={() => handleComplete(a.id)}>
+      <button className="btn btn-success btn-sm" disabled={busyId === a.id} onClick={() => handleComplete(a.id)}>
         Complete
       </button>
     );
@@ -185,6 +200,7 @@ export const Assignments = () => {
       />
       <button
         className="btn btn-ghost btn-sm"
+        disabled={busyId === a.id}
         onClick={() => {
           setAttachId(a.id);
           fileRef.current?.click();
@@ -245,6 +261,11 @@ export const Assignments = () => {
         </div>
       </div>
       <div className="card">
+        {actionError && (
+          <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>
+            {actionError}
+          </div>
+        )}
         {filtered.length === 0 ? (
           <p className="empty-text">No assignments in this view.</p>
         ) : (

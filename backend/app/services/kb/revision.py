@@ -160,6 +160,67 @@ def enter_from_evidence(db: Session, user_id: int, topic_id: int | None) -> Revi
     return first_review(db, user_id, topic) if topic is not None else None
 
 
+# P6-15 priority weights. Fixed, additive, explainable; unvalidated assumptions (default applied by the
+# orchestrator, owner not yet decided). Study minutes and self-ratings are deliberately not inputs.
+PRIORITY_WEIGHTS = {"overdue": 0.30, "state": 0.25, "prereq": 0.20, "exam": 0.25}
+EXAM_WINDOW_DAYS = 30  # same proximity window as forecast._readiness
+_STATE_NEED = {  # how much a review is needed, by learner-state label (None: unknown, adds nothing)
+    "learning": 1.0, "developing": 0.7, "insufficient_evidence": 0.5,
+    "not_assessed": 0.4, "proficient": 0.3, "strong": 0.1,
+}
+
+
+def revision_priority(schedule: dict, state: str | None, prereq_gaps: int, exam_days: int | None) -> dict:
+    """Pure review priority (P6-15): ``{"priority": float, "reason": str}``. Higher goes first.
+
+    Inputs: how long the review is overdue (``schedule["overdue_days"]``, capped at the overdue cutoff), the
+    learner-state label, the number of unmet prerequisites and the days to the nearest exam (None: no exam).
+    It orders the due list only; FSRS intervals and stored dates are not touched.
+    """
+    cutoff = max(1, int(settings.REVISION_OVERDUE_CUTOFF_DAYS))
+    overdue = max(0, int(schedule.get("overdue_days") or 0))
+    gaps = max(0, int(prereq_gaps or 0))
+    parts: list[tuple[float, str]] = [
+        (PRIORITY_WEIGHTS["overdue"] * min(overdue, cutoff) / cutoff, f"overdue {overdue} days" if overdue else ""),
+        (PRIORITY_WEIGHTS["state"] * _STATE_NEED.get(state or "", 0.0),
+         f"state {state.replace('_', ' ')}" if state in _STATE_NEED else ""),
+        (PRIORITY_WEIGHTS["prereq"] * min(gaps, 3) / 3,
+         f"{gaps} unmet prerequisite{'s' if gaps != 1 else ''}" if gaps else ""),
+    ]
+    if exam_days is not None and exam_days >= 0:
+        parts.append((PRIORITY_WEIGHTS["exam"] * max(0.0, 1.0 - exam_days / EXAM_WINDOW_DAYS),
+                      f"exam in {exam_days} days" if exam_days < EXAM_WINDOW_DAYS else ""))
+    return {
+        "priority": round(sum(w for w, _ in parts), 4),
+        "reason": ", ".join(r for _, r in parts if r) or "due for review",
+    }
+
+
+def _priority_inputs(db: Session, user_id: int, topics: list[Topic]) -> dict[int, tuple[str | None, int, int | None]]:
+    """topic_id -> (state, unmet prerequisite count, days to exam), batched per subject (read-only).
+
+    State and gates come from the learner-state facade; unmet prerequisites reuse the ``next_action`` helpers
+    and exam proximity reuses ``forecast._exam_days``. Imported here because those modules import this one.
+    """
+    from app.services.kb import learner_state
+    from app.services.kb.forecast import _exam_days
+    from app.services.kb.next_action import _prereqs
+
+    by_subject: dict[int, dict[int, dict]] = {}
+    exam: dict[int, int | None] = {}
+    for sid in {t.subject_id for t in topics}:
+        by_subject[sid] = {p["topic_id"]: p for p in learner_state.subject_states(db, user_id, sid)}
+        exam[sid] = _exam_days(db, user_id, sid)
+    out = {}
+    for t in topics:
+        states = by_subject[t.subject_id]
+        own = states.get(t.id, {})
+        # Prerequisites stay inside one subject (D9); an unknown prerequisite counts as cleared, as in next_action.
+        unmet = sum(1 for pid in _prereqs(db, user_id, t.id) if not states.get(pid, {"cleared": True})["cleared"])
+        out[t.id] = (own.get("state"), unmet, exam[t.subject_id])
+    return out
+
+
 def _item(rs: RevisionSchedule, t: Topic) -> dict:
     return {
         "schedule_id": rs.id,
@@ -181,9 +242,10 @@ def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
     """The capped revision queue (P6-14): ``due`` today, ``upcoming`` re-spaced overflow, ``cap``, ``cutoff_days``.
 
     Reviews due on or before ``on`` are placed on days with room: at most ``REVISION_DAILY_CAP`` per day, counting
-    reviews already scheduled for later days. Within the cutoff the oldest due date goes first; reviews overdue by
-    more than ``REVISION_OVERDUE_CUTOFF_DAYS`` are re-spaced after them. Each item gains ``overdue_days``,
-    ``effective_due_date`` and ``reschedule_reason`` (None when nothing moved). Read-only: no schedule row is
+    reviews already scheduled for later days. Within the cutoff the highest priority goes first; reviews overdue by
+    more than ``REVISION_OVERDUE_CUTOFF_DAYS`` are re-spaced after them. Reviews are ordered by
+    ``revision_priority`` (P6-15). Each item gains ``overdue_days``, ``effective_due_date``, ``priority``,
+    ``priority_reason`` and ``reschedule_reason`` (None when nothing moved). Read-only: no schedule row is
     changed, so FSRS state and the stored due date are preserved.
     Cap and cutoff are defaults applied by the orchestrator, owner not yet decided (D23).
     """
@@ -209,6 +271,12 @@ def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
     def overdue(rs: RevisionSchedule) -> int:
         return max(0, (today - rs.due_date.date()).days)
 
+    inputs = _priority_inputs(db, user_id, [t for _, t in backlog]) if backlog else {}
+    scored = {}
+    for rs, t in backlog:
+        scored[rs.id] = revision_priority({"overdue_days": overdue(rs)}, *inputs[t.id])
+    # Highest priority first; ties keep the oldest due date. Re-spaced (stale) reviews follow the rest.
+    backlog.sort(key=lambda r: (-scored[r[0].id]["priority"], r[0].due_date, r[0].id))
     ordered = [r for r in backlog if overdue(r[0]) <= cutoff] + [r for r in backlog if overdue(r[0]) > cutoff]
     due, upcoming = [], []
     for rs, t in ordered:
@@ -219,6 +287,7 @@ def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
         item = _item(rs, t)
         item["overdue_days"] = overdue(rs)
         item["effective_due_date"] = day.isoformat()
+        item["priority"], item["priority_reason"] = scored[rs.id]["priority"], scored[rs.id]["reason"]
         reasons = []
         if item["overdue_days"] > cutoff:
             reasons.append(f"overdue {item['overdue_days']} days, past the {cutoff} day cutoff: re-spaced")

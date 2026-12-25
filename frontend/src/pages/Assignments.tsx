@@ -237,7 +237,7 @@ export const Assignments = () => {
           <button className="btn btn-ghost btn-sm" onClick={handlePDF}>
             <span className="emoji">📄</span> Export PDF
           </button>
-          <select className="form-input" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} style={{ marginLeft: 'auto' }}>
+          <select className="form-input" aria-label="Filter by course" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} style={{ marginLeft: 'auto' }}>
             <option value="">All courses</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>

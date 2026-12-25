@@ -520,6 +520,7 @@ export const Tutor = () => {
                 void submit();
               }
             }}
+            aria-label="Tutor question"
             placeholder={mode === 'doubt' ? 'e.g. Why does maximum likelihood estimation fail on small samples?' : mode === 'solve' ? 'e.g. Find the gradient of the squared loss for linear regression…' : 'e.g. Explain linear regression and how gradient descent fits it…'}
             rows={2}
             style={{ flex: 1, resize: 'vertical', fontSize: '0.85rem' }}

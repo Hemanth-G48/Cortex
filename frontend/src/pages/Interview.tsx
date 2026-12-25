@@ -297,6 +297,7 @@ export const Interview = () => {
           value={skill}
           onChange={(e) => setSkill(e.target.value)}
           list="interview-skills"
+          aria-label="Skill to practise"
           placeholder="e.g. Machine Learning Foundations"
           style={{ width: '100%', fontSize: '0.85rem', marginBottom: '0.75rem' }}
         />

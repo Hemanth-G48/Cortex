@@ -138,12 +138,12 @@ export const Fitness = () => {
       {showWorkout && (
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input type="date" value={workoutForm.date} onChange={(e) => setWorkoutForm({ ...workoutForm, date: e.target.value })} style={{ width: 170 }} />
-            <select value={workoutForm.type} onChange={(e) => setWorkoutForm({ ...workoutForm, type: e.target.value })} style={{ width: 'auto' }}>
+            <input type="date" aria-label="Workout date" value={workoutForm.date} onChange={(e) => setWorkoutForm({ ...workoutForm, date: e.target.value })} style={{ width: 170 }} />
+            <select aria-label="Workout type" value={workoutForm.type} onChange={(e) => setWorkoutForm({ ...workoutForm, type: e.target.value })} style={{ width: 'auto' }}>
               <option>cardio</option><option>strength</option><option>flexibility</option><option>sports</option>
             </select>
-            <input type="number" placeholder="Minutes" value={workoutForm.duration_minutes} onChange={(e) => setWorkoutForm({ ...workoutForm, duration_minutes: e.target.value })} style={{ width: 110 }} />
-            <input type="number" placeholder="Calories" value={workoutForm.calories} onChange={(e) => setWorkoutForm({ ...workoutForm, calories: e.target.value })} style={{ width: 110 }} />
+            <input type="number" aria-label="Workout minutes" placeholder="Minutes" value={workoutForm.duration_minutes} onChange={(e) => setWorkoutForm({ ...workoutForm, duration_minutes: e.target.value })} style={{ width: 110 }} />
+            <input type="number" aria-label="Workout calories" placeholder="Calories" value={workoutForm.calories} onChange={(e) => setWorkoutForm({ ...workoutForm, calories: e.target.value })} style={{ width: 110 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleWorkout()}>Log</button>
           </div>
           {workoutError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {workoutError}</div>}
@@ -152,11 +152,11 @@ export const Fitness = () => {
 
       {showGoal && (
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <input placeholder="Goal name (e.g. Run 50km this month)" value={goalForm.name} onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })} />
+          <input aria-label="Goal name" placeholder="Goal name (e.g. Run 50km this month)" value={goalForm.name} onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input type="number" placeholder="Target" value={goalForm.target} onChange={(e) => setGoalForm({ ...goalForm, target: e.target.value })} style={{ width: 110 }} />
-            <input placeholder="Unit" value={goalForm.unit} onChange={(e) => setGoalForm({ ...goalForm, unit: e.target.value })} style={{ width: 90 }} />
-            <input type="number" placeholder="Current" value={goalForm.current} onChange={(e) => setGoalForm({ ...goalForm, current: e.target.value })} style={{ width: 110 }} />
+            <input type="number" aria-label="Goal target" placeholder="Target" value={goalForm.target} onChange={(e) => setGoalForm({ ...goalForm, target: e.target.value })} style={{ width: 110 }} />
+            <input aria-label="Goal unit" placeholder="Unit" value={goalForm.unit} onChange={(e) => setGoalForm({ ...goalForm, unit: e.target.value })} style={{ width: 90 }} />
+            <input type="number" aria-label="Goal current" placeholder="Current" value={goalForm.current} onChange={(e) => setGoalForm({ ...goalForm, current: e.target.value })} style={{ width: 110 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleGoal()} disabled={!goalForm.name.trim()}>Create</button>
           </div>
           {goalError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {goalError}</div>}

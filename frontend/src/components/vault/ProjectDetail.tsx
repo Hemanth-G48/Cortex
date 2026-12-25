@@ -72,6 +72,7 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
         <input
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
+          aria-label="New task title"
           placeholder="New task title"
           style={{
             flex: 1, background: 'var(--vault-bg-main)', border: '1px solid var(--vault-border)',

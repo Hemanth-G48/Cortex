@@ -346,10 +346,50 @@ def details_match(claim: str, item: dict) -> bool:
     return numbers_match(claim, passage) and all(t.rstrip("s") in low for t in named_terms(claim))
 
 
+# --- distinctive terms --------------------------------------------------------------------------------
+# A misattributed claim usually reuses words that belong to ANOTHER block the model was shown. A word
+# held by only a few of the retrieved blocks, and not by the cited one, is evidence against the citation.
+# Rarity is measured over the retrieved blocks (the only corpus the answer could have drawn on, and no
+# database is needed); with fewer than DISTINCT_MIN_BLOCKS blocks nothing is rare, so no check is made.
+DISTINCT_MIN_BLOCKS = 3
+DISTINCT_MIN_TERMS = 2  # distinctive words missing from the cited block that make a claim unsupported
+_DISTINCT_MIN_LEN = 4
+
+
+def _rare_missing(words: set[str], index: int, items: list[dict]) -> tuple[set[str], set[str]]:
+    """(the claim's rare words the cited block lacks, the cited block's words); empty when too few blocks."""
+    if len(items) < DISTINCT_MIN_BLOCKS:
+        return set(), set()
+    tokens = [_tokens(" ".join(block_sentences(item))) for item in items]
+    limit = max(1, len(items) // 3)
+    rare = {
+        w
+        for w in words - tokens[index]
+        if len(w) >= _DISTINCT_MIN_LEN and not w.isdigit() and 1 <= sum(w in t for t in tokens) <= limit
+    }
+    return rare, tokens[index]
+
+
+def distinctive_missing(words: set[str], index: int, items: list[dict]) -> int:
+    """How many of the claim's words are rare among the retrieved blocks and absent from the cited one.
+
+    ``index`` is the cited block's position in ``items`` (0-based). A word is rare when at most a third
+    of the blocks (at least one) hold it. Short words and numbers never count.
+    """
+    return len(_rare_missing(words, index, items)[0])
+
+
+def leans_elsewhere(words: set[str], index: int, items: list[dict]) -> bool:
+    """The claim rests on rare words of other blocks (DISTINCT_MIN_TERMS or more) more than on the cited block's own."""
+    rare, own = _rare_missing(words, index, items)
+    return len(rare) >= DISTINCT_MIN_TERMS and len(rare) > len(words & own)
+
+
 def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
     """For each (claim, block number): does that block support the claim?
 
-    First the claim's numbers and named terms must all be in the block (details_match). Then, with a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
+    First the claim's numbers and named terms must all be in the block (details_match), and it must not lean on
+    words that belong to another retrieved block (leans_elsewhere). Then, with a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
     or share most of its words with the block's best sentences (SUPPORT_LEX_STRONG). Without one the
     lexical share alone decides (SUPPORT_LEX_MIN): it is the weakest rule here and lets a claim through
     on a few shared words, so it is documented as the conservative-by-name, permissive-in-fact fallback.
@@ -357,7 +397,7 @@ def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
     sem = semantic_scores(pairs, items) if pairs else None
     flags = []
     for i, (claim, n) in enumerate(pairs):
-        if not details_match(claim, items[n - 1]):
+        if not details_match(claim, items[n - 1]) or leans_elsewhere(content_words(claim), n - 1, items):
             flags.append(False)
             continue
         lexical = support(content_words(claim), items[n - 1])

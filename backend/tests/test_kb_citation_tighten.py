@@ -155,3 +155,31 @@ def test_a_hyphenated_number_and_a_hyphenated_ordinary_word_are_not_gates():
                                [_block("Mechanised spinning and steam power moved textile production into factories.")]) == [True]
     assert grounding.supported([("Costs are never below zero when weights are non-negative.", 1)],
                                [_block("Edge weights are non-negative so costs are never negative.")]) == [True]
+
+
+# --- C: distinctive terms. Words rare among the retrieved blocks must be in the block the claim cites ---
+
+TREES = _block("Trees are easy to read but unstable. Pruning limits depth.", "ml/trees.md", 1)
+IMPURITY = _block("Node impurity is measured by the gini index or entropy.", "ml/impurity.md", 2)
+PLANETS = _block("Cache the planets tonight.", "misc/a.md", 3)
+RIVERS = _block("Rivers freeze quickly in winter.", "misc/b.md", 4)
+CLAIM_FROM_IMPURITY = "Trees are easy to read, and node impurity comes from the gini index or entropy."
+
+
+def test_terms_that_belong_to_another_retrieved_block_are_not_support_for_the_cited_one():
+    blocks = [TREES, IMPURITY, PLANETS, RIVERS]
+    assert grounding.supported([(CLAIM_FROM_IMPURITY, 2)], blocks) == [True]  # cited where the terms are
+    assert grounding.supported([(CLAIM_FROM_IMPURITY, 1)], blocks) == [False]  # the same words, cited to the wrong block
+    assert grounding.distinctive_missing(grounding.content_words(CLAIM_FROM_IMPURITY), 0, blocks) >= 3
+
+
+def test_the_distinctive_check_needs_other_blocks_to_judge_rarity():
+    assert grounding.supported([(CLAIM_FROM_IMPURITY, 1)], [TREES]) == [True]  # alone: nothing says the words are rare
+    assert grounding.supported([(CLAIM_FROM_IMPURITY, 1)], [TREES, IMPURITY]) == [True]  # two blocks: too few to call a word rare
+
+
+def test_a_word_every_block_uses_is_not_distinctive():
+    a, b, c = (_block(f"{w} the water supply is steady.", f"n/{i}.md", i) for i, w in enumerate(("North", "East", "West"), 1))
+    sunny = _block("Sunny days stay long in summer.", "n/4.md", 4)
+    claim = "Sunny days stay long in summer, and the water supply is steady."
+    assert grounding.distinctive_missing(grounding.content_words(claim), 3, [a, b, c, sunny]) == 0

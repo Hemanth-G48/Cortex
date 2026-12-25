@@ -14,6 +14,7 @@ export const Schedule = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState({ title: '', day_of_week: 1, start_time: '09:00', end_time: '10:00', event_type: 'class', location: '' });
   // Defect #59: course blocks are colour-coded from their vault course/domain
   // colours, so the timetable reflects the Second Brain's folder hierarchy.
@@ -96,6 +97,16 @@ export const Schedule = () => {
   // Defect #29/#81 fix: event creation from this page.
   const handleCreate = async () => {
     if (!form.title.trim()) return;
+    // Times are zero-padded HH:MM, so string order matches time order.
+    if (!form.start_time || !form.end_time) {
+      setFormError('Pick a start and end time.');
+      return;
+    }
+    if (form.end_time <= form.start_time) {
+      setFormError('End time must be after the start time.');
+      return;
+    }
+    setFormError(null);
     try {
       await endpoints.schedule.create({
         title: form.title.trim(),
@@ -153,6 +164,7 @@ export const Schedule = () => {
             <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!form.title.trim()}>Create</button>
           </div>
           <input placeholder="Location (optional)" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+          {formError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {formError}</div>}
         </div>
       )}
 

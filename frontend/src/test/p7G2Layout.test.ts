@@ -10,4 +10,8 @@ describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
   it('fitness-hub layout column uses minmax(0, 1fr) so the weekly strip scrolls inside its box (F-07)', () => {
     expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-layout\s*\{[^}]*grid-template-columns:\s*300px\s+minmax\(0,\s*1fr\)/);
   });
+
+  it('habit-tracker layout column uses minmax(0, 1fr) so the habit card row scrolls inside its box (F-08)', () => {
+    expect(read('../styles/habit-tracker.css')).toMatch(/\.ht-layout\s*\{[^}]*grid-template-columns:\s*300px\s+minmax\(0,\s*1fr\)/);
+  });
 });

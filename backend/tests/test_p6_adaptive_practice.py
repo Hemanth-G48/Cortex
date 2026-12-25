@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 
 from app.models import (
     CurriculumSubject,
+    KbConcept,
     LearningEvent,
     PracticeInteraction,
     PracticeQuestion,
@@ -17,6 +18,7 @@ from app.models import (
     User,
 )
 from app.services.kb import KbService, adaptive, utcnow
+from app.services.kb.gaps import link_topic_concept
 from app.services.kb.mastery import log_event
 from app.services.kb.questions import question_hash
 
@@ -247,3 +249,89 @@ def test_p6_tier_reason_says_how_many_answers_are_missing(db_session):
     _answer(db_session, uid, topic, True)
     reason = adaptive.select_tier(db_session, uid, topic.id)["reason"]
     assert "1 of 3" in reason
+
+
+# ---- P6-25 repeated-miss prerequisite suggestion (no named misconceptions, D22) ------------------
+
+
+def _concept(db, uid, name="Derivatives") -> int:
+    row = KbConcept(user_id=uid, canonical_name=name)
+    db.add(row)
+    db.commit()
+    return row.id
+
+
+def _miss(db, uid, topic, question_id, day, correct=False) -> None:
+    db.add(PracticeInteraction(
+        user_id=uid, question_id=question_id, topic_id=topic.id, tier="M", status="answered",
+        is_correct=correct, answered_at=datetime(day.year, day.month, day.day, 10, 0, 0),
+    ))
+    db.commit()
+
+
+def _concept_setup(db, tag, provenance="manual"):
+    """A target topic linked to a concept, with one open prerequisite that has an approved question."""
+    uid = _user(db, tag)
+    target = _topic(db, uid, "Target")
+    prereq = _topic(db, uid, "Prereq")
+    _depends(db, uid, prereq, target)
+    concept = _concept(db, uid)
+    link_topic_concept(db, uid, target.id, concept, provenance=provenance)
+    db.commit()
+    qid = _questions(db, uid, target, count=1)[0]
+    _questions(db, uid, prereq, count=1)
+    return uid, target, prereq, concept, qid
+
+
+def test_p6_single_error_no_suggestion(db_session):
+    uid, target, _, _, qid = _concept_setup(db_session, "single")
+    _miss(db_session, uid, target, qid, D1)
+    assert adaptive.repeated_miss_suggestion(db_session, uid, target.id) is None
+
+    # Three misses on one day, or two misses on two days, are still not enough.
+    _miss(db_session, uid, target, qid, D1)
+    _miss(db_session, uid, target, qid, D1)
+    assert adaptive.repeated_miss_suggestion(db_session, uid, target.id) is None
+    uid2, target2, _, _, qid2 = _concept_setup(db_session, "two-days")
+    _miss(db_session, uid2, target2, qid2, D1)
+    _miss(db_session, uid2, target2, qid2, D2)
+    assert adaptive.repeated_miss_suggestion(db_session, uid2, target2.id) is None
+
+
+def test_p6_repeated_misses_suggest_prereq(db_session):
+    uid, target, prereq, concept, qid = _concept_setup(db_session, "repeat")
+    for day in (D1, D1, D2):
+        _miss(db_session, uid, target, qid, day)
+    # A correct answer and a miss on another topic are not counted.
+    _miss(db_session, uid, target, qid, D3, correct=True)
+
+    suggestion = adaptive.repeated_miss_suggestion(db_session, uid, target.id)
+    assert suggestion["concept_id"] == concept
+    assert suggestion["prerequisite_topic_id"] == prereq.id
+    assert (suggestion["wrong_count"], suggestion["days"]) == (3, 2)
+    assert "Prereq" in suggestion["reason"]
+
+    # A name-match link is only a suggestion to the learner and never counts as evidence.
+    uid2, target2, _, _, qid2 = _concept_setup(db_session, "namematch", provenance="name_match")
+    for day in (D1, D1, D2):
+        _miss(db_session, uid2, target2, qid2, day)
+    assert adaptive.repeated_miss_suggestion(db_session, uid2, target2.id) is None
+
+    # Once the prerequisite gate is cleared there is nothing left to suggest.
+    _observed(db_session, uid, prereq, STRONG)
+    assert adaptive.repeated_miss_suggestion(db_session, uid, target.id) is None
+
+
+def test_p6_no_misconception_label_stored(db_session):
+    uid, target, _, _, qid = _concept_setup(db_session, "nolabel")
+    for day in (D1, D1, D2):
+        _miss(db_session, uid, target, qid, day)
+    db_session.commit()
+
+    suggestion = adaptive.repeated_miss_suggestion(db_session, uid, target.id)
+    assert suggestion is not None
+    assert "misconception" not in KbService.json_dumps(suggestion).lower()
+    # Read only: the call adds, changes and deletes nothing.
+    assert not db_session.new and not db_session.dirty and not db_session.deleted
+    stored = [r.event_type for r in db_session.query(LearningEvent).all()]
+    assert not any("misconception" in str(t).lower() for t in stored)

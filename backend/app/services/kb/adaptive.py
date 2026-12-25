@@ -12,7 +12,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import AdaptiveState, PracticeQuestion, Topic
+from app.models import AdaptiveState, KbConcept, PracticeInteraction, PracticeQuestion, Topic, TopicConceptLink
 from app.services.kb import KbService
 from app.services.kb.mastery import log_event
 
@@ -20,6 +20,10 @@ TIERS = ("E", "M", "H")
 _ORDER = {"E": 0, "M": 1, "H": 2}
 # P6-11: starting tier by six-state label (default applied by the orchestrator, owner not yet decided).
 _START_TIER_BY_STATE = {"strong": "H", "learning": "E"}
+# P6-25: a repeated miss is at least this many wrong answers on at least this many days
+# (default applied by the orchestrator, owner not yet decided).
+MISS_COUNT = 3
+MISS_DAYS = 2
 
 
 def _state(db: Session, user_id: int, topic_id: int) -> AdaptiveState:
@@ -267,4 +271,71 @@ def record_answer(
     }
 
 
-__all__ = ["select_tier", "select_question", "record_answer"]
+def repeated_miss_suggestion(db: Session, user_id: int, topic_id: int) -> dict | None:
+    """Suggest a prerequisite exercise after repeated misses on one concept (P6-25).
+
+    A concept counts when it has at least ``MISS_COUNT`` wrong server-graded practice answers on at
+    least ``MISS_DAYS`` days, across the topics the user linked to it (name-match suggestions do not
+    count). The suggestion is the weakest open prerequisite of ``topic_id`` that has an approved
+    question, so there is none when no such prerequisite exists. Read only. No label for the cause
+    of the errors is stored or returned (D22, default applied by the orchestrator, owner not yet decided).
+    """
+    from app.services.kb import questions as questions_service
+    from app.services.kb.gaps import CONFIRMED_LINK_PROVENANCE
+
+    links = (
+        db.query(TopicConceptLink.concept_id)
+        .filter(
+            TopicConceptLink.user_id == user_id,
+            TopicConceptLink.topic_id == topic_id,
+            TopicConceptLink.provenance.in_(CONFIRMED_LINK_PROVENANCE),
+        )
+        .all()
+    )
+    prereq_id = next(
+        (t for t in _practice_topics(db, user_id, topic_id)[:-1] if questions_service.approved_for_topic(db, user_id, t)),
+        None,
+    )
+    if not links or prereq_id is None:
+        return None
+
+    best = None
+    for (concept_id,) in links:
+        topic_ids = [
+            r[0]
+            for r in db.query(TopicConceptLink.topic_id).filter(
+                TopicConceptLink.user_id == user_id,
+                TopicConceptLink.concept_id == concept_id,
+                TopicConceptLink.provenance.in_(CONFIRMED_LINK_PROVENANCE),
+            )
+        ]
+        misses = (
+            db.query(PracticeInteraction)
+            .filter(
+                PracticeInteraction.user_id == user_id,
+                PracticeInteraction.topic_id.in_(topic_ids),
+                PracticeInteraction.status == "answered",
+                PracticeInteraction.is_correct.is_(False),
+            )
+            .all()
+        )
+        days = {(m.answered_at or m.created_at).date() for m in misses if (m.answered_at or m.created_at)}
+        if len(misses) >= MISS_COUNT and len(days) >= MISS_DAYS and (best is None or len(misses) > best[1]):
+            best = (concept_id, len(misses), len(days))
+    if best is None:
+        return None
+
+    concept = db.get(KbConcept, best[0])
+    prereq = db.get(Topic, prereq_id)
+    name = concept.canonical_name if concept else "this concept"
+    return {
+        "concept_id": best[0],
+        "concept_name": name,
+        "wrong_count": best[1],
+        "days": best[2],
+        "prerequisite_topic_id": prereq_id,
+        "reason": f"{best[1]} wrong answers on {best[2]} days about {name}. Practise the prerequisite {prereq.name} first.",
+    }
+
+
+__all__ = ["select_tier", "select_question", "record_answer", "repeated_miss_suggestion"]

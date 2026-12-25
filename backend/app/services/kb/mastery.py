@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import CurriculumSubject, LearningEvent, MasteryOverride, Topic
@@ -32,6 +33,14 @@ MIN_EVIDENCE = 2
 DECAY_DAYS = 14
 
 
+def _existing_by_key(db: Session, user_id: int, event_key: str) -> LearningEvent | None:
+    return (
+        db.query(LearningEvent)
+        .filter(LearningEvent.user_id == user_id, LearningEvent.event_key == event_key)
+        .first()
+    )
+
+
 def log_event(
     db: Session,
     user_id: int,
@@ -39,17 +48,44 @@ def log_event(
     event_type: str,
     topic_id: int | None = None,
     value: float = 1.0,
+    source_type: str | None = None,
+    source_id: int | None = None,
+    evidence_kind: str | None = None,
+    event_key: str | None = None,
 ) -> LearningEvent:
-    """Append a learning event and recompute the topic's mastery (phrase 72)."""
+    """Append a learning event and recompute the topic's mastery (phrase 72).
+
+    With ``event_key``, a replay returns the original row and writes nothing (P6-02).
+    The insert runs in a savepoint so a racing writer's unique-index violation is
+    caught here, not raised to the caller.
+    """
+    if event_key is not None:
+        existing = _existing_by_key(db, user_id, event_key)
+        if existing is not None:
+            return existing
     event = LearningEvent(
         user_id=user_id,
         topic_id=topic_id,
         event_type=event_type,
         value=max(0.0, float(value)),
+        source_type=source_type,
+        source_id=source_id,
+        evidence_kind=evidence_kind,
+        event_key=event_key,
     )
-    db.add(event)
-    # The session has autoflush off: flush so the recompute query sees this row.
-    db.flush()
+    try:
+        # Savepoint, so a failed keyed insert never rolls back the caller's pending work.
+        with db.begin_nested():
+            db.add(event)
+            db.flush()
+    except IntegrityError:
+        if event_key is None:
+            raise
+        # Another writer committed this key between our check and the insert.
+        existing = _existing_by_key(db, user_id, event_key)
+        if existing is None:
+            raise
+        return existing
     if topic_id is not None:
         recompute_mastery(db, user_id, topic_id)
     db.flush()

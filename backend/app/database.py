@@ -369,6 +369,8 @@ def migrate_schema() -> None:
         # embedding space, and spaces are tracked in their own table.
         _allow_one_vector_per_space(conn)
         _ensure_kb_embedding_spaces_table(conn)
+        # P6-02: partial unique index on learning_events(user_id, event_key).
+        _ensure_learning_event_key_index(conn)
 
 
 def _allow_one_vector_per_space(conn) -> None:
@@ -594,6 +596,26 @@ def _ensure_kb_edges_concept_index(conn) -> None:
         return  # table does not exist yet
     conn.execute(
         text("CREATE INDEX IF NOT EXISTS ix_kb_edges_target_concept_id ON kb_edges (target_concept_id)")
+    )
+
+
+def _ensure_learning_event_key_index(conn) -> None:
+    """Idempotently create the partial unique index behind ``log_event(event_key=...)`` (P6-02).
+
+    Only keyed rows are constrained (``WHERE event_key IS NOT NULL``), so legacy rows,
+    which have NULL keys, never conflict. Skips when the table or columns are missing.
+    """
+    try:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(learning_events)")).fetchall()}
+    except Exception:
+        return
+    if not {"user_id", "event_key"}.issubset(cols):
+        return
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_learning_event_key "
+            "ON learning_events (user_id, event_key) WHERE event_key IS NOT NULL"
+        )
     )
 
 

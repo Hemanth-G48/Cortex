@@ -90,3 +90,14 @@ def test_p6_previous_code_still_reads_and_writes_upgraded_copy(old_copy):
                  "VALUES (1, 1, 'revision', 4.0)")
         )
         assert conn.execute(text("SELECT COUNT(*) FROM learning_events")).scalar() == 4
+
+
+def test_p6_event_key_index_added_on_old_schema_copy(old_copy):
+    """P6-02 index (S2) is created on the old copy as a partial unique index; re-runs are covered above."""
+    _boot(old_copy)
+    with old_copy.connect() as conn:
+        sql = conn.execute(
+            text("SELECT sql FROM sqlite_master WHERE name = 'uq_learning_event_key'")
+        ).scalar()
+    assert sql is not None
+    assert "UNIQUE" in sql and "WHERE event_key IS NOT NULL" in sql

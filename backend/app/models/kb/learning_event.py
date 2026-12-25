@@ -9,7 +9,7 @@ progress aggregation stay pure math over rows.
 
 from __future__ import annotations
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, func
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, func, text
 
 from app.database import Base
 
@@ -35,4 +35,9 @@ class LearningEvent(Base):
 
     __table_args__ = (
         Index("ix_learning_user_topic_created", "user_id", "topic_id", "created_at"),
+        # P6-02: a keyed event is unique per user; NULL keys are unconstrained.
+        Index(
+            "uq_learning_event_key", "user_id", "event_key", unique=True,
+            sqlite_where=text("event_key IS NOT NULL"),
+        ),
     )

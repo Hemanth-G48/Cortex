@@ -128,6 +128,8 @@ export const Settings = () => {
 
   const restoreBackup = async () => {
     if (!backupFile) return;
+    // Restore writes over the vault files in their current folders, so the user confirms the exact file first.
+    if (!window.confirm(`Restore "${backupFile.name}"? Vault files will be overwritten with the backup copies. This cannot be undone.`)) return;
     setRestoring(true);
     setBackupNotice(null);
     try {

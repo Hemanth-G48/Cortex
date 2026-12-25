@@ -22,6 +22,8 @@ export const Reading = () => {
   const [category, setCategory] = useState<'reading' | 'finished' | 'want'>('reading');
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfTitle, setPdfTitle] = useState('');
 
@@ -34,40 +36,54 @@ export const Reading = () => {
     setShowAdd(false);
   };
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const closeUpload = () => {
+    setShowUpload(false);
+    setPendingFile(null);
     setUploadError(null);
-    if (file.size > BOOK_MAX_MB * 1024 * 1024) {
+  };
+
+  const handleChooseFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    setUploadError(null);
+    if (file && file.size > BOOK_MAX_MB * 1024 * 1024) {
       setUploadError(`File too large (max ${BOOK_MAX_MB} MB)`);
+      setPendingFile(null);
       e.target.value = '';
       return;
     }
+    setPendingFile(file);
+  };
+
+  const handleUpload = async () => {
+    if (!pendingFile) return;
+    setUploadError(null);
     setUploading(true);
     try {
-      const { url } = await bookApi.uploadFile(file);
-      const fname = file.name.replace(/\.pdf$/i, '');
+      const { url } = await bookApi.uploadFile(pendingFile);
+      const fname = pendingFile.name.replace(/\.pdf$/i, '');
       const created = await bookApi.create({ title: fname || 'Untitled', category: 'reading' });
       await bookApi.update(created.id, { file_url: url });
-      setShowUpload(false);
+      closeUpload();
       await refresh();
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Upload failed. Is the backend running?');
     } finally {
       setUploading(false);
     }
-    e.target.value = '';
   };
 
-  const handleFinish = useCallback(async (id: number) => {
-    await bookApi.update(id, { category: 'finished' });
-    await refresh();
+  const setCategoryOf = useCallback(async (id: number, category: 'reading' | 'finished') => {
+    setActionError(null);
+    try {
+      await bookApi.update(id, { category });
+      await refresh();
+    } catch {
+      setActionError('Could not update this book. Try again.');
+    }
   }, [refresh]);
 
-  const handleStart = useCallback(async (id: number) => {
-    await bookApi.update(id, { category: 'reading' });
-    await refresh();
-  }, [refresh]);
+  const handleFinish = useCallback((id: number) => setCategoryOf(id, 'finished'), [setCategoryOf]);
+  const handleStart = useCallback((id: number) => setCategoryOf(id, 'reading'), [setCategoryOf]);
 
   const handleRemove = useCallback(async (id: number) => {
     await removeBook(id);
@@ -97,6 +113,10 @@ export const Reading = () => {
       </div>
 
       <BookTabs value={tab} onChange={setTab} />
+
+      {actionError && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>{actionError}</div>
+      )}
 
       {loading ? (
         <div className="card-grid">
@@ -169,7 +189,7 @@ export const Reading = () => {
 
       {/* Upload modal */}
       {showUpload && (
-        <div className="modal-overlay" onClick={() => setShowUpload(false)}>
+        <div className="modal-overlay" onClick={closeUpload}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2 className="modal-title">Upload PDF</h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>Select a .pdf file to upload and add to your reading list (up to {BOOK_MAX_MB} MB).</p>
@@ -179,13 +199,15 @@ export const Reading = () => {
             <input
               type="file"
               accept=".pdf"
-              onChange={handleUpload}
+              onChange={handleChooseFile}
               disabled={uploading}
               style={{ marginBottom: '1.25rem' }}
             />
             <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowUpload(false)} disabled={uploading}>Cancel</button>
-              <button type="button" className="btn btn-primary" disabled>Upload</button>
+              <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>Cancel</button>
+              <button type="button" className="btn btn-primary" disabled={!pendingFile || uploading} onClick={() => void handleUpload()}>
+                {uploading ? 'Uploading…' : 'Upload'}
+              </button>
             </div>
           </div>
         </div>

@@ -62,11 +62,13 @@ function DeepResultPanel({
   topic,
   onReAnalyze,
   onOpenPage,
+  canOpenBook,
   busy,
 }: {
   topic: BookGapTopic;
   onReAnalyze: (topic: BookGapTopic) => void;
   onOpenPage: (page: number) => void;
+  canOpenBook: boolean;
   busy: boolean;
 }) {
   const deep = topic.deep_result;
@@ -119,7 +121,7 @@ function DeepResultPanel({
       )}
       <div style={{ marginTop: '0.6rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
         {topic.page_start != null && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpenPage(topic.page_start!)}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!canOpenBook} onClick={() => onOpenPage(topic.page_start!)}>
             📄 Read in Book (p. {topic.page_start})
           </button>
         )}
@@ -136,6 +138,7 @@ function TopicRow({
   onAnalyze,
   onAddToBrain,
   onOpenPage,
+  canOpenBook,
   busyAnalyze,
   busyAdd,
   added,
@@ -144,6 +147,7 @@ function TopicRow({
   onAnalyze: (topic: BookGapTopic) => void;
   onAddToBrain: (topic: BookGapTopic) => void;
   onOpenPage: (page: number) => void;
+  canOpenBook: boolean;
   busyAnalyze: boolean;
   busyAdd: boolean;
   added: boolean;
@@ -184,25 +188,30 @@ function TopicRow({
             </button>
           )}
           {topic.deep_status === 'ANALYZED' && topic.deep_result && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenPage(topic.page_start ?? 1)}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!canOpenBook} onClick={() => onOpenPage(topic.page_start ?? 1)}>
               📄 Read in Book
             </button>
           )}
         </div>
       </div>
-      <DeepResultPanel topic={topic} onReAnalyze={onAnalyze} onOpenPage={onOpenPage} busy={busyAnalyze} />
+      <DeepResultPanel topic={topic} onReAnalyze={onAnalyze} onOpenPage={onOpenPage} canOpenBook={canOpenBook} busy={busyAnalyze} />
     </div>
   );
 }
 
+// Item name opens the detail modal (default applied by the orchestrator, owner not yet decided: D-P7-12).
 function GapItemCard({
   item,
   onOpen,
+  onSelect,
+  canOpenBook,
   onSetStatus,
   busy,
 }: {
   item: BookGapItem;
   onOpen: (item: BookGapItem) => void;
+  onSelect: (item: BookGapItem) => void;
+  canOpenBook: boolean;
   onSetStatus: (item: BookGapItem, s: 'learning' | 'learned' | 'mastered') => void;
   busy: boolean;
 }) {
@@ -218,7 +227,7 @@ function GapItemCard({
       <div className="bgp-item-head">
         <span className="bgp-status-icon unknown">✗</span>
         <div className="bgp-item-title">
-          <button type="button" className="bgp-item-name" onClick={() => onOpen(item)}>
+          <button type="button" className="bgp-item-name" onClick={() => onSelect(item)}>
             {item.display_name}
           </button>
           <div className="bgp-item-meta">
@@ -237,7 +246,7 @@ function GapItemCard({
       {item.why && <p className="bgp-why">{item.why}</p>}
       <div className="bgp-item-actions">
         {item.page_start != null && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(item)}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!canOpenBook} onClick={() => onOpen(item)}>
             📄 Read in Book
           </button>
         )}
@@ -419,6 +428,8 @@ export const BookGapReader = () => {
             : 'Deep analysis done — no gaps found in this topic.',
         );
       } catch {
+        // Roll back the optimistic ANALYZING marker so the topic is not stuck "analyzing".
+        setTopics((prev) => prev.map((t) => (t.id === topic.id ? { ...t, deep_status: topic.deep_status } : t)));
         setDetailError('Deep analysis failed. Please try again.');
         showToast('error', 'Deep analysis failed.');
       } finally {
@@ -501,6 +512,9 @@ export const BookGapReader = () => {
     if (!selectedBook?.file_url) return;
     setPdf({ url: selectedBook.file_url, page });
   }, [selectedBook]);
+
+  // Without an attached PDF there is nothing to open, so the "Read in Book" controls are disabled.
+  const canOpenBook = !!selectedBook?.file_url;
 
   const openItemPdf = useCallback((item: BookGapItem) => {
     if (!selectedBook?.file_url) return;
@@ -732,6 +746,7 @@ export const BookGapReader = () => {
                             onAnalyze={runDeepAnalysis}
                             onAddToBrain={addTopicToBrain}
                             onOpenPage={(p) => openPdf(p)}
+                            canOpenBook={canOpenBook}
                             busyAnalyze={deepBusyId === ch.id}
                             busyAdd={addBusyId === ch.id}
                             added={addedTopicIds.has(ch.id)}
@@ -743,6 +758,7 @@ export const BookGapReader = () => {
                               onAnalyze={runDeepAnalysis}
                               onAddToBrain={addTopicToBrain}
                               onOpenPage={(p) => openPdf(p)}
+                              canOpenBook={canOpenBook}
                               busyAnalyze={deepBusyId === s.id}
                               busyAdd={addBusyId === s.id}
                               added={addedTopicIds.has(s.id)}
@@ -758,6 +774,7 @@ export const BookGapReader = () => {
                           onAnalyze={runDeepAnalysis}
                           onAddToBrain={addTopicToBrain}
                           onOpenPage={(p) => openPdf(p)}
+                          canOpenBook={canOpenBook}
                           busyAnalyze={deepBusyId === t.id}
                           busyAdd={addBusyId === t.id}
                           added={addedTopicIds.has(t.id)}
@@ -783,7 +800,15 @@ export const BookGapReader = () => {
                         concrete thing to capture in your Second Brain.
                       </p>
                       {queue.map((it) => (
-                        <GapItemCard key={it.id} item={it} onOpen={openItemPdf} onSetStatus={setStatus} busy={statusBusyId === it.id} />
+                        <GapItemCard
+                          key={it.id}
+                          item={it}
+                          onOpen={openItemPdf}
+                          onSelect={setSelectedItem}
+                          canOpenBook={canOpenBook}
+                          onSetStatus={setStatus}
+                          busy={statusBusyId === it.id}
+                        />
                       ))}
                     </>
                   )}
@@ -847,7 +872,7 @@ export const BookGapReader = () => {
 
             <div className="modal-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
               {selectedItem.page_start != null && (
-                <button type="button" className="btn btn-primary" onClick={() => { openItemPdf(selectedItem); setSelectedItem(null); }}>
+                <button type="button" className="btn btn-primary" disabled={!canOpenBook} onClick={() => { openItemPdf(selectedItem); setSelectedItem(null); }}>
                   Open Page {selectedItem.page_start}
                 </button>
               )}

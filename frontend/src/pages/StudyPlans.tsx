@@ -14,6 +14,7 @@ export const StudyPlans = () => {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<{ subject: string; examDate: string; weeks: StudyPlanWeek[] } | null>(null);
+  const [preview, setPreview] = useState<{ subject: string; weeks: StudyPlanWeek[] } | null>(null);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -61,13 +62,18 @@ export const StudyPlans = () => {
     try {
       const res = await endpoints.ai.studyPlan(form.subject.trim(), form.examDate || undefined);
       const plan = res.plan;
-      const saved = await endpoints.studyPlans.create({
-        subject: plan.subject,
-        exam_date: plan.exam_date,
-        weeks: plan.weeks,
-      });
-      await refresh();
-      setActiveId(saved.id);
+      if (aiMode === 'Offline') {
+        // Offline output is a sample: preview only, never saved as a real plan (default applied by the orchestrator, owner not yet decided: D-P7-10).
+        setPreview({ subject: plan.subject, weeks: plan.weeks });
+      } else {
+        const saved = await endpoints.studyPlans.create({
+          subject: plan.subject,
+          exam_date: plan.exam_date,
+          weeks: plan.weeks,
+        });
+        await refresh();
+        setActiveId(saved.id);
+      }
       setForm({ subject: '', examDate: '' });
     } catch {
       setError('Generation failed — please try again.');
@@ -213,6 +219,28 @@ export const StudyPlans = () => {
         {error && <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: '0.5rem' }}>{error}</p>}
       </div>
 
+      {preview && (
+        <div className="card" style={{ marginBottom: '1.25rem' }}>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            Sample preview, not saved. Turn on AI to generate a plan you can keep.
+          </div>
+          <h3 style={{ margin: '0.5rem 0' }}>{preview.subject}</h3>
+          {preview.weeks.map((w, i) => (
+            <div key={i} style={{ marginBottom: '0.5rem' }}>
+              <strong>W{i + 1}</strong> {w.topic}
+              <ul>
+                {w.tasks.map((t, j) => (
+                  <li key={j}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview(null)}>
+            Dismiss preview
+          </button>
+        </div>
+      )}
+
       {/* Saved plan chips */}
       {plans.length > 0 && (
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
@@ -221,6 +249,8 @@ export const StudyPlans = () => {
               key={p.id}
               type="button"
               onClick={() => {
+                // Switching away from an open draft would discard it, so ask first.
+                if (p.id !== activeId && draft && !window.confirm('Discard unsaved changes to this study plan?')) return;
                 setActiveId(p.id);
                 setEditing(false);
                 setDraft(null);

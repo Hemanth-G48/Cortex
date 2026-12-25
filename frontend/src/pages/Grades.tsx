@@ -35,6 +35,8 @@ export const Grades = () => {
   const [showAddCourse, setShowAddCourse] = useState(false);
   const [showAddGrade, setShowAddGrade] = useState(false);
   const [showWeights, setShowWeights] = useState(false);
+  const [weightSuggestions, setWeightSuggestions] = useState<Record<number, { name: string; weight: number }>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [courseForm, setCourseForm] = useState(EMPTY_COURSE);
   const [gradeForm, setGradeForm] = useState(EMPTY_GRADE);
 
@@ -71,38 +73,29 @@ export const Grades = () => {
           }
         }),
       );
-      // Defect #70: courses with no weights yet are seeded from the enrolled
-      // curriculum's credit hours (GET /enrollment/summary) — the real
-      // weighting factor the curriculum records — rather than starting empty.
+      // Defect #70: courses with no weights yet get a suggestion from the enrolled
+      // curriculum's credit hours (GET /enrollment/summary). Nothing is written on
+      // load; the user accepts a suggestion explicitly (default applied by the
+      // orchestrator, owner not yet decided: D-P7-05, GPA figures change on accept).
+      const suggested: Record<number, { name: string; weight: number }> = {};
       const missing = gpa.courses.filter((c) => (wMap[c.course_id] ?? []).length === 0);
       if (missing.length > 0) {
         const enrollmentSummary = await endpoints.enrollment.summary().catch(() => null);
         const subjects = enrollmentSummary?.subjects ?? [];
         const totalCredits = subjects.reduce((s, sub) => s + (sub.credits ?? 0), 0);
         if (totalCredits > 0) {
-          await Promise.all(
-            missing.map(async (c) => {
-              const title = c.title.trim().toLowerCase();
-              const subject =
-                subjects.find((s) => s.name.trim().toLowerCase() === title) ??
-                subjects.find((s) => title.includes(s.name.trim().toLowerCase()));
-              if (!subject) return;
-              const share = Math.round(((subject.credits ?? 0) / totalCredits) * 100);
-              if (share <= 0) return;
-              try {
-                const created = await endpoints.grades.createWeight({
-                  course_id: c.course_id,
-                  name: `${subject.name} (curriculum credits)`,
-                  weight: share,
-                });
-                wMap[c.course_id] = [created];
-              } catch {
-                /* leave the course without weights */
-              }
-            }),
-          );
+          for (const c of missing) {
+            const title = c.title.trim().toLowerCase();
+            const subject =
+              subjects.find((s) => s.name.trim().toLowerCase() === title) ??
+              subjects.find((s) => title.includes(s.name.trim().toLowerCase()));
+            if (!subject) continue;
+            const share = Math.round(((subject.credits ?? 0) / totalCredits) * 100);
+            if (share > 0) suggested[c.course_id] = { name: `${subject.name} (curriculum credits)`, weight: share };
+          }
         }
       }
+      setWeightSuggestions(suggested);
       setWeights(wMap);
     } catch {
       /* silent */
@@ -165,13 +158,24 @@ export const Grades = () => {
 
   const openAddGrade = (courseId?: number) => {
     setGradeForm({ ...EMPTY_GRADE, course_id: courseId ?? courses[0]?.id ?? 0 });
+    setFormError(null);
     setShowAddGrade(true);
   };
 
   const handleAddGrade = async () => {
+    // Number('') is 0, so blank inputs must be rejected before conversion.
+    if (!gradeForm.course_id) return;
+    if (gradeForm.points_earned.trim() === '' || gradeForm.points_possible.trim() === '') {
+      setFormError('Enter points earned and points possible. A blank is not zero.');
+      return;
+    }
     const earned = Number(gradeForm.points_earned);
     const possible = Number(gradeForm.points_possible);
-    if (!gradeForm.course_id || !possible || Number.isNaN(earned) || Number.isNaN(possible)) return;
+    if (Number.isNaN(earned) || Number.isNaN(possible) || possible <= 0) {
+      setFormError('Points possible must be a number greater than 0.');
+      return;
+    }
+    setFormError(null);
     try {
       await endpoints.grades.create({
         course_id: Number(gradeForm.course_id),
@@ -184,13 +188,27 @@ export const Grades = () => {
       setShowAddGrade(false);
       void refresh();
     } catch {
-      /* silent */
+      setFormError('Could not save this grade. Your entry is still here; try again.');
+    }
+  };
+
+  // Suggested curriculum weights are written only when the user accepts them.
+  const acceptSuggestion = async (courseId: number) => {
+    const s = weightSuggestions[courseId];
+    if (!s) return;
+    setFormError(null);
+    try {
+      await endpoints.grades.createWeight({ course_id: courseId, name: s.name, weight: s.weight });
+      void refresh();
+    } catch {
+      setFormError('Could not add the suggested category. Try again.');
     }
   };
 
   const openWeights = (courseId: number) => {
     setGradeForm((f) => ({ ...f, course_id: courseId }));
     setNewWeight({ name: '', weight: '' });
+    setFormError(null);
     setShowWeights(true);
   };
 
@@ -573,6 +591,9 @@ export const Grades = () => {
                 </select>
               </div>
             )}
+            {formError && (
+              <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>{formError}</div>
+            )}
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setShowAddGrade(false)}>Cancel</button>
               <button type="button" className="btn btn-primary" onClick={() => void handleAddGrade()}>Add Grade</button>
@@ -592,6 +613,15 @@ export const Grades = () => {
             {(weights[gradeForm.course_id] ?? []).length === 0 ? (
               <div className="empty-state" style={{ padding: '1rem' }}>
                 <div className="empty-message">No weighted categories — grades are averaged as points.</div>
+                {weightSuggestions[gradeForm.course_id] && (
+                  <div style={{ fontSize: '0.8rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    Suggested from curriculum credits: {weightSuggestions[gradeForm.course_id].weight}%
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => void acceptSuggestion(gradeForm.course_id)}>
+                      Use suggestion
+                    </button>
+                    {formError && <span role="alert" style={{ color: 'var(--danger)' }}>{formError}</span>}
+                  </div>
+                )}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>

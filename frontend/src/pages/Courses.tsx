@@ -47,8 +47,12 @@ export const Courses = () => {
     setMessage(null);
     try {
       const res = await endpoints.classroom.courses();
-      const suffix = res.source === 'mock' ? ' (offline demo — connect Google for live courses)' : '';
-      setMessage(`Google Classroom synced — ${res.courses.length} course(s) imported${suffix}.`);
+      if (res.source === 'mock') {
+        // The mock source never persists courses, so this must not read as an import.
+        setMessage('Google Classroom is not connected (offline demo): nothing was imported. Connect Google to sync live courses.');
+        return;
+      }
+      setMessage(`Google Classroom synced — ${res.courses.length} course(s) imported.`);
       load();
     } catch (e) {
       setMessage((e as Error).message);

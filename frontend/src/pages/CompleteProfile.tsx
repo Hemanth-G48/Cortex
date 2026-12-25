@@ -19,13 +19,16 @@ export const CompleteProfile = () => {
   const [instId, setInstId] = useState<number | null>(null);
   const [progId, setProgId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [enrollmentError, setEnrollmentError] = useState(false);
 
   const currentInstId = enrollment?.institution_id ?? null;
   const currentProgId = enrollment?.program_id ?? null;
 
   useEffect(() => {
     endpoints.curriculum.institutions().then(setInstitutions).catch(() => toast('Could not load institutions', 'error'));
-    endpoints.enrollment.summary().then(setEnrollment).catch(() => undefined);
+    endpoints.enrollment.summary()
+      .then((s) => { setEnrollment(s); setEnrollmentError(false); })
+      .catch(() => setEnrollmentError(true));
   }, [toast]);
 
   useEffect(() => {
@@ -70,6 +73,12 @@ export const CompleteProfile = () => {
     <div className="page fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
       <Header title="Complete Profile" />
 
+      {enrollmentError && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '1rem' }}>
+          Could not load your current enrollment. You can still choose one below.
+        </div>
+      )}
+
       {enrollment?.institution_name ? (
         <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--success)' }}>
           <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>Currently enrolled</div>
@@ -105,13 +114,14 @@ export const CompleteProfile = () => {
           <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Program</span>
           <select
             aria-label="Program"
-            value={progId ?? currentProgId ?? ''}
+            // The enrolled program only applies until the user picks another institution.
+            value={progId ?? (instId == null ? currentProgId : null) ?? ''}
             onChange={(e) => setProgId(e.target.value ? Number(e.target.value) : null)}
             disabled={!selectedInstitution && !currentInstId}
           >
             <option value="">{instId != null && programs === null ? 'Loading programs…' : '— Select program —'}</option>
             {programs?.map((p) => (
-              <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
+              <option key={p.id} value={p.id}>{p.code ? `${p.name} (${p.code})` : p.name}</option>
             ))}
           </select>
         </label>

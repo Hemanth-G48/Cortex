@@ -167,6 +167,8 @@ export const Writer = () => {
   const dirty = active !== null && content !== active.content;
   const titleDirty = active !== null && title.trim() !== active.title;
   const canSave = active !== null && (dirty || titleDirty) && !saving;
+  // Any unsaved edit, title included, must block navigation that would discard it.
+  const anyDirty = dirty || titleDirty;
 
   const purposeOptions = options?.purposes ?? FALLBACK_PURPOSES;
   const lengthOptions = options?.lengths ?? FALLBACK_LENGTHS;
@@ -278,14 +280,14 @@ export const Writer = () => {
   }, [loadDrafts, loadOptions, loadNotes]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!anyDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
+  }, [anyDirty]);
 
   const touchForm = () => {
     requestIdRef.current = null;
@@ -331,7 +333,7 @@ export const Writer = () => {
   };
 
   const startNew = () => {
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
     setError(null);
     setNotice(null);
     resetEditor();
@@ -356,7 +358,7 @@ export const Writer = () => {
 
   const openDraft = async (id: number) => {
     if (active?.id === id) return;
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
     setLoadingDraft(true);
     setError(null);
     setNotice(null);
@@ -381,7 +383,7 @@ export const Writer = () => {
       setError('Select at least one note to draft from.');
       return;
     }
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
 
     setGenerating(true);
     setError(null);
@@ -633,7 +635,7 @@ export const Writer = () => {
 
   const restoreRevision = async (revisionId: number) => {
     if (!active || restoringId !== null) return;
-    if (dirty) {
+    if (anyDirty) {
       setError('Save or discard your changes before restoring a revision.');
       return;
     }

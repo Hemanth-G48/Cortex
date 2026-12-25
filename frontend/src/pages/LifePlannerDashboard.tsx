@@ -35,6 +35,8 @@ export const LifePlannerDashboard = () => {
   // Defect #39: the radar's axes are sourced from the vault's review engine.
   const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewResponse | null>(null);
   const [logBusy, setLogBusy] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [logMinutes, setLogMinutes] = useState('');
 
   const load = useCallback(() => {
     Promise.all([
@@ -74,11 +76,20 @@ export const LifePlannerDashboard = () => {
     ...(weeklyReview?.weak_topics ?? []).map((t) => ({ label: t.topic_name, value: t.score })),
   ];
 
+  // Opens a form for the user's own minutes; nothing is logged on the user's behalf.
   const handleLogIn = () => {
+    setLogMinutes('');
+    setLogOpen(true);
+  };
+
+  const submitLog = () => {
+    const minutes = Number(logMinutes);
+    if (logMinutes.trim() === '' || !Number.isFinite(minutes) || minutes < 0) return;
     setLogBusy(true);
-    endpoints.dailyLogs.create({ user_id: 1, date: toIso(new Date()), time_focused: 45, status: 'active' })
+    endpoints.dailyLogs.create({ user_id: 1, date: toIso(new Date()), time_focused: minutes, status: 'active' })
       .then(() => {
-        toast('Logged in for today (+45 min focused)', 'success');
+        toast(`Logged ${minutes} min focused today`, 'success');
+        setLogOpen(false);
         load();
       })
       .catch(() => toast('Could not log today', 'error'))
@@ -136,6 +147,26 @@ export const LifePlannerDashboard = () => {
         <aside className="lp-sidebar">
           {summary && stats && (
             <DailyLogWidget summary={summary} stats={stats} onLogIn={handleLogIn} busy={logBusy} />
+          )}
+          {logOpen && (
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <label htmlFor="lp-log-minutes" style={{ fontSize: '0.75rem' }}>Minutes focused today</label>
+              <input
+                id="lp-log-minutes"
+                type="number"
+                min={0}
+                value={logMinutes}
+                onChange={(e) => setLogMinutes(e.target.value)}
+              />
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={submitLog} disabled={logBusy || logMinutes.trim() === ''}>
+                  Save
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLogOpen(false)}>
+                  Cancel
+                </button>
+              </div>
+            </div>
           )}
           <MiniCalendar />
         </aside>

@@ -18,7 +18,13 @@ import { EmptyState } from '../components/shared/EmptyState';
 const PAGE_SIZE = 20;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 
+// Keyed by the route id, so switching topics remounts the page and its quiz and summary state start fresh.
 export const Unit = () => {
+  const { id } = useParams<{ id: string }>();
+  return <UnitView key={id} />;
+};
+
+const UnitView = () => {
   const { id } = useParams<{ id: string }>();
   const unitId = Number(id);
   const { toast } = useToast();

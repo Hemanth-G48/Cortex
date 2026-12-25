@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
-import { endpoints, type WeeklyReviewResponse } from '../services/api';
+import { api, endpoints, type WeeklyReviewResponse } from '../services/api';
 
 const styles = {
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', alignItems: 'start' },
@@ -38,14 +38,17 @@ export const WeeklyReview = () => {
   const [data, setData] = useState<WeeklyReviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       setData(await endpoints.kb.weeklyReview.overview());
+      setLoadError(null);
     } catch {
       setData(null);
+      setLoadError('Could not load your weekly review. Try again.');
     } finally {
       setLoading(false);
     }
@@ -58,11 +61,11 @@ export const WeeklyReview = () => {
     setNotice(null);
     try {
       const res = await endpoints.kb.weeklyReview.generateReflection(regenerate);
-      setNotice(regenerate ? 'Reflection regenerated ✓' : 'Reflection generated ✓');
+      setNotice({ text: regenerate ? 'Reflection regenerated ✓' : 'Reflection generated ✓', error: false });
       void load();
       return res;
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Generation failed');
+      setNotice({ text: e instanceof Error ? e.message : 'Generation failed', error: true });
       return null;
     } finally {
       setGenerating(false);
@@ -73,10 +76,21 @@ export const WeeklyReview = () => {
     setNotice(null);
     try {
       await endpoints.kb.weeklyReview.confirmGoal({ title, subject_id: subjectId });
-      setNotice(`Goal “${title}” confirmed ✓`);
+      setNotice({ text: `Goal “${title}” confirmed ✓`, error: false });
       void load();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'Could not confirm goal');
+      setNotice({ text: e instanceof Error ? e.message : 'Could not confirm goal', error: true });
+    }
+  };
+
+  const runWeeklyReset = async () => {
+    setNotice(null);
+    try {
+      const res = await api.post<{ message: string }>('/weekly-reset');
+      setNotice({ text: res.message, error: false });
+      void load();
+    } catch (e) {
+      setNotice({ text: e instanceof Error ? e.message : 'Could not run the weekly reset', error: true });
     }
   };
 
@@ -85,6 +99,18 @@ export const WeeklyReview = () => {
       <div>
         <Header title="Weekly Review" />
         <p style={{ padding: '2rem', color: 'var(--text-secondary)' }}>Preparing your weekly review…</p>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div>
+        <Header title="🗓️ Weekly Review" />
+        <div className="notice notice-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>Retry</button>
+        </div>
       </div>
     );
   }
@@ -100,7 +126,15 @@ export const WeeklyReview = () => {
         {data?.week_label ?? ''} — a guided end-of-week ritual: review what you did, reflect on how it went, then plan next week.
       </p>
 
-      {notice && <div className="notice notice-success" style={{ marginBottom: '0.75rem' }}>{notice}</div>}
+      {notice && (
+        <div
+          className={`notice ${notice.error ? 'notice-error' : 'notice-success'}`}
+          role={notice.error ? 'alert' : 'status'}
+          style={{ marginBottom: '0.75rem' }}
+        >
+          {notice.text}
+        </div>
+      )}
 
       <div style={styles.grid}>
         {/* ── 1. Week at a glance ── */}
@@ -213,6 +247,10 @@ export const WeeklyReview = () => {
           )}
 
           <div style={styles.subBlock}>WEEKLY QUESTS</div>
+          <div style={{ margin: '0.4rem 0' }}>
+            {/* Wires the existing POST /weekly-reset (default applied by the orchestrator, owner not yet decided: D-P7-14). */}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => void runWeeklyReset()}>⚔️ Run weekly reset</button>
+          </div>
           {data?.weekly_quests.length === 0 ? (
             <p style={styles.empty}>No weekly quests — run the weekly reset to create them.</p>
           ) : (

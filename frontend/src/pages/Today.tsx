@@ -109,19 +109,6 @@ export const Today = () => {
     }
   };
 
-  const launchPomodoro = async (s: MicroSession) => {
-    setSessionBusy(true);
-    setSessionNotice(null);
-    try {
-      const res = await endpoints.kb.sessions.pomodoro(s.id);
-      setSessionNotice(`Pomodoro launched (${res.duration_minutes}m) — ${res.task_description ?? ''}`.trim());
-    } catch (e) {
-      setSessionNotice(e instanceof Error ? e.message : 'Could not launch pomodoro');
-    } finally {
-      setSessionBusy(false);
-    }
-  };
-
   const completeSession = async (s: MicroSession) => {
     setSessionBusy(true);
     setSessionNotice(null);
@@ -172,9 +159,15 @@ export const Today = () => {
         {dayName} — plan in the morning, focus, then close the day. Everything below is live from your vault, schedule and study plan.
       </p>
 
-      {error && <div className="notice notice-error" style={{ marginBottom: '1rem' }}>{error}</div>}
+      {error && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <span>Could not load today: {error}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>Retry</button>
+        </div>
+      )}
 
-      <div style={styles.grid}>
+      {/* Cards need loaded data; on a failed load they would show empty headings as if the day were empty. */}
+      {data && <div style={styles.grid}>
         {/* ── Morning review ── */}
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🌅 Morning review</h3>
@@ -251,9 +244,7 @@ export const Today = () => {
                 {session.practice_task ?? 'Focus on this topic.'} · {session.duration_mins ?? 25}m
               </div>
               <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm btn-primary" disabled={sessionBusy} onClick={() => void launchPomodoro(session)}>
-                  {sessionBusy ? 'Launching…' : '🍅 Launch pomodoro'}
-                </button>
+                <Link className="btn btn-sm btn-primary" to="/pomodoro">🍅 Open pomodoro timer</Link>
                 <button type="button" className="btn btn-sm btn-ghost" disabled={sessionBusy} onClick={() => void completeSession(session)}>
                   ✓ Complete
                 </button>
@@ -411,7 +402,7 @@ export const Today = () => {
 
         {/* ── Learning journal ── */}
         {data && <LearningJournalCard today={data.date} />}
-      </div>
+      </div>}
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>
         <Link className="btn btn-sm btn-ghost" to="/pomodoro">⏱️ Start a pomodoro</Link>

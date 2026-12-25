@@ -102,6 +102,11 @@ export const Interview = () => {
     setAnswers({});
   };
 
+  // Quitting discards every answer and score, so it asks first.
+  const quit = () => {
+    if (window.confirm('Quit this interview? Your answers and scores will be lost.')) reset();
+  };
+
   // ── Summary view ──
   if (summary && session) {
     return (
@@ -211,7 +216,7 @@ export const Interview = () => {
         </div>
 
         {error && (
-          <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+          <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
             {error}
           </div>
         )}
@@ -244,7 +249,7 @@ export const Interview = () => {
                 {busy ? 'Scoring…' : '🏁 Finish interview'}
               </button>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reset} style={{ marginLeft: 'auto' }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={quit} style={{ marginLeft: 'auto' }}>
               ✕ Quit
             </button>
           </div>
@@ -279,7 +284,7 @@ export const Interview = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}

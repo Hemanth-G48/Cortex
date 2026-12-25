@@ -44,7 +44,9 @@ export const Flashcards = () => {
   const [genError, setGenError] = useState('');
 
   const [aiMode, setAiMode] = useState('Offline');
-  const [xpEarned, setXpEarned] = useState(0);
+  // Cards graded this visit (persisted FSRS reviews only).
+  const [reviewedThisVisit, setReviewedThisVisit] = useState(0);
+  const [gradeError, setGradeError] = useState<string | null>(null);
   const [dueCounts, setDueCounts] = useState<Record<string, number>>({});
   const [gradingBusy, setGradingBusy] = useState(false);
   const [lastGraded, setLastGraded] = useState<string | null>(null);
@@ -144,6 +146,11 @@ export const Flashcards = () => {
       return;
     }
     if (!studyDeck) return;
+    // Offline output is a sample: never inserted into the user's deck (default applied by the orchestrator, owner not yet decided: D-P7-11).
+    if (aiMode === 'Offline') {
+      setGenError('AI is offline, so no cards were generated and no cards were added. Add cards by hand.');
+      return;
+    }
     setGenerating(true);
     setGenError('');
     try {
@@ -176,7 +183,6 @@ export const Flashcards = () => {
       });
       setGradeResult({ correct: res.correct, explanation: res.explanation });
       if (res.correct) {
-        setXpEarned((x) => x + 5);
         await endpoints.flashcards
           .updateCard(studyDeck.id, card.id, { streak: card.streak + 1 })
           .catch(() => undefined);
@@ -228,8 +234,10 @@ export const Flashcards = () => {
       // Wrap to the next card (the graded card is rescheduled away).
       setCardIndex((i) => (i + 1) % studyDeck.cards.length);
       setFlipped(false);
+      setReviewedThisVisit((x) => x + 1);
+      setGradeError(null);
     } catch {
-      /* silent */
+      setGradeError('Could not record this review. It was not saved; try again.');
     } finally {
       setGradingBusy(false);
       void refresh();
@@ -386,6 +394,11 @@ export const Flashcards = () => {
                           🧠 {lastGraded}
                         </div>
                       )}
+                      {gradeError && (
+                        <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.75rem', marginTop: '0.5rem' }}>
+                          {gradeError}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -452,7 +465,7 @@ export const Flashcards = () => {
                       <span style={{ fontSize: '1.1rem' }}>{gradeResult.correct ? '✅' : '❌'}</span>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: '0.85rem', color: gradeResult.correct ? 'var(--success)' : 'var(--danger)', marginBottom: '0.25rem' }}>
-                          {gradeResult.correct ? 'Correct! +5 XP' : 'Not quite'}
+                          {gradeResult.correct ? 'Correct!' : 'Not quite'}
                         </div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{gradeResult.explanation}</div>
                       </div>
@@ -491,7 +504,7 @@ export const Flashcards = () => {
             <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 92vw)' }}>
               <h2 className="modal-title">✨ Generate with AI</h2>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                {aiMode !== 'Offline' ? `Using ${aiMode} — paste notes or pick one below.` : 'AI is offline — sample cards will be generated.'}
+                {aiMode !== 'Offline' ? `Using ${aiMode} — paste notes or pick one below.` : 'AI is offline — cards cannot be generated right now.'}
               </p>
               <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>Difficulty</label>
               <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
@@ -552,9 +565,9 @@ export const Flashcards = () => {
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.5rem' }}>
         <button type="button" className="btn btn-primary" onClick={() => setShowNewDeck(true)}>＋ New Deck</button>
       </div>
-      {xpEarned > 0 && (
+      {reviewedThisVisit > 0 && (
         <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--success)' }}>
-          🎉 Session XP earned this visit: <strong style={{ color: 'var(--success)' }}>+{xpEarned}</strong>
+          🧠 Cards reviewed this visit: <strong style={{ color: 'var(--success)' }}>{reviewedThisVisit}</strong>
         </div>
       )}
       {ankiError && (

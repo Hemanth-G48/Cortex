@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Settings } from '../pages/Settings';
-import { profileApi } from '../services/api';
+import { endpoints, profileApi } from '../services/api';
 
 const { user } = vi.hoisted(() => {
   const user = {
@@ -42,6 +42,9 @@ vi.mock('../services/api', () => {
         preferences: {
           get: vi.fn().mockResolvedValue({ depth: 'overview', style: 'concise' }),
           update: vi.fn().mockResolvedValue({ depth: 'overview', style: 'concise' }),
+        },
+        backup: {
+          restore: vi.fn().mockResolvedValue({ restored_files: 0, sources_matched: 0, database_restored: false, database_skipped: false, warnings: [] }),
         },
       },
       ai: {
@@ -151,5 +154,24 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save model/ }));
     await waitFor(() => expect(localStorage.getItem('slos-ai-model')).toBe('oc/gpt-4o-free'));
     expect(profileApi.updatePrefs).toHaveBeenCalledWith({ ai_model: 'oc/gpt-4o-free' });
+  });
+});
+
+describe('FN-03 Settings backup restore', () => {
+  it('p7_settings_restore_requires_confirm', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { container } = render(<Settings />);
+    const input = container.querySelector('input[type="file"][accept=".zip,application/zip"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['zip'], 'vault-backup.zip', { type: 'application/zip' })] } });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Restore backup/ }));
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(confirmSpy.mock.calls[0][0]).toContain('vault-backup.zip');
+    expect(endpoints.kb.backup.restore).not.toHaveBeenCalled();
+
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /Restore backup/ }));
+    await waitFor(() => expect(endpoints.kb.backup.restore).toHaveBeenCalledTimes(1));
+    confirmSpy.mockRestore();
   });
 });

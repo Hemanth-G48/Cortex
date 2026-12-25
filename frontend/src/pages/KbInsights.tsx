@@ -67,6 +67,7 @@ export const KbInsights = () => {
   const [outdated, setOutdated] = useState<KbOutdatedNote[]>([]);
   const [memory, setMemory] = useState<KbMemoryItem[]>([]);
   const [p8Busy, setP8Busy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,47 +108,65 @@ export const KbInsights = () => {
 
   const openDoc = (docId: number) => navigate(`/knowledge-base?doc=${docId}`);
 
-  const scanOutdated = async () => {
-    setP8Busy(true);
+  // Phase 8 actions: a failed call shows an alert instead of failing silently.
+  const runAction = async (action: () => Promise<void>) => {
+    setActionError(null);
     try {
-      await endpoints.kb.outdated.scan();
-      await loadPhase8();
-    } finally {
-      setP8Busy(false);
+      await action();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'That action did not complete. Try again.');
     }
   };
 
-  const resolveOutdated = async (noteId: number, action: 'updated' | 'archived' | 'dismissed') => {
-    await endpoints.kb.outdated.resolve(noteId, action);
-    await loadPhase8();
-  };
+  const scanOutdated = () =>
+    runAction(async () => {
+      setP8Busy(true);
+      try {
+        await endpoints.kb.outdated.scan();
+        await loadPhase8();
+      } finally {
+        setP8Busy(false);
+      }
+    });
 
-  const acceptSuggestion = async (id: number) => {
-    const res = await endpoints.kb.missingNotes.accept(id);
-    await loadPhase8();
-    if (res.document_id) openDoc(res.document_id);
-  };
-
-  const dismissSuggestion = async (id: number) => {
-    await endpoints.kb.missingNotes.dismiss(id);
-    await loadPhase8();
-  };
-
-  const generateSuggestions = async () => {
-    setP8Busy(true);
-    try {
-      await endpoints.kb.missingNotes.generate();
+  const resolveOutdated = (noteId: number, action: 'updated' | 'archived' | 'dismissed') =>
+    runAction(async () => {
+      await endpoints.kb.outdated.resolve(noteId, action);
       await loadPhase8();
-    } finally {
-      setP8Busy(false);
-    }
-  };
+    });
+
+  const acceptSuggestion = (id: number) =>
+    runAction(async () => {
+      const res = await endpoints.kb.missingNotes.accept(id);
+      await loadPhase8();
+      if (res.document_id) openDoc(res.document_id);
+    });
+
+  const dismissSuggestion = (id: number) =>
+    runAction(async () => {
+      await endpoints.kb.missingNotes.dismiss(id);
+      await loadPhase8();
+    });
+
+  const generateSuggestions = () =>
+    runAction(async () => {
+      setP8Busy(true);
+      try {
+        await endpoints.kb.missingNotes.generate();
+        await loadPhase8();
+      } finally {
+        setP8Busy(false);
+      }
+    });
 
   if (loading) return <div className="page-section"><Header title="Knowledge Health" /><p style={{ padding: '2rem', color: 'var(--text-secondary)' }}>Analyzing vault…</p></div>;
 
   return (
     <div className="page-section">
       <Header title="Knowledge Health" />
+      {actionError && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>{actionError}</div>
+      )}
       <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
         Signals over your vault: orphans, dead links, stale notes, unindexed files, coverage gaps, concept-level gaps, missing notes, and outdated notes.
       </p>
@@ -262,7 +281,7 @@ export const KbInsights = () => {
                     {Math.round(g.coverage * 100)}% covered
                   </span>
                   <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate('/knowledge-base')}>
-                    + Capture note
+                    Go to Second Brain
                   </button>
                 </div>
               ))}

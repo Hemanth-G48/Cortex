@@ -27,8 +27,8 @@ describe('W8 accessibility: Schedule form', () => {
         <Schedule />
       </MemoryRouter>,
     );
-    await waitFor(() => expect(screen.getByRole('button', { name: /New Event/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /New Event/ }));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /New Event/ })[0]).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: /New Event/ })[0]);
 
     expect(screen.getByLabelText('Event title')).toBeInTheDocument();
     expect(screen.getByLabelText('Day of week')).toBeInTheDocument();

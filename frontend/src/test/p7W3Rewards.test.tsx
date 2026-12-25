@@ -50,3 +50,27 @@ describe('Rewards page load state (W3)', () => {
     expect(await screen.findByText('Coffee break')).toBeInTheDocument();
   });
 });
+
+describe('Rewards claim result notice (DS-2)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(endpoints.rewards.list).mockResolvedValue([reward] as never);
+    vi.mocked(endpoints.rewards.claimed).mockResolvedValue([] as never);
+  });
+
+  it('p7_rewards_claim_success_uses_success_notice', async () => {
+    vi.mocked(endpoints.rewards.claim).mockResolvedValue({} as never);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
+    const msg = await screen.findByText('Reward claimed!');
+    expect(msg.closest('.notice')).toHaveClass('notice-success');
+  });
+
+  it('p7_rewards_claim_failure_uses_error_notice', async () => {
+    vi.mocked(endpoints.rewards.claim).mockRejectedValue(new Error('Not enough XP'));
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
+    const msg = await screen.findByText('Not enough XP');
+    expect(msg.closest('.notice')).toHaveClass('notice-error');
+  });
+});

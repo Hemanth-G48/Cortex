@@ -160,56 +160,107 @@ def enter_from_evidence(db: Session, user_id: int, topic_id: int | None) -> Revi
     return first_review(db, user_id, topic) if topic is not None else None
 
 
-def due_reviews(db: Session, user_id: int, on: date | None = None) -> list[dict]:
-    """The user's revision queue (phrase 15): due today or earlier.
+def _item(rs: RevisionSchedule, t: Topic) -> dict:
+    return {
+        "schedule_id": rs.id,
+        "topic_id": t.id,
+        "topic_name": t.name,
+        "subject_id": t.subject_id,
+        "interval_days": rs.interval_days,
+        "ease": rs.ease,
+        "repetitions": rs.repetitions,
+        "due_date": rs.due_date.date().isoformat() if rs.due_date else None,
+        # GAP-02 strategy snapshot (additive).
+        "desired_retention": rs.desired_retention,
+        "strategy_preset": rs.strategy_preset,
+        "interval_scale": rs.interval_scale,
+    }
 
-    When ``on`` is a ``date`` the bound is the *end* of that day, so a topic
-    scheduled later today (e.g. ``utcnow()``) still counts as due today.
+
+def revision_queue(db: Session, user_id: int, on: date | None = None) -> dict:
+    """The capped revision queue (P6-14): ``due`` today, ``upcoming`` re-spaced overflow, ``cap``, ``cutoff_days``.
+
+    Reviews due on or before ``on`` are placed on days with room: at most ``REVISION_DAILY_CAP`` per day, counting
+    reviews already scheduled for later days. Within the cutoff the oldest due date goes first; reviews overdue by
+    more than ``REVISION_OVERDUE_CUTOFF_DAYS`` are re-spaced after them. Each item gains ``overdue_days``,
+    ``effective_due_date`` and ``reschedule_reason`` (None when nothing moved). Read-only: no schedule row is
+    changed, so FSRS state and the stored due date are preserved.
+    Cap and cutoff are defaults applied by the orchestrator, owner not yet decided (D23).
     """
     now = on or date.today()
-    bound = (
-        now
-        if isinstance(now, datetime)
-        else datetime.combine(now, time.max)
-    )
+    bound = now if isinstance(now, datetime) else datetime.combine(now, time.max)
+    today = bound.date()
+    cap, cutoff = max(1, int(settings.REVISION_DAILY_CAP)), max(0, int(settings.REVISION_OVERDUE_CUTOFF_DAYS))
     rows = (
         db.query(RevisionSchedule, Topic)
         .join(Topic, Topic.id == RevisionSchedule.topic_id)
-        .filter(
-            RevisionSchedule.user_id == user_id,
-            RevisionSchedule.due_date <= bound,
-        )
-        .order_by(RevisionSchedule.due_date.asc())
+        .filter(RevisionSchedule.user_id == user_id)
+        .order_by(RevisionSchedule.due_date.asc(), RevisionSchedule.id.asc())
         .all()
     )
-    return [
-        {
-            "schedule_id": rs.id,
-            "topic_id": t.id,
-            "topic_name": t.name,
-            "subject_id": t.subject_id,
-            "interval_days": rs.interval_days,
-            "ease": rs.ease,
-            "repetitions": rs.repetitions,
-            "due_date": rs.due_date.date().isoformat() if rs.due_date else None,
-            # GAP-02 strategy snapshot (additive).
-            "desired_retention": rs.desired_retention,
-            "strategy_preset": rs.strategy_preset,
-            "interval_scale": rs.interval_scale,
-        }
-        for rs, t in rows
-    ]
+    load: dict[date, int] = {}  # reviews already placed per day; later days start with their own due reviews
+    backlog: list[tuple[RevisionSchedule, Topic]] = []
+    for rs, t in rows:
+        if rs.due_date is not None and rs.due_date <= bound:
+            backlog.append((rs, t))
+        elif rs.due_date is not None:
+            load[rs.due_date.date()] = load.get(rs.due_date.date(), 0) + 1
+
+    def overdue(rs: RevisionSchedule) -> int:
+        return max(0, (today - rs.due_date.date()).days)
+
+    ordered = [r for r in backlog if overdue(r[0]) <= cutoff] + [r for r in backlog if overdue(r[0]) > cutoff]
+    due, upcoming = [], []
+    for rs, t in ordered:
+        day = today
+        while load.get(day, 0) >= cap:
+            day += timedelta(days=1)
+        load[day] = load.get(day, 0) + 1
+        item = _item(rs, t)
+        item["overdue_days"] = overdue(rs)
+        item["effective_due_date"] = day.isoformat()
+        reasons = []
+        if item["overdue_days"] > cutoff:
+            reasons.append(f"overdue {item['overdue_days']} days, past the {cutoff} day cutoff: re-spaced")
+        if day > today:
+            reasons.append(f"more than {cap} reviews due: moved to {day.isoformat()}")
+        item["reschedule_reason"] = "; ".join(reasons) or None
+        (due if day == today else upcoming).append(item)
+    upcoming.sort(key=lambda i: (i["effective_due_date"], i["schedule_id"]))
+    return {"due": due, "upcoming": upcoming, "cap": cap, "cutoff_days": cutoff}
+
+
+def due_reviews(db: Session, user_id: int, on: date | None = None) -> list[dict]:
+    """The user's revision queue (phrase 15): due today or earlier, at most the daily cap (P6-14).
+
+    When ``on`` is a ``date`` the bound is the *end* of that day, so a topic
+    scheduled later today (e.g. ``utcnow()``) still counts as due today.
+    Overflow past the cap is in ``revision_queue(...)["upcoming"]``.
+    """
+    return revision_queue(db, user_id, on=on)["due"]
 
 
 def materialize_due(db: Session, user_id: int, on: date | None = None) -> int:
     """Materialize today's due reviews into the daily schedule (phrase 16).
 
-    Idempotent: a schedule block for the same day + topic is skipped.
+    Idempotent: a schedule block for the same day + topic is skipped. At most the daily cap of review
+    blocks exist for the day (P6-14), however often this runs.
     """
     on = on or date.today()
+    room = max(1, int(settings.REVISION_DAILY_CAP)) - (
+        db.query(DailyScheduleItem)
+        .filter(
+            DailyScheduleItem.user_id == user_id,
+            DailyScheduleItem.date == on,
+            DailyScheduleItem.activity.like("Review: %"),
+        )
+        .count()
+    )
     due = due_reviews(db, user_id, on=on)
     created = 0
     for item in due:
+        if created >= room:
+            break
         existing = (
             db.query(DailyScheduleItem)
             .filter(

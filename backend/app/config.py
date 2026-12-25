@@ -222,6 +222,10 @@ class Settings(BaseSettings):
     KB_REVISION_INITIAL_INTERVAL: int = 1
     KB_REVISION_MIN_EASE: float = 1.3
     KB_REVISION_MAX_INTERVAL: int = 365
+    # Phase 6 (P6-14, D23): reviews due per day and the overdue age after which a review is re-spaced.
+    # Default applied by the orchestrator, owner not yet decided; assumptions to calibrate in P6-34.
+    REVISION_DAILY_CAP: int = 15
+    REVISION_OVERDUE_CUTOFF_DAYS: int = 14
     # Attendance (Idea 56): N consecutive misses triggers a falling-pattern
     # alert notification.
     KB_ATTENDANCE_ALERT_STREAK: int = 3

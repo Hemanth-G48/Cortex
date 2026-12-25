@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
 import {
@@ -59,6 +59,18 @@ export const VaultDashboard = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // The Projects page links here with ?project=<id>: open that project's drill-down once.
+  const projectParam = searchParams.get('project');
+  const openedFromParam = useRef(false);
+  useEffect(() => {
+    if (openedFromParam.current || !projectParam) return;
+    const match = projects.find((p) => String(p.id) === projectParam);
+    if (match) {
+      openedFromParam.current = true;
+      setDrillProject(match);
+    }
+  }, [projects, projectParam]);
 
   // Persist tab changes to URL + localStorage.
   const changeTab = useCallback((tab: string) => {

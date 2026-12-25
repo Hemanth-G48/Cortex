@@ -389,6 +389,7 @@ export const Grades = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.75rem', flexWrap: 'wrap' }}>
             <h2 className="widget-title" style={{ margin: 0 }}>Grade Trend — {activeCourse.title}</h2>
             <select
+              aria-label="Trend course"
               value={trendCourse ?? ''}
               onChange={(e) => setTrendCourse(Number(e.target.value))}
               style={{ width: 'auto', fontSize: '0.75rem', padding: '0.3rem 0.5rem' }}
@@ -456,6 +457,7 @@ export const Grades = () => {
                 {label}
               </label>
               <input
+                aria-label={label}
                 type="number"
                 min={0}
                 max={100}
@@ -531,6 +533,7 @@ export const Grades = () => {
           <div style={{ marginBottom: '0.75rem' }}>
             <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Course</label>
             <select
+              aria-label="Course"
               value={gradeForm.course_id}
               onChange={(e) => setGradeForm((f) => ({ ...f, course_id: Number(e.target.value) }))}
               style={{ width: '100%' }}
@@ -651,12 +654,14 @@ export const Grades = () => {
           )}
           <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
             <input
+              aria-label="Category name"
               value={newWeight.name}
               onChange={(e) => setNewWeight((w) => ({ ...w, name: e.target.value }))}
               placeholder="Category name"
               style={{ flex: 1 }}
             />
             <input
+              aria-label="Category weight"
               type="number"
               min={0}
               max={100}

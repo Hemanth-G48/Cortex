@@ -21,6 +21,9 @@
 
   --success: #4ecdc4;
   --success-muted: rgba(78, 205, 196, 0.15);
+  /* F-09: text on the bright accent and success fills; white was 3.75:1 and 2.54:1 */
+  --on-accent: #0d0e0f;
+  --on-success: #0d0e0f;
   --warning: #f9ca24;
   --warning-muted: rgba(249, 202, 36, 0.15);
   --danger: #e8496d;
@@ -237,7 +240,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.15s;
 }
 
-.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); box-shadow: var(--shadow-glow); }
 
 .btn-ghost { background: transparent; color: var(--text-secondary); border-color: var(--border); }
@@ -1520,7 +1523,7 @@ textarea:focus-visible,
 .btn-complete.done {
   background: var(--success-teal);
   border-color: var(--success-teal);
-  color: #fff;
+  color: var(--on-success);
 }
 
 .btn-complete.done:hover {
@@ -3618,4 +3621,29 @@ a.dash-row-title:hover { text-decoration: underline; }
   .dash-page * {
     min-width: 0;
   }
+}
+
+/* phase7-g-1: F-10 skip-to-content link (hidden until focused) */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.5rem 0.875rem;
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 0.5rem;
+}
+
+/* phase7-g-1: F-17 visible focus ring on native date inputs (study-plans exam date) */
+input[type="date"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

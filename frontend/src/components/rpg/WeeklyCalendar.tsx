@@ -398,6 +398,7 @@ export const WeeklyCalendar = ({
         >
           <input
             type="text"
+            aria-label="Quick event title"
             placeholder="Event title..."
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
@@ -411,6 +412,7 @@ export const WeeklyCalendar = ({
           <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
             <input
               type="time"
+              aria-label="Quick event start time"
               value={quickStart}
               onChange={(e) => setQuickStart(e.target.value)}
               style={{ ...inputStyle, width: '50%' }}
@@ -418,6 +420,7 @@ export const WeeklyCalendar = ({
             />
             <input
               type="time"
+              aria-label="Quick event end time"
               value={quickEnd}
               onChange={(e) => setQuickEnd(e.target.value)}
               style={{ ...inputStyle, width: '50%' }}

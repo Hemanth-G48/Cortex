@@ -73,17 +73,18 @@ export const Tasks = () => {
       {/* Defect #8 fix: search & filter controls. */}
       <div className="card" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1rem', padding: '0.75rem 1rem' }}>
         <input
+          aria-label="Search tasks"
           placeholder="Search tasks…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{ flex: 1, minWidth: 180 }}
         />
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
+        <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 'auto' }}>
           <option value="all">All statuses</option>
           <option value="pending">Pending</option>
           <option value="completed">Completed</option>
         </select>
-        <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} style={{ width: 'auto' }}>
+        <select aria-label="Filter by priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} style={{ width: 'auto' }}>
           <option value="all">All priorities</option>
           <option value="high">High</option>
           <option value="medium">Medium</option>

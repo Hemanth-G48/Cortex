@@ -172,6 +172,7 @@ export const Notes = () => {
         {/* ── List pane ── */}
         <div style={{ width: 260, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <input
+            aria-label="Search notes"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="🔍 Search notes…"
@@ -228,6 +229,7 @@ export const Notes = () => {
             <>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <input
+                  aria-label="Note title"
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -237,6 +239,7 @@ export const Notes = () => {
                   style={{ flex: 1, fontWeight: 600, minWidth: 180 }}
                 />
                 <select
+                  aria-label="Course"
                   value={courseId}
                   onChange={(e) => {
                     setCourseId(Number(e.target.value));
@@ -288,6 +291,7 @@ export const Notes = () => {
                 />
               ) : (
                 <textarea
+                  aria-label="Note content"
                   value={content}
                   onChange={(e) => {
                     setContent(e.target.value);

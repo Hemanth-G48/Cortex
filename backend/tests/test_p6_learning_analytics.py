@@ -122,6 +122,37 @@ def test_p6_completion_counts_explicit_reviews_only(db_session):
     assert metric["value"] == 2 / 3
 
 
+def test_p6_completion_keeps_reviewed_items_in_denominator(db_session):
+    # After a review the schedule row's due_date moves forward. The reviewed item must still count as due,
+    # otherwise its review is in the numerator but not the denominator.
+    db = db_session
+    user = _user(db)
+    reviewed, pending = _topic(db, user, "Reviewed"), _topic(db, user, "Pending")
+    db.add(RevisionSchedule(user_id=user.id, topic_id=reviewed.id, interval_days=7,
+                            due_date=NOW + timedelta(days=7)))  # moved forward by the review
+    db.add(RevisionSchedule(user_id=user.id, topic_id=pending.id, interval_days=7,
+                            due_date=NOW + timedelta(days=7)))  # not due, not reviewed
+    db.commit()
+    _event(db, user.id, NOW - timedelta(days=1), event_type="revision", topic=reviewed)
+
+    metric = learning_analytics.analytics_for_user(db, user.id, now=NOW)["metrics"]["revision_completion"]
+
+    assert metric["explicit_reviews"] == 1
+    assert metric["reviews_due"] == 1
+    assert metric["value"] == 1.0
+
+
+def test_p6_default_clock_is_utc_like_stored_events(db_session, monkeypatch):
+    # Stored events use the database clock, which is UTC. With a local-time default "now", a host west of UTC
+    # would drop recent events that fall after its local now. The default must come from the project's UTC clock.
+    monkeypatch.setattr(learning_analytics, "utcnow", lambda: NOW)
+    user = _user(db_session)
+
+    result = learning_analytics.analytics_for_user(db_session, user.id)
+
+    assert result["generated_at"] == NOW.isoformat()
+
+
 def test_p6_consistency_counts_days_not_volume(db_session):
     db = db_session
     user = _user(db)

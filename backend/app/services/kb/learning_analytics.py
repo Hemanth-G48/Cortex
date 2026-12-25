@@ -11,16 +11,16 @@ Defaults applied by the orchestrator, owner not yet decided: the 28-day window, 
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import LearningEvent, Topic
 from app.models.kb.learning_plan import LearningTask
 from app.models.kb.practice_interaction import PracticeInteraction
 from app.models.kb.revision_schedule import RevisionSchedule
-from app.services.kb import exam_readiness, learner_state
+from app.services.kb import exam_readiness, learner_state, utcnow
 from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES, STATES
 
 WINDOW_DAYS = 28  # default applied by the orchestrator, owner not yet decided
@@ -129,12 +129,22 @@ def _revision_completion(db: Session, user_id: int, start: datetime, now: dateti
         )
         .scalar()
     )
+    # A schedule row keeps only its current due date, so a reviewed item has moved forward. It still counts as due
+    # here, or its review would sit in the numerator with no matching denominator.
+    reviewed_topics = select(LearningEvent.topic_id).where(
+        LearningEvent.user_id == user_id,
+        LearningEvent.event_type == "revision",
+        LearningEvent.created_at >= start,
+        LearningEvent.created_at <= now,
+    )
     due = (
         db.query(func.count(RevisionSchedule.id))
         .filter(
             RevisionSchedule.user_id == user_id,
-            RevisionSchedule.due_date >= start,
-            RevisionSchedule.due_date <= now,
+            or_(
+                and_(RevisionSchedule.due_date >= start, RevisionSchedule.due_date <= now),
+                RevisionSchedule.topic_id.in_(reviewed_topics),
+            ),
         )
         .scalar()
     )
@@ -212,8 +222,8 @@ def _readiness_evidence(db: Session, user_id: int) -> dict:
 
 def analytics_for_user(db: Session, user_id: int, *, now: datetime | None = None) -> dict:
     """Evidence-only learning analytics for one user. Every metric carries its definition string."""
-    now = now or datetime.now()
-    start = now - timedelta(days=WINDOW_DAYS)
+    now = now or utcnow()  # UTC, like the stored created_at values
+    start = datetime.combine(now.date() - timedelta(days=WINDOW_DAYS - 1), time.min)  # 28 calendar days incl. today
     states = _states(db, user_id, now)
     return {
         "generated_at": now.isoformat(),

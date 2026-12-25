@@ -115,4 +115,24 @@ def _limitations(total: int, assessed: int, has_evidence: bool, weighting: str, 
     return notes
 
 
-__all__ = ["readiness_for_subject"]
+WHAT_IF_SCENARIOS = ("complete_due_revision", "less_study_time")
+LESS_STUDY_FACTOR = 0.5  # half the slots (P6-28)
+# shortcut: one topic per unit of study time is an assumption, not calibrated; upgrade when slot data is modelled.
+WHAT_IF_ASSUMPTION = "one topic per unit of study time (default applied by the orchestrator, owner not yet decided)"
+
+
+def what_if(readiness: dict, scenario: str) -> dict:
+    """Labelled estimate on a readiness result (P6-28). Pure: nothing is read from or written to the database."""
+    if scenario not in WHAT_IF_SCENARIOS:
+        raise ValueError(f"unknown what-if scenario: {scenario!r}")
+    base = {"estimate": True, "persisted": False, "scenario": scenario, "method": readiness["method"]}
+    if scenario == "complete_due_revision":
+        return {**base, "reviews_cleared": len(readiness["priority_revision"]), "buckets_changed": [],
+                "note": "a completed review is not observed evidence (D3), so buckets do not move"}
+    needing = sum(len(readiness["buckets"][b]) for b in ("weak", "insufficient_evidence", PREREQUISITE_GAPS))
+    reachable = int(needing * LESS_STUDY_FACTOR)
+    return {**base, "topics_needing_work": needing, "reachable": reachable,
+            "out_of_reach": needing - reachable, "assumption": WHAT_IF_ASSUMPTION}
+
+
+__all__ = ["readiness_for_subject", "what_if", "WHAT_IF_SCENARIOS"]

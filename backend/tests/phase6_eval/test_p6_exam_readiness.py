@@ -8,6 +8,9 @@ no test covered readiness buckets before this file (``test_kb_forecast.py`` cove
 """
 from __future__ import annotations
 
+import copy
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -16,6 +19,7 @@ import runner as R
 from app.models import Course
 from app.models.grade import CourseWeight
 from app.services.kb import exam_readiness
+from app.services.kb.exam_readiness import WHAT_IF_SCENARIOS, what_if
 from test_p6_w2_engine import replay
 
 # Expected bucket per expected state label (default applied by the orchestrator, owner not yet decided).
@@ -152,3 +156,46 @@ def test_p6_readiness_bucket_matches_expected_table():
     total = sum(len(sc["topics"]) for sc in expected["scenarios"])
     assert matches + len(mismatches) == total
     assert set(mismatches) == KNOWN_BUCKET_MISMATCHES, mismatches
+
+
+# --- P6-28: what-if estimates (spec 8.3, optional) ---
+
+
+def test_p6_what_if_labelled_estimate():
+    readiness = _run("S03_conflicting_results")
+    for scenario in WHAT_IF_SCENARIOS:
+        out = what_if(readiness, scenario)
+        assert out["estimate"] is True
+        assert out["persisted"] is False
+        assert out["scenario"] == scenario
+        assert out["method"] == readiness["method"]
+    assert set(WHAT_IF_SCENARIOS) == {"complete_due_revision", "less_study_time"}
+    with pytest.raises(ValueError):
+        what_if(readiness, "guess_the_grade")
+
+
+def test_p6_what_if_persists_nothing():
+    with R.temp_sqlite() as path:
+        R.load(H.build_history(_scenario("S05_performance_deterioration")), path)
+        engine = create_engine(f"sqlite:///{path}")
+        session = sessionmaker(bind=engine)()
+        try:
+            replay(session)
+            before = R.db_digest(path)
+            readiness = exam_readiness.readiness_for_subject(session, 1, 1)
+            snapshot = copy.deepcopy(readiness)
+            for scenario in WHAT_IF_SCENARIOS:
+                what_if(readiness, scenario)
+            assert readiness == snapshot  # the input is not changed
+            assert not session.new and not session.dirty and not session.deleted
+            assert R.db_digest(path) == before
+        finally:
+            session.close()
+            engine.dispose()
+
+
+def test_p6_what_if_less_study_time_reaches_at_most_half():
+    readiness = _run("S03_conflicting_results")
+    out = what_if(readiness, "less_study_time")
+    assert out["reachable"] <= out["topics_needing_work"] * 0.5
+    assert out["reachable"] + out["out_of_reach"] == out["topics_needing_work"]

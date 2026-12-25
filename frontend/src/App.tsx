@@ -126,8 +126,9 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <Sidebar />
-      <main className="main-content">
+      <main id="main-content" tabIndex={-1} className="main-content">
         <ErrorBoundary resetKey={location.pathname} fallback={routeCrashFallback}>
           <Suspense fallback={<PageLoader />}>
             <Routes>

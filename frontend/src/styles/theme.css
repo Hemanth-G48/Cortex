@@ -3619,3 +3619,22 @@ a.dash-row-title:hover { text-decoration: underline; }
     min-width: 0;
   }
 }
+
+/* phase7-g-1: F-10 skip-to-content link (hidden until focused) */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.5rem 0.875rem;
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 0.5rem;
+}

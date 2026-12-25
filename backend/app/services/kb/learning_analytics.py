@@ -1,0 +1,233 @@
+"""Learning analytics on real evidence (Phase 6, P6-29, spec 6.8). Every metric carries its definition.
+
+Excluded on purpose: page opens, study minutes, activity counts and any productivity score. Each metric reads
+evidence rows only. Windowed metrics cover the last ``WINDOW_DAYS`` days. Read-only: nothing is written.
+
+Defaults applied by the orchestrator, owner not yet decided: the 28-day window, the verified-answer rule
+(deterministic verdicts only, AI-judged answers excluded), and planned-vs-completed measured on task creation date
+(the schema has no scheduled or completed date for learning tasks).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
+
+from app.models import LearningEvent, Topic
+from app.models.kb.learning_plan import LearningTask
+from app.models.kb.practice_interaction import PracticeInteraction
+from app.models.kb.revision_schedule import RevisionSchedule
+from app.services.kb import exam_readiness, learner_state
+from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES, STATES
+
+WINDOW_DAYS = 28  # default applied by the orchestrator, owner not yet decided
+EXCLUDED = ["page opens", "study minutes", "activity counts", "productivity score"]
+WEAK_STATES = ("learning", "developing")
+
+DEFINITIONS = {
+    "topic_progress": (
+        "Count of this user's topics in each learner state (six-state label, P6-09), computed from observed "
+        "evidence only. Current, not windowed."
+    ),
+    "mastery_trend": (
+        "Observed results (practice, quiz or grade events) per topic per calendar week, Monday start, in the last "
+        "28 days. Study, session, lab and self-report events are excluded."
+    ),
+    "revision_completion": (
+        "Explicit reviews (revision events written when the learner grades a review) in the last 28 days, divided "
+        "by revision schedule rows that fell due in the same window. Null when nothing fell due. Can exceed 1 when "
+        "the learner reviews items that were not due."
+    ),
+    "practice_accuracy": (
+        "Verified practice answers in the last 28 days: answered rows with a deterministic (server-graded) verdict. "
+        "Correct divided by verified answers. AI-judged, pending and superseded rows are excluded. Null when none."
+    ),
+    "consistency": (
+        "Distinct calendar days in the last 28 days with at least one observed result. Counts days, not event volume."
+    ),
+    "planned_vs_completed": (
+        "Learning tasks created in the last 28 days that are marked done, divided by all learning tasks created in "
+        "the same window. The schema has no scheduled or completed date, so creation date sets the window. Null when "
+        "none."
+    ),
+    "weak_topic_distribution": (
+        "Count of topics in the learning and developing states (the weak readiness buckets, P6-27)."
+    ),
+    "readiness_evidence": (
+        "Per subject, the number of topics in each exam-readiness bucket (P6-27). Buckets only; no grade or percentage."
+    ),
+}
+
+
+def _ratio(numerator: int, denominator: int) -> float | None:
+    return numerator / denominator if denominator else None
+
+
+def _week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def _states(db: Session, user_id: int, now: datetime) -> list[dict]:
+    subject_ids = sorted({sid for (sid,) in db.query(Topic.subject_id).filter(Topic.user_id == user_id).distinct()})
+    states: list[dict] = []
+    for sid in subject_ids:
+        states.extend(learner_state.subject_states(db, user_id, sid, now=now))
+    return states
+
+
+def _topic_progress(states: list[dict]) -> dict:
+    counts = dict.fromkeys(STATES, 0)
+    for st in states:
+        counts[st["state"]] = counts.get(st["state"], 0) + 1
+    return {"definition": DEFINITIONS["topic_progress"], "unit": "topics", "value": counts}
+
+
+def _weak_topic_distribution(states: list[dict]) -> dict:
+    counts = dict.fromkeys(WEAK_STATES, 0)
+    for st in states:
+        if st["state"] in counts:
+            counts[st["state"]] += 1
+    return {"definition": DEFINITIONS["weak_topic_distribution"], "unit": "topics", "value": counts}
+
+
+def _mastery_trend(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    day = func.date(LearningEvent.created_at)
+    rows = (
+        db.query(LearningEvent.topic_id, day, func.count(LearningEvent.id))
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.topic_id.isnot(None),
+            LearningEvent.event_type.in_(OBSERVED_EVENT_TYPES),
+            LearningEvent.created_at >= start,
+            LearningEvent.created_at <= now,
+        )
+        .group_by(LearningEvent.topic_id, day)
+        .all()
+    )
+    per_week: dict[tuple[int, date], int] = defaultdict(int)
+    for topic_id, day_value, n in rows:
+        week = _week_start(date.fromisoformat(str(day_value)))
+        per_week[(topic_id, week)] += n
+    value = [
+        {"topic_id": topic_id, "week_start": week.isoformat(), "observed_results": n}
+        for (topic_id, week), n in sorted(per_week.items())
+    ]
+    return {"definition": DEFINITIONS["mastery_trend"], "unit": "observed results per topic per week", "value": value}
+
+
+def _revision_completion(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    explicit = (
+        db.query(func.count(LearningEvent.id))
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.event_type == "revision",
+            LearningEvent.created_at >= start,
+            LearningEvent.created_at <= now,
+        )
+        .scalar()
+    )
+    due = (
+        db.query(func.count(RevisionSchedule.id))
+        .filter(
+            RevisionSchedule.user_id == user_id,
+            RevisionSchedule.due_date >= start,
+            RevisionSchedule.due_date <= now,
+        )
+        .scalar()
+    )
+    return {
+        "definition": DEFINITIONS["revision_completion"],
+        "unit": "ratio 0-1 (can exceed 1), or null",
+        "value": _ratio(explicit, due),
+        "explicit_reviews": explicit,
+        "reviews_due": due,
+    }
+
+
+def _practice_accuracy(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    verified = PracticeInteraction.verdict_source == "deterministic"
+    correct, total = (
+        db.query(
+            func.sum(case((PracticeInteraction.is_correct.is_(True), 1), else_=0)),
+            func.count(PracticeInteraction.id),
+        )
+        .filter(
+            PracticeInteraction.user_id == user_id,
+            PracticeInteraction.status == "answered",
+            PracticeInteraction.is_correct.isnot(None),
+            verified,
+            PracticeInteraction.answered_at >= start,
+            PracticeInteraction.answered_at <= now,
+        )
+        .one()
+    )
+    correct, total = int(correct or 0), int(total or 0)
+    return {
+        "definition": DEFINITIONS["practice_accuracy"],
+        "unit": "ratio 0-1, or null",
+        "value": _ratio(correct, total),
+        "verified_answers": total,
+        "correct": correct,
+    }
+
+
+def _consistency(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    days = (
+        db.query(func.count(func.distinct(func.date(LearningEvent.created_at))))
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.event_type.in_(OBSERVED_EVENT_TYPES),
+            LearningEvent.created_at >= start,
+            LearningEvent.created_at <= now,
+        )
+        .scalar()
+    )
+    return {"definition": DEFINITIONS["consistency"], "unit": "days", "value": days}
+
+
+def _planned_vs_completed(db: Session, user_id: int, start: datetime, now: datetime) -> dict:
+    planned = LearningTask.user_id == user_id, LearningTask.created_at >= start, LearningTask.created_at <= now
+    scheduled = db.query(func.count(LearningTask.id)).filter(*planned).scalar()
+    completed = db.query(func.count(LearningTask.id)).filter(*planned, LearningTask.done.is_(True)).scalar()
+    return {
+        "definition": DEFINITIONS["planned_vs_completed"],
+        "unit": "ratio 0-1, or null",
+        "value": _ratio(completed, scheduled),
+        "scheduled": scheduled,
+        "completed": completed,
+    }
+
+
+def _readiness_evidence(db: Session, user_id: int) -> dict:
+    subject_ids = sorted({sid for (sid,) in db.query(Topic.subject_id).filter(Topic.user_id == user_id).distinct()})
+    value = []
+    for sid in subject_ids:
+        buckets = exam_readiness.readiness_for_subject(db, user_id, sid)["buckets"]
+        value.append({"subject_id": sid, **{name: len(items) for name, items in buckets.items()}})
+    return {"definition": DEFINITIONS["readiness_evidence"], "unit": "topics per bucket", "value": value}
+
+
+def analytics_for_user(db: Session, user_id: int, *, now: datetime | None = None) -> dict:
+    """Evidence-only learning analytics for one user. Every metric carries its definition string."""
+    now = now or datetime.now()
+    start = now - timedelta(days=WINDOW_DAYS)
+    states = _states(db, user_id, now)
+    return {
+        "generated_at": now.isoformat(),
+        "window_days": WINDOW_DAYS,
+        "window_start": start.date().isoformat(),
+        "excluded": list(EXCLUDED),
+        "metrics": {
+            "topic_progress": _topic_progress(states),
+            "mastery_trend": _mastery_trend(db, user_id, start, now),
+            "revision_completion": _revision_completion(db, user_id, start, now),
+            "practice_accuracy": _practice_accuracy(db, user_id, start, now),
+            "consistency": _consistency(db, user_id, start, now),
+            "planned_vs_completed": _planned_vs_completed(db, user_id, start, now),
+            "weak_topic_distribution": _weak_topic_distribution(states),
+            "readiness_evidence": _readiness_evidence(db, user_id),
+        },
+    }

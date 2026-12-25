@@ -84,7 +84,7 @@ beforeEach(() => {
 });
 
 const startSession = async () => {
-  fireEvent.click(screen.getByRole('button', { name: /Adaptive/i }));
+  fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
   const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
   await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(startBtn);

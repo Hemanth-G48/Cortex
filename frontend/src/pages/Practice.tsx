@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
@@ -18,6 +19,18 @@ type Tab = 'bank' | 'adaptive' | 'review' | 'mistakes';
 
 const difficultyColor = (d: string) =>
   d === 'E' ? '#10b981' : d === 'H' ? '#ef4444' : '#f59e0b';
+
+// Arrow keys move between tabs and select the tab they land on (automatic activation).
+const moveTabFocus = (e: KeyboardEvent<HTMLElement>) => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus();
+  next.click();
+};
 
 const readDeepLinkTopic = (): number | null => {
   if (typeof window === 'undefined') return null;
@@ -275,7 +288,7 @@ export const Practice = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
+      <div role="tablist" aria-label="Practice sections" onKeyDown={moveTabFocus} style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
         {(
           [
             ['bank', '🗂️ Question Bank'],
@@ -287,6 +300,9 @@ export const Practice = () => {
           <button
             key={t}
             type="button"
+            role="tab"
+            aria-selected={tab === t}
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
             style={{
               padding: '0.45rem 1rem',

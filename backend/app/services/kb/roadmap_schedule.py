@@ -50,6 +50,10 @@ DEFAULT_MODULES_PER_DAY = 5
 # with 200 tiny review items is not a plan).
 MAX_TASKS_PER_DAY = 12
 MINUTES_CAP = 12 * 60  # absolute upper bound for one day's budget
+# D24 (default applied by the orchestrator, owner not yet decided): with no explicit availability, plan a
+# conservative 60 minutes a day and say so (``availability_assumed``) instead of inventing a timetable.
+ASSUMED_DAILY_MINUTES = 60
+HORIZON_DAYS = 366  # a schedule looks at most this far ahead for a day with free time
 
 # Fallback minutes when the task has no usable est_time, by resource type.
 _DEFAULT_MINUTES = {
@@ -167,50 +171,103 @@ def _bucket(
     *,
     budget_minutes: int | None = None,
     max_per_day: int | None = None,
-) -> list[list[LearningTask]]:
-    """Pack ordered tasks into day buckets honouring the constraints."""
-    days: list[list[LearningTask]] = []
-    current: list[LearningTask] = []
-    current_minutes = 0
+    capacity=None,
+) -> list[tuple[int, list[LearningTask]]]:
+    """Pack ordered tasks into days: ``[(day_offset, tasks)]``, offset 0 being today.
 
-    def flush() -> None:
-        nonlocal current, current_minutes
-        if current:
-            days.append(current)
-        current = []
-        current_minutes = 0
-
-    for task in tasks:
-        minutes = _task_minutes(task)
-        if current:
-            over_time = budget_minutes is not None and current_minutes + minutes > budget_minutes
-            over_count = max_per_day is not None and len(current) >= max_per_day
-            if over_time or over_count:
-                flush()
-        current.append(task)
-        current_minutes += minutes
-    flush()
+    ``capacity(offset)`` (P6-19) is that day's free minutes after the learner's commitments; a day with none is
+    skipped. Without it every day has ``budget_minutes``. A task longer than a whole day still gets a day to itself.
+    """
+    days: list[tuple[int, list[LearningTask]]] = []
+    offset, i = 0, 0
+    while i < len(tasks):
+        if offset > HORIZON_DAYS:
+            raise ValueError("No free study time found in the next year — check your commitments")
+        cap = budget_minutes if capacity is None else capacity(offset)
+        if cap is not None and cap <= 0:
+            offset += 1
+            continue
+        current: list[LearningTask] = []
+        minutes = 0
+        while i < len(tasks):
+            m = _task_minutes(tasks[i])
+            if current and ((cap is not None and minutes + m > cap) or (max_per_day is not None and len(current) >= max_per_day)):
+                break
+            current.append(tasks[i])
+            minutes += m
+            i += 1
+        days.append((offset, current))
+        offset += 1
     return days
 
 
-def _buckets_for_mode(tasks: list[LearningTask], mode: str, params: dict) -> list[list[LearningTask]]:
+def _buckets_for_mode(
+    tasks: list[LearningTask], mode: str, params: dict, capacity=None
+) -> list[tuple[int, list[LearningTask]]]:
     if mode == "modules_per_day":
-        return _bucket(tasks, max_per_day=params["modules_per_day"])
+        # Assumed availability (D24) also bounds the minutes; an explicit module count does not.
+        budget = params["budget_minutes"] if params["availability_assumed"] else None
+        return _bucket(tasks, budget_minutes=budget, max_per_day=params["modules_per_day"], capacity=capacity)
     if mode == "hybrid":
         return _bucket(
             tasks,
             budget_minutes=params["budget_minutes"],
             max_per_day=params["modules_per_day"],
+            capacity=capacity,
         )
     # daily_hours + time_slots both pack by time budget.
-    return _bucket(tasks, budget_minutes=params["budget_minutes"], max_per_day=MAX_TASKS_PER_DAY)
+    return _bucket(tasks, budget_minutes=params["budget_minutes"], max_per_day=MAX_TASKS_PER_DAY, capacity=capacity)
 
 
-def _days_payload(buckets: list[list[LearningTask]], slots: list[str]) -> list[dict]:
+def _free_windows(slots: list[str], busy: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The explicit slots minus the minutes that overlap a commitment (windows under 10 minutes dropped)."""
+    out: list[tuple[int, int]] = []
+    for slot in slots:
+        m = re.match(r"^\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*$", slot)
+        pieces = [(int(m.group(1)) * 60 + int(m.group(2)), int(m.group(3)) * 60 + int(m.group(4)))]
+        for lo, hi in busy:
+            cut: list[tuple[int, int]] = []
+            for a, b in pieces:
+                if hi <= a or lo >= b:
+                    cut.append((a, b))
+                    continue
+                if lo > a:
+                    cut.append((a, lo))
+                if hi < b:
+                    cut.append((hi, b))
+            pieces = cut
+        out.extend(p for p in pieces if p[1] - p[0] >= 10)
+    return out
+
+
+def _fmt_window(a: int, b: int) -> str:
+    return f"{a // 60:02d}:{a % 60:02d}-{b // 60:02d}:{b % 60:02d}"
+
+
+def _day_free(db: Session, user_id: int, offset: int, mode: str, params: dict) -> tuple[int, list[str]]:
+    """(free minutes, free slot strings) for the day ``offset`` days from today, after existing commitments (P6-19).
+
+    Commitments come from ``day_plan._busy_intervals``: the weekly timetable, calendar events and blocks already on
+    that day. In ``time_slots`` mode the day offers the explicit slots minus those commitments; in the other modes
+    the budget is capped by the free time of the waking day (08:00-22:00).
+    """
+    from app.services.day_plan import _DAY_END, _DAY_START, _busy_intervals
+
+    busy = _busy_intervals(db, user_id, date.today() + timedelta(days=offset))
+    if mode == "time_slots":
+        windows = _free_windows(params["time_slots"], busy)
+        return sum(b - a for a, b in windows), [_fmt_window(a, b) for a, b in windows]
+    free = _free_windows([_fmt_window(_DAY_START, _DAY_END)], busy)
+    return min(params["budget_minutes"] if params["budget_minutes"] else MINUTES_CAP, sum(b - a for a, b in free)), []
+
+
+def _days_payload(
+    buckets: list[tuple[int, list[LearningTask]]], slots: list[str], day_slots: dict[int, list[str]] | None = None
+) -> list[dict]:
     start = date.today()
     out: list[dict] = []
-    for index, tasks in enumerate(buckets, start=1):
-        d = start + timedelta(days=index - 1)
+    for index, (offset, tasks) in enumerate(buckets, start=1):
+        d = start + timedelta(days=offset)
         day_tasks = [_day_task_dict(t) for t in tasks]
         total = sum(t["minutes"] for t in day_tasks)
         out.append(
@@ -219,7 +276,7 @@ def _days_payload(buckets: list[list[LearningTask]], slots: list[str]) -> list[d
                 "date": d.isoformat(),
                 "label": d.strftime("%a, %b %-d"),
                 "total_minutes": total,
-                "slots": slots,
+                "slots": (day_slots or {}).get(offset, slots),
                 "tasks": day_tasks,
             }
         )
@@ -306,7 +363,7 @@ RULES:
         re_chunked.append(flat[cursor : cursor + size])
         cursor += size
     buckets = [b for b in re_chunked if b]
-    days = _days_payload(buckets, [])
+    days = _days_payload(list(enumerate(buckets)), [])
     for day, note in zip(days, bucket_notes):
         if note:
             day["note"] = note
@@ -341,6 +398,7 @@ def build_schedule(
         # No roadmap at all — a discovered-only plan cannot be scheduled.
         raise ValueError("Build the roadmap first — there are no tasks to schedule yet")
     todo = [t for t in tasks if not t.done]
+    params = _params_for(mode, daily_hours, modules_per_day, time_slots, instruction)
     if not todo:
         # Nothing left to schedule — still store a valid (empty) schedule so
         # the UI shows the finished state instead of an error.
@@ -348,9 +406,10 @@ def build_schedule(
             "plan_id": plan.id,
             "goal": plan.goal,
             "mode": mode,
-            "params": _params_for(mode, daily_hours, modules_per_day, time_slots, instruction),
+            "params": params,
             "generated_at": utcnow().isoformat(),
             "engine": "deterministic",
+            "availability_assumed": params["availability_assumed"],
             "fingerprint": _fingerprint(tasks),
             "stale": False,
             "note": "All roadmap tasks are already complete — nothing to schedule.",
@@ -371,7 +430,6 @@ def build_schedule(
 
     engine = "deterministic"
     slots: list[str] = []
-    params = _params_for(mode, daily_hours, modules_per_day, time_slots, instruction)
 
     if mode == "ai_instruction" and instruction and ai_available():
         try:
@@ -393,8 +451,15 @@ def build_schedule(
             raise ValueError("Enter at least one valid time slot (e.g. 07:00-08:00)")
         params["time_slots"] = slots
         params["budget_minutes"] = min(MINUTES_CAP, sum(_parse_slot(s) or 0 for s in slots))
-    buckets = _buckets_for_mode(todo, mode, params)
-    days = _days_payload(buckets, slots)
+    day_slots: dict[int, list[str]] = {}
+
+    def capacity(offset: int) -> int:
+        free, windows = _day_free(db, plan.user_id, offset, mode, params)
+        day_slots[offset] = windows
+        return free
+
+    buckets = _buckets_for_mode(todo, mode, params, capacity)
+    days = _days_payload(buckets, slots, day_slots if mode == "time_slots" else None)
     schedule = _assemble(db, plan, mode, params, engine, days)
     plan.schedule_json = json.dumps(schedule)
     db.flush()
@@ -408,14 +473,21 @@ def _params_for(
     time_slots: list[str] | None,
     instruction: str | None,
 ) -> dict:
+    # D24: the mode's own constraint is the explicit availability; without it the default is assumed.
+    explicit = {
+        "daily_hours": daily_hours, "hybrid": daily_hours, "modules_per_day": modules_per_day,
+        "time_slots": _parse_slots(time_slots) or None, "ai_instruction": (instruction or "").strip() or None,
+    }.get(mode)
+    assumed = not explicit
     hours = float(daily_hours or DEFAULT_DAILY_HOURS)
     hours = max(0.25, min(12.0, hours))
     modules = int(modules_per_day or DEFAULT_MODULES_PER_DAY)
     modules = max(1, min(30, modules))
     return {
+        "availability_assumed": assumed,
         "daily_hours": round(hours, 2),
         "modules_per_day": modules,
-        "budget_minutes": min(MINUTES_CAP, int(round(hours * 60))),
+        "budget_minutes": ASSUMED_DAILY_MINUTES if assumed else min(MINUTES_CAP, int(round(hours * 60))),
         "time_slots": _parse_slots(time_slots),
         "instruction": (instruction or "").strip()[:2000] or None,
     }
@@ -440,6 +512,7 @@ def _assemble(
         "params": params,
         "generated_at": utcnow().isoformat(),
         "engine": engine,
+        "availability_assumed": params["availability_assumed"],
         "fingerprint": _fingerprint(tasks),
         "stale": False,
         "note": None,

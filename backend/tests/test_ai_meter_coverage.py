@@ -130,16 +130,32 @@ def test_allowlist_entries_are_justified():
 # ---------------------------------------------------------------------------
 
 
+def _patch_imported_names(monkeypatch, module_names, name, value):
+    """Some services bind ``generate_json``/``ai_available`` at import; patch those names too."""
+    import importlib
+
+    for mod_name in module_names:
+        mod = importlib.import_module(mod_name)
+        if hasattr(mod, name):  # only names the module actually imported
+            monkeypatch.setattr(mod, name, value)
+
+
+# Modules that import the model client names at import time (not via ``ai_client.``).
+_BOUND_NAME_MODULES = ("app.services.kb.roadmap_schedule", "app.services.kb.learning_planner")
+
+
 @pytest.fixture
 def no_model(monkeypatch):
     """Model is 'available' and every entry point records a call instead of answering."""
     calls: list[str] = []
     monkeypatch.setattr(ai_client, "ai_available", lambda: True)
+    _patch_imported_names(monkeypatch, _BOUND_NAME_MODULES, "ai_available", lambda: True)
     for name in MODEL_ENTRY_POINTS:
         def _record(*_a, _name=name, **_k):
             calls.append(_name)
             raise AssertionError(f"model call reached: {_name}")
         monkeypatch.setattr(ai_client, name, _record)
+        _patch_imported_names(monkeypatch, _BOUND_NAME_MODULES, name, _record)
     return calls
 
 
@@ -338,10 +354,10 @@ def test_roadmap_ai_schedule_success_records_one_generation(db_session, monkeypa
     owner = _owner_id(db_session)
     plan, tasks = _plan_with_tasks(db_session, owner)
     monkeypatch.setattr(ai_client, "ai_available", lambda: True)
-    monkeypatch.setattr(
-        ai_client, "generate_json",
-        lambda *a, **k: {"days": [{"day": 1, "note": "", "task_ids": [t.id for t in tasks]}]},
-    )
+    stub = lambda *a, **k: {"days": [{"day": 1, "note": "", "task_ids": [t.id for t in tasks]}]}  # noqa: E731
+    monkeypatch.setattr(ai_client, "generate_json", stub)
+    _patch_imported_names(monkeypatch, _BOUND_NAME_MODULES, "ai_available", lambda: True)
+    _patch_imported_names(monkeypatch, _BOUND_NAME_MODULES, "generate_json", stub)
     schedule = roadmap_schedule.build_schedule(
         db_session, plan, mode="ai_instruction", instruction="weekday evenings only",
     )
@@ -357,7 +373,7 @@ def test_learning_plan_budget_spent_is_deterministic(db_session, no_model, cap_s
     db_session.add(plan)
     db_session.commit()
     sources = [{
-        "path_id": "bio", "path_title": "Biology", "path_difficulty": "easy",
+        "resource_id": "r1", "section": "Intro", "path_id": "bio", "path_title": "Biology", "path_difficulty": "easy",
         "title": "Cells course", "url": "https://example.com/cells", "resource_type": "course",
         "difficulty": "easy", "crawl_status": "ok",
     }]

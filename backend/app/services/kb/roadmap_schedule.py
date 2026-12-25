@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.models import LearningPlan, LearningTask
 from app.services.ai_client import ai_available, generate_json
+from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb import utcnow
 
 logger = logging.getLogger(__name__)
@@ -252,6 +253,8 @@ RULES:
 - Respect the routine's time/module constraints as best you can.
 """
     raw = generate_json(prompt, max_tokens=3000, temperature=0.3)
+    if raw is not None:
+        record_generation(db, plan.user_id, "plan")
     days_spec = raw.get("days") if isinstance(raw, dict) else None
     if not isinstance(days_spec, list) or not days_spec:
         raise ValueError("AI schedule did not return usable days")
@@ -365,7 +368,8 @@ def build_schedule(
     slots: list[str] = []
     params = _params_for(mode, daily_hours, modules_per_day, time_slots, instruction)
 
-    if mode == "ai_instruction" and instruction and ai_available():
+    # X-meter: a spent interactive cap takes the deterministic schedule, like AI being off.
+    if mode == "ai_instruction" and instruction and ai_available() and budget_allows(db, plan.user_id):
         try:
             days = _ai_days_payload(db, plan, todo, instruction)
             engine = "ai"

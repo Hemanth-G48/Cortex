@@ -47,6 +47,7 @@ from app.models.kb.learning_path import (
 )
 from urllib.parse import urlparse
 from app.services.ai_client import ai_available, generate_json
+from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb import source_crawler, utcnow
 
 logger = logging.getLogger(__name__)
@@ -574,9 +575,12 @@ def _build_layer2(
     """Generate the personalised plan (Layer 2) from Layer-1 sources."""
     payload: dict | None = None
     engine = "deterministic"
-    if ai_available() and sources:
+    # X-meter: a spent interactive cap takes the deterministic plan, like AI being off.
+    if ai_available() and sources and budget_allows(db, plan.user_id):
         prompt = _build_ai_prompt(plan.goal, plan.description, sources, known, unknown, kb_evidence)
         raw = generate_json(prompt, max_tokens=6000, temperature=0.4)
+        if raw is not None:
+            record_generation(db, plan.user_id, "plan")
         if isinstance(raw, dict) and raw.get("phases"):
             manual = _manual_knowledge(known, unknown)
             known_keys = {k for k, v in manual.items() if v == "known"}

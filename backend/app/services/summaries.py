@@ -41,6 +41,8 @@ def generate_summary(db: Session, unit_ids: list[int]) -> dict:
     # Build the prompt.
     from app.services.prompts import summary_prompt, multi_unit_summary_prompt
     from app.services.ai_client import generate_json
+    from app.services.kb.budget import budget_allows, record_generation
+    from app.services.users import current_user_id
 
     if len(unit_ids) == 1:
         prompt = summary_prompt(content or "")
@@ -49,7 +51,14 @@ def generate_summary(db: Session, unit_ids: list[int]) -> dict:
         # extract_text_for_units returns a single string; we pass it as one unit.
         prompt = multi_unit_summary_prompt([("units", content or "")])
 
-    parsed = generate_json(prompt, max_tokens=3000, temperature=0.5)
+    # X-meter: one interactive generation on the shared cap. A spent cap makes no
+    # model call and the deterministic summary is returned without being saved, so a
+    # budget miss does not pin a demo summary to these units.
+    owner = current_user_id(db)
+    budget_ok = budget_allows(db, owner)
+    parsed = generate_json(prompt, max_tokens=3000, temperature=0.5) if budget_ok else None
+    if parsed is not None:
+        record_generation(db, owner, "summary")
 
     # Parse the result — handle both direct and wrapped formats.
     summary_text: str = ""
@@ -68,6 +77,11 @@ def generate_summary(db: Session, unit_ids: list[int]) -> dict:
     if not summary_text and not key_points:
         summary_text = _demo_summary(content or "")
         key_points = _demo_key_points(content or "")
+    if not budget_ok:
+        return {
+            "summary": {"content": summary_text, "key_points": key_points},
+            "cached": False,
+        }
 
     # Persist the summary row. ``content`` holds the generated summary text
     # (not the raw source), matching the Summary model/schema contract.

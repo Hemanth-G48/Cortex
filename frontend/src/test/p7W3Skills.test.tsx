@@ -1,0 +1,36 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { Skills } from '../pages/Skills';
+import { endpoints } from '../services/api';
+
+vi.mock('../services/api', () => ({
+  endpoints: {
+    kb: { skills: { profile: vi.fn(), map: vi.fn(), export: vi.fn() } },
+    subjects: { list: vi.fn() },
+  },
+}));
+
+vi.mock('../components/NotificationsBell', () => ({
+  NotificationsBell: () => null,
+}));
+
+const renderPage = () => render(<MemoryRouter><Skills /></MemoryRouter>);
+
+describe('Skills page load state (W3)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(endpoints.kb.skills.profile).mockReset();
+    vi.mocked(endpoints.subjects.list).mockResolvedValue({ items: [] } as never);
+  });
+
+  it('p7_skills_failed_load_not_empty', async () => {
+    vi.mocked(endpoints.kb.skills.profile).mockRejectedValue(new Error('Skills service down'));
+
+    renderPage();
+
+    // The error is the only message: a failed load is not "No skills mapped yet".
+    expect(await screen.findByText('Skills service down')).toBeInTheDocument();
+    expect(screen.queryByText('No skills mapped yet')).not.toBeInTheDocument();
+  });
+});

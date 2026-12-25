@@ -35,12 +35,15 @@ const styles = {
 export const Leaderboard = () => {
   const [data, setData] = useState<LeaderboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  // A failed board load is an error, never "No XP yet" (W3 load-state pass).
+  const [loadError, setLoadError] = useState(false);
   const [limit, setLimit] = useState(20);
   // Defect #76: XP alone hides vault work — show the mastery breakdown too.
   const [mastery, setMastery] = useState<KbMastery | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const [board, vault] = await Promise.all([
         endpoints.leaderboard.list(limit),
@@ -50,6 +53,7 @@ export const Leaderboard = () => {
       setMastery(vault);
     } catch {
       setData(null);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -104,6 +108,13 @@ export const Leaderboard = () => {
 
       {loading ? (
         <p style={{ color: 'var(--text-secondary)' }}>Loading leaderboard…</p>
+      ) : loadError ? (
+        <EmptyState
+          icon="⚠️"
+          title="Could not load the leaderboard"
+          message="The rankings failed to load. Retry to try again."
+          onRetry={() => void load()}
+        />
       ) : !data || data.items.length === 0 ? (
         <EmptyState
           icon="🏆"

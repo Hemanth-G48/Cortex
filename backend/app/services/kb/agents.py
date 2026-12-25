@@ -78,11 +78,14 @@ def _agent_quizzer(db: Session, user_id: int, inputs: dict) -> dict:
     return {
         "topic_id": topic.id,
         "topic_name": topic.name,
+        # F2: generated candidates are pending until the learner approves them; they are not practice items.
         "items": [
             {
                 "question": q.question,
                 "options": KbService.json_loads(q.options) or [],
                 "difficulty": q.difficulty,
+                "status": q.status,
+                "requires_approval": q.status != questions_service.APPROVED,
             }
             for q in created
         ],
@@ -229,7 +232,8 @@ def _compose_result(plan: list[dict], step_results: list[dict]) -> str:
                 lines.append(f"  - reasons: {reasons}")
 
     quizzer = by_agent.get("quizzer") or {}
-    qs = quizzer.get("items") or []
+    # F2: only learner-approved items are listed as a practice set; pending candidates are not.
+    qs = [q for q in (quizzer.get("items") or []) if not q.get("requires_approval")]
     if qs:
         lines.append(f"\n## Practice set — {quizzer.get('topic_name')}")
         for i, q in enumerate(qs, start=1):

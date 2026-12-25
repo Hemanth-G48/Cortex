@@ -12,6 +12,7 @@ import pytest
 from app.models import CurriculumSubject, LearningEvent, Topic, TopicDependency, User
 from app.services.kb import mastery as mastery_service
 from app.services.kb.mastery import log_event
+from app.services.kb import next_action
 from app.services.kb.next_action import recommend
 
 D1, D2, D3 = date(2026, 12, 14), date(2026, 12, 15), date(2026, 12, 16)
@@ -120,15 +121,23 @@ def test_p6_next_action_weakness_follows_state_and_confidence(db_session):
     _observed(db_session, uid, thin, PROFICIENT)
     _observed(db_session, uid, strong, STRONG)
     items = _by_topic(db_session, uid)
-    weakness = {name: items[t.id]["reasons"]["weakness"] for name, t in
-                (("learning", learning), ("thin", thin), ("strong", strong), ("fresh", fresh))}
-    assert [items[t.id]["state"] for t in (learning, thin, strong, fresh)] == [
-        "learning", "proficient", "strong", "not_assessed"]
+    # F6: a covered (strong, confident) topic is not recommended, so its weakness is read from its gate.
+    assert strong.id not in items
+    gates = mastery_service.gates_for_topics(db_session, uid, [learning, thin, strong, fresh])
+    assert gates[strong.id]["state"] == "strong"
+    weakness = {
+        "learning": items[learning.id]["reasons"]["weakness"],
+        "thin": items[thin.id]["reasons"]["weakness"],
+        "fresh": items[fresh.id]["reasons"]["weakness"],
+        "strong": next_action._weakness(gates[strong.id]),
+    }
+    assert [items[t.id]["state"] for t in (learning, thin, fresh)] == [
+        "learning", "proficient", "not_assessed"]
     # Learning is the weakest; strong the least; low-confidence proficient sits in between,
     # and a topic with no evidence is uncertain, not strong.
     assert weakness["learning"] > weakness["fresh"] > weakness["thin"] > weakness["strong"]
     assert weakness["strong"] < 0.3 and weakness["learning"] > 0.8
-    assert items[learning.id]["score"] > items[strong.id]["score"]
+    assert items[learning.id]["score"] > items[thin.id]["score"]
 
 
 def test_p6_deferred_prereq_reason_shown(db_session):

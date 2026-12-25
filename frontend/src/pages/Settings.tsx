@@ -308,6 +308,7 @@ export const Settings = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', alignItems: 'flex-end' }}>
               <input
                 type="file"
+                aria-label="Backup file"
                 accept=".zip,application/zip"
                 onChange={(e) => setBackupFile(e.target.files?.[0] ?? null)}
                 style={{ fontSize: '0.75rem', maxWidth: 260 }}

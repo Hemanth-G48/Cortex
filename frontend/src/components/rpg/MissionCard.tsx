@@ -146,6 +146,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
             <div key={t.id} style={taskRowStyle}>
               <input
                 type="checkbox"
+                aria-label="Mark subtask complete"
                 checked={t.completed}
                 onChange={() => handleToggleTask(t.id, !t.completed)}
               />
@@ -210,6 +211,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
       <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
         <input
           type="text"
+          aria-label="New subtask title"
           value={newTaskTitle}
           onChange={(e) => setNewTaskTitle(e.target.value)}
           placeholder="Add subtask..."

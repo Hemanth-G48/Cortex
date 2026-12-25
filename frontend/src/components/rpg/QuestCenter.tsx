@@ -153,12 +153,14 @@ export const QuestCenter = ({ onXpAwarded }: QuestCenterProps) => {
       >
         <input
           type="text"
+          aria-label="Search quests"
           placeholder="Search quests..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{ ...INPUT_STYLE, maxWidth: 240 }}
         />
         <select
+          aria-label="Filter quests by category"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           style={{ ...INPUT_STYLE, width: 140 }}
@@ -172,6 +174,7 @@ export const QuestCenter = ({ onXpAwarded }: QuestCenterProps) => {
           <option value="Health">Health</option>
         </select>
         <select
+          aria-label="Filter quests by priority"
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           style={{ ...INPUT_STYLE, width: 130 }}

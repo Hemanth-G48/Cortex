@@ -147,6 +147,7 @@ export const RewardCenter = () => {
         }}
       >
         <select
+          aria-label="Sort rewards"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
           style={{ ...INPUT_STYLE, width: 160 }}
@@ -156,6 +157,7 @@ export const RewardCenter = () => {
           <option value="cost-desc">XP: High to Low</option>
         </select>
         <select
+          aria-label="Filter rewards by category"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
           style={{ ...INPUT_STYLE, width: 140 }}

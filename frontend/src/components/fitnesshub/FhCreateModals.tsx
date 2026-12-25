@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { endpoints } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
+import { Modal } from '../shared/Modal';
 import type { FhQuickActionKind } from './FhQuickActions';
 
 interface Props {
@@ -90,16 +91,8 @@ export const FhCreateModal = ({ kind, onClose, onCreated }: Props) => {
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={titles[kind]}
-        onClick={(e) => e.stopPropagation()}
-        style={{ minWidth: 360 }}
-      >
-        <div className="modal-title">{titles[kind]}</div>
+    <Modal title={titles[kind]} onClose={onClose}>
+      <div style={{ minWidth: 330 }}>
         <div className="fh-modal-body">
           {(kind === 'exercise' || kind === 'expense' || kind === 'muscle-group' || kind === 'habit') && (
             <div className="fh-field">
@@ -195,6 +188,6 @@ export const FhCreateModal = ({ kind, onClose, onCreated }: Props) => {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

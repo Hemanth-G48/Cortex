@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import CurriculumSubject, LearningEvent, MasteryOverride, Topic
+from app.models.kb.practice_interaction import PracticeInteraction
 from app.services.kb import utcnow
 from app.services.kb.mastery_policy import (
     DEFAULT_KNOWLEDGE_TYPE,
@@ -121,10 +122,38 @@ def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
 # ---------------------------------------------------------------------------
 
 
-def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple[date, float]]:
-    """Chronological observed results for one topic (self-ratings and activity excluded)."""
+def _practice_question_map(db: Session, user_id: int) -> dict[int, int]:
+    """Practice interaction id -> question id, so a question asked again counts as one item."""
+    return {
+        row.id: row.question_id
+        for row in db.query(PracticeInteraction.id, PracticeInteraction.question_id).filter(
+            PracticeInteraction.user_id == user_id
+        )
+    }
+
+
+def _item_key(event: LearningEvent, question_of: dict[int, int]) -> str:
+    """Identity of the item behind an observed event (P6-07, D15).
+
+    A question asked again (a mock question, or a practice question) is one item, so repeats
+    cannot satisfy the distinct-item rule. Events without a usable key fall back to the event id.
+    """
+    key = event.event_key or ""
+    if key.startswith("mock_item:"):
+        return f"mock_q:{key.rsplit(':', 1)[1]}"
+    if event.source_type == "practice_interaction" and event.source_id in question_of:
+        return f"practice_q:{question_of[event.source_id]}"
+    return f"event:{event.id}"
+
+
+def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple]:
+    """Chronological observed results for one topic: ``(day, value, weight, item_key)``.
+
+    Self-ratings and activity are excluded (``observed_outcomes``).
+    """
+    question_of = _practice_question_map(db, user_id)
     rows = [
-        (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
+        (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date(), _item_key(e, question_of))
         for e in topic_events(db, user_id, topic_id)
     ]
     return observed_outcomes(rows)
@@ -183,10 +212,11 @@ def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int
     if not topics:
         return {}
     ids = [t.id for t in topics]
-    rows: dict[int, list[tuple[str, float, date]]] = {tid: [] for tid in ids}
+    rows: dict[int, list[tuple]] = {tid: [] for tid in ids}
+    question_of = _practice_question_map(db, user_id)
     for e in subject_events(db, user_id, ids):
         rows[e.topic_id].append(
-            (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
+            (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date(), _item_key(e, question_of))
         )
     overrides = overrides_for_topics(db, user_id, ids)
     return {

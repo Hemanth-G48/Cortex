@@ -35,6 +35,12 @@ QUANTITATIVE_GATE = 0.9
 # Phase 6 decision D2: a mastery claim needs 3 observed results on 2 distinct days.
 MIN_EVIDENCE = 3
 MIN_EVIDENCE_DAYS = 2
+# P6-07 decision D15 (default applied by the orchestrator, owner not yet decided): the results must
+# come from at least 3 distinct items, so one question repeated cannot clear a gate (W4 D-1).
+MIN_DISTINCT_ITEMS = 3
+# P6-07 decision D16 (default applied by the orchestrator, owner not yet decided): AI-graded
+# ``grade`` results count at 0.6 weight (W4 D-5). Other observed results count at 1.0.
+GRADE_WEIGHT = 0.6
 
 # Only these event types are observed correctness (server-graded or quiz/mock).
 # ``revision`` is a self-rating and ``session``/``study``/``lab``/``outcome`` are activity.
@@ -63,26 +69,52 @@ def gate_threshold(knowledge_type: str) -> float | None:
     return QUANTITATIVE_GATE if knowledge_type in QUANTITATIVE_TYPES else None
 
 
-def observed_outcomes(rows: Iterable[tuple[str, float, date]]) -> list[tuple[date, float]]:
-    """Filter chronological ``(event_type, value, day)`` rows to observed results.
+def observed_outcomes(rows: Iterable[tuple]) -> list[tuple[date, float, float, object]]:
+    """Filter chronological rows to observed results as ``(day, value, weight, item_key)``.
 
-    Values are clamped to 0..1 so a bad row cannot push the score out of range.
+    Rows are ``(event_type, value, day)`` or ``(event_type, value, day, item_key)``. A row without
+    an item key gets ``None``. Values are clamped to 0..1 so a bad row cannot push the score out of range.
     """
-    out: list[tuple[date, float]] = []
-    for event_type, value, day in rows:
+    out: list[tuple[date, float, float, object]] = []
+    for row in rows:
+        event_type, value, day = row[0], row[1], row[2]
+        item_key = row[3] if len(row) > 3 else None
         if event_type in OBSERVED_EVENT_TYPES:
-            out.append((day, max(0.0, min(1.0, float(value)))))
+            weight = GRADE_WEIGHT if event_type == "grade" else 1.0
+            out.append((day, max(0.0, min(1.0, float(value))), weight, item_key))
     return out
 
 
-def observed_score(values: Sequence[float]) -> float:
-    """Recency-weighted accuracy over the last five observed results, capped when thin."""
+def observed_score(values: Sequence[float], weights: Sequence[float] | None = None) -> float:
+    """Recency-weighted accuracy over the last five observed results, capped when thin.
+
+    ``weights`` (one per value, default 1.0) scale each result's recency weight.
+    """
     if not values:
         return 0.0
-    recent = list(values)[-len(_RECENCY_WEIGHTS):]
-    weights = _RECENCY_WEIGHTS[-len(recent):]
-    score = sum(w * max(0.0, min(1.0, float(v))) for v, w in zip(recent, weights)) / sum(weights)
+    vals = list(values)
+    ws = [1.0] * len(vals) if weights is None else list(weights)
+    recent = vals[-len(_RECENCY_WEIGHTS):]
+    recent_ws = ws[-len(recent):]
+    combined = [r * w for r, w in zip(_RECENCY_WEIGHTS[-len(recent):], recent_ws)]
+    total = sum(combined)
+    if total <= 0:
+        return 0.0
+    score = sum(c * max(0.0, min(1.0, float(v))) for v, c in zip(recent, combined)) / total
     return min(score, _CONFIDENCE_CAP.get(len(recent), 1.0))
+
+
+def _normalise(observations: Sequence[tuple]) -> list[tuple[date, float, float, object]]:
+    """Accept ``(day, value)`` (legacy: weight 1.0, its own item) or ``(day, value, weight, item_key)``."""
+    out: list[tuple[date, float, float, object]] = []
+    for index, obs in enumerate(observations):
+        if len(obs) == 2:
+            day, value = obs
+            out.append((day, float(value), 1.0, ("legacy", index)))
+        else:
+            day, value, weight, item = obs
+            out.append((day, float(value), float(weight), item if item is not None else ("legacy", index)))
+    return out
 
 
 def evaluate_gate(
@@ -94,7 +126,8 @@ def evaluate_gate(
 ) -> dict:
     """Gate, stage and next action for one objective.
 
-    ``observations`` is chronological ``(day, value)`` from ``observed_outcomes``.
+    ``observations`` is chronological, from ``observed_outcomes``: ``(day, value, weight, item_key)``.
+    The older ``(day, value)`` form is still accepted (weight 1.0, each result its own item).
     ``override`` is ``"master"``, ``"defer"`` or ``None``. A deferral with
     ``defer_until`` ends on that date; without a date it lasts until reopened.
     """
@@ -103,11 +136,14 @@ def evaluate_gate(
         raise ValueError(f"unknown override action: {override!r}")
     today = today or date.today()
 
-    values = [float(v) for _, v in observations]
-    n_raw = len(values)
-    n_days = len({day for day, _ in observations})
-    score = observed_score(values)
-    evidence_ok = n_raw >= MIN_EVIDENCE and n_days >= MIN_EVIDENCE_DAYS
+    obs = _normalise(observations)
+    values = [v for _, v, _, _ in obs]
+    weights = [w for _, _, w, _ in obs]
+    n_raw = len(obs)
+    n_days = len({day for day, *_ in obs})
+    n_items = len({item for *_, item in obs})
+    score = observed_score(values, weights)
+    evidence_ok = n_raw >= MIN_EVIDENCE and n_days >= MIN_EVIDENCE_DAYS and n_items >= MIN_DISTINCT_ITEMS
     quantitative = threshold is not None
     met_by_evidence = quantitative and evidence_ok and score >= threshold
     deferred = override == "defer" and (defer_until is None or defer_until > today)
@@ -123,6 +159,8 @@ def evaluate_gate(
             missing.append(f"{MIN_EVIDENCE - n_raw} more observed result(s)")
         if n_days < MIN_EVIDENCE_DAYS:
             missing.append(f"results on {MIN_EVIDENCE_DAYS - n_days} more day(s)")
+        if n_items < MIN_DISTINCT_ITEMS:
+            missing.append(f"{MIN_DISTINCT_ITEMS - n_items} more distinct item(s)")
         if not quantitative:
             missing.append("an explanation check or a manual override (accuracy cannot clear this type)")
         elif evidence_ok and score < threshold:
@@ -134,7 +172,10 @@ def evaluate_gate(
             stage, reason = "completed", "Gate cleared by observed results."
         elif not evidence_ok:
             stage = "explain"
-            reason = f"{n_raw} observed result(s) on {n_days} day(s); needs {MIN_EVIDENCE} on {MIN_EVIDENCE_DAYS} days."
+            reason = (
+                f"{n_raw} observed result(s) on {n_days} day(s) from {n_items} item(s); "
+                f"needs {MIN_EVIDENCE} on {MIN_EVIDENCE_DAYS} days and {MIN_DISTINCT_ITEMS} distinct items."
+            )
         else:
             stage = "practice"
             reason = (
@@ -149,6 +190,7 @@ def evaluate_gate(
         "score": round(score, 4),
         "n_raw": n_raw,
         "n_days": n_days,
+        "n_items": n_items,
         "evidence_ok": evidence_ok,
         "cleared": cleared,
         "cleared_by": cleared_by,

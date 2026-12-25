@@ -21,9 +21,33 @@ from app.config import settings
 from app.database import get_db
 from app.models import Assignment, Course, User
 from app.services import ai_cache, ai_client, ai_fallback, ai_providers, chat_memory, embeddings
+from app.services.kb.budget import budget_allows, record_generation
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+
+
+# X-meter: every model call here is metered on the shared interactive cap
+# (KB_DAILY_GEN_LIMIT). A spent cap makes no model call; the caller then takes
+# the same deterministic fallback it uses when AI is off.
+def _metered_text(db: Session, user: User, kind: str, prompt: str, **kwargs) -> str | None:
+    if not budget_allows(db, user.id):
+        return None
+    text = ai_client.generate(prompt, **kwargs)
+    if text:
+        record_generation(db, user.id, kind)
+        db.commit()
+    return text
+
+
+def _metered_json(db: Session, user: User, kind: str, prompt: str, **kwargs) -> object | None:
+    if not budget_allows(db, user.id):
+        return None
+    parsed = ai_client.generate_json(prompt, **kwargs)
+    if parsed is not None:
+        record_generation(db, user.id, kind)
+        db.commit()
+    return parsed
 
 # ---------------------------------------------------------------------------
 # Capability
@@ -196,9 +220,14 @@ class CompleteResponse(BaseModel):
 
 
 @router.post("/complete", response_model=CompleteResponse)
-def ai_complete(data: CompleteRequest) -> CompleteResponse:
-    text = ai_client.generate(
-        data.prompt, max_tokens=data.max_tokens, temperature=data.temperature, model=data.model
+def ai_complete(
+    data: CompleteRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> CompleteResponse:
+    text = _metered_text(
+        db, user, "complete", data.prompt,
+        max_tokens=data.max_tokens, temperature=data.temperature, model=data.model,
     )
     if text is None:
         # Deterministic echo fallback keeps the endpoint useful offline.
@@ -216,12 +245,12 @@ class QuizRequest(BaseModel):
 
 
 @router.post("/quiz")
-def ai_quiz(data: QuizRequest) -> dict:
+def ai_quiz(data: QuizRequest, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     prompt = (
         'Generate 5 multiple choice questions from this content. Return ONLY a JSON array, '
         'no markdown: [{"q":"...","opts":["a","b","c","d"],"ans":0}]\n\n' + (data.content or "")
     )
-    parsed = ai_client.generate_json(prompt, max_tokens=1200) if ai_client.ai_available() else None
+    parsed = _metered_json(db, user, "quiz", prompt, max_tokens=1200) if ai_client.ai_available() else None
     questions = parsed if isinstance(parsed, list) and len(parsed) > 0 else ai_fallback.demo_quiz(data.content)
     return {"questions": questions, "ai_used": parsed is not None}
 
@@ -233,7 +262,9 @@ class FlashcardsRequest(BaseModel):
 
 
 @router.post("/flashcards")
-def ai_flashcards(data: FlashcardsRequest) -> dict:
+def ai_flashcards(
+    data: FlashcardsRequest, db: Session = Depends(get_db), user: User = Depends(current_user),
+) -> dict:
     difficulty_prompt = {
         "easy": "very easy, recall-level basics a beginner would know",
         "basic": "straightforward, fundamental concepts",
@@ -248,7 +279,7 @@ def ai_flashcards(data: FlashcardsRequest) -> dict:
         f'[{{"front":"question here","back":"answer here"}}, ...]\n\nMaterial:\n'
         f'{(data.content or data.topic or "")[:4000]}'
     )
-    parsed = ai_client.generate_json(prompt, max_tokens=1600) if ai_client.ai_available() else None
+    parsed = _metered_json(db, user, "flashcards", prompt, max_tokens=1600) if ai_client.ai_available() else None
     cards = (
         [c for c in parsed if isinstance(c, dict) and c.get("front") and c.get("back")]
         if isinstance(parsed, list) and len(parsed) > 0
@@ -263,12 +294,12 @@ class StudyPlanRequest(BaseModel):
 
 
 @router.post("/study-plan")
-def ai_study_plan(data: StudyPlanRequest) -> dict:
+def ai_study_plan(data: StudyPlanRequest, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     prompt = (
         f'Create a 4-week study plan for "{data.subject}" with exam on {data.exam_date or "TBD"}. '
         f'Return ONLY JSON, no markdown: {{"subject":"...","weeks":[{{"week":1,"topic":"...","tasks":["a","b","c"]}}]}}'
     )
-    parsed = ai_client.generate_json(prompt) if ai_client.ai_available() else None
+    parsed = _metered_json(db, user, "plan", prompt) if ai_client.ai_available() else None
     plan = parsed if isinstance(parsed, dict) and isinstance(parsed.get("weeks"), list) else ai_fallback.demo_study_plan(data.subject, data.exam_date)
     plan["subject"] = data.subject
     plan["exam_date"] = data.exam_date
@@ -280,12 +311,12 @@ class SyllabusRequest(BaseModel):
 
 
 @router.post("/syllabus")
-def ai_syllabus(data: SyllabusRequest) -> dict:
+def ai_syllabus(data: SyllabusRequest, db: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     prompt = (
         'Extract all assignments and due dates from this syllabus. Return ONLY a JSON array, no markdown: '
         '[{"title":"...","dueDate":"YYYY-MM-DD","course":"...","priority":"low|medium|high"}]\n\n' + data.text
     )
-    parsed = ai_client.generate_json(prompt) if ai_client.ai_available() else None
+    parsed = _metered_json(db, user, "syllabus", prompt) if ai_client.ai_available() else None
     items = (
         [i for i in parsed if isinstance(i, dict) and i.get("title")]
         if isinstance(parsed, list) and len(parsed) > 0
@@ -390,7 +421,11 @@ def _remember_topic(db: Session, user_id: int, message: str) -> None:
 
 
 @router.post("/insights")
-def ai_insights(body: InsightsRequest | None = None, db: Session = Depends(get_db)) -> dict:
+def ai_insights(
+    body: InsightsRequest | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> dict:
     """Persisted productivity insights from real user stats (QuestLog pattern).
 
     The last generated insight is stored per user and reused on every request
@@ -401,7 +436,6 @@ def ai_insights(body: InsightsRequest | None = None, db: Session = Depends(get_d
     """
     from app.services.ai_insights import get_insights
 
-    user = db.query(User).first()
     result = get_insights(db, user, force=bool(body and body.force))
     db.commit()
     return result
@@ -466,7 +500,7 @@ def ai_chat(
         history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
         memory_text = f"{memory_block}\n" if memory_block else ""
         prompt = f"{context_prompt}\n{memory_text}{history_text}Student: {data.message}"
-        text = ai_client.generate(prompt, max_tokens=600)
+        text = _metered_text(db, chat_user, "chat", prompt, max_tokens=600)
         if text:
             return ChatResponse(
                 message=text,
@@ -538,7 +572,10 @@ def _chat_events(data: ChatRequest, db: Session, user_id: int | None = None) -> 
     ) or ("plan" in lower and "study" in lower)
     should_generate_plan = wants_plan and len(pending) > 0
     full_text = ""
-    if ai_client.ai_available():
+    if ai_client.ai_available() and budget_allows(db, user_id):
+        # Metered once, at start. A stream that fails is still counted: no refund.
+        record_generation(db, user_id, "chat")
+        db.commit()
         history_text = "".join(f"{t['role']}: {t['content']}\n" for t in history)
         memory_text = f"{memory_block}\n" if memory_block else ""
         prompt = f"{context_prompt}\n{memory_text}{history_text}Student: {data.message}"
@@ -656,7 +693,7 @@ def ai_grade_answer(
         'Return ONLY JSON, no markdown: {"correct": true or false, "explanation": "one short sentence explaining why, '
         'and the correct answer if they got it wrong"}'
     )
-    parsed = ai_client.generate_json(prompt, max_tokens=300) if ai_client.ai_available() else None
+    parsed = _metered_json(db, current_user, "grading", prompt, max_tokens=300) if ai_client.ai_available() else None
     if isinstance(parsed, dict) and isinstance(parsed.get("correct"), bool):
         return {"correct": parsed["correct"], "explanation": parsed.get("explanation", ""), "ai_used": True}
     return {**ai_fallback.demo_grade_answer(data.question, data.expected, data.answer), "ai_used": False}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '../shared/Modal';
 import { useToast } from '../../hooks/useToast';
 import { endpoints, type Project, type Task } from '../../services/api';
 
@@ -66,64 +67,51 @@ export const TaskCreateModal = ({ projects, task, onClose, onSaved }: TaskCreate
   const label: React.CSSProperties = { display: 'block', fontSize: 12, marginBottom: 4, color: 'var(--vault-text-muted)' };
 
   return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-      }}
-      onClick={onClose}
-    >
-      <div
-        className="vault-card"
-        style={{ width: 380, maxWidth: '92vw' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="vault-heading" style={{ marginBottom: 12 }}>{task ? 'Edit Task' : 'Add New Task'}</div>
+    <Modal title={task ? 'Edit Task' : 'Add New Task'} onClose={onClose}>
+      <label style={label}>Title</label>
+      {/* No autoFocus: Modal focuses the first field after recording the opener, so focus can return to it. */}
+      <input style={field} value={title} onChange={(e) => setTitle(e.target.value)} />
 
-        <label style={label}>Title</label>
-        <input style={field} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Project (linked)</label>
-          <select style={field} value={projectId} onChange={(e) => setProjectId(e.target.value === '' ? '' : Number(e.target.value))}>
-            <option value="">— No project —</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Priority</label>
-          <select style={field} value={priority} onChange={(e) => setPriority(e.target.value)}>
-            <option value="">None</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Due date</label>
-          <input type="date" style={field} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Status</label>
-          <select style={field} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option>Not started</option>
-            <option>In progress</option>
-            <option>Completed</option>
-          </select>
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-          <button className="btn-complete" onClick={onClose}>Cancel</button>
-          <button className="btn-complete" onClick={submit} disabled={!title.trim() || saving}>
-            {saving ? 'Saving…' : task ? 'Save' : 'Create'}
-          </button>
-        </div>
+      <div style={{ marginTop: 10 }}>
+        <label style={label}>Project (linked)</label>
+        <select style={field} value={projectId} onChange={(e) => setProjectId(e.target.value === '' ? '' : Number(e.target.value))}>
+          <option value="">— No project —</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
       </div>
-    </div>
+
+      <div style={{ marginTop: 10 }}>
+        <label style={label}>Priority</label>
+        <select style={field} value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <option value="">None</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+
+      <div style={{ marginTop: 10 }}>
+        <label style={label}>Due date</label>
+        <input type="date" style={field} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+      </div>
+
+      <div style={{ marginTop: 10 }}>
+        <label style={label}>Status</label>
+        <select style={field} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option>Not started</option>
+          <option>In progress</option>
+          <option>Completed</option>
+        </select>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
+        <button className="btn-complete" onClick={onClose}>Cancel</button>
+        <button className="btn-complete" onClick={submit} disabled={!title.trim() || saving}>
+          {saving ? 'Saving…' : task ? 'Save' : 'Create'}
+        </button>
+      </div>
+    </Modal>
   );
 };

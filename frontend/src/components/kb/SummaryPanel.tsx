@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { endpoints, type KbSummaryResponse } from '../../services/api';
+import { stripFrontMatter } from '../../utils/frontMatter';
 
 interface Props {
   documentId: number;
@@ -64,6 +65,9 @@ export const SummaryPanel = ({ documentId }: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
 
+  // F-22: a note whose only content is front matter must not show the YAML as its summary.
+  const summaryText = data ? stripFrontMatter(data.summary.content) : '';
+
   return (
     <div className="card" style={styles.card}>
       <div style={styles.header}>
@@ -91,7 +95,7 @@ export const SummaryPanel = ({ documentId }: Props) => {
         <p style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>{error}</p>
       ) : data ? (
         <>
-          <p style={styles.body}>{data.summary.content}</p>
+          <p style={styles.body}>{summaryText || 'No summary text for this note.'}</p>
 
           {uniqueKeyPoints(data.summary.key_points).length > 0 && (
             <>

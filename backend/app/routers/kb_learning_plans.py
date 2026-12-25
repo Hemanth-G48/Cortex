@@ -254,6 +254,42 @@ def create_schedule(
     return {"schedule": schedule}
 
 
+@router.post("/{plan_id}/schedule/accept")
+def accept_schedule(
+    plan_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Explicit user action: apply the proposed schedule (P6-21). 409 when nothing is proposed."""
+    plan = _plan_or_404(db, current_user.id, plan_id)
+    from app.services.kb import roadmap_schedule as rs
+
+    try:
+        rs.accept_proposal(db, plan)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"schedule": rs.schedule_dict(db, plan)}
+
+
+@router.post("/{plan_id}/schedule/reject")
+def reject_schedule(
+    plan_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Explicit user action: drop the proposed schedule and keep the current one. 409 when nothing is proposed."""
+    plan = _plan_or_404(db, current_user.id, plan_id)
+    from app.services.kb import roadmap_schedule as rs
+
+    try:
+        rs.reject_proposal(db, plan)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"schedule": rs.schedule_dict(db, plan)}
+
+
 @router.delete("/{plan_id}/schedule")
 def clear_schedule(
     plan_id: int,

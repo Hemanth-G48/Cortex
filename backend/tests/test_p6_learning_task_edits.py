@@ -60,6 +60,12 @@ def _age(db, plan, days: int) -> None:
     db.commit()
 
 
+def _regen(db, plan, **kwargs) -> dict:
+    """Regenerate and accept: P6-21 stores a rebuild as a proposal, and the learner applies it."""
+    out = rs.build_schedule(db, plan, **kwargs)
+    return rs.accept_proposal(db, plan) if out.get("proposed") else out
+
+
 def test_p6_user_edit_survives_regeneration(db_session):
     db = db_session
     plan = _plan(db)
@@ -72,7 +78,7 @@ def test_p6_user_edit_survives_regeneration(db_session):
     db.commit()
     assert edited.user_edited_at is not None
 
-    again = rs.build_schedule(db, plan, daily_hours=2)  # a different budget moves everything else
+    again = _regen(db, plan, daily_hours=2)  # a different budget moves everything else
     db.commit()
     after = _dates(again)
     assert after[edited.id] == before  # the edited task kept its day
@@ -89,7 +95,7 @@ def test_p6_done_preserved_on_regeneration(db_session):
     for i in (0, 3):
         _task(db, plan, i).done = True
     db.commit()
-    again = rs.build_schedule(db, plan, daily_hours=1)
+    again = _regen(db, plan, daily_hours=1)
     db.commit()
     done_ids = {_task(db, plan, i).id for i in (0, 3)}
     assert all(db.get(LearningTask, tid).done for tid in done_ids)
@@ -108,17 +114,17 @@ def test_p6_missed_task_rescheduled_once_per_cycle(db_session):
     _age(db, plan, 2)  # days 0 and 1 are now in the past, undone
     today = date.today().isoformat()
 
-    rs.build_schedule(db, plan, daily_hours=1)
+    _regen(db, plan, daily_hours=1)
     db.commit()
     counts = {t.sort_order: t.missed_count for t in db.query(LearningTask).filter_by(plan_id=plan.id)}
     assert counts[1] == counts[2] == counts[3] == 1 and counts[0] in (0, None) and counts[7] in (0, None)
-    s = rs.build_schedule(db, plan, daily_hours=1)  # same cycle: the task now sits on a future day
+    s = _regen(db, plan, daily_hours=1)  # same cycle: the task now sits on a future day
     db.commit()
     assert {t.sort_order: t.missed_count for t in db.query(LearningTask).filter_by(plan_id=plan.id)}[1] == 1
     assert all(d >= today for d in _dates(s).values())  # nothing left in the past
 
     _age(db, plan, 1)  # a later cycle: it was missed again
-    rs.build_schedule(db, plan, daily_hours=1)
+    _regen(db, plan, daily_hours=1)
     db.commit()
     assert _task(db, plan, 1).missed_count >= 2
 

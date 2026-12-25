@@ -387,6 +387,111 @@ RULES:
 # ---------------------------------------------------------------------------
 
 
+def _load(plan: LearningPlan) -> dict | None:
+    """The stored schedule dict, or None when there is none or it is unreadable."""
+    try:
+        stored = json.loads(plan.schedule_json or "")
+    except (ValueError, TypeError):
+        return None
+    return stored if isinstance(stored, dict) and isinstance(stored.get("days"), list) else None
+
+
+def _layout(schedule: dict) -> dict[int, str]:
+    return {st["task_id"]: day["date"] for day in schedule.get("days") or [] for st in day.get("tasks") or []}
+
+
+def _diff(current: dict, new: dict) -> dict:
+    """What accepting ``new`` would change in ``current``, by task id."""
+    a, b = _layout(current), _layout(new)
+    both = sorted(a.keys() & b.keys())
+    return {
+        "added": sorted(b.keys() - a.keys()),
+        "removed": sorted(a.keys() - b.keys()),
+        "moved": [{"task_id": t, "from": a[t], "to": b[t]} for t in both if a[t] != b[t]],
+        "unchanged": sum(1 for t in both if a[t] == b[t]),
+    }
+
+
+def _store(db: Session, plan: LearningPlan, schedule: dict, missed_ids: list[int]) -> dict:
+    """First build: it is the schedule. Later builds: a proposal beside the untouched schedule (P6-21)."""
+    current = _load(plan)
+    if current is None:
+        plan.schedule_json = json.dumps(schedule)
+        db.flush()
+        return schedule
+    diff = _diff(current, schedule)
+    current.pop("proposed", None)  # one proposal at a time; asking again replaces it
+    if diff["added"] or diff["removed"] or diff["moved"]:
+        current["proposed"] = {**schedule, "diff": diff, "missed": missed_ids}
+    plan.schedule_json = json.dumps(current)
+    db.flush()
+    return current
+
+
+_MARK_KEYS = ("pinned", "rescheduled_from", "missed_count", "reason")
+
+
+def accept_proposal(db: Session, plan: LearningPlan) -> dict:
+    """Apply the proposed schedule (explicit user action). Raises ``ValueError`` when there is none.
+
+    Done tasks stay done. Task details (title, estimate, done) are re-read from the task rows, so edits made after
+    the proposal show; a task edited after the proposal keeps the day it has in the schedule being replaced. The
+    counters of tasks the proposal rescheduled as missed go up once. One savepoint: a failure changes nothing.
+    """
+    stored = _load(plan)
+    proposal = (stored or {}).get("proposed")
+    if not proposal:
+        raise ValueError("There is no proposed schedule to accept")
+    with db.begin_nested():
+        tasks = {t.id: t for t in _ordered_tasks(db, plan)}
+        current = _layout(stored)
+        made = proposal.get("generated_at") or ""
+        today = date.today()
+        days = [{**{k: v for k, v in day.items() if k != "tasks"}, "tasks": [
+            _day_task_dict(tasks[st["task_id"]], {k: st[k] for k in _MARK_KEYS if k in st})
+            for st in day.get("tasks") or [] if st["task_id"] in tasks
+        ]} for day in proposal["days"]]
+        for t in tasks.values():
+            if not (t.user_edited_at and t.user_edited_at.isoformat() > made and not t.done and t.id in current):
+                continue
+            if date.fromisoformat(current[t.id]) < today:
+                continue
+            moved = None
+            for day in days:
+                for st in day["tasks"]:
+                    if st["task_id"] == t.id:
+                        moved = st
+                day["tasks"] = [st for st in day["tasks"] if st["task_id"] != t.id]
+            target = next((d for d in days if d["date"] == current[t.id]), None)
+            if target is None:
+                d = date.fromisoformat(current[t.id])
+                target = {"day": 0, "date": d.isoformat(), "label": d.strftime("%a, %b %-d"), "slots": [], "tasks": []}
+                days.append(target)
+            target["tasks"].append(moved or _day_task_dict(t, {"pinned": True}))
+        days = sorted((d for d in days if d["tasks"]), key=lambda d: d["date"])
+        for index, day in enumerate(days, start=1):
+            day["day"] = index
+            day["total_minutes"] = sum(st["minutes"] for st in day["tasks"])
+        for tid in proposal.get("missed") or []:
+            if tid in tasks and not tasks[tid].done:
+                tasks[tid].missed_count = (tasks[tid].missed_count or 0) + 1
+        accepted = _assemble(db, plan, proposal["mode"], proposal["params"], proposal["engine"], days)
+        plan.schedule_json = json.dumps(accepted)
+        db.flush()
+    return accepted
+
+
+def reject_proposal(db: Session, plan: LearningPlan) -> dict:
+    """Drop the proposed schedule and keep the stored one. Raises ``ValueError`` when there is none."""
+    stored = _load(plan)
+    if not stored or not stored.get("proposed"):
+        raise ValueError("There is no proposed schedule to reject")
+    stored.pop("proposed")
+    plan.schedule_json = json.dumps(stored)
+    db.flush()
+    return stored
+
+
 def _stored_dates(plan: LearningPlan) -> dict[int, date]:
     """task_id -> the day it sits on in the stored schedule (empty when there is none). Read-only."""
     try:
@@ -400,7 +505,22 @@ def _stored_dates(plan: LearningPlan) -> dict[int, date]:
         return {}
 
 
-def build_schedule(
+def build_schedule(db: Session, plan: LearningPlan, **kwargs) -> dict:
+    """Build (and store) the day-by-day study schedule for a roadmap.
+
+    Explicit user action — never runs automatically. Keyword arguments: ``mode``, ``daily_hours``,
+    ``modules_per_day``, ``time_slots``, ``instruction``. Raises ``ValueError`` when the plan has no roadmap tasks.
+
+    The first build is the schedule. Once a schedule is stored, a rebuild is only a proposal (P6-21): it is kept under
+    ``schedule_json["proposed"]`` with a diff, and the stored schedule changes only on ``accept_proposal``. The write
+    runs in one savepoint, so a failure leaves the stored schedule exactly as it was. Returns the stored schedule
+    (with ``proposed`` when there is one).
+    """
+    with db.begin_nested():
+        return _build_schedule(db, plan, **kwargs)
+
+
+def _build_schedule(
     db: Session,
     plan: LearningPlan,
     *,
@@ -410,11 +530,6 @@ def build_schedule(
     time_slots: list[str] | None = None,
     instruction: str | None = None,
 ) -> dict:
-    """Build (and store) the day-by-day study schedule for a roadmap.
-
-    Explicit user action — never runs automatically. Returns the schedule
-    dict; raises ``ValueError`` when the plan has no roadmap tasks.
-    """
     if mode not in MODES:
         mode = "daily_hours"
 
@@ -449,25 +564,21 @@ def build_schedule(
             },
             "days": [],
         }
-        plan.schedule_json = json.dumps(schedule)
-        db.flush()
-        return schedule
+        return _store(db, plan, schedule, [])
 
-    # P6-20. A task whose day passed undone is missed: counted once for this cycle and placed again (the new day is
-    # in the future, so a repeat in the same cycle finds nothing missed). A task the learner edited keeps the day it
-    # has in the stored schedule. Done tasks are never scheduled and never counted.
+    # P6-20. A task whose day passed undone is missed and placed again; its counter goes up once, when the proposal
+    # is accepted (P6-21), so building a proposal twice counts nothing. A task the learner edited keeps the day it has
+    # in the stored schedule. Done tasks are never scheduled and never counted.
     today = date.today()
     placed = _stored_dates(plan)
     missed = [t for t in todo if placed.get(t.id, today) < today]
-    for t in missed:
-        t.missed_count = (t.missed_count or 0) + 1
     pinned: dict[int, list[LearningTask]] = {}
     for t in todo:
         if t.user_edited_at and placed.get(t.id, date.min) >= today:
             pinned.setdefault((placed[t.id] - today).days, []).append(t)
     pinned_ids = {t.id for ts in pinned.values() for t in ts}
     marks = {t.id: {"pinned": True} for t in todo if t.id in pinned_ids}
-    marks.update({t.id: {"rescheduled_from": placed[t.id].isoformat(), "missed_count": t.missed_count} for t in missed})
+    marks.update({t.id: {"rescheduled_from": placed[t.id].isoformat(), "missed_count": (t.missed_count or 0) + 1} for t in missed})
 
     engine = "deterministic"
     slots: list[str] = []
@@ -480,10 +591,7 @@ def build_schedule(
             logger.info("AI schedule fallback (deterministic) — %s", exc)
             days = None
         if days:
-            schedule = _assemble(db, plan, mode, params, engine, days)
-            plan.schedule_json = json.dumps(schedule)
-            db.flush()
-            return schedule
+            return _store(db, plan, _assemble(db, plan, mode, params, engine, days), [t.id for t in missed])
 
     # Deterministic bucketing for every mode.
     if mode == "time_slots":
@@ -501,10 +609,7 @@ def build_schedule(
 
     buckets = _buckets_for_mode([t for t in todo if t.id not in pinned_ids], mode, params, capacity, pinned)
     days = _days_payload(buckets, slots, day_slots if mode == "time_slots" else None, marks)
-    schedule = _assemble(db, plan, mode, params, engine, days)
-    plan.schedule_json = json.dumps(schedule)
-    db.flush()
-    return schedule
+    return _store(db, plan, _assemble(db, plan, mode, params, engine, days), [t.id for t in missed])
 
 
 def _params_for(
@@ -595,6 +700,11 @@ def schedule_dict(db: Session, plan: LearningPlan) -> dict | None:
         for st in day.get("tasks") or []:
             tid = st.get("task_id")
             st["done"] = bool(done_by_id.get(tid, st.get("done", False)))
+
+    proposed = schedule.get("proposed")
+    for day in (proposed.get("days") if isinstance(proposed, dict) else None) or []:
+        for st in day.get("tasks") or []:
+            st["done"] = bool(done_by_id.get(st.get("task_id"), st.get("done", False)))
 
     stats = schedule.get("stats") or {}
     days = schedule.get("days") or []

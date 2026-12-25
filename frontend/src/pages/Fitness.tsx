@@ -12,8 +12,13 @@ export const Fitness = () => {
   const [error, setError] = useState<string | null>(null);
   const [showWorkout, setShowWorkout] = useState(false);
   const [showGoal, setShowGoal] = useState(false);
-  const [workoutForm, setWorkoutForm] = useState({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: 30, calories: 0 });
-  const [goalForm, setGoalForm] = useState({ name: '', target: 10, unit: 'km', current: 0 });
+  // Number fields stay as text until submit so blank or invalid input is rejected, not coerced.
+  const [workoutsFailed, setWorkoutsFailed] = useState(false);
+  const [goalsFailed, setGoalsFailed] = useState(false);
+  const [workoutForm, setWorkoutForm] = useState({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: '30', calories: '' });
+  const [goalForm, setGoalForm] = useState({ name: '', target: '10', unit: 'km', current: '0' });
+  const [workoutError, setWorkoutError] = useState<string | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -27,6 +32,8 @@ export const Fitness = () => {
         setError('Could not load fitness data — is the backend running?');
         return;
       }
+      setWorkoutsFailed(w === null);
+      setGoalsFailed(g === null);
       setWorkouts(w ?? []);
       setGoals(g ?? []);
     }).finally(() => setLoading(false));
@@ -34,16 +41,35 @@ export const Fitness = () => {
 
   useEffect(() => { load(); }, [load]);
 
+  // Whole number at or above `min`, otherwise null.
+  const wholeAtLeast = (text: string, min: number) => {
+    const n = Number(text);
+    return Number.isInteger(n) && n >= min ? n : null;
+  };
+
   // Defect #31 fix: workout logging from this page.
   const handleWorkout = async () => {
+    const duration = wholeAtLeast(workoutForm.duration_minutes, 1);
+    if (duration === null) {
+      setWorkoutError('Minutes must be a whole number above 0.');
+      return;
+    }
+    // Calories are optional: blank means not recorded.
+    const caloriesBlank = workoutForm.calories.trim() === '';
+    const calories = caloriesBlank ? null : wholeAtLeast(workoutForm.calories, 0);
+    if (!caloriesBlank && calories === null) {
+      setWorkoutError('Calories must be a whole number, 0 or more.');
+      return;
+    }
+    setWorkoutError(null);
     try {
       await endpoints.fitness.createWorkout({
         date: workoutForm.date,
         type: workoutForm.type,
-        duration_minutes: Number(workoutForm.duration_minutes) || 0,
-        calories: Number(workoutForm.calories) || null,
+        duration_minutes: duration,
+        calories,
       });
-      setWorkoutForm({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: 30, calories: 0 });
+      setWorkoutForm({ date: new Date().toISOString().split('T')[0], type: 'cardio', duration_minutes: '30', calories: '' });
       setShowWorkout(false);
       load();
     } catch {
@@ -54,14 +80,25 @@ export const Fitness = () => {
   // Defect #32 fix: goal creation from this page.
   const handleGoal = async () => {
     if (!goalForm.name.trim()) return;
+    const target = wholeAtLeast(goalForm.target, 1);
+    if (target === null) {
+      setGoalError('Target must be a whole number above 0.');
+      return;
+    }
+    const current = wholeAtLeast(goalForm.current, 0);
+    if (current === null) {
+      setGoalError('Current must be a whole number, 0 or more.');
+      return;
+    }
+    setGoalError(null);
     try {
       await endpoints.fitness.createGoal({
         name: goalForm.name.trim(),
-        target: Number(goalForm.target) || 1,
+        target,
         unit: goalForm.unit,
-        current: Number(goalForm.current) || 0,
+        current,
       });
-      setGoalForm({ name: '', target: 10, unit: 'km', current: 0 });
+      setGoalForm({ name: '', target: '10', unit: 'km', current: '0' });
       setShowGoal(false);
       load();
     } catch {
@@ -78,6 +115,8 @@ export const Fitness = () => {
 
   const totalMinutes = workouts.reduce((s, w) => s + w.duration_minutes, 0);
   const totalCalories = workouts.reduce((s, w) => s + (w.calories ?? 0), 0);
+  // A failed fetch shows a dash, never a zero that looks like real data.
+  const tile = (v: number) => (workoutsFailed ? '—' : v);
 
   return (
     <div>
@@ -98,10 +137,11 @@ export const Fitness = () => {
             <select value={workoutForm.type} onChange={(e) => setWorkoutForm({ ...workoutForm, type: e.target.value })} style={{ width: 'auto' }}>
               <option>cardio</option><option>strength</option><option>flexibility</option><option>sports</option>
             </select>
-            <input type="number" placeholder="Minutes" value={workoutForm.duration_minutes} onChange={(e) => setWorkoutForm({ ...workoutForm, duration_minutes: Number(e.target.value) })} style={{ width: 110 }} />
-            <input type="number" placeholder="Calories" value={workoutForm.calories} onChange={(e) => setWorkoutForm({ ...workoutForm, calories: Number(e.target.value) })} style={{ width: 110 }} />
+            <input type="number" placeholder="Minutes" value={workoutForm.duration_minutes} onChange={(e) => setWorkoutForm({ ...workoutForm, duration_minutes: e.target.value })} style={{ width: 110 }} />
+            <input type="number" placeholder="Calories" value={workoutForm.calories} onChange={(e) => setWorkoutForm({ ...workoutForm, calories: e.target.value })} style={{ width: 110 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleWorkout()}>Log</button>
           </div>
+          {workoutError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {workoutError}</div>}
         </div>
       )}
 
@@ -109,11 +149,12 @@ export const Fitness = () => {
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <input placeholder="Goal name (e.g. Run 50km this month)" value={goalForm.name} onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input type="number" placeholder="Target" value={goalForm.target} onChange={(e) => setGoalForm({ ...goalForm, target: Number(e.target.value) })} style={{ width: 110 }} />
+            <input type="number" placeholder="Target" value={goalForm.target} onChange={(e) => setGoalForm({ ...goalForm, target: e.target.value })} style={{ width: 110 }} />
             <input placeholder="Unit" value={goalForm.unit} onChange={(e) => setGoalForm({ ...goalForm, unit: e.target.value })} style={{ width: 90 }} />
-            <input type="number" placeholder="Current" value={goalForm.current} onChange={(e) => setGoalForm({ ...goalForm, current: Number(e.target.value) })} style={{ width: 110 }} />
+            <input type="number" placeholder="Current" value={goalForm.current} onChange={(e) => setGoalForm({ ...goalForm, current: e.target.value })} style={{ width: 110 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleGoal()} disabled={!goalForm.name.trim()}>Create</button>
           </div>
+          {goalError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {goalError}</div>}
         </div>
       )}
 
@@ -125,15 +166,17 @@ export const Fitness = () => {
       )}
 
       <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Workouts</div><div className="value">{workouts.length}</div></div>
-        <div className="stat-tile"><div className="label">Total Minutes</div><div className="value">{totalMinutes}</div></div>
-        <div className="stat-tile"><div className="label">Calories Burned</div><div className="value">{totalCalories}</div></div>
+        <div className="stat-tile"><div className="label">Workouts</div><div className="value">{tile(workouts.length)}</div></div>
+        <div className="stat-tile"><div className="label">Total Minutes</div><div className="value">{tile(totalMinutes)}</div></div>
+        <div className="stat-tile"><div className="label">Calories Burned</div><div className="value">{tile(totalCalories)}</div></div>
       </div>
       <div className="page-section">
         <h2>Fitness Goals</h2>
         <div className="card-grid">
           {loading ? (
             <><SkeletonCard /><SkeletonCard /></>
+          ) : goalsFailed ? (
+            <p style={{ color: 'var(--danger)' }}>Could not load your goals. <button type="button" className="btn btn-ghost btn-sm" onClick={load}>Retry</button></p>
           ) : goals.length === 0 ? (
             <EmptyState
               icon="🏃"
@@ -178,6 +221,8 @@ export const Fitness = () => {
         <div className="card">
           {loading ? (
             SkeletonTable(4)
+          ) : workoutsFailed ? (
+            <p style={{ color: 'var(--danger)' }}>Could not load your workouts. <button type="button" className="btn btn-ghost btn-sm" onClick={load}>Retry</button></p>
           ) : workouts.length === 0 ? (
             <EmptyState icon="💪" title="No workouts yet" message="Log your first workout to start tracking." />
           ) : (

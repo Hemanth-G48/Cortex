@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import re
+from itertools import combinations
 
 # Cap on the passage text of one context block. Chunks are KB_CHUNK_SIZE
 # (1,200 by default) characters, so this only trims oversized ones.
@@ -421,18 +422,21 @@ def answer_claims(answer: str):
     final terminator is set aside before the sentence boundary is searched for. A marker
     that opens its line (list form, as in the deterministic fallback) cites the rest of the line.
     """
+    prev_end = 0  # X-CITE: a marker closes the claim it follows, so the next claim starts after it
     for m in _CLAIM_MARKER_RE.finditer(answer):
         line_start = answer.rfind("\n", 0, m.start()) + 1
         if _LINE_LEAD_RE.fullmatch(answer[line_start:m.start()].strip()):
             line_end = answer.find("\n", m.end())
             rest = answer[m.end(): len(answer) if line_end < 0 else line_end]
             yield _CLAIM_MARKER_RE.sub(" ", rest).strip(), m.group()
+            prev_end = m.end()
             continue
         pre = answer[:m.start()].rstrip()
         body = pre[:-1] if pre.endswith((".", "!", "?")) else pre
         ends = [e.end() for e in _SENTENCE_END_RE.finditer(body)]
-        start = ends[-1] if ends else 0
+        start = max(ends[-1] if ends else 0, prev_end)
         yield _CLAIM_MARKER_RE.sub(" ", body[start:]).strip(), m.group()
+        prev_end = m.end()
 
 
 def cited_pairs(answer: str, items: list[dict]) -> list[tuple[str, int]]:
@@ -451,6 +455,76 @@ def supported_numbers(answer: str, items: list[dict]) -> list[int]:
     pairs = cited_pairs(answer, items)
     flags = supported(pairs, items) if pairs else []
     return sorted({n for (_, n), ok in zip(pairs, flags) if ok})
+
+
+# --- conflicting sources (X-CITE) --------------------------------------------------------------------
+# Two cited blocks disagree when a sentence of each is the same statement with a different number, or with
+# the negation on one side only. "Same statement": the same words once numbers and negation are removed.
+# Numbers reuse numbers_match and the same word tokens as the support gate; no model call is made.
+# Limit: a disagreement phrased with any extra word on one side is not detected (the cost of a low
+# false-flag rate on valid multi-block answers).
+_NEGATION_WORDS = frozenset({"not", "no", "never", "cannot", "without"})
+_NEGATION_RE = re.compile(r"\b(?:not|no|never|cannot|without)\b|n't\b", re.IGNORECASE)
+# A disagreement is the same statement with another value. Looser word-overlap rules flagged valid pairs:
+# at Jaccard 0.5, 13 of 20 hand-written valid same-subject pairs ("9 hours on weekdays" / "4 hours on
+# Saturdays") were flagged; at 0.8, 2 of 20 ("Week 1 ... 3 topics" / "Week 2 ... 4 topics"). So the
+# sentences must match word for word apart from the number or the negation (X-CITE measurement).
+_IDENTIFIER_RE = re.compile(
+    r"\b(week|chapter|lesson|step|section|part|unit|module|question|figure|table|page)\s+(\d+)\b", re.IGNORECASE
+)
+
+
+def _subject(sentence: str) -> set[str]:
+    """The sentence's words that name what it is about: numbers and negation words removed."""
+    return {w for w in _tokens(sentence) if not w.isdigit() and w not in _NEGATION_WORDS}
+
+
+def _identifiers(sentence: str) -> set[tuple[str, str]]:
+    """Labelled numbers ("Week 2"): they name which item is meant, so two different labels are two different items."""
+    return {(w.lower(), n) for w, n in _IDENTIFIER_RE.findall(sentence)}
+
+
+def _best_sentence(claim: str, item: dict) -> str:
+    """The block sentence that shares the most content words with the claim it supports."""
+    words = content_words(claim)
+    return max(block_sentences(item), key=lambda s: len(words & _tokens(s)), default="")
+
+
+def _disagree(a: str, b: str) -> str | None:
+    """Why two sentences about one subject cannot both be true, or None."""
+    if _subject(a) != _subject(b) or _identifiers(a) != _identifiers(b):
+        return None
+    if bool(_NEGATION_RE.search(a)) != bool(_NEGATION_RE.search(b)):
+        return "opposite polarity for the same subject"
+    # A number is in conflict only when neither sentence's numbers are all in the other (12 March vs 19 March).
+    if not numbers_match(a, b) and not numbers_match(b, a):
+        return "different numbers for the same subject"
+    return None
+
+
+def conflicts(answer: str | None, items: list[dict]) -> list[dict]:
+    """Pairs of cited blocks whose supporting sentences disagree: ``[{"blocks": [i, j], "reason": ...}]``.
+
+    Every cited block counts, supported claim or not: its best-matching sentence is the evidence. A claim
+    that fails the support gate can still name the block whose sentence disagrees, and unrelated blocks
+    are kept out by the same-subject test. Two blocks conflict when one of their sentences disagrees with
+    one of the other's. The answer is not changed here: the caller returns it together with this flag.
+    """
+    pairs = cited_pairs(answer or "", items)
+    if len(pairs) < 2:
+        return []
+    evidence: dict[int, list[str]] = {}
+    for claim, n in pairs:
+        evidence.setdefault(n, []).append(_best_sentence(claim, items[n - 1]))
+    out = []
+    for i, j in combinations(sorted(evidence), 2):
+        reason = None
+        for a in evidence[i]:
+            for b in evidence[j]:
+                reason = reason or _disagree(a, b)
+        if reason:
+            out.append({"blocks": [i, j], "reason": reason})
+    return out
 
 
 def _path_block(label: str, answer: str, items: list[dict]) -> int | None:

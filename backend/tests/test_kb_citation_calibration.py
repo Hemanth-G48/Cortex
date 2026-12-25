@@ -83,6 +83,18 @@ def test_rag_keeps_grounding_for_correct_paraphrases(split, monkeypatch):
     assert grounded / len(rows) >= FLOOR, f"{split}: grounded {grounded}/{len(rows)} paraphrased answers"
 
 
+@pytest.mark.parametrize("split", ["calib", "valid"])
+def test_rag_single_block_answers_carry_no_conflict_flag(split, monkeypatch):
+    """X-CITE: an answer that cites one block cannot conflict with itself; the new payload key is empty for it."""
+    monkeypatch.setattr(rag, "budget_allows", lambda db, uid: True)
+    monkeypatch.setattr(rag, "record_generation", lambda *a, **k: None)
+    rows = _rows(split, "paraphrase")
+    for row in rows:
+        monkeypatch.setattr(ai_client, "generate", lambda prompt, *a, _claim=row["claim"], **k: f"{_claim} [1]")
+        result = rag.generate_grounded(None, 1, "question", [_note_item(row["block"])])
+        assert result["conflicts"] == [], row["claim"]
+
+
 def test_semantic_leg_keeps_a_paraphrase_the_words_do_not_share(monkeypatch):
     claim = "Verdant foliage turns illumination into sugar."
     block = _note_item("garden/irrigation.md")

@@ -4,6 +4,7 @@ import { endpoints, moodApi } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
+import { localIso } from '../utils/localDate';
 import type { JournalEntry } from '../services/api';
 
 // Mood chips are ordered/weighted by the user's actual mood distribution
@@ -67,7 +68,7 @@ export const Journal = () => {
     setSaveError(null);
     try {
       await endpoints.journal.create({
-        date: new Date().toISOString().split('T')[0],
+        date: localIso(),
         content, mood, tags,
         user_id: 1,
       });

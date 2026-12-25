@@ -13,6 +13,7 @@ import {
 import { streamTutorTurn } from '../hooks/useTutorStream';
 import { SolveSteps } from '../components/tutor/SolveSteps';
 import { confirmDelete } from '../utils/confirm';
+import { localIso } from '../utils/localDate';
 
 interface ChatTurn {
   kind: 'chat' | 'solve' | 'doubt';
@@ -56,6 +57,16 @@ const REASON_NOTES: Record<string, string> = {
   retrieval_error: 'Your notes could not be searched, so this reply has no sources.',
   budget: "Today's AI budget is used up, so this is a deterministic answer.",
   provider_unavailable: 'The AI provider is unavailable, so this is a deterministic answer.',
+};
+
+// Two sessions can share a title; the start time tells the chips apart (VQA 8).
+const sessionChipLabel = (sess: { id: number; title?: string; created_at?: string | null }): string => {
+  const base = sess.title ?? `Session ${sess.id}`;
+  const started = sess.created_at ? new Date(sess.created_at) : null;
+  if (!started || Number.isNaN(started.getTime())) return base;
+  const hh = String(started.getHours()).padStart(2, '0');
+  const mm = String(started.getMinutes()).padStart(2, '0');
+  return `${base} · ${localIso(started)} ${hh}:${mm}`;
 };
 
 const SourceChips = ({ sources }: { sources: TutorSource[] }) => {
@@ -346,7 +357,7 @@ export const Tutor = () => {
               onClick={() => void openSession(sess.id)}
               title={`${sess.message_count ?? 0} messages`}
             >
-              {sess.title ?? `Session ${sess.id}`}
+              {sessionChipLabel(sess)}
             </button>
           ))}
         </div>

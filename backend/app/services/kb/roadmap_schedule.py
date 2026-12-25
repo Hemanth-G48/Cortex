@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.models import LearningPlan, LearningTask
 from app.services.ai_client import ai_available, generate_json
-from app.services.kb import utcnow
+from app.services.kb import study_priority, utcnow
 
 logger = logging.getLogger(__name__)
 
@@ -115,13 +115,21 @@ def _parse_slots(raw: list[str] | None) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _ordered_tasks(db: Session, plan: LearningPlan) -> list[LearningTask]:
-    return (
+def _ordered_tasks(db: Session, plan: LearningPlan, *, ranked: bool = False) -> list[LearningTask]:
+    """Roadmap order. ``ranked`` reorders inside each phase by the learner-state priority (P6-18).
+
+    Only ``build_schedule`` asks for it: reads and the fingerprint keep the stable roadmap order, so a change in
+    learner state never makes a stored schedule look stale.
+    """
+    tasks = (
         db.query(LearningTask)
         .filter(LearningTask.plan_id == plan.id)
         .order_by(LearningTask.phase.asc(), LearningTask.sort_order.asc(), LearningTask.id.asc())
         .all()
     )
+    if ranked and tasks:
+        tasks = study_priority.order_tasks(tasks, study_priority.task_priorities(db, plan.user_id, tasks))
+    return tasks
 
 
 def _fingerprint(tasks: list[LearningTask]) -> str:
@@ -328,7 +336,7 @@ def build_schedule(
     if mode not in MODES:
         mode = "daily_hours"
 
-    tasks = _ordered_tasks(db, plan)
+    tasks = _ordered_tasks(db, plan, ranked=True)
     if not tasks:
         # No roadmap at all — a discovered-only plan cannot be scheduled.
         raise ValueError("Build the roadmap first — there are no tasks to schedule yet")

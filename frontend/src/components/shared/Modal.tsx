@@ -62,7 +62,7 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
       document.body.style.overflow = previousOverflow;
       previous?.focus?.();
     };
-  }, []);
+  }, [opener]);
 
   // Portal to body: a transformed ancestor (.fade-in) would otherwise become the containing block (F-01).
   return createPortal(

@@ -1,31 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { RpgLayout } from '../components/rpg/RpgLayout';
 import { RpgCard } from '../components/rpg/RpgCard';
 import { RpgBadge } from '../components/rpg/RpgBadge';
 import { RpgButton } from '../components/rpg/RpgButton';
 import { endpoints } from '../services/api';
 import type { Character as CharacterType, KbMastery, LifeArea } from '../services/api';
-
-const sidebar = (
-  <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-    <Link to="/character" className="sidebar-link active" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>👤</span> Profile
-    </Link>
-    <Link to="/quests" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>⚔️</span> Quests
-    </Link>
-    <Link to="/missions" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>🎯</span> Missions
-    </Link>
-    <Link to="/rewards" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>🎁</span> Rewards
-    </Link>
-    <Link to="/rpg-dashboard" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>📊</span> Dashboard
-    </Link>
-  </nav>
-);
 
 function xpForNextLevel(level: number): number {
   return level * 1000;
@@ -100,7 +79,7 @@ export const Character = () => {
   };
 
   if (!char) {
-    return <RpgLayout sidebar={sidebar}><p>Loading character...</p></RpgLayout>;
+    return <RpgLayout><p>Loading character...</p></RpgLayout>;
   }
 
   const xpPct = xpProgressBar(char.xp, char.level);
@@ -118,7 +97,7 @@ export const Character = () => {
   });
 
   return (
-    <RpgLayout sidebar={sidebar}>
+    <RpgLayout>
       <div style={{ maxWidth: '600px', margin: '0 auto' }}>
         {/* ── Profile Header ── */}
         <RpgCard style={{ textAlign: 'center', marginBottom: '16px' }}>

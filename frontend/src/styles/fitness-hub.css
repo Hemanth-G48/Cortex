@@ -8,7 +8,7 @@
 /* ── Layout (Phases 57, 60, 63) ── */
 .fh-layout {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -529,7 +529,7 @@
 /* ── Row 3: Muscle group grid (Phases 87-91) ── */
 .fh-muscle-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
@@ -620,7 +620,7 @@
 /* ── Row 4: Expenses (Phases 92-93, 96) ── */
 .fh-expense-layout {
   display: grid;
-  grid-template-columns: 1fr 260px;
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 1rem;
 }
 
@@ -628,7 +628,7 @@
 
 .fh-expense-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
 }
 

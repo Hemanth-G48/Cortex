@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../hooks/useToast';
 import { endpoints, type ProjectTask } from '../../services/api';
 
@@ -13,11 +13,18 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     endpoints.projects.tasks(projectId).then(setTasks).finally(() => setLoading(false));
-  };
+  }, [projectId]);
+
+  // The vault page appends this panel after every section, so open it in view and load its tasks.
+  useEffect(() => {
+    rootRef.current?.scrollIntoView({ block: 'start' });
+    load();
+  }, [projectId, load]);
 
   const toggle = (t: ProjectTask) => {
     endpoints.projects.updateTask(t.id, { completed: !t.completed, project_id: projectId })
@@ -38,7 +45,7 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
   };
 
   return (
-    <div className="vault-card" style={{ marginTop: 12 }}>
+    <div className="vault-card" style={{ marginTop: 12 }} ref={rootRef}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
         <div className="vault-heading">Project Tasks</div>
         <button className="btn-complete" onClick={onClose}>Close</button>

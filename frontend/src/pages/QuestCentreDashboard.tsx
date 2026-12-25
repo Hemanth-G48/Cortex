@@ -53,7 +53,7 @@ export const QuestCentreDashboard = () => {
   };
 
   return (
-    <div id="quest-centre-root">
+    <div id="quest-centre-root" className="theme-rpg">
       <div className="qc-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
         <h1 className="qc-pixel-title" style={{ fontSize: '1rem' }}>🏆 Quest Centre</h1>
         <button type="button" className="qc-btn qc-btn-gold" onClick={() => void refresh()}>

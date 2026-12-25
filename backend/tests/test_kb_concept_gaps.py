@@ -69,6 +69,11 @@ class TestErrorMapping:
         concept = KbConcept(user_id=user_id, canonical_name="Linear regression")
         db_session.add(concept)
         db_session.commit()
+        # P6-04: a name match is only a suggestion now; the user's confirmation is an explicit link.
+        from app.services.kb.gaps import link_topic_concept
+
+        link_topic_concept(db_session, user_id, reg.id, concept.id)
+        db_session.commit()
 
         # Two wrong quiz attempts on the regression topic.
         log_event(db_session, user_id, event_type="quiz", topic_id=reg.id, value=0.2)

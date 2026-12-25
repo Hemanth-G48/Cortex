@@ -121,7 +121,13 @@ class TestGapInsert:
             Topic.user_id == user_id, Topic.name == "Gradient descent"
         ).first()
         # A concept the user studies but never mastered → strong concept gap.
-        db_session.add(KbConcept(user_id=user_id, canonical_name="Gradient descent"))
+        concept = KbConcept(user_id=user_id, canonical_name="Gradient descent")
+        db_session.add(concept)
+        db_session.commit()
+        # P6-04: a name match is only a suggestion now; the user's confirmation is an explicit link.
+        from app.services.kb.gaps import link_topic_concept
+
+        link_topic_concept(db_session, user_id, topic.id, concept.id)
         db_session.commit()
 
         second = _adapt(client, token, profile["id"])

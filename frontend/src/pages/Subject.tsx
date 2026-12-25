@@ -155,7 +155,7 @@ export const Subject = () => {
         </div>
         {summary && (
           <Summary
-            title={selected.size > 1 ? `Summary of ${selected.size} units` : `Unit ${[...selected][0]}`}
+            title={selected.size > 1 ? `Summary of ${selected.size} units` : `Unit ${(units ?? []).find((u) => u.id === [...selected][0])?.unit_number ?? ''}`.trim()}
             content={summary.summary.content}
             keyPoints={summary.summary.key_points}
             cached={summary.cached}

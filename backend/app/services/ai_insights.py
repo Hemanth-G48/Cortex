@@ -33,6 +33,8 @@ from app.models import Assignment, Exam, Habit, Task, User
 from app.services import ai_client
 from app.services.ai_cache import cached_completion
 from app.services.kb import KbService
+from app.services.kb.budget import budget_allows, record_generation
+from app.services.users import owner_from_db
 
 # Prompt template — mirrors QuestLog's SYSTEM_PROMPT constraints (concise,
 # reference actual numbers, markdown **bold** for metrics).
@@ -246,6 +248,16 @@ def _save_insight(
     }
 
 
+def _metered_generate(db: Session, user_id: int, prompt: str, **kwargs) -> str | None:
+    """One insight generation on the shared interactive cap; no model call when it is spent."""
+    if not budget_allows(db, user_id):
+        return None
+    text = ai_client.generate(prompt, **kwargs)
+    if text:
+        record_generation(db, user_id, "insights")
+    return text
+
+
 def get_insights(db: Session, user: User | None, *, force: bool = False) -> dict:
     """Persisted-first productivity insights — no LLM on page loads.
 
@@ -254,7 +266,8 @@ def get_insights(db: Session, user: User | None, *, force: bool = False) -> dict
     provider — mirroring the save-and-reuse pattern used by gap analysis and
     summaries so opening the dashboard never spends a model call.
     """
-    user_id = user.id if user else 0
+    user = user or owner_from_db(db)  # a metered call needs a real owner row
+    user_id = user.id
     saved = load_saved_insight(db, user_id) if not force else None
     if saved is not None:
         return saved
@@ -265,13 +278,13 @@ def get_insights(db: Session, user: User | None, *, force: bool = False) -> dict
     if force:
         # Explicit user refresh: bypass the in-memory TTL cache so the model
         # is genuinely called on request (never served a cached copy).
-        text = ai_client.generate(prompt, max_tokens=500, temperature=0.6)
+        text = _metered_generate(db, user_id, prompt, max_tokens=500, temperature=0.6)
     else:
         text, _cached = cached_completion(
             prompt,
             max_tokens=500,
             temperature=0.6,
-            generate=lambda p, **kwargs: ai_client.generate(p, **kwargs),
+            generate=lambda p, **kwargs: _metered_generate(db, user_id, p, **kwargs),
         )
     ai_used = bool(text)
     if text is None:

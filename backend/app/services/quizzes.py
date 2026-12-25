@@ -30,15 +30,19 @@ def generate_quiz(
     from app.services.ingestion import extract_text_for_units
     from app.services.ai_client import ai_available, extract_json, generate_checked
     from app.services.ai_fallback import demo_quiz
+    from app.services.kb.budget import budget_allows, record_generation
     from app.services.prompts import quiz_prompt
+    from app.services.users import current_user_id
 
     # Check the unit has enough material.
     content = extract_text_for_units(db, [unit_id])
     if len(content or "") < 50:
         raise HTTPException(422, "Not enough material to generate a quiz")
 
+    # X-meter: a spent interactive cap takes the demo path, like AI being off.
+    owner = current_user_id(db)
     generation_source = "ai"
-    if not ai_available():
+    if not ai_available() or not budget_allows(db, owner):
         generation_source = "demo"
         questions = _demo_questions(demo_quiz(content))
     else:
@@ -63,6 +67,8 @@ def generate_quiz(
             raise HTTPException(
                 503, "Quiz generation failed — no quiz was saved. Try again."
             )
+        if text is not None:
+            record_generation(db, owner, "quiz")
         questions = _usable_questions(extract_json(text))
         if not questions:
             raise HTTPException(422, "No usable questions were generated. Try again.")

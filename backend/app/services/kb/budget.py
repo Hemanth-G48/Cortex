@@ -40,6 +40,8 @@ GEN_KINDS = (
     "writer",
     # Phase 5 W6b-1: interactive LLM calls that were previously not metered.
     "rerank", "rewrite", "tags", "metadata",
+    # X-meter: user-initiated model calls that were previously unmetered (routers/ai.py).
+    "complete", "insights", "chat",
     # Background indexing (own cap, KB_BACKGROUND_GEN_LIMIT). Never counted against
     # the interactive cap; see BACKGROUND_KINDS.
     "index_concepts", "index_tags", "index_metadata",

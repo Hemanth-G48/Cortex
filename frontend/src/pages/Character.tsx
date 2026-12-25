@@ -74,6 +74,8 @@ function vaultAxis(areas: LifeArea[], mastery: KbMastery | null, axis: string): 
 export const Character = () => {
   const [char, setChar] = useState<CharacterType | null>(null);
   const [addingXp, setAddingXp] = useState(false);
+  const [showManualXp, setShowManualXp] = useState(false);
+  const [xpError, setXpError] = useState<string | null>(null);
   const [areas, setAreas] = useState<LifeArea[]>([]);
   const [mastery, setMastery] = useState<KbMastery | null>(null);
 
@@ -86,11 +88,12 @@ export const Character = () => {
 
   const handleAddXp = async (amount: number) => {
     setAddingXp(true);
+    setXpError(null);
     try {
       const updated = await endpoints.characters.addXp(1, amount);
       setChar(updated);
     } catch {
-      /* ignore */
+      setXpError('XP was not added. Try again.');
     } finally {
       setAddingXp(false);
     }
@@ -164,36 +167,33 @@ export const Character = () => {
           ))}
         </RpgCard>
 
-        {/* ── Equipped Badge ── */}
-        <RpgCard style={{ marginBottom: '16px' }}>
-          <h3 className="pixel-text" style={{ fontSize: '0.75rem', color: '#ff9800', margin: '0 0 12px 0' }}>
-            EQUIPPED BADGE
-          </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '2rem' }}>🏅</span>
-            <div>
-              <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>Quest Initiate</div>
-              <RpgBadge variant="gold" style={{ marginTop: '4px' }}>Active</RpgBadge>
-            </div>
-          </div>
-        </RpgCard>
-
         {/* ── Add XP ── */}
         <RpgCard>
           <h3 className="pixel-text" style={{ fontSize: '0.75rem', color: '#ff9800', margin: '0 0 12px 0' }}>
             ADD XP
           </h3>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <RpgButton variant="orange" onClick={() => handleAddXp(10)} disabled={addingXp}>
-              +10 XP
-            </RpgButton>
-            <RpgButton variant="orange" onClick={() => handleAddXp(50)} disabled={addingXp}>
-              +50 XP
-            </RpgButton>
-            <RpgButton variant="green" onClick={() => handleAddXp(100)} disabled={addingXp}>
-              +100 XP
-            </RpgButton>
-          </div>
+          {/* Manual XP grants are hidden by default; product intent is unconfirmed (default applied by the orchestrator, owner not yet decided: D-P7-06). */}
+          <RpgButton variant="orange" onClick={() => setShowManualXp((v) => !v)}>
+            {showManualXp ? 'Hide manual XP' : 'Show manual XP'}
+          </RpgButton>
+          {showManualXp && (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+              <RpgButton variant="orange" onClick={() => handleAddXp(10)} disabled={addingXp}>
+                +10 XP
+              </RpgButton>
+              <RpgButton variant="orange" onClick={() => handleAddXp(50)} disabled={addingXp}>
+                +50 XP
+              </RpgButton>
+              <RpgButton variant="green" onClick={() => handleAddXp(100)} disabled={addingXp}>
+                +100 XP
+              </RpgButton>
+            </div>
+          )}
+          {xpError && (
+            <p role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '8px' }}>
+              {xpError}
+            </p>
+          )}
         </RpgCard>
       </div>
     </RpgLayout>

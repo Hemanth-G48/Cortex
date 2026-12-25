@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -63,7 +64,8 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
     };
   }, []);
 
-  return (
+  // Portal to body: a transformed ancestor (.fade-in) would otherwise become the containing block (F-01).
+  return createPortal(
     <div
       className="modal-overlay"
       onClick={(e) => {
@@ -76,6 +78,7 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
         </h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

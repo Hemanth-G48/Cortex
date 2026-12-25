@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
+import { readFileSync } from 'node:fs';
+
+// Vitest turns CSS imports into empty strings, so read the stylesheets directly.
+const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+// Layout proof is on real pixels (VQA harness); these check that the grid tracks cannot grow to min-content.
+describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
+  it('fitness-hub layout column uses minmax(0, 1fr) so the weekly strip scrolls inside its box (F-07)', () => {
+    expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-layout\s*\{[^}]*grid-template-columns:\s*300px\s+minmax\(0,\s*1fr\)/);
+  });
+});

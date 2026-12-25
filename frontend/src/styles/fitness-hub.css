@@ -8,7 +8,7 @@
 /* ── Layout (Phases 57, 60, 63) ── */
 .fh-layout {
   display: grid;
-  grid-template-columns: 300px 1fr;
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }

@@ -4,7 +4,7 @@ import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { EmptyState } from '../components/shared/EmptyState';
-import type { Goal } from '../services/api';
+import type { Goal, Habit } from '../services/api';
 
 export const Goals = () => {
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -13,8 +13,12 @@ export const Goals = () => {
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [quarter, setQuarter] = useState('Q1');
-  const [year, setYear] = useState(new Date().getFullYear());
+  // Text, not number: Number('') is 0 and a cleared input must not become a year.
+  const [yearText, setYearText] = useState(String(new Date().getFullYear()));
+  const yearNum = Number(yearText);
+  const yearValid = yearText.trim() !== '' && Number.isInteger(yearNum);
   const [habitId, setHabitId] = useState('');
+  const [habits, setHabits] = useState<Habit[]>([]);
   const [targetDate, setTargetDate] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -25,18 +29,20 @@ export const Goals = () => {
       .then(setGoals)
       .catch(() => setError('Could not load goals — is the backend running?'))
       .finally(() => setLoading(false));
+    // Habit picker options. On failure the picker offers only "No habit".
+    endpoints.habits.list().then(setHabits).catch(() => setHabits([]));
   }, []);
 
   useEffect(() => { load(); }, [load]);
 
   const create = async () => {
-    if (!title.trim() || saving) return;
+    if (!title.trim() || saving || !yearValid) return;
     setSaving(true);
     try {
       await endpoints.goals.create({
         title,
         quarter,
-        year,
+        year: yearNum,
         habit_id: habitId ? Number(habitId) : null,
         target_date: targetDate || null,
         progress_percentage: 0,
@@ -101,13 +107,16 @@ export const Goals = () => {
               style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
               <option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option>
             </select>
-            <input type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: 70, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
+            <input type="number" value={yearText} onChange={(e) => setYearText(e.target.value)} style={{ width: 70, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
           </div>
-          <input placeholder="Habit ID (optional)" value={habitId} onChange={(e) => setHabitId(e.target.value)}
-            style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
+          <select aria-label="Habit" value={habitId} onChange={(e) => setHabitId(e.target.value)}
+            style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
+            <option value="">No habit</option>
+            {habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+          </select>
           <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)}
             style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
-          <button className="btn-complete" onClick={create} disabled={!title.trim() || saving}>Create Goal</button>
+          <button className="btn-complete" onClick={create} disabled={!title.trim() || saving || !yearValid}>Create Goal</button>
         </div>
       )}
 

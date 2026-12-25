@@ -1,0 +1,1576 @@
+{
+  "analytics": {
+    "excluded": [
+      "page opens",
+      "study minutes",
+      "activity counts",
+      "productivity score"
+    ],
+    "generated_at": "2026-03-02T12:00:00",
+    "metrics": {
+      "consistency": {
+        "definition": "Distinct calendar days in the last 28 days with at least one observed result. Counts days, not event volume.",
+        "unit": "days",
+        "value": 28
+      },
+      "mastery_trend": {
+        "definition": "Observed results (practice, quiz or grade events) per topic per calendar week, Monday start, in the last 28 days. Study, session, lab and self-report events are excluded.",
+        "unit": "observed results per topic per week",
+        "value": [
+          {
+            "observed_results": 4,
+            "topic_id": 1,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 1,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 1,
+            "week_start": "2026-03-02"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 2,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 2,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 2,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 2,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 3,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 3,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 4,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 6,
+            "topic_id": 4,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 5,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 5,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 7,
+            "topic_id": 5,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 6,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 6,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 6,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 6,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 7,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 7,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 7,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 8,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 8,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 8,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 9,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 9,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 9,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 9,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 10,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 10,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 10,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 10,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 11,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 11,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 11,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 6,
+            "topic_id": 11,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 12,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 12,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 12,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 13,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 13,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 13,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 14,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 14,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 14,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 14,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 15,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 15,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 15,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 15,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 16,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 16,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 16,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 17,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 17,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 17,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 18,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 18,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 18,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 18,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 19,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 19,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 19,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 20,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 20,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 20,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 20,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 20,
+            "week_start": "2026-03-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 21,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 21,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 21,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 21,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 4,
+            "topic_id": 22,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 22,
+            "week_start": "2026-02-09"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 22,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 23,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 3,
+            "topic_id": 23,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 23,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 24,
+            "week_start": "2026-02-02"
+          },
+          {
+            "observed_results": 2,
+            "topic_id": 24,
+            "week_start": "2026-02-16"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 24,
+            "week_start": "2026-02-23"
+          },
+          {
+            "observed_results": 1,
+            "topic_id": 24,
+            "week_start": "2026-03-02"
+          }
+        ]
+      },
+      "planned_vs_completed": {
+        "completed": 5,
+        "definition": "Learning tasks created in the last 28 days that are marked done, divided by all learning tasks created in the same window. The schema has no scheduled or completed date, so creation date sets the window. Null when none.",
+        "scheduled": 7,
+        "unit": "ratio 0-1, or null",
+        "value": 0.7142857142857143
+      },
+      "practice_accuracy": {
+        "correct": 43,
+        "definition": "Verified practice answers in the last 28 days: answered rows with a deterministic (server-graded) verdict. Correct divided by verified answers. AI-judged, pending and superseded rows are excluded. Null when none.",
+        "unit": "ratio 0-1, or null",
+        "value": 0.581081081081081,
+        "verified_answers": 74
+      },
+      "readiness_evidence": {
+        "definition": "Per subject, the number of topics in each exam-readiness bucket (P6-27). Buckets only; no grade or percentage.",
+        "unit": "topics per bucket",
+        "value": [
+          {
+            "insufficient_evidence": 0,
+            "prerequisite_gaps": 2,
+            "strong": 1,
+            "subject_id": 1,
+            "weak": 5
+          },
+          {
+            "insufficient_evidence": 0,
+            "prerequisite_gaps": 3,
+            "strong": 1,
+            "subject_id": 2,
+            "weak": 4
+          },
+          {
+            "insufficient_evidence": 0,
+            "prerequisite_gaps": 3,
+            "strong": 2,
+            "subject_id": 3,
+            "weak": 3
+          }
+        ]
+      },
+      "revision_completion": {
+        "definition": "Items with at least one explicit review (a revision event written when the learner grades a review) in the last 28 days, divided by items that fell due in the window or were reviewed in it. Counted per item, so the value is between 0 and 1. Null when no item is due. The raw event count is reported separately.",
+        "explicit_reviews": 54,
+        "items_due": 14,
+        "items_reviewed": 13,
+        "unit": "ratio 0-1, or null",
+        "value": 0.9285714285714286
+      },
+      "topic_progress": {
+        "definition": "Count of this user's topics in each learner state (six-state label, P6-09), computed from observed evidence only. Current, not windowed.",
+        "unit": "topics",
+        "value": {
+          "developing": 14,
+          "insufficient_evidence": 0,
+          "learning": 5,
+          "not_assessed": 0,
+          "proficient": 4,
+          "strong": 1
+        }
+      },
+      "weak_topic_distribution": {
+        "definition": "Count of topics in the learning and developing states (the weak readiness buckets, P6-27).",
+        "unit": "topics",
+        "value": {
+          "developing": 14,
+          "learning": 5
+        }
+      }
+    },
+    "window_days": 28,
+    "window_start": "2026-02-03"
+  },
+  "readiness_buckets": {
+    "1": {
+      "insufficient_evidence": [],
+      "prerequisite_gaps": [
+        {
+          "n_days": 23,
+          "n_raw": 29,
+          "name": "S0 T4",
+          "reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
+          "state": "strong",
+          "topic_id": 5,
+          "unmet_prerequisites": 1
+        },
+        {
+          "n_days": 24,
+          "n_raw": 30,
+          "name": "S0 T7",
+          "reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 8,
+          "unmet_prerequisites": 1
+        }
+      ],
+      "strong": [
+        {
+          "n_days": 23,
+          "n_raw": 26,
+          "name": "S0 T1",
+          "reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
+          "state": "proficient",
+          "topic_id": 2,
+          "unmet_prerequisites": 0
+        }
+      ],
+      "weak": [
+        {
+          "n_days": 26,
+          "n_raw": 27,
+          "name": "S0 T0",
+          "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+          "state": "developing",
+          "topic_id": 1,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 25,
+          "n_raw": 30,
+          "name": "S0 T2",
+          "reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+          "state": "developing",
+          "topic_id": 3,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 21,
+          "n_raw": 25,
+          "name": "S0 T3",
+          "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+          "state": "learning",
+          "topic_id": 4,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 22,
+          "n_raw": 28,
+          "name": "S0 T5",
+          "reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
+          "state": "learning",
+          "topic_id": 6,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 27,
+          "n_raw": 28,
+          "name": "S0 T6",
+          "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+          "state": "developing",
+          "topic_id": 7,
+          "unmet_prerequisites": 0
+        }
+      ]
+    },
+    "2": {
+      "insufficient_evidence": [],
+      "prerequisite_gaps": [
+        {
+          "n_days": 24,
+          "n_raw": 27,
+          "name": "S1 T1",
+          "reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+          "state": "developing",
+          "topic_id": 10,
+          "unmet_prerequisites": 1
+        },
+        {
+          "n_days": 24,
+          "n_raw": 28,
+          "name": "S1 T4",
+          "reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+          "state": "developing",
+          "topic_id": 13,
+          "unmet_prerequisites": 1
+        },
+        {
+          "n_days": 20,
+          "n_raw": 25,
+          "name": "S1 T7",
+          "reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+          "state": "developing",
+          "topic_id": 16,
+          "unmet_prerequisites": 1
+        }
+      ],
+      "strong": [
+        {
+          "n_days": 21,
+          "n_raw": 25,
+          "name": "S1 T0",
+          "reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
+          "state": "proficient",
+          "topic_id": 9,
+          "unmet_prerequisites": 0
+        }
+      ],
+      "weak": [
+        {
+          "n_days": 23,
+          "n_raw": 28,
+          "name": "S1 T2",
+          "reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 11,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 24,
+          "n_raw": 25,
+          "name": "S1 T3",
+          "reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
+          "state": "learning",
+          "topic_id": 12,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 32,
+          "n_raw": 35,
+          "name": "S1 T5",
+          "reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+          "state": "developing",
+          "topic_id": 14,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 22,
+          "n_raw": 25,
+          "name": "S1 T6",
+          "reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+          "state": "learning",
+          "topic_id": 15,
+          "unmet_prerequisites": 0
+        }
+      ]
+    },
+    "3": {
+      "insufficient_evidence": [],
+      "prerequisite_gaps": [
+        {
+          "n_days": 19,
+          "n_raw": 24,
+          "name": "S2 T1",
+          "reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 18,
+          "unmet_prerequisites": 1
+        },
+        {
+          "n_days": 20,
+          "n_raw": 22,
+          "name": "S2 T4",
+          "reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 21,
+          "unmet_prerequisites": 1
+        },
+        {
+          "n_days": 22,
+          "n_raw": 26,
+          "name": "S2 T7",
+          "reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 24,
+          "unmet_prerequisites": 1
+        }
+      ],
+      "strong": [
+        {
+          "n_days": 25,
+          "n_raw": 25,
+          "name": "S2 T2",
+          "reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
+          "state": "proficient",
+          "topic_id": 19,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 22,
+          "n_raw": 30,
+          "name": "S2 T6",
+          "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
+          "state": "proficient",
+          "topic_id": 23,
+          "unmet_prerequisites": 0
+        }
+      ],
+      "weak": [
+        {
+          "n_days": 29,
+          "n_raw": 32,
+          "name": "S2 T0",
+          "reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+          "state": "developing",
+          "topic_id": 17,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 26,
+          "n_raw": 31,
+          "name": "S2 T3",
+          "reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+          "state": "developing",
+          "topic_id": 20,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 22,
+          "n_raw": 23,
+          "name": "S2 T5",
+          "reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+          "state": "learning",
+          "topic_id": 22,
+          "unmet_prerequisites": 0
+        }
+      ]
+    }
+  },
+  "subject_states": {
+    "1": [
+      {
+        "cleared": true,
+        "cleared_by": "override",
+        "confidence": 0.8438,
+        "last_successful_review": "2026-02-14T10:34:00",
+        "method": "gate-recency-v1",
+        "n_days": 26,
+        "n_items": 17,
+        "n_raw": 27,
+        "next_review": "2026-02-27",
+        "reason": "Learner marked this objective as mastered.",
+        "retention": 0.9685,
+        "stage": "completed",
+        "state": "developing",
+        "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+        "topic_id": 1
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8636,
+        "last_successful_review": "2026-01-19T02:12:00",
+        "method": "gate-recency-v1",
+        "n_days": 23,
+        "n_items": 21,
+        "n_raw": 26,
+        "next_review": "2026-01-25",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "proficient",
+        "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
+        "topic_id": 2
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.875,
+        "last_successful_review": "2026-01-29T02:11:00",
+        "method": "gate-recency-v1",
+        "n_days": 25,
+        "n_items": 23,
+        "n_raw": 30,
+        "next_review": null,
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+        "topic_id": 3
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8585,
+        "last_successful_review": "2026-02-21T04:29:00",
+        "method": "gate-recency-v1",
+        "n_days": 21,
+        "n_items": 19,
+        "n_raw": 25,
+        "next_review": "2026-01-25",
+        "reason": "Score 0.33 is below the 0.90 gate.",
+        "retention": null,
+        "stage": "practice",
+        "state": "learning",
+        "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+        "topic_id": 4
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.875,
+        "last_successful_review": null,
+        "method": "gate-recency-v1",
+        "n_days": 23,
+        "n_items": 23,
+        "n_raw": 29,
+        "next_review": "2026-03-14",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": 0.6407,
+        "stage": "practice",
+        "state": "strong",
+        "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
+        "topic_id": 5
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.876,
+        "last_successful_review": "2026-02-27T00:21:00",
+        "method": "gate-recency-v1",
+        "n_days": 22,
+        "n_items": 22,
+        "n_raw": 28,
+        "next_review": null,
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "learning",
+        "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
+        "topic_id": 6
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8696,
+        "last_successful_review": "2026-01-27T21:21:00",
+        "method": "gate-recency-v1",
+        "n_days": 27,
+        "n_items": 22,
+        "n_raw": 28,
+        "next_review": "2026-02-10",
+        "reason": "Score 0.54 is below the 0.90 gate.",
+        "retention": 0.9279,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+        "topic_id": 7
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8469,
+        "last_successful_review": "2026-01-24T21:57:00",
+        "method": "gate-recency-v1",
+        "n_days": 24,
+        "n_items": 17,
+        "n_raw": 30,
+        "next_review": "2026-03-02",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
+        "topic_id": 8
+      }
+    ],
+    "2": [
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8295,
+        "last_successful_review": null,
+        "method": "gate-recency-v1",
+        "n_days": 21,
+        "n_items": 17,
+        "n_raw": 25,
+        "next_review": null,
+        "reason": "Score 0.62 is below the 0.90 gate.",
+        "retention": null,
+        "stage": "practice",
+        "state": "proficient",
+        "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
+        "topic_id": 9
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8673,
+        "last_successful_review": "2026-02-23T03:09:00",
+        "method": "gate-recency-v1",
+        "n_days": 24,
+        "n_items": 20,
+        "n_raw": 27,
+        "next_review": "2026-02-24",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+        "topic_id": 10
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8485,
+        "last_successful_review": "2026-02-15T13:14:00",
+        "method": "gate-recency-v1",
+        "n_days": 23,
+        "n_items": 18,
+        "n_raw": 28,
+        "next_review": "2026-03-13",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": 0.8583,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+        "topic_id": 11
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8333,
+        "last_successful_review": "2025-12-13T22:22:00",
+        "method": "gate-recency-v1",
+        "n_days": 24,
+        "n_items": 17,
+        "n_raw": 25,
+        "next_review": null,
+        "reason": "Score 0.39 is below the 0.90 gate.",
+        "retention": null,
+        "stage": "practice",
+        "state": "learning",
+        "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
+        "topic_id": 12
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8585,
+        "last_successful_review": "2026-02-17T04:08:00",
+        "method": "gate-recency-v1",
+        "n_days": 24,
+        "n_items": 19,
+        "n_raw": 28,
+        "next_review": "2026-02-13",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": 0.8792,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+        "topic_id": 13
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8819,
+        "last_successful_review": "2026-02-08T01:30:00",
+        "method": "gate-recency-v1",
+        "n_days": 32,
+        "n_items": 24,
+        "n_raw": 35,
+        "next_review": "2026-03-05",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+        "topic_id": 14
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8469,
+        "last_successful_review": "2026-02-20T13:08:00",
+        "method": "gate-recency-v1",
+        "n_days": 22,
+        "n_items": 17,
+        "n_raw": 25,
+        "next_review": null,
+        "reason": "Score 0.37 is below the 0.90 gate.",
+        "retention": null,
+        "stage": "practice",
+        "state": "learning",
+        "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+        "topic_id": 15
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8636,
+        "last_successful_review": "2026-02-16T22:05:00",
+        "method": "gate-recency-v1",
+        "n_days": 20,
+        "n_items": 21,
+        "n_raw": 25,
+        "next_review": "2026-02-09",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+        "topic_id": 16
+      }
+    ],
+    "3": [
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8684,
+        "last_successful_review": "2026-02-27T20:55:00",
+        "method": "gate-recency-v1",
+        "n_days": 29,
+        "n_items": 21,
+        "n_raw": 32,
+        "next_review": "2026-03-17",
+        "reason": "Score 0.49 is below the 0.90 gate.",
+        "retention": 0.9201,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+        "topic_id": 17
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8454,
+        "last_successful_review": "2026-02-07T22:02:00",
+        "method": "gate-recency-v1",
+        "n_days": 19,
+        "n_items": 18,
+        "n_raw": 24,
+        "next_review": null,
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+        "topic_id": 18
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8387,
+        "last_successful_review": "2026-02-26T00:11:00",
+        "method": "gate-recency-v1",
+        "n_days": 25,
+        "n_items": 16,
+        "n_raw": 25,
+        "next_review": "2026-03-08",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": 0.8264,
+        "stage": "practice",
+        "state": "proficient",
+        "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
+        "topic_id": 19
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8718,
+        "last_successful_review": "2026-02-23T07:49:00",
+        "method": "gate-recency-v1",
+        "n_days": 26,
+        "n_items": 24,
+        "n_raw": 31,
+        "next_review": "2026-01-22",
+        "reason": "Score 0.56 is below the 0.90 gate.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+        "topic_id": 20
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8515,
+        "last_successful_review": "2026-02-12T05:56:00",
+        "method": "gate-recency-v1",
+        "n_days": 20,
+        "n_items": 18,
+        "n_raw": 22,
+        "next_review": null,
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
+        "topic_id": 21
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8333,
+        "last_successful_review": "2025-12-19T02:40:00",
+        "method": "gate-recency-v1",
+        "n_days": 22,
+        "n_items": 17,
+        "n_raw": 23,
+        "next_review": "2026-01-30",
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "learning",
+        "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+        "topic_id": 22
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.8515,
+        "last_successful_review": "2026-02-09T11:12:00",
+        "method": "gate-recency-v1",
+        "n_days": 22,
+        "n_items": 18,
+        "n_raw": 30,
+        "next_review": "2026-02-08",
+        "reason": "Score 0.67 is below the 0.90 gate.",
+        "retention": 0.7037,
+        "stage": "practice",
+        "state": "proficient",
+        "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
+        "topic_id": 23
+      },
+      {
+        "cleared": false,
+        "cleared_by": null,
+        "confidence": 0.85,
+        "last_successful_review": "2026-02-12T21:59:00",
+        "method": "gate-recency-v1",
+        "n_days": 22,
+        "n_items": 17,
+        "n_raw": 26,
+        "next_review": null,
+        "reason": "Qualitative objective: needs an explanation check or a manual override.",
+        "retention": null,
+        "stage": "practice",
+        "state": "developing",
+        "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+        "topic_id": 24
+      }
+    ]
+  },
+  "topic_states": {
+    "1": {
+      "cleared": true,
+      "cleared_by": "override",
+      "confidence": 0.8438,
+      "last_successful_review": "2026-02-14T10:34:00",
+      "method": "gate-recency-v1",
+      "n_days": 26,
+      "n_items": 17,
+      "n_raw": 27,
+      "next_review": "2026-02-27",
+      "reason": "Learner marked this objective as mastered.",
+      "retention": 0.9685,
+      "stage": "completed",
+      "state": "developing",
+      "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+      "topic_id": 1
+    },
+    "10": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8673,
+      "last_successful_review": "2026-02-23T03:09:00",
+      "method": "gate-recency-v1",
+      "n_days": 24,
+      "n_items": 20,
+      "n_raw": 27,
+      "next_review": "2026-02-24",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+      "topic_id": 10
+    },
+    "11": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8485,
+      "last_successful_review": "2026-02-15T13:14:00",
+      "method": "gate-recency-v1",
+      "n_days": 23,
+      "n_items": 18,
+      "n_raw": 28,
+      "next_review": "2026-03-13",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": 0.8583,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+      "topic_id": 11
+    },
+    "12": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8333,
+      "last_successful_review": "2025-12-13T22:22:00",
+      "method": "gate-recency-v1",
+      "n_days": 24,
+      "n_items": 17,
+      "n_raw": 25,
+      "next_review": null,
+      "reason": "Score 0.39 is below the 0.90 gate.",
+      "retention": null,
+      "stage": "practice",
+      "state": "learning",
+      "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
+      "topic_id": 12
+    },
+    "13": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8585,
+      "last_successful_review": "2026-02-17T04:08:00",
+      "method": "gate-recency-v1",
+      "n_days": 24,
+      "n_items": 19,
+      "n_raw": 28,
+      "next_review": "2026-02-13",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": 0.8792,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+      "topic_id": 13
+    },
+    "14": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8819,
+      "last_successful_review": "2026-02-08T01:30:00",
+      "method": "gate-recency-v1",
+      "n_days": 32,
+      "n_items": 24,
+      "n_raw": 35,
+      "next_review": "2026-03-05",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+      "topic_id": 14
+    },
+    "15": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8469,
+      "last_successful_review": "2026-02-20T13:08:00",
+      "method": "gate-recency-v1",
+      "n_days": 22,
+      "n_items": 17,
+      "n_raw": 25,
+      "next_review": null,
+      "reason": "Score 0.37 is below the 0.90 gate.",
+      "retention": null,
+      "stage": "practice",
+      "state": "learning",
+      "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+      "topic_id": 15
+    },
+    "16": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8636,
+      "last_successful_review": "2026-02-16T22:05:00",
+      "method": "gate-recency-v1",
+      "n_days": 20,
+      "n_items": 21,
+      "n_raw": 25,
+      "next_review": "2026-02-09",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+      "topic_id": 16
+    },
+    "17": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8684,
+      "last_successful_review": "2026-02-27T20:55:00",
+      "method": "gate-recency-v1",
+      "n_days": 29,
+      "n_items": 21,
+      "n_raw": 32,
+      "next_review": "2026-03-17",
+      "reason": "Score 0.49 is below the 0.90 gate.",
+      "retention": 0.9201,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+      "topic_id": 17
+    },
+    "18": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8454,
+      "last_successful_review": "2026-02-07T22:02:00",
+      "method": "gate-recency-v1",
+      "n_days": 19,
+      "n_items": 18,
+      "n_raw": 24,
+      "next_review": null,
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+      "topic_id": 18
+    },
+    "19": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8387,
+      "last_successful_review": "2026-02-26T00:11:00",
+      "method": "gate-recency-v1",
+      "n_days": 25,
+      "n_items": 16,
+      "n_raw": 25,
+      "next_review": "2026-03-08",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": 0.8264,
+      "stage": "practice",
+      "state": "proficient",
+      "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
+      "topic_id": 19
+    },
+    "2": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8636,
+      "last_successful_review": "2026-01-19T02:12:00",
+      "method": "gate-recency-v1",
+      "n_days": 23,
+      "n_items": 21,
+      "n_raw": 26,
+      "next_review": "2026-01-25",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "proficient",
+      "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
+      "topic_id": 2
+    },
+    "20": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8718,
+      "last_successful_review": "2026-02-23T07:49:00",
+      "method": "gate-recency-v1",
+      "n_days": 26,
+      "n_items": 24,
+      "n_raw": 31,
+      "next_review": "2026-01-22",
+      "reason": "Score 0.56 is below the 0.90 gate.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+      "topic_id": 20
+    },
+    "21": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8515,
+      "last_successful_review": "2026-02-12T05:56:00",
+      "method": "gate-recency-v1",
+      "n_days": 20,
+      "n_items": 18,
+      "n_raw": 22,
+      "next_review": null,
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
+      "topic_id": 21
+    },
+    "22": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8333,
+      "last_successful_review": "2025-12-19T02:40:00",
+      "method": "gate-recency-v1",
+      "n_days": 22,
+      "n_items": 17,
+      "n_raw": 23,
+      "next_review": "2026-01-30",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "learning",
+      "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+      "topic_id": 22
+    },
+    "23": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8515,
+      "last_successful_review": "2026-02-09T11:12:00",
+      "method": "gate-recency-v1",
+      "n_days": 22,
+      "n_items": 18,
+      "n_raw": 30,
+      "next_review": "2026-02-08",
+      "reason": "Score 0.67 is below the 0.90 gate.",
+      "retention": 0.7037,
+      "stage": "practice",
+      "state": "proficient",
+      "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
+      "topic_id": 23
+    },
+    "24": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.85,
+      "last_successful_review": "2026-02-12T21:59:00",
+      "method": "gate-recency-v1",
+      "n_days": 22,
+      "n_items": 17,
+      "n_raw": 26,
+      "next_review": null,
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+      "topic_id": 24
+    },
+    "3": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.875,
+      "last_successful_review": "2026-01-29T02:11:00",
+      "method": "gate-recency-v1",
+      "n_days": 25,
+      "n_items": 23,
+      "n_raw": 30,
+      "next_review": null,
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+      "topic_id": 3
+    },
+    "4": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8585,
+      "last_successful_review": "2026-02-21T04:29:00",
+      "method": "gate-recency-v1",
+      "n_days": 21,
+      "n_items": 19,
+      "n_raw": 25,
+      "next_review": "2026-01-25",
+      "reason": "Score 0.33 is below the 0.90 gate.",
+      "retention": null,
+      "stage": "practice",
+      "state": "learning",
+      "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+      "topic_id": 4
+    },
+    "5": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.875,
+      "last_successful_review": null,
+      "method": "gate-recency-v1",
+      "n_days": 23,
+      "n_items": 23,
+      "n_raw": 29,
+      "next_review": "2026-03-14",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": 0.6407,
+      "stage": "practice",
+      "state": "strong",
+      "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
+      "topic_id": 5
+    },
+    "6": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.876,
+      "last_successful_review": "2026-02-27T00:21:00",
+      "method": "gate-recency-v1",
+      "n_days": 22,
+      "n_items": 22,
+      "n_raw": 28,
+      "next_review": null,
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "learning",
+      "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
+      "topic_id": 6
+    },
+    "7": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8696,
+      "last_successful_review": "2026-01-27T21:21:00",
+      "method": "gate-recency-v1",
+      "n_days": 27,
+      "n_items": 22,
+      "n_raw": 28,
+      "next_review": "2026-02-10",
+      "reason": "Score 0.54 is below the 0.90 gate.",
+      "retention": 0.9279,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+      "topic_id": 7
+    },
+    "8": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8469,
+      "last_successful_review": "2026-01-24T21:57:00",
+      "method": "gate-recency-v1",
+      "n_days": 24,
+      "n_items": 17,
+      "n_raw": 30,
+      "next_review": "2026-03-02",
+      "reason": "Qualitative objective: needs an explanation check or a manual override.",
+      "retention": null,
+      "stage": "practice",
+      "state": "developing",
+      "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
+      "topic_id": 8
+    },
+    "9": {
+      "cleared": false,
+      "cleared_by": null,
+      "confidence": 0.8295,
+      "last_successful_review": null,
+      "method": "gate-recency-v1",
+      "n_days": 21,
+      "n_items": 17,
+      "n_raw": 25,
+      "next_review": null,
+      "reason": "Score 0.62 is below the 0.90 gate.",
+      "retention": null,
+      "stage": "practice",
+      "state": "proficient",
+      "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
+      "topic_id": 9
+    }
+  }
+}

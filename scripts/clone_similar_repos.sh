@@ -6,7 +6,7 @@ set -u
 START="${1:-1}"
 END="${2:-69}"
 
-cd /home/hemanth/productivity_app || exit 1
+cd "$(dirname "$0")/.." || exit 1
 
 run_one() {
   local r="$1" o d

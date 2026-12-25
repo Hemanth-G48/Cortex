@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path("/home/hemanth/productivity_app")
+ROOT = Path(__file__).resolve().parents[1]
 
 # (idea_number, idea_title, repo_list) for each phase — repo list derived from REPOS_REUSE_ANALYSIS.md
 PHASES = {

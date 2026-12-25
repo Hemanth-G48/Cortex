@@ -67,7 +67,8 @@ MAX_CLIP_CHARS = MAX_EXTRACTED_CHARS  # 60,000 — same cap as ingestion
 MIN_CONTENT_CHARS = 120  # non-whitespace characters
 PREVIEW_CHARS = 600
 
-USER_AGENT = "CortexWebClip/1.0 (+https://github.com/Hemanth-G48/Cortex)"
+# Generic product token only: no handle, URL or contact detail is sent to sites.
+USER_AGENT = "Cortex-StudyApp/1.0"
 # Strict allow-list: no Cookie, Authorization, Referer or session data.
 REQUEST_HEADERS = {
     "User-Agent": USER_AGENT,

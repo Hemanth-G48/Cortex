@@ -11,6 +11,8 @@
   --accent-hover: #f05a7c;
   --accent-glow: rgba(232, 73, 109, 0.25);
   --accent-muted: rgba(232, 73, 109, 0.15);
+  /* F-09: accent as text on dark surfaces; #e8496d was 4.3:1 on the sidebar tint */
+  --accent-text: #f47a94;
 
   --text-primary: #e8eaed;
   --text-secondary: #9aa0a6;
@@ -26,8 +28,9 @@
   --on-success: #0d0e0f;
   --warning: #f9ca24;
   --warning-muted: rgba(249, 202, 36, 0.15);
-  --danger: #e8496d;
-  --info: #6c5ce7;
+  --danger: #f87171;
+  /* F-09: text tints, the saturated values were 3.1-3.6:1 on the dark cards */
+  --info: #a29bfe;
   --info-muted: rgba(108, 92, 231, 0.15);
 
   --radius: 8px;
@@ -54,11 +57,20 @@
   --vault-text-primary: #f8f9fa;
   --vault-text-muted: #9ca3af;
   --vault-border: #262626;
-  --habit-blue: #3b82f6;
+  --habit-blue: #60a5fa;
+  /* solid fills that carry white text (streak chip, completed week cells) */
+  --habit-blue-solid: #2563eb;
   --habit-green: #22c55e;
   --habit-orange: #f97316;
-  --habit-red: #ef4444;
+  --habit-red: #f87171;
+  /* solid red fill that carries white text (archive Delete button) */
+  --habit-red-solid: #b91c1c;
   --success-teal: #10b981;
+}
+
+/* color-scheme: dark makes unstyled buttons Chromium's light-grey ButtonFace (107,107,107); keep them on the dark surface */
+:where(button) {
+  background-color: var(--bg-hover);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -130,7 +142,7 @@ a:hover { color: var(--accent-hover); }
 
 .sidebar-link.active {
   background: var(--accent-muted);
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -1375,7 +1387,7 @@ input::placeholder, textarea::placeholder {
   user-select: none;
 }
 
-.week-cell-done { background: var(--habit-blue); }
+.week-cell-done { background: var(--habit-blue-solid); }
 .week-cell-missed { background: transparent; }
 .week-cell-blank { background: transparent; opacity: 0.4; }
 
@@ -1599,7 +1611,7 @@ textarea:focus-visible,
   --success-muted: rgba(34, 197, 94, 0.15);
   --warning: #fbbf24;
   --warning-muted: rgba(251, 191, 36, 0.15);
-  --danger: #ef4444;
+  --danger: #f87171;
   --danger-muted: rgba(239, 68, 68, 0.15);
   --info: #3b82f6;
   --info-muted: rgba(59, 130, 246, 0.15);
@@ -1610,8 +1622,8 @@ textarea:focus-visible,
   --shadow-glow: 0 0 20px rgba(251, 191, 36, 0.2);
   --qc-gold: #fbbf24;
   --qc-success: #22c55e;
-  --qc-progress: #3b82f6;
-  --qc-locked: #ef4444;
+  --qc-progress: #60a5fa;
+  --qc-locked: #f87171;
   --qc-border: #282a2d;
 }
 
@@ -1622,6 +1634,7 @@ textarea:focus-visible,
   --bg-hover: #232323;
   --bg-sidebar: #0f0f0f;
   --accent: #ffd700;
+  --accent-text: #ffd700;
   --accent-hover: #ffe24d;
   --accent-glow: rgba(255, 215, 0, 0.22);
   --accent-muted: rgba(255, 215, 0, 0.12);
@@ -1634,9 +1647,9 @@ textarea:focus-visible,
   --success-muted: rgba(74, 222, 128, 0.15);
   --warning: #ffd700;
   --warning-muted: rgba(255, 215, 0, 0.15);
-  --danger: #f43f5e;
+  --danger: #fb7185;
   --danger-muted: rgba(244, 63, 94, 0.15);
-  --info: #3b82f6;
+  --info: #60a5fa;
   --info-muted: rgba(59, 130, 246, 0.15);
   --radius: 8px;
   --radius-lg: 12px;
@@ -1646,8 +1659,8 @@ textarea:focus-visible,
   /* Habit-tracker spec tokens */
   --ht-gold: #ffd700;
   --ht-good: #4ade80;
-  --ht-bad: #f43f5e;
-  --ht-blue: #3b82f6;
+  --ht-bad: #fb7185;
+  --ht-blue: #60a5fa;
   --ht-border: #262626;
 }
 
@@ -1670,18 +1683,19 @@ textarea:focus-visible,
   --success-muted: rgba(16, 185, 129, 0.15);
   --warning: #eab308;
   --warning-muted: rgba(234, 179, 8, 0.15);
-  --danger: #ef4444;
+  --danger: #f87171;
   --danger-muted: rgba(239, 68, 68, 0.15);
-  --info: #3b82f6;
+  --info: #60a5fa;
   --info-muted: rgba(59, 130, 246, 0.15);
   --radius: 10px;
   --radius-lg: 14px;
   --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
   /* Fitness-hub spec tokens */
-  --fh-blue: #3b82f6;
+  --fh-blue: #60a5fa;
+  --accent-text: #60a5fa;
   --fh-green: #22c55e;
   --fh-yellow: #eab308;
-  --fh-red: #ef4444;
+  --fh-red: #f87171;
   --fh-success: #10b981;
   --fh-border: #282a2d;
 }
@@ -1837,7 +1851,7 @@ textarea:focus-visible,
 .mini-calendar .mc-day.other { color: var(--text-muted); opacity: 0.45; }
 .mini-calendar .mc-day.today {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
   box-shadow: var(--shadow-glow);
 }
@@ -1938,7 +1952,7 @@ textarea:focus-visible,
 
 .lp-tab.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .lp-goal-grid {
@@ -2809,7 +2823,7 @@ textarea:focus-visible,
   height: 1.15rem;
   border-radius: 50%;
   background: var(--accent-muted);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.62rem;
   font-weight: 800;
   flex-shrink: 0;
@@ -2927,7 +2941,7 @@ textarea:focus-visible,
 .gap-goal-chip-active {
   background: var(--accent-muted);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: var(--shadow-glow);
 }
 
@@ -2997,7 +3011,7 @@ textarea:focus-visible,
 .group-row td { background: var(--bg-hover, rgba(128,128,128,0.08)); }
 .btn-success {
   background: var(--success, #2ecc71);
-  color: #fff;
+  color: var(--on-success);
 }
 .btn-success:hover { filter: brightness(1.1); }
 .pdf-frame {
@@ -3690,7 +3704,7 @@ input[type="date"]:focus-within {
 :root {
   --qc-gold: #fbbf24;
   --qc-success: #22c55e;
-  --qc-progress: #3b82f6;
-  --qc-locked: #ef4444;
+  --qc-progress: #60a5fa;
+  --qc-locked: #f87171;
   --qc-border: #282a2d;
 }

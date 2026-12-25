@@ -63,7 +63,7 @@ export const ArchiveHabits = () => {
             )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn-complete" onClick={() => unarchive(h.id)}>Unarchive</button>
-              <button className="btn-complete" onClick={() => remove(h.id)} style={{ background: 'var(--habit-red)', color: '#fff' }}>Delete</button>
+              <button className="btn-complete" onClick={() => remove(h.id)} style={{ background: 'var(--habit-red-solid)', color: '#fff' }}>Delete</button>
             </div>
           </div>
         ))}

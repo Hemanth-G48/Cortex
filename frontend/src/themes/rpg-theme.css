@@ -40,10 +40,10 @@
 
   /* ── RPG-specific semantic colors ── */
   --rpg-xp-gold: #ffd700;
-  --rpg-stat-str: #e53935;
+  --rpg-stat-str: #ef7b75;
   --rpg-stat-agi: #43a047;
   --rpg-stat-int: #1e88e5;
-  --rpg-stat-end: #8e24aa;
+  --rpg-stat-end: #b98ad6;
   --rpg-priority-high: #f44336;
   --rpg-priority-medium: #ff9800;
   --rpg-priority-low: #4caf50;
@@ -198,7 +198,7 @@
 
 .rpg-badge-red {
   background: var(--rpg-danger-muted);
-  color: var(--rpg-danger);
+  color: #f08a80;
 }
 
 .rpg-badge-gold {

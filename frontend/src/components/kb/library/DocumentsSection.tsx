@@ -61,7 +61,7 @@ function DocumentRow({ doc: d, actions }: { doc: KbDocument; actions: RowActions
           </div>
         )}
         {d.status === 'failed' && (
-          <div style={{ fontSize: '0.72rem', color: '#ef4444' }}>
+          <div style={{ fontSize: '0.72rem', color: '#f87171' }}>
             Couldn’t index: {d.last_error ?? 'no reason recorded — press ⟳ to retry'}
           </div>
         )}

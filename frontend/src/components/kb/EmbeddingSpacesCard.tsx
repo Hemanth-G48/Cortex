@@ -7,7 +7,7 @@ const STATUS: Record<string, { label: string; color: string; meaning: string }> 
   active: { label: 'In use', color: '#10b981', meaning: 'Search and new notes use this model.' },
   building: { label: 'Building', color: '#3b82f6', meaning: 'Being built beside the model in use. Search is not affected.' },
   ready: { label: 'Ready', color: '#8b5cf6', meaning: 'Complete and checked. Can be switched to.' },
-  failed: { label: 'Stopped', color: '#ef4444', meaning: 'The build stopped. It can be resumed.' },
+  failed: { label: 'Stopped', color: '#f87171', meaning: 'The build stopped. It can be resumed.' },
   retired: { label: 'Kept', color: '#6b7280', meaning: 'No longer in use. Its vectors are kept until you delete them.' },
   purged: { label: 'Deleted', color: '#9ca3af', meaning: 'Its vectors were deleted.' },
 };
@@ -85,13 +85,13 @@ function SpaceRow({ space: s, isRollbackTarget, busy, act }: RowProps) {
       )}
 
       {s.last_error && s.status === 'failed' && (
-        <div role="alert" style={{ fontSize: '0.75rem', color: '#ef4444' }}>
+        <div role="alert" style={{ fontSize: '0.75rem', color: '#f87171' }}>
           {s.last_error === 'cancelled' ? 'Cancelled.' : `Stopped: ${s.last_error}`}
         </div>
       )}
 
       {s.validation && (s.status === 'building' || s.status === 'ready') && (
-        <div style={{ fontSize: '0.75rem', color: s.validation.ok ? '#10b981' : '#ef4444' }}>
+        <div style={{ fontSize: '0.75rem', color: s.validation.ok ? '#10b981' : '#f87171' }}>
           {s.validation.ok
             ? `Checked ${new Date(s.validation.checked_at + 'Z').toLocaleString()}: all ${Object.keys(s.validation.checks).length} checks passed.`
             : `Check failed: ${failedChecks.join('; ')}. It cannot be switched to until this passes.`}
@@ -260,7 +260,7 @@ export const EmbeddingSpacesCard = () => {
         Embedding model
       </h3>
       {error && (
-        <p role="alert" style={{ fontSize: '0.8rem', color: '#ef4444', margin: '0.5rem 0 0' }}>
+        <p role="alert" style={{ fontSize: '0.8rem', color: '#f87171', margin: '0.5rem 0 0' }}>
           Couldn’t load embedding models: {error}{' '}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>
             Retry

@@ -69,7 +69,7 @@ export const StudyHeatmap = ({ days, habitDays, noteDays }: StudyHeatmapProps) =
                     justifyContent: 'center',
                     fontSize: 8,
                     lineHeight: 1,
-                    color: hasHabit || hasNote ? 'var(--text-primary)' : 'transparent',
+                    color: hasHabit || hasNote ? (d.minutes >= 50 ? '#0d0e0f' : '#ffffff') : 'transparent',
                   }}
                 >
                   {hasNote ? '•' : hasHabit ? '·' : ''}

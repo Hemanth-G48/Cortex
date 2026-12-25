@@ -122,7 +122,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
         {mission.linked_quests && <RpgBadge variant="gold">🔗 linked</RpgBadge>}
       </div>
 
-      <div style={{ fontSize: '0.75rem', color: '#707070', marginBottom: '8px' }}>
+      <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
         {mission.due_date ? <span>Due: {mission.due_date}</span> : <span>No deadline</span>}
       </div>
 
@@ -134,7 +134,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
               style={{ width: `${(completedCount / totalCount) * 100}%` }}
             />
           </div>
-          <div style={{ fontSize: '0.7rem', color: '#707070', marginBottom: '8px' }}>
+          <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: '8px' }}>
             {completedCount}/{totalCount} subtasks
           </div>
         </>
@@ -164,13 +164,13 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#888',
+                  color: '#9ca3af',
                   cursor: 'pointer',
                   fontSize: '0.8rem',
                   padding: '0 4px',
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.color = '#ff4444')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = '#888')}
+                onMouseLeave={(e) => (e.currentTarget.style.color = '#9ca3af')}
               >
                 ×
               </button>
@@ -181,7 +181,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
 
       {vaultTasks.length > 0 && (
         <div style={{ marginBottom: '8px' }}>
-          <div style={{ fontSize: '0.7rem', color: '#808080', marginBottom: '4px' }}>
+          <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: '4px' }}>
             📚 Suggested from your vault
           </div>
           {vaultTasks.map((s) => (
@@ -193,7 +193,7 @@ export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCa
                 style={{
                   background: 'transparent',
                   border: '1px solid #333',
-                  color: '#888',
+                  color: '#9ca3af',
                   cursor: 'pointer',
                   fontSize: '0.7rem',
                   borderRadius: '4px',

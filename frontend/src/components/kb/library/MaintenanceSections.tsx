@@ -41,7 +41,7 @@ export function DuplicatesSection({ duplicates, total, scanning, onScan, onMerge
                 <span style={{ fontSize: '0.8rem' }}>
                   #<strong>{d.document_id}</strong> ≅ #<strong>{d.duplicate_of_id}</strong>
                 </span>
-                <Chip label={`${(d.similarity * 100).toFixed(0)}%`} color={d.similarity >= 0.95 ? '#ef4444' : '#f59e0b'} />
+                <Chip label={`${(d.similarity * 100).toFixed(0)}%`} color={d.similarity >= 0.95 ? '#f87171' : '#f59e0b'} />
                 <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{d.method}</span>
                 <span style={{ flex: 1 }} />
                 <button
@@ -103,7 +103,7 @@ export function AutomationSection({ jobs, running, onRun }: AutomationSectionPro
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
                 <strong style={{ fontSize: '0.8rem' }}>{j.name}</strong>
-                <Chip label={j.enabled ? 'on' : 'off'} color={j.enabled ? '#10b981' : '#6b7280'} />
+                <Chip label={j.enabled ? 'on' : 'off'} color={j.enabled ? '#10b981' : '#9ca3af'} />
               </div>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{j.description}</div>
               <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
@@ -146,7 +146,7 @@ export function JobsSection({ jobs }: { jobs: KbJob[] }) {
               className="card"
               style={{ padding: '0.6rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}
             >
-              <Chip label={j.status} color={JOB_COLORS[j.status] ?? '#6b7280'} />
+              <Chip label={j.status} color={JOB_COLORS[j.status] ?? '#9ca3af'} />
               <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{j.job_type}</span>
               <div style={{ flex: 1, minWidth: 120 }}>
                 <div
@@ -176,7 +176,7 @@ export function JobsSection({ jobs }: { jobs: KbJob[] }) {
                 </span>
               )}
               {j.error && (
-                <span style={{ fontSize: '0.72rem', color: '#ef4444' }} title={j.error}>
+                <span style={{ fontSize: '0.72rem', color: '#f87171' }} title={j.error}>
                   ⚠ {j.error.length > 80 ? `${j.error.slice(0, 80)}…` : j.error}
                 </span>
               )}

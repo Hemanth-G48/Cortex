@@ -29,7 +29,7 @@ const styles = {
   rank: { width: 34, fontWeight: 800, fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center' as const },
   name: { fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' },
   meta: { fontSize: '0.68rem', color: 'var(--text-secondary)' },
-  xp: { marginLeft: 'auto', fontWeight: 800, fontSize: '0.85rem', color: 'var(--accent)' },
+  xp: { marginLeft: 'auto', fontWeight: 800, fontSize: '0.85rem', color: 'var(--accent-text)' },
 };
 
 export const Leaderboard = () => {
@@ -75,7 +75,7 @@ export const Leaderboard = () => {
             <span style={{ fontSize: '1.4rem' }}>🏆</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                You're <span style={{ color: 'var(--accent)' }}>#{me.rank}</span> of {me.total_users} students
+                You're <span style={{ color: 'var(--accent-text)' }}>#{me.rank}</span> of {me.total_users} students
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
                 Top {me.percentile}% · {me.total_xp.toLocaleString()} XP
@@ -99,7 +99,7 @@ export const Leaderboard = () => {
             type="button"
             className="btn btn-sm"
             onClick={() => setLimit(n)}
-            style={limit === n ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+            style={limit === n ? { color: 'var(--accent-text)', borderColor: 'var(--accent)' } : undefined}
           >
             Top {n}
           </button>
@@ -137,7 +137,7 @@ export const Leaderboard = () => {
             <div style={{ minWidth: 0 }}>
               <div style={styles.name}>
                 {e.name}
-                {e.me && <span style={{ fontSize: '0.62rem', color: 'var(--accent)', marginLeft: '0.35rem' }}>(you)</span>}
+                {e.me && <span style={{ fontSize: '0.62rem', color: 'var(--accent-text)', marginLeft: '0.35rem' }}>(you)</span>}
               </div>
               <div style={styles.meta}>Lv {e.level} · 🔥 {e.current_streak} day streak</div>
             </div>

@@ -3,7 +3,7 @@ import { mapLogs, toIso, type LogEntry } from '../../utils/vaultDates';
 import type { Habit } from '../../services/api';
 
 const ACCENT: Record<string, string> = {
-  blue: 'var(--habit-blue)',
+  blue: 'var(--habit-blue-solid)',
   green: 'var(--habit-green)',
   orange: 'var(--habit-orange)',
   red: 'var(--habit-red)',
@@ -20,7 +20,7 @@ interface HabitStreakCardProps {
 
 /** Streak card: 4-week check grid, completion %, streak badge, "Completed Today" checkbox. */
 export const HabitStreakCard = ({ habit, logs, onLog, onToggleToday }: HabitStreakCardProps) => {
-  const color = ACCENT[habit.color_theme] ?? 'var(--habit-blue)';
+  const color = ACCENT[habit.color_theme] ?? 'var(--habit-blue-solid)';
   const byDate = mapLogs(logs);
   const todayIso = toIso(new Date());
   const todayLog = byDate.get(todayIso);

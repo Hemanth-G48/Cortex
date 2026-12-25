@@ -303,7 +303,7 @@ export const Today = () => {
                   data-testid={`toggle-${s.id}`}
                   onChange={() => void toggleBlock(s.id)}
                 />
-                <span style={{ ...styles.chip, background: s.done ? 'var(--success-muted)' : 'var(--accent-muted)', color: s.done ? 'var(--success)' : 'var(--accent)' }}>
+                <span style={{ ...styles.chip, background: s.done ? 'var(--success-muted)' : 'var(--accent-muted)', color: s.done ? 'var(--success)' : 'var(--accent-text)' }}>
                   {s.time_range}
                 </span>
                 <span style={{ flex: 1, textDecoration: s.done ? 'line-through' : 'none', opacity: s.done ? 0.6 : 1 }}>

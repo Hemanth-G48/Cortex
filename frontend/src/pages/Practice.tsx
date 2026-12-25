@@ -19,7 +19,7 @@ import {
 type Tab = 'bank' | 'adaptive' | 'review' | 'mistakes';
 
 const difficultyColor = (d: string) =>
-  d === 'E' ? '#10b981' : d === 'H' ? '#ef4444' : '#f59e0b';
+  d === 'E' ? '#10b981' : d === 'H' ? '#f87171' : '#f59e0b';
 
 // Arrow keys move between tabs and select the tab they land on (automatic activation).
 const moveTabFocus = (e: KeyboardEvent<HTMLElement>) => {
@@ -242,7 +242,7 @@ export const Practice = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -311,7 +311,7 @@ export const Practice = () => {
               border: 'none',
               cursor: 'pointer',
               background: tab === t ? 'var(--accent)' : 'transparent',
-              color: tab === t ? '#fff' : 'var(--text-secondary)',
+              color: tab === t ? 'var(--on-accent)' : 'var(--text-secondary)',
             }}
           >
             {label}

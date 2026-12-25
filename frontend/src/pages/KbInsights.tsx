@@ -17,7 +17,7 @@ import type {
 function scoreColor(score: number): string {
   if (score >= 80) return '#10b981';
   if (score >= 50) return '#f59e0b';
-  return '#ef4444';
+  return '#f87171';
 }
 
 interface SignalCardProps {
@@ -51,7 +51,7 @@ const SignalCard = ({ icon, title, count, detail, hint }: SignalCardProps) => (
   </div>
 );
 
-const strengthColor = (s: number) => (s >= 0.6 ? '#10b981' : s >= 0.3 ? '#f59e0b' : '#ef4444');
+const strengthColor = (s: number) => (s >= 0.6 ? '#10b981' : s >= 0.3 ? '#f59e0b' : '#f87171');
 
 export const KbInsights = () => {
   const navigate = useNavigate();
@@ -172,7 +172,7 @@ export const KbInsights = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -383,8 +383,8 @@ export const KbInsights = () => {
                     style={{
                       fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
                       padding: '0.15rem 0.5rem', borderRadius: 999,
-                      color: n.reason === 'contradiction' ? '#ef4444' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6',
-                      background: `${n.reason === 'contradiction' ? '#ef4444' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6'}1a`,
+                      color: n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6',
+                      background: `${n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6'}1a`,
                     }}
                   >
                     {n.reason.replace('_', ' ')}

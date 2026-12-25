@@ -121,7 +121,7 @@ export const KnowledgeGraph = () => {
             borderRadius: '8px',
             marginBottom: '1rem',
             background: '#ef444422',
-            color: '#ef4444',
+            color: '#f87171',
             fontSize: '0.85rem',
           }}
         >

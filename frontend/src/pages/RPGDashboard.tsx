@@ -62,7 +62,7 @@ function StatCard({ label, value, color, suffix, progress, progressColor }: {
     <RpgCard>
       <div className="label" style={{ color: 'var(--rpg-text-muted)', fontSize: '0.65rem', textTransform: 'uppercase' }}>{label}</div>
       <div style={{ fontSize: '1.5rem', fontWeight: 700, color: color || 'var(--rpg-text)' }}>
-        {value}{suffix && <span style={{ fontSize: '0.8rem', color: '#888', marginLeft: 4 }}>{suffix}</span>}
+        {value}{suffix && <span style={{ fontSize: '0.8rem', color: '#9ca3af', marginLeft: 4 }}>{suffix}</span>}
       </div>
       {progress !== undefined && (
         <div className="rpg-progress-bar" style={{ marginTop: '8px' }}>
@@ -196,10 +196,10 @@ export const RPGDashboard = () => {
   // ── Stat bars ──
   const statBars: { label: string; value: number; max: number; color: string }[] = char
     ? [
-        { label: 'STR', value: char.strength, max: 20, color: '#e74c3c' },
+        { label: 'STR', value: char.strength, max: 20, color: '#f08a80' },
         { label: 'AGI', value: char.agility, max: 20, color: '#2ecc71' },
         { label: 'INT', value: char.intelligence, max: 20, color: '#3498db' },
-        { label: 'END', value: char.endurance, max: 20, color: '#9b59b6' },
+        { label: 'END', value: char.endurance, max: 20, color: '#b98ad6' },
       ]
     : [];
 
@@ -230,9 +230,9 @@ export const RPGDashboard = () => {
 
         {/* Error banner */}
         {errors.length > 0 && (
-          <RpgCard style={{ borderColor: '#e74c3c', marginBottom: 16, padding: 12 }}>
+          <RpgCard style={{ borderColor: '#f08a80', marginBottom: 16, padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.75rem', color: '#e74c3c', fontFamily: 'monospace' }}>
+              <span style={{ fontSize: '0.75rem', color: '#f08a80', fontFamily: 'monospace' }}>
                 ⚠ Failed to load: {errors.join(', ')}
               </span>
               <RpgButton variant="ghost" size="sm" onClick={fetchAll}>Retry</RpgButton>
@@ -247,7 +247,7 @@ export const RPGDashboard = () => {
           <StatCard label="Active Quests" value={activeQuests} />
           <StatCard label="Completed" value={`${completedQuests}Q / ${completedMissions}M`} color="#4caf50" progress={quests.length ? (completedQuests / quests.length) * 100 : 0} progressColor="green" />
           <StatCard label="Total XP Earned" value={totalXp} color="#ffd700" />
-          <StatCard label="XP to Next Level" value={xpToNext} color="#888" />
+          <StatCard label="XP to Next Level" value={xpToNext} color="#9ca3af" />
         </div>
 
         {/* ── Character Stats ── */}
@@ -276,7 +276,7 @@ export const RPGDashboard = () => {
               <div key={s.label}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.6rem', marginBottom: 2 }}>
                   <span style={{ color: s.color, fontWeight: 600, fontFamily: 'monospace' }}>{s.label}</span>
-                  <span style={{ color: '#888', fontFamily: 'monospace' }}>{s.value}/{s.max}</span>
+                  <span style={{ color: '#9ca3af', fontFamily: 'monospace' }}>{s.value}/{s.max}</span>
                 </div>
                 <div className="rpg-progress-bar" style={{ height: 6 }}>
                   <div style={{
@@ -395,7 +395,7 @@ export const RPGDashboard = () => {
                       <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.title}</div>
                       <div style={{ fontSize: '0.6rem', color: a.color, fontFamily: 'monospace' }}>{a.detail}</div>
                     </div>
-                    <span style={{ fontSize: '0.6rem', color: '#666', fontFamily: 'monospace', flexShrink: 0 }}>
+                    <span style={{ fontSize: '0.6rem', color: '#9ca3af', fontFamily: 'monospace', flexShrink: 0 }}>
                       {relativeTime(a.timestamp)}
                     </span>
                   </div>

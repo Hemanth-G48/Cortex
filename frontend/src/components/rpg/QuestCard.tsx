@@ -63,7 +63,7 @@ export const QuestCard = ({ quest, onComplete, onDelete, onEdit }: QuestCardProp
         <RpgBadge variant="gold">+{quest.xp_reward} XP</RpgBadge>
       </div>
 
-      <div style={{ fontSize: '0.75rem', color: '#707070', marginBottom: '8px' }}>
+      <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
         {quest.due_date && <span style={{ marginRight: '12px' }}>Due: {quest.due_date}</span>}
         {quest.time_estimate && <span>{quest.time_estimate} min</span>}
       </div>

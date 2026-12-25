@@ -15,7 +15,7 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const TYPE_COLORS: Record<string, string> = {
-  Homework: 'var(--info)',
+  Homework: '#6c5ce7',
   Quiz: 'var(--warning)',
   Project: 'var(--success)',
   Test: 'var(--danger)',

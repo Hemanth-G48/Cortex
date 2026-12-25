@@ -137,7 +137,7 @@ export const Character = () => {
               <span className="rpg-stat-value">
                 {s.value}
                 {s.vault !== null && (
-                  <span style={{ fontSize: '0.6rem', color: '#808080', marginLeft: 4 }} title="Vault-derived component">
+                  <span style={{ fontSize: '0.6rem', color: '#9ca3af', marginLeft: 4 }} title="Vault-derived component">
                     (📚{s.vault})
                   </span>
                 )}

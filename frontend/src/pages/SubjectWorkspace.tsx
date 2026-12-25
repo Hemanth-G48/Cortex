@@ -476,7 +476,7 @@ function TopicsTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy: 
             type="button"
             className="badge"
             style={{ cursor: 'pointer', border: 'none', background: filter === st ? 'var(--accent)' : 'var(--bg-hover)', color: filter === st ? '#0b0e14' : 'var(--text-secondary)', padding: '0.3rem 0.65rem', textTransform: 'capitalize' }}
-            onClick={() => { setFilter(st); load(st); }}
+            onClick={() => setFilter(st)} // PERF-3: the effect on `filter` reloads; calling load here fetched twice
           >
             {st}
           </button>

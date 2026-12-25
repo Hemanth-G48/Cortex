@@ -458,19 +458,30 @@ def supported_numbers(answer: str, items: list[dict]) -> list[int]:
 
 
 # --- conflicting sources (X-CITE) --------------------------------------------------------------------
-# Two cited blocks disagree when a sentence of each names the same subject and differs in a number or in
-# polarity. "Same subject": at least CONFLICT_MIN_SHARED content words in common, and at least
-# CONFLICT_MIN_JACCARD of the two sentences' words together. Numbers and negation reuse numbers_match
-# and the same word tokens as the support gate; no model call is made.
+# Two cited blocks disagree when a sentence of each is the same statement with a different number, or with
+# the negation on one side only. "Same statement": the same words once numbers and negation are removed.
+# Numbers reuse numbers_match and the same word tokens as the support gate; no model call is made.
+# Limit: a disagreement phrased with any extra word on one side is not detected (the cost of a low
+# false-flag rate on valid multi-block answers).
 _NEGATION_WORDS = frozenset({"not", "no", "never", "cannot", "without"})
 _NEGATION_RE = re.compile(r"\b(?:not|no|never|cannot|without)\b|n't\b", re.IGNORECASE)
-CONFLICT_MIN_SHARED = 2
-CONFLICT_MIN_JACCARD = 0.5
+# A disagreement is the same statement with another value. Looser word-overlap rules flagged valid pairs:
+# at Jaccard 0.5, 13 of 20 hand-written valid same-subject pairs ("9 hours on weekdays" / "4 hours on
+# Saturdays") were flagged; at 0.8, 2 of 20 ("Week 1 ... 3 topics" / "Week 2 ... 4 topics"). So the
+# sentences must match word for word apart from the number or the negation (X-CITE measurement).
+_IDENTIFIER_RE = re.compile(
+    r"\b(week|chapter|lesson|step|section|part|unit|module|question|figure|table|page)\s+(\d+)\b", re.IGNORECASE
+)
 
 
 def _subject(sentence: str) -> set[str]:
     """The sentence's words that name what it is about: numbers and negation words removed."""
     return {w for w in _tokens(sentence) if not w.isdigit() and w not in _NEGATION_WORDS}
+
+
+def _identifiers(sentence: str) -> set[tuple[str, str]]:
+    """Labelled numbers ("Week 2"): they name which item is meant, so two different labels are two different items."""
+    return {(w.lower(), n) for w, n in _IDENTIFIER_RE.findall(sentence)}
 
 
 def _best_sentence(claim: str, item: dict) -> str:
@@ -481,9 +492,7 @@ def _best_sentence(claim: str, item: dict) -> str:
 
 def _disagree(a: str, b: str) -> str | None:
     """Why two sentences about one subject cannot both be true, or None."""
-    sa, sb = _subject(a), _subject(b)
-    shared = sa & sb
-    if len(shared) < CONFLICT_MIN_SHARED or len(shared) / len(sa | sb) < CONFLICT_MIN_JACCARD:
+    if _subject(a) != _subject(b) or _identifiers(a) != _identifiers(b):
         return None
     if bool(_NEGATION_RE.search(a)) != bool(_NEGATION_RE.search(b)):
         return "opposite polarity for the same subject"

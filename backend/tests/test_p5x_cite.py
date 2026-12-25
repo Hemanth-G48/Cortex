@@ -143,6 +143,48 @@ def test_p5x_valid_multi_block_answers_flag_at_most_five_percent():
     assert flagged / len(pairs) <= VALID_FLAG_MAX, f"flagged {flagged}/{len(pairs)} valid two-block answers"
 
 
+# Hand-written VALID two-block answers on ONE subject with different values or qualifiers. All are correct
+# (each sentence is true for its own case), so any flag is a false positive. Written for X-CITE.
+SAME_SUBJECT_VALID = [
+    ("A pomodoro session lasts 25 minutes.", "A short break after a pomodoro lasts 5 minutes."),
+    ("The library is open 9 hours on weekdays.", "The library is open 4 hours on Saturdays."),
+    ("Adults need 8 hours of sleep each night.", "Teenagers need 9 hours of sleep each night."),
+    ("Water boils at 100 degrees Celsius at sea level.", "Water freezes at 0 degrees Celsius."),
+    ("The bus runs every 10 minutes during the day.", "The bus runs every 30 minutes at night."),
+    ("The first exam is on 12 March.", "The second exam is on 19 March."),
+    ("Children aged 5 need 10 hours of sleep.", "Adults aged 30 need 7 hours of sleep."),
+    ("The pool is 25 metres long.", "The pool is 50 metres wide at the deep end."),
+    ("Chess clocks give each player 15 minutes.", "The increment is 10 seconds per move."),
+    ("Tea should steep for 3 minutes.", "Green tea should steep for 2 minutes."),
+    ("The marathon is 42 kilometres long.", "The half marathon is 21 kilometres long."),
+    ("Bread bakes for 35 minutes at 200 degrees.", "Cookies bake for 12 minutes at 180 degrees."),
+    ("The gym opens at 6 am on weekdays.", "The gym opens at 8 am on weekends."),
+    ("Recommended daily water is 2 litres for adults.", "Recommended daily water is 1 litre for toddlers."),
+    ("The loan term is 5 years.", "The mortgage term is 30 years."),
+    ("Light travels at about 300000 km per second.", "Sound travels at about 343 metres per second."),
+    ("Quicksort takes 2 passes in the best case of this example.", "Quicksort takes 4 passes in the worst case of this example."),
+    ("Week 1 covers 3 topics.", "Week 2 covers 4 topics."),
+    ("The first lesson lasts 45 minutes.", "The lab lasts 90 minutes."),
+    ("Dogs can live about 12 years.", "Cats can live about 15 years."),
+]
+
+
+def test_p5x_valid_same_subject_answers_flag_at_most_five_percent():
+    flagged = []
+    for a, b in SAME_SUBJECT_VALID:
+        items = [_block(1, "notes/a.md", a), _block(2, "notes/b.md", b)]
+        if grounding.conflicts(f"{a} [source: notes/a.md] {b} [source: notes/b.md]", items):
+            flagged.append((a, b))
+    assert len(flagged) / len(SAME_SUBJECT_VALID) <= VALID_FLAG_MAX, flagged
+
+
+def test_p5x_conflict_limit_extra_word_is_not_detected():
+    """Documented limit: a disagreement with an extra word on one side is not flagged (keeps the false-flag rate low)."""
+    items = [_block(1, "notes/a.md", "The exam is on 12 March."),
+             _block(2, "notes/b.md", "The exam is on 19 March in Room B.")]
+    assert grounding.conflicts("The exam is on 12 March [source: notes/a.md]. The exam is on 19 March in Room B [source: notes/b.md].", items) == []
+
+
 def _real_model_or_skip(monkeypatch):
     monkeypatch.setattr(settings, "EMBEDDINGS_BACKEND", "fastembed")
     if spaces.configured().provider != spaces.FASTEMBED_PROVIDER:

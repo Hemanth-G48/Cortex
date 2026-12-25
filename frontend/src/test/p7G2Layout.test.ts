@@ -30,4 +30,8 @@ describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
   it('fitness-hub muscle grid uses six minmax(0, 1fr) tracks (F-07)', () => {
     expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-muscle-grid\s*\{[^}]*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
   });
+
+  it('fitness-hub expense cards use minmax(0, 1fr) so the fourth card is not hidden under the donut (F-07)', () => {
+    expect(read('../styles/fitness-hub.css')).toMatch(/\.fh-expense-row\s*\{[^}]*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+  });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
@@ -32,10 +32,13 @@ export const VaultSearch = () => {
   const [expandedQuery, setExpandedQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each search gets a sequence number; only the newest one may update the page.
+  const latestSearch = useRef(0);
 
   // Deep-linkable: ?q=...&mode=...&page=... (phrase 50)
   const runSearch = useCallback(
     async (q: string, m: KbSearchMode, p: number, f = '', t = '') => {
+      const seq = ++latestSearch.current;
       const trimmed = q.trim();
       if (!trimmed) {
         setItems([]);
@@ -53,15 +56,17 @@ export const VaultSearch = () => {
           ...(f.trim() ? { folder: f.trim() } : {}),
           ...(t ? { doc_type: t } : {}),
         });
+        if (seq !== latestSearch.current) return;
         setItems(res.items);
         setTotal(res.total);
         setExpandedQuery(res.expanded_query !== res.original_query ? res.expanded_query : '');
       } catch (e) {
+        if (seq !== latestSearch.current) return;
         setError((e as Error).message);
         setItems([]);
         setTotal(0);
       } finally {
-        setLoading(false);
+        if (seq === latestSearch.current) setLoading(false);
       }
     },
     [],
@@ -83,6 +88,7 @@ export const VaultSearch = () => {
   // doesn't hammer the API; Enter/submit searches immediately via submit().
   useEffect(() => {
     if (!query.trim()) {
+      latestSearch.current++; // drop any search still in flight
       setItems([]);
       setTotal(0);
       setExpandedQuery('');
@@ -230,6 +236,8 @@ export const VaultSearch = () => {
         <p style={{ color: 'var(--text-secondary)', padding: '2rem' }}>Searching…</p>
       ) : !query.trim() ? (
         <EmptyState icon="🔎" title="Search your vault" message="Type a query and pick a mode. Hybrid combines keyword + semantic retrieval." />
+      ) : error ? (
+        <EmptyState icon="⚠️" title="Search failed" message="The search did not run, so nothing was checked. Try again." />
       ) : items.length === 0 ? (
         <EmptyState icon="🕳️" title="No matches" message={`Nothing matched “${query}”. Try fewer words or switch modes.`} />
       ) : (

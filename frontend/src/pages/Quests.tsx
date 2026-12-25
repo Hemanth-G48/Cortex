@@ -21,7 +21,9 @@ export const Quests = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', xp_reward: 50, due_date: '' });
+  // XP stays text until submit so a blank field is rejected, not turned into a default.
+  const [form, setForm] = useState({ title: '', description: '', xp_reward: '50', due_date: '' });
+  const [formError, setFormError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -39,14 +41,20 @@ export const Quests = () => {
   // Defect #22 fix: quest create/delete on this page.
   const handleCreate = async () => {
     if (!form.title.trim()) return;
+    const xp = Number(form.xp_reward);
+    if (!Number.isInteger(xp) || xp <= 0) {
+      setFormError('XP must be a whole number above 0.');
+      return;
+    }
+    setFormError(null);
     try {
       await endpoints.quests.create({
         title: form.title.trim(),
         description: form.description || null,
-        xp_reward: Number(form.xp_reward) || 50,
+        xp_reward: xp,
         due_date: form.due_date || null,
       });
-      setForm({ title: '', description: '', xp_reward: 50, due_date: '' });
+      setForm({ title: '', description: '', xp_reward: '50', due_date: '' });
       setShowCreate(false);
       load();
     } catch {
@@ -68,6 +76,8 @@ export const Quests = () => {
   const activeCount = boardQuests ? boardQuests.open : quests.filter((q) => q.status !== 'Completed').length;
   const completedCount = boardQuests ? boardQuests.completed : quests.filter((q) => q.status === 'Completed').length;
   const earnedXp = board ? Math.max(board.characters.total_xp, totalXp) : totalXp;
+  // The board is account-wide; without it the counts only cover the category filter.
+  const scope = board || !filter ? 'all categories' : filter;
 
   return (
     <div>
@@ -83,10 +93,11 @@ export const Quests = () => {
           <input placeholder="Quest title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <input type="number" placeholder="XP reward" value={form.xp_reward} onChange={(e) => setForm({ ...form, xp_reward: Number(e.target.value) })} style={{ width: 120 }} />
+            <input type="number" placeholder="XP reward" value={form.xp_reward} onChange={(e) => setForm({ ...form, xp_reward: e.target.value })} style={{ width: 120 }} />
             <input type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} style={{ width: 180 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!form.title.trim()}>Create</button>
           </div>
+          {formError && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem' }}>⚠ {formError}</div>}
         </div>
       )}
 
@@ -99,9 +110,9 @@ export const Quests = () => {
         ))}
       </div>
       <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Active Quests</div><div className="value">{activeCount}</div></div>
-        <div className="stat-tile"><div className="label">Completed</div><div className="value">{completedCount}</div></div>
-        <div className="stat-tile"><div className="label">Total XP Earned</div><div className="value">{earnedXp}</div></div>
+        <div className="stat-tile"><div className="label">Active Quests · {scope}</div><div className="value">{activeCount}</div></div>
+        <div className="stat-tile"><div className="label">Completed · {scope}</div><div className="value">{completedCount}</div></div>
+        <div className="stat-tile"><div className="label">Total XP Earned · {scope}</div><div className="value">{earnedXp}</div></div>
       </div>
 
       {error && (

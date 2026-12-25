@@ -58,6 +58,7 @@ vi.mock('../services/api', () => ({
         delete: vi.fn(),
       },
       memory: { get: vi.fn() },
+      documents: { get: vi.fn() },
     },
     ai: { budget: vi.fn() },
   },
@@ -245,6 +246,44 @@ describe('AI Tutor page', () => {
         expect.objectContaining({ message: 'Explain gradients again', mode: 'check' }),
       ),
     );
+  });
+
+  it('F-12: the scope banner names the note from the route state, with no extra request', () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/tutor', state: { documentId: 7, documentTitle: 'Gradient descent' } }]}>
+        <Tutor />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Answering from one note only: Gradient descent');
+    expect(endpoints.kb.documents.get).not.toHaveBeenCalled();
+  });
+
+  it('F-12: without a route title, one KB document request names the note (default applied by the orchestrator, owner not yet decided)', async () => {
+    vi.mocked(endpoints.kb.documents.get).mockResolvedValue({ id: 7, title: 'Gradient descent' } as never);
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/tutor', state: { documentId: 7 } }]}>
+        <Tutor />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Answering from one note only: Gradient descent'));
+    expect(endpoints.kb.documents.get).toHaveBeenCalledTimes(1);
+    expect(endpoints.kb.documents.get).toHaveBeenCalledWith(7);
+  });
+
+  it('F-12: when that request fails, the title comes from the first retrieved source of the scoped note', async () => {
+    vi.mocked(endpoints.kb.documents.get).mockRejectedValue(new Error('offline'));
+    vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue({
+      ...CHAT_RESPONSE,
+      sources: [{ ...CHAT_RESPONSE.sources[0], document_id: 7, title: 'Gradient descent' }],
+    });
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/tutor', state: { documentId: 7 } }]}>
+        <Tutor />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), { target: { value: 'Explain gradients' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Answering from one note only: Gradient descent'));
   });
 
   it('W5-3: a note-scoped Tutor sends document_id and can drop the scope', async () => {

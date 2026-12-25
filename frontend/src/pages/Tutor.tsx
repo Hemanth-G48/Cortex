@@ -157,6 +157,9 @@ export const Tutor = () => {
   const [scopeDocId, setScopeDocId] = useState<number | null>(
     () => (location.state as { documentId?: number } | null)?.documentId ?? null,
   );
+  const [scopeTitle, setScopeTitle] = useState<string | null>(
+    () => (location.state as { documentTitle?: string } | null)?.documentTitle ?? null,
+  );
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -172,6 +175,27 @@ export const Tutor = () => {
   const bottomRef = useRef<HTMLDivElement>(null);
   // Phase 8 (Idea 74, phrase 37): "you studied X" chips from user_memory.
   const [known, setKnown] = useState<{ concept: string; strength: number }[]>([]);
+
+  // Title from the first retrieved source that belongs to the scoped note.
+  const scopeSourceTitle =
+    scopeDocId === null ? null : turns.flatMap((t) => t.response.sources).find((s) => s.document_id === scopeDocId && s.title)?.title ?? null;
+  const scopeDisplayTitle = scopeTitle ?? scopeSourceTitle;
+
+  // Default applied by the orchestrator, owner not yet decided (plan LRN-2b, owner question 2):
+  // with no title from the route, one KB document request names the scoped note.
+  useEffect(() => {
+    if (scopeDocId === null || scopeTitle !== null) return;
+    let alive = true;
+    endpoints.kb.documents
+      .get(scopeDocId)
+      .then((doc) => {
+        if (alive && doc?.title) setScopeTitle(doc.title);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [scopeDocId, scopeTitle]);
 
   const loadSessions = useCallback(async () => {
     try {
@@ -310,6 +334,7 @@ export const Tutor = () => {
           style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}
         >
           📄 Answering from one note only
+          {scopeDisplayTitle ? `: ${scopeDisplayTitle}` : ''}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setScopeDocId(null)}>
             Use all notes
           </button>

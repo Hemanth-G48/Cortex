@@ -214,7 +214,7 @@ export function DocumentDrawer({ doc, flash, onClose, onReindex, onRemove, onOpe
 
       {/* Note intelligence panels load their own data. */}
       <SummaryPanel documentId={doc.id} />
-      <NoteActions documentId={doc.id} onFlash={flash} />
+      <NoteActions documentId={doc.id} title={doc.title ?? undefined} onFlash={flash} />
       <ExplainPanel documentId={doc.id} />
       <MindMapView documentId={doc.id} />
       <QualityPanel documentId={doc.id} />

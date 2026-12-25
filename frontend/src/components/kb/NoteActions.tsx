@@ -17,7 +17,7 @@ const styles = {
   hint: { fontSize: '0.68rem', color: 'var(--text-muted)', width: '100%', marginBottom: '0.1rem' },
 };
 
-export const NoteActions = ({ documentId, onFlash }: Props) => {
+export const NoteActions = ({ documentId, title, onFlash }: Props) => {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -63,7 +63,7 @@ export const NoteActions = ({ documentId, onFlash }: Props) => {
         📥 Review queue
       </button>
       {/* W5-3: open the Tutor limited to this note. */}
-      <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('/tutor', { state: { documentId } })}>
+      <button type="button" className="btn btn-sm btn-ghost" onClick={() => navigate('/tutor', { state: { documentId, documentTitle: title } })}>
         💬 Ask Tutor about this note
       </button>
     </div>

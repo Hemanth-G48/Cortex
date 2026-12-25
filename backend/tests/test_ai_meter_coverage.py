@@ -232,6 +232,15 @@ def test_route_success_records_one_generation(
     assert _kinds(db_session) == [kind]
 
 
+def test_insights_first_run_budget_spent_makes_no_model_call(client, db_session, no_model, cap_spent):
+    # No saved snapshot yet, so the miss goes through cached_completion, not the force path.
+    resp = client.post("/api/ai/insights")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["ai_used"] is False
+    assert no_model == []
+    assert _kinds(db_session) == []
+
+
 def test_chat_stream_budget_spent_makes_no_model_call(client, db_session, no_model, cap_spent):
     resp = client.post("/api/ai/chat/stream", json={"message": "hello"})
     assert resp.status_code == 200, resp.text

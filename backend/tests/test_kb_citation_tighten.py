@@ -157,6 +157,15 @@ def test_a_hyphenated_number_and_a_hyphenated_ordinary_word_are_not_gates():
                                [_block("Edge weights are non-negative so costs are never negative.")]) == [True]
 
 
+def test_a_claim_may_name_the_heading_or_title_of_its_block():
+    """The model saw the heading; a quote that carries it ("# Packing list") is still the block's own text."""
+    block = _block("---\ntitle: Packing list\ntags: [travel]\n---\n# Packing list\n\nPack two pairs of shoes, a rain shell and an adapter.")
+    block["heading_path"] = "Packing list"
+    assert grounding.supported([("# Packing list\n\nPack two pairs of shoes, a rain shell and an adapter.", 1)], [block]) == [True]
+    assert grounding.supported([("The Packing list says to pack two pairs of shoes and an adapter.", 1)], [block]) == [True]
+    assert grounding.supported([("The Vienna list says to pack two pairs of shoes and an adapter.", 1)], [block]) == [False]
+
+
 # --- C: distinctive terms. Words rare among the retrieved blocks must be in the block the claim cites ---
 
 TREES = _block("Trees are easy to read but unstable. Pruning limits depth.", "ml/trees.md", 1)

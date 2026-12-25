@@ -341,7 +341,8 @@ def named_terms(text: str) -> list[str]:
 
 def details_match(claim: str, item: dict) -> bool:
     """The claim's numbers and named terms all appear in the cited block."""
-    passage = " ".join(block_sentences(item))
+    # The whole passage the model saw, headings and title included: a quote may carry the heading line.
+    passage = " ".join((passage_text(item), item.get("heading_path") or "", item.get("title") or ""))
     low = passage.lower()
     return numbers_match(claim, passage) and all(t.rstrip("s") in low for t in named_terms(claim))
 

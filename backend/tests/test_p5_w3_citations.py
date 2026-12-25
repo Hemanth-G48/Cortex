@@ -296,7 +296,9 @@ class TestCorpusAbstention:
         support check must keep that citation. Measured, not stubbed to a fixed string."""
         answered = [r for r in corpus_run if not r["expect_abstain"] and not r["abstained"]]
         rate = sum(r["cited"] for r in answered) / len(answered)
-        assert rate >= 0.9, f"answerable answers with a supported citation {rate:.3f} ({len(answered)} answered)"
+        # A verbatim quote must always keep its citation (123/123 measured). 0.98, not 0.9: a gate that
+        # misread the quoted heading line cost 12 of 123 and still passed at 0.9 (cite-tighten).
+        assert rate >= 0.98, f"answerable answers with a supported citation {rate:.3f} ({len(answered)} answered)"
 
     def test_answerable_recall_not_reduced(self, corpus_run):
         """Regression guard, passes today: mean R@10 of the Tutor retrieval on answerable

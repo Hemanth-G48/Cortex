@@ -221,6 +221,7 @@ def submit_attempt(
     score = 0
     total = 0
     missed: list[int] = []  # wrong or unanswered; they join the practice review queue
+    item_results: list[tuple[int, object, bool]] = []  # (question, topic, correct): one event each (P6-05)
     per_topic: dict[int, dict] = {}
     # Numbers are graded by value, not spelling ("1,250.00" == "1250");
     # text answers still need the exact match below.
@@ -235,6 +236,7 @@ def submit_attempt(
         selected = submitted.get(qid)
         if selected is None or not str(selected).strip():
             missed.append(qid)
+            item_results.append((qid, tid, False))  # timed mock: unanswered is wrong (H1, D6)
             continue
         if is_correct_answer(
             str(selected),
@@ -243,8 +245,10 @@ def submit_attempt(
         ):
             score += 1
             bucket["correct"] += 1
+            item_results.append((qid, tid, True))
         else:
             missed.append(qid)
+            item_results.append((qid, tid, False))
 
     # Server-side duration check (phrase 36): late submissions are flagged.
     late = False
@@ -259,10 +263,16 @@ def submit_attempt(
     attempt.finished_at = utcnow()
     mock.status = COMPLETED
 
-    # Learning events per topic (feeds mastery / progress).
-    for tid, bucket in per_topic.items():
-        acc = bucket["correct"] / bucket["total"] if bucket["total"] else 0.0
-        log_event(db, user_id, event_type="quiz", topic_id=tid, value=acc)
+    # One observed item event per question (P6-05, W4 D-1). Keyed, so a replay cannot double count.
+    # The old per-topic aggregate is no longer written; existing rows are not rewritten (D14, D31).
+    for qid, tid, correct in item_results:
+        log_event(
+            db, user_id, event_type="quiz",
+            topic_id=None if tid is None else int(tid),
+            value=1.0 if correct else 0.0,
+            source_type="mock_attempt", source_id=attempt.id, evidence_kind="observed",
+            event_key=f"mock_item:{attempt.id}:{qid}",
+        )
     from app.services.kb import practice_review as review_service
 
     for qid in missed:

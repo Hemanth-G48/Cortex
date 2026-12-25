@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
+import { Modal } from '../components/shared/Modal';
 import { confirmDelete } from '../utils/confirm';
 import { downloadAsFile, endpoints } from '../services/api';
 import { BASE } from '../services/api/core';
@@ -483,76 +484,70 @@ export const Flashcards = () => {
 
         {/* Add card modal */}
         {showAddCard && (
-          <div className="modal-overlay" onClick={() => setShowAddCard(false)}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <h2 className="modal-title">Add Card</h2>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Front (question)</label>
-              <textarea value={newFront} onChange={(e) => setNewFront(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }} />
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Back (answer)</label>
-              <textarea value={newBack} onChange={(e) => setNewBack(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '1.25rem' }} />
-              <div className="modal-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => setShowAddCard(false)}>Cancel</button>
-                <button type="button" className="btn btn-primary" onClick={() => void handleAddCard()}>Add Card</button>
-              </div>
+          <Modal title="Add Card" onClose={() => setShowAddCard(false)}>
+            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Front (question)</label>
+            <textarea value={newFront} onChange={(e) => setNewFront(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }} />
+            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Back (answer)</label>
+            <textarea value={newBack} onChange={(e) => setNewBack(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '1.25rem' }} />
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAddCard(false)}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={() => void handleAddCard()}>Add Card</button>
             </div>
-          </div>
+          </Modal>
         )}
 
         {/* Generate modal */}
         {showGenerate && (
-          <div className="modal-overlay" onClick={() => !generating && setShowGenerate(false)}>
-            <div className="modal" onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 92vw)' }}>
-              <h2 className="modal-title">✨ Generate with AI</h2>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-                {aiMode !== 'Offline' ? `Using ${aiMode} — paste notes or pick one below.` : 'AI is offline — cards cannot be generated right now.'}
-              </p>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>Difficulty</label>
-              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-                {DIFFICULTIES.map((d) => (
-                  <button
-                    key={d.key}
-                    type="button"
-                    onClick={() => setGenDifficulty(d.key)}
-                    className="btn btn-sm"
-                    style={
-                      genDifficulty === d.key
-                        ? { color: d.color, borderColor: d.color, background: `${d.color}22` }
-                        : undefined
-                    }
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-              {notes.length > 0 && (
-                <>
-                  <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>From a note (optional)</label>
-                  <select value={genNoteId} onChange={(e) => setGenNoteId(e.target.value)} style={{ width: '100%', marginBottom: '0.75rem' }}>
-                    <option value="">— Paste text instead —</option>
-                    {notes.map((n) => (
-                      <option key={n.id} value={n.id}>{n.title || 'Untitled'}</option>
-                    ))}
-                  </select>
-                </>
-              )}
-              {!genNoteId && (
-                <textarea
-                  value={genText}
-                  onChange={(e) => setGenText(e.target.value)}
-                  placeholder="Paste study material to generate cards from…"
-                  rows={5}
-                  style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }}
-                />
-              )}
-              {genError && <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>{genError}</p>}
-              <div className="modal-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => setShowGenerate(false)} disabled={generating}>Cancel</button>
-                <button type="button" className="btn btn-primary" onClick={() => void handleGenerate()} disabled={generating}>
-                  {generating ? 'Generating…' : '✨ Generate 8 Cards'}
+          <Modal title="✨ Generate with AI" onClose={() => !generating && setShowGenerate(false)}>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
+              {aiMode !== 'Offline' ? `Using ${aiMode} — paste notes or pick one below.` : 'AI is offline — cards cannot be generated right now.'}
+            </p>
+            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>Difficulty</label>
+            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+              {DIFFICULTIES.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => setGenDifficulty(d.key)}
+                  className="btn btn-sm"
+                  style={
+                    genDifficulty === d.key
+                      ? { color: d.color, borderColor: d.color, background: `${d.color}22` }
+                      : undefined
+                  }
+                >
+                  {d.label}
                 </button>
-              </div>
+              ))}
             </div>
-          </div>
+            {notes.length > 0 && (
+              <>
+                <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>From a note (optional)</label>
+                <select value={genNoteId} onChange={(e) => setGenNoteId(e.target.value)} style={{ width: '100%', marginBottom: '0.75rem' }}>
+                  <option value="">— Paste text instead —</option>
+                  {notes.map((n) => (
+                    <option key={n.id} value={n.id}>{n.title || 'Untitled'}</option>
+                  ))}
+                </select>
+              </>
+            )}
+            {!genNoteId && (
+              <textarea
+                value={genText}
+                onChange={(e) => setGenText(e.target.value)}
+                placeholder="Paste study material to generate cards from…"
+                rows={5}
+                style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }}
+              />
+            )}
+            {genError && <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>{genError}</p>}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setShowGenerate(false)} disabled={generating}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={() => void handleGenerate()} disabled={generating}>
+                {generating ? 'Generating…' : '✨ Generate 8 Cards'}
+              </button>
+            </div>
+          </Modal>
         )}
       </div>
     );
@@ -629,22 +624,19 @@ export const Flashcards = () => {
 
       {/* New deck modal */}
       {showNewDeck && (
-        <div className="modal-overlay" onClick={() => setShowNewDeck(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">New Deck</h2>
-            <input
-              value={deckName}
-              onChange={(e) => setDeckName(e.target.value)}
-              placeholder="e.g. Biology Chapter 3"
-              onKeyDown={(e) => e.key === 'Enter' && void handleAddDeck()}
-              style={{ width: '100%', marginBottom: '1.25rem' }}
-            />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowNewDeck(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleAddDeck()}>Create Deck</button>
-            </div>
+        <Modal title="New Deck" onClose={() => setShowNewDeck(false)}>
+          <input
+            value={deckName}
+            onChange={(e) => setDeckName(e.target.value)}
+            placeholder="e.g. Biology Chapter 3"
+            onKeyDown={(e) => e.key === 'Enter' && void handleAddDeck()}
+            style={{ width: '100%', marginBottom: '1.25rem' }}
+          />
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setShowNewDeck(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={() => void handleAddDeck()}>Create Deck</button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

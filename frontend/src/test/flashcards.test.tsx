@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Flashcards } from '../pages/Flashcards';
 import { downloadAsFile, endpoints } from '../services/api';
+import { expectModalContract } from './modalContract';
 
 vi.mock('../services/api', () => {
   const decks = [
@@ -176,5 +177,30 @@ describe('FN-09 Flashcards data integrity', () => {
     await waitFor(() => expect(screen.getByText(/no cards were added/i)).toBeInTheDocument());
     expect(endpoints.ai.flashcards).not.toHaveBeenCalled();
     expect(endpoints.flashcards.addCard).not.toHaveBeenCalled();
+  });
+});
+
+describe('DS-1 Flashcards dialogs use the shared Modal', () => {
+  it('p7_flashcards_new_deck_modal_contract', async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+    await expectModalContract(screen.getByRole('button', { name: '＋ New Deck' }), 'New Deck');
+  });
+
+  const openStudy = async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('Study')[0]);
+    await waitFor(() => expect(screen.getByText(/click to flip/i)).toBeInTheDocument());
+  };
+
+  it('p7_flashcards_add_card_modal_contract', async () => {
+    await openStudy();
+    await expectModalContract(screen.getByRole('button', { name: '＋ Card' }), 'Add Card');
+  });
+
+  it('p7_flashcards_generate_modal_contract', async () => {
+    await openStudy();
+    await expectModalContract(screen.getByRole('button', { name: '✨ Generate' }), '✨ Generate with AI');
   });
 });

@@ -16,7 +16,7 @@ from app.models import (
     TopicDependency,
     User,
 )
-from app.services.kb import KbService, adaptive
+from app.services.kb import KbService, adaptive, utcnow
 from app.services.kb.mastery import log_event
 from app.services.kb.questions import question_hash
 
@@ -141,7 +141,7 @@ def test_p6_review_queue_may_ask_for_a_recent_question(db_session, monkeypatch):
     for topic, ids in ((plain, plain_ids), (queued, queued_ids)):
         _answered(db_session, uid, topic, ids[:1])
     db_session.add(PracticeReviewState(
-        user_id=uid, question_id=queued_ids[0], status="active", due_at=datetime.utcnow() - timedelta(hours=1),
+        user_id=uid, question_id=queued_ids[0], status="active", due_at=utcnow() - timedelta(hours=1),
     ))
     db_session.commit()
 
@@ -191,3 +191,59 @@ def test_p6_insufficient_evidence_no_tier_claim(db_session):
     assert session["tier"] == "M"
     assert "insufficient_evidence" in session["reason"]
     assert adaptive.select_question(db_session, uid, topic.id, session["tier"]).id == ids[0]
+
+
+# ---- P6-24 difficulty moves only with evidence ---------------------------------------------------
+
+
+def _answer(db, uid, topic, correct, tier="M"):
+    return adaptive.record_answer(db, uid, topic.id, tier, correct)
+
+
+def test_p6_tier_no_move_after_one_answer(db_session):
+    uid = _user(db_session, "onetier")
+    right, wrong = _topic(db_session, uid, "Right once"), _topic(db_session, uid, "Wrong once")
+    for topic in (right, wrong):
+        _questions(db_session, uid, topic, count=3, difficulty="E")
+        _questions(db_session, uid, topic, count=3, difficulty="M")
+        _questions(db_session, uid, topic, count=3, difficulty="H")
+
+    # Accuracy is 1.0 and 0.0, past both thresholds, but one answer is not evidence.
+    up = _answer(db_session, uid, right, True)
+    down = _answer(db_session, uid, wrong, False)
+    assert (up["tier"], up["tier_moved"]) == ("M", False)
+    assert (down["tier"], down["tier_moved"]) == ("M", False)
+    assert adaptive.select_tier(db_session, uid, right.id)["tier"] == "M"
+
+
+def test_p6_tier_moves_after_min_answers(db_session, monkeypatch):
+    uid = _user(db_session, "mintier")
+    climb, drop = _topic(db_session, uid, "Climbs"), _topic(db_session, uid, "Drops")
+    for topic in (climb, drop):
+        for tier in ("E", "M", "H"):
+            _questions(db_session, uid, topic, count=3, difficulty=tier)
+
+    moves = [_answer(db_session, uid, climb, True)["tier_moved"] for _ in range(3)]
+    assert moves == [False, False, True]
+    assert adaptive.select_tier(db_session, uid, climb.id)["tier"] == "H"
+
+    drops = [_answer(db_session, uid, drop, False)["tier_moved"] for _ in range(3)]
+    assert drops == [False, False, True]
+    assert adaptive.select_tier(db_session, uid, drop.id)["tier"] == "E"
+
+    # The minimum is a setting; the accuracy thresholds are untouched.
+    monkeypatch.setattr("app.config.settings.KB_ADAPTIVE_MIN_TIER_ANSWERS", 1)
+    quick = _topic(db_session, uid, "Quick")
+    for tier in ("E", "M", "H"):
+        _questions(db_session, uid, quick, count=3, difficulty=tier)
+    assert _answer(db_session, uid, quick, True)["tier_moved"] is True
+
+
+def test_p6_tier_reason_says_how_many_answers_are_missing(db_session):
+    uid = _user(db_session, "reason")
+    topic = _topic(db_session, uid, "Reason topic")
+    for tier in ("E", "M", "H"):
+        _questions(db_session, uid, topic, count=3, difficulty=tier)
+    _answer(db_session, uid, topic, True)
+    reason = adaptive.select_tier(db_session, uid, topic.id)["reason"]
+    assert "1 of 3" in reason

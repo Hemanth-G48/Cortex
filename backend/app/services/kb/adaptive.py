@@ -104,6 +104,10 @@ def select_tier(db: Session, user_id: int, topic_id: int) -> dict:
     else:
         base = state.tier
         reason = "continuing at the last difficulty tier"
+        answered = int(_attempts(state).get(base, {}).get("total", 0))
+        needed = settings.KB_ADAPTIVE_MIN_TIER_ANSWERS
+        if answered < needed:
+            reason += f" ({answered} of {needed} answers at this tier before it can move)"
 
     tier = _clamp(base, available)
     return {
@@ -229,10 +233,12 @@ def record_answer(
     acc = bucket["correct"] / bucket["total"]
     moved = False
     new_tier = tier
-    if acc >= settings.KB_ADAPTIVE_RAISE_ACC and _ORDER[tier] < 2:
+    # P6-24: one or two answers are not evidence, so the tier holds until enough answers sit at it.
+    enough = bucket["total"] >= settings.KB_ADAPTIVE_MIN_TIER_ANSWERS
+    if enough and acc >= settings.KB_ADAPTIVE_RAISE_ACC and _ORDER[tier] < 2:
         new_tier = TIERS[_ORDER[tier] + 1]
         moved = True
-    elif acc <= settings.KB_ADAPTIVE_LOWER_ACC and _ORDER[tier] > 0:
+    elif enough and acc <= settings.KB_ADAPTIVE_LOWER_ACC and _ORDER[tier] > 0:
         new_tier = TIERS[_ORDER[tier] - 1]
         moved = True
     state.tier = _clamp(new_tier, _available_tiers(db, user_id, topic_id))

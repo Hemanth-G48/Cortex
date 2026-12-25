@@ -381,8 +381,12 @@ def revision_state(db: Session, user_id: int, topic_id: int, *, now: datetime | 
         )
         .first()
     )
-    if rs is None:
-        return None
+    return None if rs is None else schedule_payload(rs, now)
+
+
+def schedule_payload(rs: RevisionSchedule, now: datetime | None = None) -> dict:
+    """The API dict for one schedule row (``revision_state``), so batch readers build the same shape."""
+    topic_id = rs.topic_id
     return {
         "topic_id": topic_id,
         "interval_days": rs.interval_days,

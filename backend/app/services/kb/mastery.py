@@ -98,7 +98,7 @@ def topic_events(db: Session, user_id: int, topic_id: int) -> list[LearningEvent
     return (
         db.query(LearningEvent)
         .filter(LearningEvent.user_id == user_id, LearningEvent.topic_id == topic_id)
-        .order_by(LearningEvent.created_at.asc())
+        .order_by(LearningEvent.created_at.asc(), LearningEvent.id.asc())  # id breaks ties, as observation_rows does
         .all()
     )
 
@@ -133,17 +133,22 @@ def _practice_question_map(db: Session, user_id: int) -> dict[int, int]:
 
 
 def _item_key(event: LearningEvent, question_of: dict[int, int]) -> str:
+    return _item_key_of(event.id, event.event_key, event.source_type, event.source_id, question_of)
+
+
+def _item_key_of(event_id: int, event_key: str | None, source_type: str | None, source_id: int | None,
+                 question_of: dict[int, int]) -> str:
     """Identity of the item behind an observed event (P6-07, D15).
 
     A question asked again (a mock question, or a practice question) is one item, so repeats
     cannot satisfy the distinct-item rule. Events without a usable key fall back to the event id.
     """
-    key = event.event_key or ""
+    key = event_key or ""
     if key.startswith("mock_item:"):
         return f"mock_q:{key.rsplit(':', 1)[1]}"
-    if event.source_type == "practice_interaction" and event.source_id in question_of:
-        return f"practice_q:{question_of[event.source_id]}"
-    return f"event:{event.id}"
+    if source_type == "practice_interaction" and source_id in question_of:
+        return f"practice_q:{question_of[source_id]}"
+    return f"event:{event_id}"
 
 
 def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple]:
@@ -210,17 +215,40 @@ def refresh_gate(db: Session, user_id: int, topic: Topic) -> dict:
     return gate
 
 
+def observation_rows(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, list[tuple]]:
+    """Chronological observed results per topic as ``(event_type, value, day, item_key)``, one events query.
+
+    Loads only the observed event types (``observed_outcomes`` drops the others anyway) as column tuples, not ORM
+    rows. Ties on ``created_at`` keep insertion order (``id``), so the order is deterministic.
+    """
+    rows: dict[int, list[tuple]] = {tid: [] for tid in topic_ids}
+    if not topic_ids:
+        return rows
+    question_of = _practice_question_map(db, user_id)
+    found = (
+        db.query(
+            LearningEvent.id, LearningEvent.topic_id, LearningEvent.event_type, LearningEvent.value,
+            LearningEvent.created_at, LearningEvent.event_key, LearningEvent.source_type, LearningEvent.source_id,
+        )
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.topic_id.in_(topic_ids),
+            LearningEvent.event_type.in_(OBSERVED_EVENT_TYPES),
+        )
+        .order_by(LearningEvent.created_at.asc(), LearningEvent.id.asc())
+    )
+    for eid, tid, etype, value, created, event_key, source_type, source_id in found:
+        item = _item_key_of(eid, event_key, source_type, source_id, question_of)
+        rows[tid].append((etype, float(value or 0.0), (created or utcnow()).date(), item))
+    return rows
+
+
 def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int, dict]:
-    """Gate per topic with two queries in total (events and overrides)."""
+    """Gate per topic with three queries in total (observed results, practice question map, overrides)."""
     if not topics:
         return {}
     ids = [t.id for t in topics]
-    rows: dict[int, list[tuple]] = {tid: [] for tid in ids}
-    question_of = _practice_question_map(db, user_id)
-    for e in subject_events(db, user_id, ids):
-        rows[e.topic_id].append(
-            (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date(), _item_key(e, question_of))
-        )
+    rows = observation_rows(db, user_id, ids)
     overrides = overrides_for_topics(db, user_id, ids)
     return {
         t.id: evaluate_gate(

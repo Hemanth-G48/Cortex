@@ -8,16 +8,21 @@ from ``learning_events``. It computes no mastery itself and writes nothing.
 the gate's sentence; ``state_reason`` explains the state.
 ``retention`` (P6-16) is FSRS retrievability shown beside the state. It is None without a review history and
 never changes the state: no time-based decay of mastery.
+
+Batch reads (``subject_states``, ``user_states``) load the gates, last reviews and schedules for all their topics
+in a fixed number of queries, not one set per topic. Output is the same as the per-topic path.
 """
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import datetime
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import LearningEvent, Topic
+from app.models.kb.revision_schedule import RevisionSchedule
 from app.services.kb import mastery as mastery_service
 from app.services.kb import revision as revision_service
 
@@ -26,22 +31,38 @@ from app.services.kb import revision as revision_service
 SUCCESSFUL_REVIEW_VALUE = 3 / 5.0 - 1e-9
 
 
-def _last_successful_review(db: Session, user_id: int, topic_id: int) -> str | None:
-    last = (
-        db.query(func.max(LearningEvent.created_at))
+def _last_successful_reviews(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, str]:
+    """Last successful review per topic as ISO text, one grouped query. Topics without one are absent."""
+    if not topic_ids:
+        return {}
+    rows = (
+        db.query(LearningEvent.topic_id, func.max(LearningEvent.created_at))
         .filter(
             LearningEvent.user_id == user_id,
-            LearningEvent.topic_id == topic_id,
+            LearningEvent.topic_id.in_(topic_ids),
             LearningEvent.event_type == "revision",
             LearningEvent.value >= SUCCESSFUL_REVIEW_VALUE,
         )
-        .scalar()
+        .group_by(LearningEvent.topic_id)
+        .all()
     )
-    return last.isoformat() if last else None
+    return {topic_id: last.isoformat() for topic_id, last in rows if last}
 
 
-def _payload(db: Session, user_id: int, topic: Topic, gate: dict, now: datetime | None = None) -> dict:
-    schedule = revision_service.revision_state(db, user_id, topic.id, now=now)
+def _schedules(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, RevisionSchedule]:
+    """The user's schedule row per topic, one query. A topic has at most one row (uq_revision_user_topic)."""
+    if not topic_ids:
+        return {}
+    rows = db.query(RevisionSchedule).filter(
+        RevisionSchedule.user_id == user_id,
+        RevisionSchedule.topic_id.in_(topic_ids),
+    ).all()
+    return {rs.topic_id: rs for rs in rows}
+
+
+def _payload(topic: Topic, gate: dict, last_review: str | None, schedule: RevisionSchedule | None,
+             now: datetime | None = None) -> dict:
+    sched = revision_service.schedule_payload(schedule, now) if schedule is not None else None
     return {
         "topic_id": topic.id,
         "state": gate["state"],
@@ -53,12 +74,21 @@ def _payload(db: Session, user_id: int, topic: Topic, gate: dict, now: datetime 
         "n_items": gate["n_items"],
         "confidence": gate["confidence"],
         "method": gate["method"],
-        "last_successful_review": _last_successful_review(db, user_id, topic.id),
-        "next_review": schedule["due_date"] if schedule else None,
-        "retention": schedule["retention"] if schedule else None,  # P6-16: display only
+        "last_successful_review": last_review,
+        "next_review": sched["due_date"] if sched else None,
+        "retention": sched["retention"] if sched else None,  # P6-16: display only
         "reason": gate["reason"],
         "state_reason": gate["state_reason"],
     }
+
+
+def _states_for(db: Session, user_id: int, topics: list[Topic], now: datetime | None) -> list[dict]:
+    """Payloads for ``topics`` in the given order, with one gate load, one review query, one schedule query."""
+    ids = [t.id for t in topics]
+    gates = mastery_service.gates_for_topics(db, user_id, topics)
+    reviews = _last_successful_reviews(db, user_id, ids)
+    schedules = _schedules(db, user_id, ids)
+    return [_payload(t, gates[t.id], reviews.get(t.id), schedules.get(t.id), now) for t in topics]
 
 
 def topic_state(db: Session, user_id: int, topic_id: int, *, now: datetime | None = None) -> dict | None:
@@ -66,7 +96,10 @@ def topic_state(db: Session, user_id: int, topic_id: int, *, now: datetime | Non
     topic = db.query(Topic).filter(Topic.id == topic_id, Topic.user_id == user_id).first()
     if topic is None:
         return None
-    return _payload(db, user_id, topic, mastery_service.topic_gate(db, user_id, topic), now)
+    gate = mastery_service.topic_gate(db, user_id, topic)
+    reviews = _last_successful_reviews(db, user_id, [topic.id])
+    schedules = _schedules(db, user_id, [topic.id])
+    return _payload(topic, gate, reviews.get(topic.id), schedules.get(topic.id), now)
 
 
 def subject_states(db: Session, user_id: int, subject_id: int, *, now: datetime | None = None) -> list[dict]:
@@ -79,5 +112,17 @@ def subject_states(db: Session, user_id: int, subject_id: int, *, now: datetime 
     )
     if not topics:
         return []
-    gates = mastery_service.gates_for_topics(db, user_id, topics)
-    return [_payload(db, user_id, topic, gates[topic.id], now) for topic in topics]
+    return _states_for(db, user_id, topics, now)
+
+
+def user_states(db: Session, user_id: int, *, now: datetime | None = None) -> dict[int, list[dict]]:
+    """Learner states for all of the user's topics, grouped by subject id (topic id order within a subject).
+
+    The same payloads ``subject_states`` returns per subject, computed in one pass for every subject.
+    """
+    topics = db.query(Topic).filter(Topic.user_id == user_id).order_by(Topic.subject_id, Topic.id).all()
+    subject_of = {t.id: t.subject_id for t in topics}
+    grouped: dict[int, list[dict]] = defaultdict(list)
+    for payload in _states_for(db, user_id, topics, now):
+        grouped[subject_of[payload["topic_id"]]].append(payload)
+    return dict(grouped)

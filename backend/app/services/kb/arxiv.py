@@ -13,6 +13,8 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
+from app.services import outbound
+
 logger = logging.getLogger(__name__)
 
 ARXIV_API = "http://export.arxiv.org/api/query"
@@ -61,6 +63,9 @@ def fetch_arxiv_metadata(arxiv_id: str, timeout: float = 15.0) -> dict | None:
         return None
     if arxiv_id in _CACHE:
         return _CACHE[arxiv_id]
+    # KB_LOCAL_ONLY: no request. Callers already treat None as "metadata unavailable".
+    if outbound.local_only_on():
+        return None
     try:
         resp = httpx.get(ARXIV_API, params={"id_list": arxiv_id}, timeout=timeout)
         if resp.status_code != 200:

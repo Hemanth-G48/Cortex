@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbDocument
+from app.services import outbound
 from app.services.ingestion import MAX_EXTRACTED_CHARS
 from app.services.kb import KbService, fts, lifecycle
 from app.services.kb.embedder import embed_after_ingest
@@ -159,6 +160,7 @@ class ClipError(Exception):
         "invalid_url": 400,
         "invalid_request": 400,
         "blocked_destination": 403,
+        "local_only": 403,
         "source_not_found": 404,
         "too_large": 413,
         "unsupported_content": 415,
@@ -195,6 +197,9 @@ _MSG_CONTENT_MISMATCH = (
     "This page no longer matches the content you previewed. Preview it again before saving."
 )
 _MSG_SOURCE_NOT_FOUND = "Source not found."
+_MSG_LOCAL_ONLY = (
+    "KB_LOCAL_ONLY is on: web pages are not fetched. Turn KB_LOCAL_ONLY off to clip a page."
+)
 
 
 class TransportTimeout(Exception):
@@ -783,6 +788,9 @@ def fetch_and_extract(
 
     Does not touch the database. Raises :class:`ClipError` on every failure.
     """
+    # KB_LOCAL_ONLY: refuse before any DNS lookup or request (no outbound at all).
+    if outbound.local_only_on():
+        raise ClipError("local_only", _MSG_LOCAL_ONLY)
     resolve = resolver if resolver is not None else DEFAULT_RESOLVER
     http = transport if transport is not None else DEFAULT_TRANSPORT
     now = clock if clock is not None else time.monotonic

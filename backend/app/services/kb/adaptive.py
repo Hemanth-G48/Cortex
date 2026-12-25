@@ -18,6 +18,8 @@ from app.services.kb.mastery import log_event
 
 TIERS = ("E", "M", "H")
 _ORDER = {"E": 0, "M": 1, "H": 2}
+# P6-11: starting tier by six-state label (default applied by the orchestrator, owner not yet decided).
+_START_TIER_BY_STATE = {"strong": "H", "learning": "E"}
 
 
 def _state(db: Session, user_id: int, topic_id: int) -> AdaptiveState:
@@ -90,15 +92,15 @@ def select_tier(db: Session, user_id: int, topic_id: int) -> dict:
     available = _available_tiers(db, user_id, topic_id)
 
     if not _attempts(state):
-        # Mastery gates the starting tier (phrase 61).
-        cls = topic.mastery_classification or "unknown"
-        if cls == "strong":
-            base = "H"
-        elif cls == "weak":
-            base = "E"
-        else:
-            base = "M"
-        reason = f"started from mastery classification '{cls}'"
+        # Mastery gates the starting tier (phrase 61). P6-11: read the learner state computed from
+        # the evidence, not the stored classification, which is stale until the next event (W4 R3).
+        # Strong starts hard, learning starts easy; every other state, including
+        # insufficient evidence, makes no tier claim and starts at M.
+        from app.services.kb import learner_state
+
+        mastery_state = learner_state.topic_state(db, user_id, topic_id)["state"]
+        base = _START_TIER_BY_STATE.get(mastery_state, "M")
+        reason = f"started from mastery state '{mastery_state}'"
     else:
         base = state.tier
         reason = "continuing at the last difficulty tier"

@@ -32,6 +32,7 @@ from app.services import ai_client
 from app.services.kb import KbService
 from app.services.kb import citations
 from app.services.kb import grounding
+from app.services.kb import learner_state
 from app.services.kb import memory as memory_service
 from app.services.kb import neardup
 from app.services.kb.budget import budget_allows, record_generation
@@ -700,6 +701,11 @@ def _fallback_answer(message: str, items: list[dict]) -> str:
 # --------------------------------------------------------------------------- #
 # Idea 62 — doubt solving
 # --------------------------------------------------------------------------- #
+# P6-11: a prerequisite counts as mastered in these learner states (default applied by the
+# orchestrator, owner not yet decided).
+_MASTERED_STATES = frozenset({"proficient", "strong"})
+
+
 def blocking_concepts(db: Session, user_id: int, items: list[dict]) -> list[dict]:
     """Candidate blocking concepts (phrase 12): intersect retrieved chunks with
     the topic DAG prereqs + kb_concepts.
@@ -740,8 +746,11 @@ def blocking_concepts(db: Session, user_id: int, items: list[dict]) -> list[dict
             if prereq is None or prereq.id in seen:
                 continue
             seen.add(prereq.id)
-            # Only surface prereqs the student hasn't mastered (phrase 12).
-            if prereq.mastery_classification not in ("strong", "medium"):
+            # Only surface prereqs the student hasn't mastered (phrase 12). P6-11: judged from the
+            # learner state computed on read (proficient or strong, or cleared by the learner's own
+            # override), not the stored classification, which goes stale (W4 R3).
+            state = learner_state.topic_state(db, user_id, prereq.id)
+            if not (state["cleared_by"] == "override" or state["state"] in _MASTERED_STATES):
                 out.append(
                     {
                         "concept": prereq.name,

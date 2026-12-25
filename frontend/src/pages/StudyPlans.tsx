@@ -206,6 +206,7 @@ export const StudyPlans = () => {
         )}
         <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <input
+            aria-label="Subject or topic"
             value={form.subject}
             onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
             placeholder="Subject or topic (e.g. Calculus Final)"
@@ -214,6 +215,7 @@ export const StudyPlans = () => {
           />
           <input
             type="date"
+            aria-label="New plan exam date"
             value={form.examDate}
             onChange={(e) => setForm((f) => ({ ...f, examDate: e.target.value }))}
             style={{ flex: 1, minWidth: 140 }}

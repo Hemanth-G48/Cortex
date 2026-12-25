@@ -72,9 +72,7 @@ export const Flashcards = () => {
       .health()
       .then((h) => setAiMode(h.available && h.model ? `AI · ${h.model}` : 'Offline'))
       .catch(() => setAiMode('Offline'));
-    const onFocus = () => { void refresh(); };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    // PERF-2: no refetch on window focus; reload on mount and after changes only.
   }, [refresh]);
 
   const loadDeck = async (id: number) => {

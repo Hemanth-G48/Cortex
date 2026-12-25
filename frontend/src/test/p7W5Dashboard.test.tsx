@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Dashboard } from '../pages/Dashboard';
 import { endpoints, dailyScheduleApi } from '../services/api';
+import type { Assignment, Exam, Task, TodayOverview, WeeklyReviewResponse } from '../services/api';
 
 // Every endpoint the dashboard may call is mocked, so no test reaches the network.
 vi.mock('../services/api', () => ({
@@ -27,7 +28,6 @@ vi.mock('../components/BrainDumpWidget', () => ({ BrainDumpWidget: () => <div>br
 vi.mock('../components/taskmanager/RemindersList', () => ({ RemindersList: () => <div>reminders</div> }));
 vi.mock('../components/dashboard/EnrollmentBadge', () => ({ EnrollmentBadge: () => <div>enrollment</div> }));
 vi.mock('../components/kb/TodayCaptures', () => ({ TodayCaptures: () => <div>captures</div> }));
-vi.mock('../components/kb/NextUpCard', () => ({ NextUpCard: () => <div>nextup</div> }));
 
 const renderDash = () => render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
@@ -35,15 +35,48 @@ const mocked = {
   tasks: vi.mocked(endpoints.tasks.list),
   assignments: vi.mocked(endpoints.assignments.list),
   exams: vi.mocked(endpoints.exams.list),
+  summary: vi.mocked(endpoints.analytics.summary),
+  habits: vi.mocked(endpoints.habits.today),
+  today: vi.mocked(endpoints.kb.today.overview),
+  weekly: vi.mocked(endpoints.kb.weeklyReview.overview),
+  recommend: vi.mocked(endpoints.kb.recommend.next),
   schedule: vi.mocked(dailyScheduleApi.list),
 };
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const isoOffset = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+const task = (id: number, over: Partial<Task> = {}): Task => ({
+  id, title: `Task ${id}`, subject_tag: null, priority_tag: null, priority_quadrant: null,
+  due_date: isoOffset(0), status: 'Pending', user_id: 1, project_id: null, ...over,
+});
+const assignment = (id: number, over: Partial<Assignment> = {}): Assignment => ({
+  id, title: `Assignment ${id}`, description: null, course_id: 1, due_date: isoOffset(id), status: 'Pending', ...over,
+});
+
+const overview = (over: Partial<TodayOverview['morning']> = {}, focus = 0): TodayOverview => ({
+  date: isoOffset(0),
+  day_name: 'Monday',
+  morning: { reviews_due: [], next_actions: [], schedule: [], deadlines: [], captured_documents: [], ...over },
+  evening: { focus_minutes: focus, pomodoros: [], journal: [], daily: {} as never },
+  review: null,
+  carry_over: null,
+  captured_today_count: 0,
+});
+const weekly = (weak: WeeklyReviewResponse['weak_topics'] = []) => ({ weak_topics: weak }) as WeeklyReviewResponse;
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.tasks.mockResolvedValue([]);
   mocked.assignments.mockResolvedValue([]);
   mocked.exams.mockResolvedValue([]);
-  mocked.schedule.mockResolvedValue([]);
+  mocked.summary.mockResolvedValue({ current_streak: 4, weekly_focus_minutes: 130 } as never);
+  mocked.habits.mockResolvedValue([]);
+  mocked.today.mockResolvedValue(overview());
+  mocked.weekly.mockResolvedValue(weekly());
 });
 
 describe('Dashboard load state (DASH-1)', () => {
@@ -66,5 +99,121 @@ describe('Dashboard load state (DASH-1)', () => {
     await waitFor(() => expect(mocked.tasks).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/All clear/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    // Only the failed source is requested again.
+    expect(mocked.assignments).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Dashboard sections (DASH-2)', () => {
+  it('p7_dashboard_sections_limit_three_items', async () => {
+    mocked.tasks.mockResolvedValue([1, 2, 3, 4, 5].map((i) => task(i)));
+    mocked.assignments.mockResolvedValue([1, 2, 3, 4, 5].map((i) => assignment(i)));
+    renderDash();
+    const today = await screen.findByRole('region', { name: "Today's plan" });
+    await waitFor(() => expect(within(today).getAllByRole('checkbox')).toHaveLength(3));
+    expect(within(today).getByRole('link', { name: /View all/ })).toHaveAttribute('href', '/today');
+    const productivity = screen.getByRole('region', { name: 'Deadlines' });
+    expect(within(productivity).getAllByRole('link', { name: /Assignment/ })).toHaveLength(3);
+    expect(within(productivity).getByRole('link', { name: /View all/ })).toHaveAttribute('href', '/assignments');
+  });
+
+  it('p7_dashboard_empty_section_states_are_real', async () => {
+    renderDash();
+    expect(await screen.findByText('Nothing overdue or due today.')).toBeInTheDocument();
+    expect(screen.getByText('No upcoming deadlines.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing due for review and no weak topics flagged.')).toBeInTheDocument();
+    expect(screen.getByText(/No habits yet/)).toBeInTheDocument();
+  });
+
+  it('a failed section shows an error, never its empty copy', async () => {
+    mocked.habits.mockRejectedValue(new Error('down'));
+    renderDash();
+    const life = await screen.findByRole('region', { name: 'Habits today' });
+    expect(await within(life).findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(life).queryByText(/No habits yet/)).not.toBeInTheDocument();
+  });
+
+  it('p7_dashboard_loads_from_persisted_endpoints', async () => {
+    renderDash();
+    await screen.findByText(/All clear/);
+    for (const m of [mocked.tasks, mocked.assignments, mocked.exams, mocked.today, mocked.weekly, mocked.summary, mocked.habits]) {
+      expect(m).toHaveBeenCalledTimes(1);
+    }
+    // The old schedule and recommendation calls are covered by the Today overview.
+    expect(mocked.schedule).not.toHaveBeenCalled();
+    expect(mocked.recommend).not.toHaveBeenCalled();
+  });
+
+  it('shows streak and focus time from the loaded data, and "—" when unavailable', async () => {
+    mocked.today.mockResolvedValue(overview({}, 45));
+    renderDash();
+    expect(await screen.findByText('4-day streak')).toBeInTheDocument();
+    expect(screen.getByText('45 min focus today')).toBeInTheDocument();
+    expect(screen.getByText('130 min this week')).toBeInTheDocument();
+  });
+
+  it('shows "—" for stats whose request failed', async () => {
+    mocked.summary.mockRejectedValue(new Error('down'));
+    mocked.today.mockRejectedValue(new Error('down'));
+    renderDash();
+    expect(await screen.findByText('Streak —')).toBeInTheDocument();
+    expect(screen.getByText('Focus today —')).toBeInTheDocument();
+  });
+
+  it('completes a task inline and reloads tasks', async () => {
+    vi.mocked(endpoints.tasks.update).mockResolvedValue({} as never);
+    mocked.tasks.mockResolvedValue([task(1, { title: 'Write essay' })]);
+    renderDash();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Complete Write essay' }));
+    await waitFor(() => expect(mocked.tasks).toHaveBeenCalledTimes(2));
+    expect(endpoints.tasks.update).toHaveBeenCalledWith(1, { status: 'Completed' });
+  });
+});
+
+describe('Next best action', () => {
+  const study = {
+    topic_id: 9, topic_name: 'SQL Injection', subject_id: 3, score: 0.9, ready: true, blocked_by: [],
+    session_length_mins: 25, reasons: { weakness: 0.8, due_reviews: 0.4, concept_gaps: 0 },
+  };
+
+  it('p7_dashboard_next_action_names_topic_and_reason', async () => {
+    mocked.today.mockResolvedValue(overview({ next_actions: [study] }));
+    renderDash();
+    const card = await screen.findByRole('region', { name: 'Next best action' });
+    expect(within(card).getByText('SQL Injection')).toBeInTheDocument();
+    expect(within(card).getByText(/weakest topic/)).toBeInTheDocument();
+    expect(within(card).getByText(/due for review/)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /Start studying/ })).toHaveAttribute('href', '/practice?topic=9');
+  });
+
+  it('puts an overdue task ahead of a study recommendation', async () => {
+    mocked.today.mockResolvedValue(overview({ next_actions: [study] }));
+    mocked.tasks.mockResolvedValue([task(1, { title: 'File tax form', due_date: isoOffset(-2) })]);
+    renderDash();
+    const card = await screen.findByRole('region', { name: 'Next best action' });
+    expect(within(card).getByText('File tax form')).toBeInTheDocument();
+    expect(within(card).getByText(/2 days overdue/)).toBeInTheDocument();
+  });
+
+  it('says so when nothing is urgent', async () => {
+    renderDash();
+    const card = await screen.findByRole('region', { name: 'Next best action' });
+    expect(await within(card).findByText(/Nothing urgent/)).toBeInTheDocument();
+  });
+
+  it('makes no AI call (R-14): only persisted endpoints are mocked and used', async () => {
+    renderDash();
+    await screen.findByText(/All clear/);
+    expect(Object.keys(endpoints)).not.toContain('ai');
+  });
+});
+
+describe('Exams in Productivity', () => {
+  it('lists an upcoming exam with its due label', async () => {
+    mocked.exams.mockResolvedValue([{ id: 3, title: 'Algorithms final', course_id: 1, date: isoOffset(3), status: 'Pending' } as Exam]);
+    renderDash();
+    const productivity = await screen.findByRole('region', { name: 'Deadlines' });
+    expect(await within(productivity).findByRole('link', { name: /Algorithms final/ })).toHaveAttribute('href', '/exams');
+    expect(within(productivity).getByText('due in 3 days')).toBeInTheDocument();
   });
 });

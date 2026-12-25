@@ -1,140 +1,245 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
-import { endpoints, dailyScheduleApi } from '../services/api';
-import type { Assignment, DailyScheduleItem, Exam, Task } from '../services/api';
+import { endpoints } from '../services/api';
 import { useProfile } from '../hooks/useProfile';
-import { SkeletonCard } from '../components/shared/Skeleton';
+import { useDashboardData, type Source } from '../hooks/useDashboardData';
+import { DASH_SECTION_IDS, type DashSectionId } from '../hooks/useDashboardLayout';
+import { localIso } from '../utils/localDate';
 import { BrainDumpWidget } from '../components/BrainDumpWidget';
 import { RemindersList } from '../components/taskmanager/RemindersList';
 import { EnrollmentBadge } from '../components/dashboard/EnrollmentBadge';
 import { TodayCaptures } from '../components/kb/TodayCaptures';
-import { NextUpCard } from '../components/kb/NextUpCard';
+import { DashSection, toneStyle, type DashItem } from '../components/dashboard/DashSection';
+import { NextBestAction } from '../components/dashboard/NextBestAction';
+import { byPriorityThenDue, dueInfo, pickNextAction } from '../components/dashboard/dashUtils';
+import type { Task } from '../services/api';
 
 /**
- * Dashboard v2 (dashboard-audit rework): one coherent, decision-oriented page.
+ * Dashboard (Phase 7 W5): a calm, decision-oriented page.
  *
- * Composition (top → bottom):
- *  1. Welcome card — greeting, date, counts that matter, primary action + links.
- *  2. Today's priorities — overdue / due-today tasks with inline complete.
- *  3. Today's schedule — today's planned blocks (time + activity + done).
- *  4. Deadlines + Brain Dump.
- *  5. Optional: captured today, next study action, enrollment, reminders.
+ *  1. Welcome card: greeting, date, streak and focus time, counts that matter.
+ *  2. Next best action: one thing to do now, with the reason it was picked.
+ *  3. Four overviews (today's plan, learning, deadlines, habits), at most three
+ *     items each with "View all". Each loads on its own: a failed source shows
+ *     an error with Retry, never an empty state or "All clear".
+ *  4. Brain dump, reminders, captures and enrolment (unchanged widgets).
  *
- * Removed from the previous dashboard (see docs/DASHBOARD_AUDIT_REPORT.md):
- * the five stat tiles, the full course grid, the Recent Tasks table (third
- * copy of tasks), the KB radar chart, the week calendar (all-empty), the
- * AI Insights wall of text, the "My Curriculum" duplicate of the enrollment
- * card, and the empty TodayCaptures wrapper. Detailed management lives on
- * the dedicated pages each section links to.
+ * Replaced from the previous version: the full schedule list (now a progress
+ * line in "Today's plan" and the Today page), and the separate NextUpCard
+ * request (the Today overview already carries the study recommendation).
  */
 
-/** Local (not UTC) ISO date — IST evenings must not roll over to tomorrow. */
-const localIso = (d: Date = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const loadErr = (what: string) => `Could not load ${what}.`;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const statusOf = (...src: Source<unknown>[]) => ({
+  loading: src.some((s) => s.status === 'loading'),
+  failed: src.filter((s) => s.status === 'error'),
+  allFailed: src.every((s) => s.status === 'error'),
+  anyFailed: src.some((s) => s.status === 'error'),
+});
 
-/** Compact due-date label + urgency tone for a date string. */
-const dueInfo = (iso: string, todayIso: string): { label: string; tone: 'danger' | 'warn' | 'muted' } => {
-  const t = new Date(`${todayIso}T00:00:00`);
-  const d = new Date(`${iso}T00:00:00`);
-  const days = Math.round((d.getTime() - t.getTime()) / 86400000);
-  if (days < 0) return { label: days === -1 ? '1 day overdue' : `${-days} days overdue`, tone: 'danger' };
-  if (days === 0) return { label: 'due today', tone: 'warn' };
-  if (days === 1) return { label: 'due tomorrow', tone: 'warn' };
-  if (days <= 7) return { label: `due in ${days} days`, tone: 'warn' };
-  const [, m, day] = iso.split('-');
-  return { label: `due ${Number(day)} ${MONTHS[Number(m) - 1]}`, tone: 'muted' };
-};
-
-const PRIORITY_RANK: Record<string, number> = { High: 0, Medium: 1, Low: 2 };
-
-const chipStyle: Record<string, React.CSSProperties> = {
-  danger: { background: 'var(--danger-muted, rgba(255,77,106,0.12))', color: 'var(--danger)' },
-  warn: { background: 'var(--warning-muted, rgba(255,214,160,0.12))', color: 'var(--warning)' },
-  muted: { background: 'var(--bg-hover)', color: 'var(--text-secondary)' },
-};
+const StatPill = ({ children }: { children: ReactNode }) => (
+  <span className="dash-chip" style={{ ...toneStyle.muted, fontSize: '0.72rem' }}>{children}</span>
+);
 
 export const Dashboard = () => {
   const { profile } = useProfile();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [exams, setExams] = useState<Exam[]>([]);
-  const [schedule, setSchedule] = useState<DailyScheduleItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const data = useDashboardData();
+  const { tasks, assignments, exams, today, weekly, summary, habits } = data;
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const todayIso = localIso();
+  const now = new Date();
+  const todayIso = localIso(now);
+  const nowHM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const dateLabel = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    Promise.all([
-      endpoints.tasks.list(),
-      endpoints.assignments.list(),
-      endpoints.exams.list(),
-      dailyScheduleApi.list(localIso()).catch(() => [] as DailyScheduleItem[]),
-    ])
-      .then(([t, a, e, s]) => {
-        setTasks(t);
-        setAssignments(a);
-        setExams(e);
-        setSchedule(s);
-      })
-      .catch(() => setError('Could not load dashboard data — is the backend running?'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
-
-  // ---- derived, all from live records -------------------------------------
-  const openTasks = tasks.filter((t) => t.status !== 'Completed');
+  // ---- derived from live records; each block is used only when its source loaded ----
+  const openTasks = (tasks.data ?? []).filter((t) => t.status !== 'Completed');
   const dueTodayTasks = openTasks.filter((t) => t.due_date === todayIso);
   const overdueTasks = openTasks.filter((t) => t.due_date != null && t.due_date < todayIso);
-  const priorities = [
-    ...dueTodayTasks.slice().sort((a, b) => (PRIORITY_RANK[a.priority_tag ?? ''] ?? 3) - (PRIORITY_RANK[b.priority_tag ?? ''] ?? 3)),
-    ...overdueTasks
-      .slice()
-      .sort((a, b) =>
-        ((PRIORITY_RANK[a.priority_tag ?? ''] ?? 3) - (PRIORITY_RANK[b.priority_tag ?? ''] ?? 3)) ||
-        (b.due_date ?? '').localeCompare(a.due_date ?? '')),
-  ].slice(0, 6);
+  const priorities = [...overdueTasks.sort(byPriorityThenDue), ...dueTodayTasks.sort(byPriorityThenDue)];
 
-  const pastDueAssignments = assignments.filter((a) => a.status !== 'Completed' && a.due_date != null && a.due_date < todayIso);
+  const pastDueAssignments = (assignments.data ?? []).filter((a) => a.status !== 'Completed' && a.due_date != null && a.due_date < todayIso);
   const upcomingDeadlines = [
-    ...assignments
+    ...(assignments.data ?? [])
       .filter((a) => a.status !== 'Completed' && a.due_date != null && a.due_date >= todayIso)
       .map((a) => ({ key: `a-${a.id}`, kind: 'assignment' as const, title: a.title, date: a.due_date })),
-    ...exams
+    ...(exams.data ?? [])
       .filter((e) => e.status !== 'Completed' && e.date != null && e.date >= todayIso)
       .map((e) => ({ key: `e-${e.id}`, kind: 'exam' as const, title: e.title, date: e.date })),
-  ].sort((x, y) => x.date.localeCompare(y.date)).slice(0, 6);
+  ].sort((x, y) => x.date.localeCompare(y.date));
 
-  const scheduleDone = schedule.filter((s) => s.done).length;
-  const nowHM = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
-  const nextBlockId = schedule.find((s) => !s.done && s.time_range.slice(0, 5) > nowHM)?.id ?? null;
+  const schedule = today.data?.morning.schedule ?? [];
+  const nextBlock = schedule.find((s) => !s.done && s.time_range.slice(0, 5) >= nowHM);
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const coreLoaded = tasks.status === 'ok' && assignments.status === 'ok' && exams.status === 'ok';
+  const coreLoading = [tasks, assignments, exams].some((s) => s.status === 'loading');
+  const allClear = coreLoaded
+    && overdueTasks.length === 0 && dueTodayTasks.length === 0
+    && pastDueAssignments.length === 0 && upcomingDeadlines.length === 0;
+
+  const action = pickNextAction({
+    tasks: tasks.data ?? [],
+    studyItems: today.data?.morning.next_actions ?? [],
+    schedule,
+    todayIso,
+    nowHM,
+  });
+  const actionState = statusOf(tasks, today);
 
   const completeTask = (t: Task) => {
+    setActionError(null);
     endpoints.tasks
       .update(t.id, { status: 'Completed' })
-      .then(() => load())
-      .catch(() => setError('Could not complete the task — is the backend running?'));
+      .then(() => tasks.reload())
+      .catch(() => setActionError('Could not complete the task. Try again.'));
+  };
+
+  // ---- the four sections ------------------------------------------------
+  const todayState = statusOf(tasks);
+  const todayItems: DashItem[] = priorities.map((t) => {
+    const due = dueInfo(t.due_date as string, todayIso);
+    return {
+      key: `t-${t.id}`,
+      title: t.title,
+      to: '/tasks',
+      chip: { label: t.priority_tag ? `${t.priority_tag} · ${due.label}` : due.label, tone: due.tone },
+      leading: (
+        <input
+          type="checkbox"
+          aria-label={`Complete ${t.title}`}
+          onChange={() => completeTask(t)}
+          className="todo-checkbox"
+        />
+      ),
+    };
+  });
+  const doneBlocks = schedule.filter((s) => s.done).length;
+  const scheduleLine = today.status === 'ok'
+    ? schedule.length === 0
+      ? 'No blocks planned today.'
+      : `${doneBlocks} of ${schedule.length} blocks done${nextBlock ? ` · next ${nextBlock.time_range.slice(0, 5)} ${nextBlock.activity}` : ''}`
+    : null;
+
+  const reviewsDue = today.data?.morning.reviews_due ?? [];
+  const learningState = statusOf(today, weekly);
+  const learningItems: DashItem[] = [
+    ...(reviewsDue.length > 0
+      ? [{
+          key: 'reviews',
+          title: `${reviewsDue.length} review${reviewsDue.length === 1 ? '' : 's'} due`,
+          chip: { label: 'revise', tone: 'warn' as const },
+        }]
+      : []),
+    ...(weekly.data?.weak_topics ?? []).map((w) => ({
+      key: `w-${w.topic_id}`,
+      title: w.topic_name,
+      chip: { label: w.classification || 'weak', tone: 'muted' as const },
+    })),
+  ];
+
+  const deadlineState = statusOf(assignments, exams);
+  const deadlineItems: DashItem[] = [
+    ...(pastDueAssignments.length > 0
+      ? [{
+          key: 'past-due',
+          title: `${pastDueAssignments.length} assignment${pastDueAssignments.length === 1 ? '' : 's'} still open past due`,
+          to: '/assignments',
+          chip: { label: 'review', tone: 'danger' as const },
+        }]
+      : []),
+    ...upcomingDeadlines.map((d) => {
+      const due = dueInfo(d.date, todayIso);
+      return {
+        key: d.key,
+        title: d.title,
+        to: d.kind === 'exam' ? '/exams' : '/assignments',
+        chip: { label: due.label, tone: due.tone },
+      };
+    }),
+  ];
+
+  const goodHabits = (habits.data ?? []).filter((h) => h.habit_type !== 'bad');
+  const habitItems: DashItem[] = goodHabits
+    .filter((h) => !h.log_today)
+    .sort((a, b) => b.current_streak - a.current_streak)
+    .map((h) => ({
+      key: `h-${h.id}`,
+      title: h.name,
+      to: '/habits',
+      chip: h.current_streak > 0 ? { label: `🔥 ${h.current_streak}`, tone: 'muted' as const } : undefined,
+    }));
+
+  const sections: Record<DashSectionId, ReactNode> = {
+    today: (
+      <DashSection
+        key="today"
+        title="Today's plan"
+        viewAll={{ to: '/today', label: 'View all' }}
+        items={todayItems}
+        emptyText="Nothing overdue or due today."
+        loading={todayState.loading}
+        error={todayState.anyFailed ? loadErr('your tasks') : null}
+        onRetry={tasks.reload}
+        summary={actionError ? <span role="alert" style={{ color: 'var(--danger)' }}>{actionError}</span> : scheduleLine}
+        notice={today.status === 'error' ? { text: 'Schedule unavailable.', onRetry: today.reload } : null}
+      />
+    ),
+    learning: (
+      <DashSection
+        key="learning"
+        title="Learning"
+        viewAll={{ to: '/weekly-review', label: 'View all' }}
+        items={learningItems}
+        emptyText={learningState.anyFailed ? 'Nothing to show from the data that loaded.' : 'Nothing due for review and no weak topics flagged.'}
+        loading={learningState.loading}
+        error={learningState.allFailed ? loadErr('reviews and weak topics') : null}
+        onRetry={() => learningState.failed.forEach((s) => s.reload())}
+        notice={
+          learningState.anyFailed && !learningState.allFailed
+            ? { text: today.status === 'error' ? 'Due reviews unavailable.' : 'Weak topics unavailable.', onRetry: () => learningState.failed.forEach((s) => s.reload()) }
+            : null
+        }
+      />
+    ),
+    productivity: (
+      <DashSection
+        key="productivity"
+        title="Deadlines"
+        viewAll={{ to: '/assignments', label: 'View all' }}
+        items={deadlineItems}
+        emptyText={deadlineState.anyFailed ? 'Nothing to show from the data that loaded.' : 'No upcoming deadlines.'}
+        loading={deadlineState.loading}
+        error={deadlineState.allFailed ? loadErr('deadlines') : null}
+        onRetry={() => deadlineState.failed.forEach((s) => s.reload())}
+        notice={
+          deadlineState.anyFailed && !deadlineState.allFailed
+            ? { text: assignments.status === 'error' ? 'Assignments unavailable.' : 'Exams unavailable.', onRetry: () => deadlineState.failed.forEach((s) => s.reload()) }
+            : null
+        }
+      />
+    ),
+    life: (
+      <DashSection
+        key="life"
+        title="Habits today"
+        viewAll={{ to: '/habits', label: 'View all' }}
+        items={habitItems}
+        emptyText={goodHabits.length === 0 ? 'No habits yet. Add one in Habits.' : 'All habits logged today 🎉'}
+        loading={habits.status === 'loading'}
+        error={habits.status === 'error' ? loadErr('your habits') : null}
+        onRetry={habits.reload}
+        summary={goodHabits.length > 0 ? `${goodHabits.length - habitItems.length} of ${goodHabits.length} logged today` : null}
+      />
+    ),
   };
 
   return (
     <div className="dash-page">
       <Header title="Dashboard" />
-      {error && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--danger)' }}>
-          <div style={{ color: 'var(--danger)', marginBottom: '0.5rem' }}>⚠ {error}</div>
-          <button type="button" className="btn btn-primary" onClick={load}>Retry</button>
-        </div>
-      )}
 
       {/* ── 1. Welcome / daily overview ─────────────────────────────────── */}
       <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
@@ -143,24 +248,27 @@ export const Dashboard = () => {
             {greeting}, {profile?.name ?? 'there'} 👋
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{dateLabel}</div>
-          {/* DASH-1: counts and "All clear" are shown only for a successful load. */}
-          {!loading && !error && (
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
+            <StatPill>{summary.status === 'ok' ? `${summary.data?.current_streak ?? 0}-day streak` : summary.status === 'error' ? 'Streak —' : 'Streak …'}</StatPill>
+            <StatPill>{today.status === 'ok' ? `${today.data?.evening.focus_minutes ?? 0} min focus today` : today.status === 'error' ? 'Focus today —' : 'Focus today …'}</StatPill>
+            <StatPill>{summary.status === 'ok' ? `${summary.data?.weekly_focus_minutes ?? 0} min this week` : summary.status === 'error' ? 'This week —' : 'This week …'}</StatPill>
+          </div>
+          {/* DASH-1: counts and "All clear" appear only once the task, assignment and exam loads succeeded. */}
+          {!coreLoading && (
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
               {overdueTasks.length > 0 && (
-                <span className="dash-chip" style={chipStyle.danger}>⏰ {overdueTasks.length} task{overdueTasks.length === 1 ? '' : 's'} overdue</span>
+                <span className="dash-chip" style={toneStyle.danger}>⏰ {overdueTasks.length} task{overdueTasks.length === 1 ? '' : 's'} overdue</span>
               )}
               {dueTodayTasks.length > 0 && (
-                <span className="dash-chip" style={chipStyle.warn}>📌 {dueTodayTasks.length} due today</span>
+                <span className="dash-chip" style={toneStyle.warn}>📌 {dueTodayTasks.length} due today</span>
               )}
               {pastDueAssignments.length > 0 && (
-                <span className="dash-chip" style={chipStyle.muted}>📝 {pastDueAssignments.length} assignments past due</span>
+                <span className="dash-chip" style={toneStyle.muted}>📝 {pastDueAssignments.length} assignments past due</span>
               )}
               {upcomingDeadlines.length > 0 && (
-                <span className="dash-chip" style={chipStyle.warn}>📅 {upcomingDeadlines.length} upcoming deadline{upcomingDeadlines.length === 1 ? '' : 's'}</span>
+                <span className="dash-chip" style={toneStyle.warn}>📅 {upcomingDeadlines.length} upcoming deadline{upcomingDeadlines.length === 1 ? '' : 's'}</span>
               )}
-              {overdueTasks.length === 0 && dueTodayTasks.length === 0 && pastDueAssignments.length === 0 && upcomingDeadlines.length === 0 && (
-                <span className="dash-chip" style={chipStyle.muted}>All clear — nothing overdue or due 🎉</span>
-              )}
+              {allClear && <span className="dash-chip" style={toneStyle.muted}>All clear — nothing overdue or due 🎉</span>}
             </div>
           )}
         </div>
@@ -172,159 +280,40 @@ export const Dashboard = () => {
         </div>
       </div>
 
-      {loading ? (
-        <div className="dashboard-grid-2col">
-          <SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard />
-        </div>
-      ) : error ? null : (
-        <>
-          {/* ── 2 + 3. Priorities and today's schedule ──────────────────── */}
-          <div className="dashboard-grid-2col">
-            <section className="page-section">
-              <div className="dash-sec-head">
-                <h2>Today's priorities</h2>
-                <Link className="btn btn-ghost btn-sm" to="/tasks">{openTasks.length} open → manage</Link>
-              </div>
-              <div className="card">
-                {priorities.length === 0 ? (
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Nothing overdue or due today. Add something from Tasks or the ＋ button.
-                  </p>
-                ) : (
-                  priorities.map((t) => {
-                    const due = t.due_date ? dueInfo(t.due_date, todayIso) : null;
-                    return (
-                      <div className="dash-row" key={t.id}>
-                        <input
-                          type="checkbox"
-                          aria-label={`Complete ${t.title}`}
-                          onChange={() => completeTask(t)}
-                          className="todo-checkbox"
-                        />
-                        <Link className="dash-row-title" to="/tasks" title="Open in Tasks">{t.title}</Link>
-                        {t.priority_tag && (
-                          <span className={`priority-${t.priority_tag.toLowerCase()}`} style={{ fontSize: '0.62rem', fontWeight: 700 }}>
-                            {t.priority_tag}
-                          </span>
-                        )}
-                        {due && <span className="dash-chip" style={chipStyle[due.tone]}>{due.label}</span>}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+      {/* ── 2. Next best action ─────────────────────────────────────────── */}
+      <NextBestAction
+        action={action}
+        loading={actionState.loading && !action}
+        incomplete={actionState.anyFailed}
+      />
 
-            <section className="page-section">
-              <div className="dash-sec-head">
-                <h2>Today's schedule</h2>
-                <Link className="btn btn-ghost btn-sm" to="/today">Open day planner →</Link>
-              </div>
-              <div className="card">
-                {schedule.length === 0 ? (
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-                    No blocks planned today — plan the day in the day planner.
-                  </p>
-                ) : (
-                  <>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
-                      {scheduleDone} / {schedule.length} done
-                    </div>
-                    {schedule.map((s) => (
-                      <div className="dash-row" key={s.id}>
-                        <span className="dash-chip" style={chipStyle.muted}>{s.time_range}</span>
-                        <span
-                          className="dash-row-title"
-                          style={{ textDecoration: s.done ? 'line-through' : 'none', opacity: s.done ? 0.6 : 1, cursor: 'default' }}
-                        >
-                          {s.activity}
-                        </span>
-                        {s.id === nextBlockId && <span className="dash-chip" style={chipStyle.warn}>next</span>}
-                        {s.category && <span className="dash-chip" style={chipStyle.muted}>{s.category}</span>}
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            </section>
+      {/* ── 3. Overviews ────────────────────────────────────────────────── */}
+      <div className="dashboard-grid-2col">
+        {DASH_SECTION_IDS.map((id) => sections[id])}
+      </div>
+
+      {/* ── 4. Capture and context ──────────────────────────────────────── */}
+      <div className="dashboard-grid-2col">
+        <section className="page-section">
+          <div className="dash-sec-head">
+            <h2>Brain dump</h2>
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>autosaves to your vault</span>
           </div>
-
-          {/* ── 4. Deadlines + capture ──────────────────────────────────── */}
-          <div className="dashboard-grid-2col">
-            <section className="page-section">
-              <div className="dash-sec-head">
-                <h2>Deadlines</h2>
-                <div style={{ display: 'flex', gap: '0.35rem' }}>
-                  <Link className="btn btn-ghost btn-sm" to="/assignments">Assignments</Link>
-                  <Link className="btn btn-ghost btn-sm" to="/exams">Exams</Link>
-                </div>
-              </div>
-              <div className="card">
-                {upcomingDeadlines.length === 0 && pastDueAssignments.length === 0 ? (
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>No upcoming deadlines.</p>
-                ) : (
-                  <>
-                    {upcomingDeadlines.length === 0 && (
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0 0 0.4rem' }}>
-                        No upcoming deadlines.
-                      </p>
-                    )}
-                    {upcomingDeadlines.map((d) => {
-                      const due = dueInfo(d.date, todayIso);
-                      return (
-                        <div className="dash-row" key={d.key}>
-                          <span>{d.kind === 'exam' ? '📋' : '📝'}</span>
-                          <Link className="dash-row-title" to={d.kind === 'exam' ? '/exams' : '/assignments'} title="Open">
-                            {d.title}
-                          </Link>
-                          <span className="dash-chip" style={chipStyle[due.tone]}>{due.label}</span>
-                        </div>
-                      );
-                    })}
-                    {pastDueAssignments.length > 0 && (
-                      <div className="dash-row">
-                        <span>⚠</span>
-                        <Link className="dash-row-title" to="/assignments">
-                          {pastDueAssignments.length} assignment{pastDueAssignments.length === 1 ? '' : 's'} still open past due
-                        </Link>
-                        <span className="dash-chip" style={chipStyle.danger}>review</span>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </section>
-
-            <section className="page-section">
-              <div className="dash-sec-head">
-                <h2>Brain dump</h2>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>autosaves to your vault</span>
-              </div>
-              <BrainDumpWidget />
-            </section>
+          <BrainDumpWidget />
+        </section>
+        <section className="page-section">
+          <div className="dash-sec-head">
+            <h2>Reminders</h2>
           </div>
-
-          {/* ── 5. Optional context: captures, next action, enrollment, reminders ── */}
-          <TodayCaptures />
-          <div style={{ maxWidth: 640 }}>
-            <NextUpCard hideWhenEmpty />
+          <div className="card">
+            <RemindersList />
           </div>
-
-          <div className="dashboard-grid-2col">
-            <div className="page-section">
-              <EnrollmentBadge />
-            </div>
-            <section className="page-section">
-              <div className="dash-sec-head">
-                <h2>Reminders</h2>
-              </div>
-              <div className="card">
-                <RemindersList />
-              </div>
-            </section>
-          </div>
-        </>
-      )}
+        </section>
+      </div>
+      <TodayCaptures />
+      <div className="page-section">
+        <EnrollmentBadge />
+      </div>
     </div>
   );
 };

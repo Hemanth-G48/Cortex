@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import type { StudyPlan, StudyPlanWeek } from '../services/api';
@@ -176,6 +177,11 @@ export const StudyPlans = () => {
   return (
     <div className="fade-in" style={{ maxWidth: 820 }}>
       <Header title="Study Plans" />
+
+      <nav aria-label="Related pages" style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', marginBottom: '1rem' }}>
+        <Link to="/calendar" style={{ color: 'var(--accent)' }}>📅 Calendar</Link>
+        <Link to="/tasks" style={{ color: 'var(--accent)' }}>✅ Tasks</Link>
+      </nav>
 
       {/* Generator */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>

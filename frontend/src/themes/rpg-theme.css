@@ -377,24 +377,8 @@
   font-family: var(--rpg-font-body);
 }
 
-.rpg-sidebar {
-  width: 240px;
-  background: var(--rpg-bg-sidebar);
-  border-right: 1px solid var(--rpg-border);
-  padding: var(--rpg-space-md);
-  display: flex;
-  flex-direction: column;
-  gap: var(--rpg-space-md);
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100vh;
-  z-index: 100;
-}
-
 .rpg-main {
   flex: 1;
-  margin-left: 240px;
   padding: var(--rpg-space-lg);
   max-width: 1200px;
 }
@@ -410,12 +394,7 @@
     grid-template-columns: 1fr;
   }
 
-  .rpg-sidebar {
-    width: 56px;
-  }
-
   .rpg-main {
-    margin-left: 56px;
     padding: var(--rpg-space-md);
   }
 }

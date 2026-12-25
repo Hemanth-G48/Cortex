@@ -1,5 +1,4 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { RpgLayout } from '../components/rpg/RpgLayout';
 import { RpgCard } from '../components/rpg/RpgCard';
 import { RpgBadge } from '../components/rpg/RpgBadge';
@@ -7,16 +6,6 @@ import { RpgTabs } from '../components/rpg/RpgTabs';
 import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import type { Mission, MissionTask, QuestCentreBoard } from '../services/api';
-
-const sidebar = (
-  <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-    <Link to="/character" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>👤</span> Profile</Link>
-    <Link to="/quests" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>⚔️</span> Quests</Link>
-    <Link to="/missions" className="sidebar-link active" style={{ textDecoration: 'none', color: 'inherit' }}><span>🎯</span> Missions</Link>
-    <Link to="/rewards" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>🎁</span> Rewards</Link>
-    <Link to="/rpg-dashboard" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>📊</span> Dashboard</Link>
-  </nav>
-);
 
 type TabId = 'all' | 'in-progress' | 'not-started' | 'completed';
 
@@ -93,7 +82,7 @@ export const Missions = () => {
   ];
 
   return (
-    <RpgLayout sidebar={sidebar}>
+    <RpgLayout>
       <div>
         <h2 className="pixel-text" style={{ color: '#ff9800', fontSize: '1rem', marginBottom: '16px' }}>
           🎯 Mission Center

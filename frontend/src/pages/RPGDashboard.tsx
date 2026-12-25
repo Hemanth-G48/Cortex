@@ -28,17 +28,6 @@ function relativeTime(dateStr: string | null | undefined): string {
 
 // ── Sidebar ──
 
-const sidebar = (
-  <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-    <Link to="/quest-centre" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>🏆</span> Quest Centre</Link>
-    <Link to="/character" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>👤</span> Profile</Link>
-    <Link to="/quests" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>⚔️</span> Quests</Link>
-    <Link to="/missions" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>🎯</span> Missions</Link>
-    <Link to="/rewards" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}><span>🎁</span> Rewards</Link>
-    <Link to="/rpg-dashboard" className="sidebar-link active" style={{ textDecoration: 'none', color: 'inherit' }}><span>📊</span> Dashboard</Link>
-  </nav>
-);
-
 // ── Loading skeleton ──
 
 function StatSkeleton() {
@@ -216,7 +205,7 @@ export const RPGDashboard = () => {
 
   if (loading) {
     return (
-      <RpgLayout sidebar={sidebar}>
+      <RpgLayout>
         <div>
           <h2 className="pixel-text" style={{ color: '#ff9800', fontSize: '1rem', marginBottom: '16px' }}>📊 RPG Dashboard</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '16px' }}>
@@ -229,7 +218,7 @@ export const RPGDashboard = () => {
   }
 
   return (
-    <RpgLayout sidebar={sidebar}>
+    <RpgLayout>
       <div>
         {/* ── Header ── */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>

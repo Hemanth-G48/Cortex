@@ -10,6 +10,7 @@ export const Exams = () => {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ title: '', course_id: 0, date: '' });
 
@@ -20,13 +21,14 @@ export const Exams = () => {
       endpoints.exams.list().catch(() => null),
       endpoints.courses.list().catch(() => null),
     ]).then(([es, cs]) => {
-      if (es === null && cs === null) {
-        // Defect #86 fix: surface load failures instead of an empty page.
+      setCourses(cs ?? []);
+      // Defect #86 fix: a failed exam list is an error, never "No exams yet".
+      if (es === null) {
+        setExams([]);
         setError('Could not load exams — is the backend running?');
         return;
       }
-      setExams(es ?? []);
-      setCourses(cs ?? []);
+      setExams(es);
     }).finally(() => setLoading(false));
   }, []);
 
@@ -35,6 +37,7 @@ export const Exams = () => {
   // Defect #36 fix: exam creation from this page.
   const handleCreate = async () => {
     if (!form.title.trim() || !form.course_id) return;
+    setCreateError(null);
     try {
       await endpoints.exams.create({
         title: form.title.trim(),
@@ -45,7 +48,8 @@ export const Exams = () => {
       setShowCreate(false);
       load();
     } catch {
-      setError('Could not create the exam');
+      // Kept separate from the load error: Retry here re-submits the create.
+      setCreateError('Could not create the exam');
     }
   };
 
@@ -71,6 +75,12 @@ export const Exams = () => {
             <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} style={{ width: 170 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!form.title.trim() || !form.course_id}>Create</button>
           </div>
+          {createError && (
+            <div style={{ color: 'var(--danger)', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <span>⚠ {createError}</span>
+              <button type="button" className="btn btn-sm" onClick={() => void handleCreate()}>Retry</button>
+            </div>
+          )}
         </div>
       )}
 
@@ -85,7 +95,8 @@ export const Exams = () => {
         {loading ? (
           SkeletonTable(5)
         ) : exams.length === 0 ? (
-          <EmptyState
+          // A failed load shows only the error banner above, never the empty state.
+          error ? null : <EmptyState
             icon="📝"
             title="No exams yet"
             message="Add an exam to track what's coming up."

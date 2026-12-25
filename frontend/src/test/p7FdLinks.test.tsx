@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { StudyPlans } from '../pages/StudyPlans';
 import { Unit } from '../pages/Unit';
 import { CourseDetail } from '../pages/CourseDetail';
@@ -96,7 +96,9 @@ describe('p7 NAV-4 cross-links (Fd)', () => {
   it('p7_course_links_subjects_and_practice', async () => {
     render(
       <MemoryRouter initialEntries={['/courses/1']}>
-        <CourseDetail />
+        <Routes>
+          <Route path="/courses/:id" element={<CourseDetail />} />
+        </Routes>
       </MemoryRouter>,
     );
     expect(await screen.findByRole('link', { name: 'Open subject ↗' })).toHaveAttribute('href', '/subjects/5');

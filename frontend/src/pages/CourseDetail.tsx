@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import type { CSSProperties } from 'react';
 import { Header } from '../components/layout/Header';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { KnowledgeGraphCanvas } from '../components/kb/KnowledgeGraphCanvas';
@@ -15,6 +16,14 @@ import type {
   CourseTopicNode,
   GapHistorySnapshot,
 } from '../services/api';
+
+// No notice-warning rule exists in the CSS (SH-02). Colours are set here, on this page only.
+// Default applied by the orchestrator, owner not yet decided: warning variant.
+const WARNING_NOTICE_STYLE: CSSProperties = {
+  background: 'var(--warning-muted)',
+  borderColor: 'var(--warning)',
+  color: 'var(--warning)',
+};
 
 const formatTime = (iso?: string | null) => {
   if (!iso) return 'never';
@@ -514,7 +523,7 @@ export const CourseDetail = () => {
             <div
               className={`notice ${(gaps.new_notes_since_analysis ?? 0) > 0 ? 'notice-warning' : 'notice-info'}`}
               data-testid="gaps-cached-notice"
-              style={{ marginBottom: '0.75rem' }}
+              style={{ marginBottom: '0.75rem', ...((gaps.new_notes_since_analysis ?? 0) > 0 ? WARNING_NOTICE_STYLE : {}) }}
             >
               Showing your saved analysis from{' '}
               <strong>{formatTime(gaps.analyzed_at)}</strong> — it is reused, not recomputed.
@@ -822,7 +831,7 @@ export const CourseDetail = () => {
           <ErrorBoundary
             resetKey={`${course.id}:${content.second_brain.graph?.total_nodes ?? 0}:${content.second_brain.graph?.total_edges ?? 0}`}
             fallback={(_error, reset) => (
-              <div className="notice notice-warning" role="alert" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="notice notice-warning" role="alert" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', ...WARNING_NOTICE_STYLE }}>
                 <strong>The knowledge graph failed to render.</strong>{' '}
                 <span>The rest of the subject content below is unaffected.</span>
                 <button className="btn btn-ghost btn-sm" onClick={reset}>
@@ -1001,6 +1010,23 @@ export const CourseDetail = () => {
           <div className="info-row">
             <span className="info-label">Source:</span>
             <span className="info-value">{sourceEmoji} {sourceLabel}</span>
+          </div>
+          {/* Subject link: default applied by the orchestrator for D8 (INFORMATION_ARCHITECTURE §4), owner not yet decided. Uses the course's curriculum link. */}
+          {course.curriculum_subject_id != null && (
+            <div className="info-row">
+              <span className="info-label">Subject:</span>
+              <span className="info-value">
+                <Link to={`/subjects/${course.curriculum_subject_id}`}>Open subject ↗</Link>
+              </span>
+            </div>
+          )}
+          <div className="info-row">
+            <span className="info-label">Study:</span>
+            <span className="info-value" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <Link to="/practice">Practice</Link>
+              <Link to="/study-plans">Study plans</Link>
+              <Link to="/exams">Exams</Link>
+            </span>
           </div>
           {course.google_id && (
             <div className="info-row">

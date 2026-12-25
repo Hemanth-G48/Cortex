@@ -69,8 +69,15 @@ def get_mastery_overview(
             "knowledge_type": t.knowledge_type or mastery_service.DEFAULT_KNOWLEDGE_TYPE,
             "stage": gate["stage"],
             "next_action": gate["next_action"],
-            # Observed-evidence score from the gate, not the legacy scorer (which also counts self-ratings).
+            # P6-12 (W4 R1): ``accuracy`` is the observed-evidence score from the gate. ``mastery_score``
+            # is a documented alias of the same value, kept so existing clients keep working. The
+            # mastery label itself is ``state``, with its confidence and a reason sentence.
+            "accuracy": gate["score"],
             "mastery_score": gate["score"],
+            "state": gate["state"],
+            "confidence": gate["confidence"],
+            "state_reason": gate["state_reason"],
+            "method": gate["method"],
             "evidence_count": gate["n_raw"],
             "gate": {
                 "threshold": gate["threshold"],

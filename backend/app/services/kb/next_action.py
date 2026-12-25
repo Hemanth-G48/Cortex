@@ -2,7 +2,7 @@
 Phase 8 (Idea 75) to cross-subject scope.
 
 Scores every confirmed/pending topic on readiness (prerequisites mastered),
-weakness (low mastery), due reviews, concept gaps (Group 2), exam proximity, and
+weakness (the learner state and its confidence; P6-12), due reviews, concept gaps (Group 2), exam proximity, and
 subject coverage. Blocked topics (an unmastered prerequisite) are never
 recommended — the missing prerequisite is offered instead (phrase 84). The
 weights live in ``settings.kb_recommend_weights`` (phrase 43) and the user's
@@ -18,14 +18,20 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Exam, Topic, TopicDependency
 from app.services.kb.gaps import _topic_concept_index, concept_gaps
-from app.services.kb.mastery import gates_for_topics, mastery_by_topic
+from app.services.kb.mastery import gates_for_topics
 from app.services.kb.preferences import get_preferences
 from app.services.kb.revision import due_reviews
 
 # Concept-gap scores above this saturate the normalized gap factor at 1.0.
 GAP_NORM_DENOM = 0.5
-# A topic counts as subject "coverage" above this mastery score.
-COVERAGE_SCORE = 0.5
+# P6-12 (W4 R2): weakness comes from the learner state and its confidence, never from study time or
+# self-ratings. The numbers are a default applied by the orchestrator, owner not yet decided.
+# An unassessed topic is uncertain, not weak and not strong, so it sits at UNCERTAIN_WEAKNESS; an
+# assessed state is blended toward that value by how little evidence backs it.
+UNCERTAIN_WEAKNESS = 0.7
+STATE_WEAKNESS = {"learning": 1.0, "developing": 0.6, "proficient": 0.3, "strong": 0.0}
+# A topic counts as subject "coverage" in these learner states.
+COVERED_STATES = frozenset({"proficient", "strong"})
 
 
 def _prereqs(db: Session, user_id: int, topic_id: int) -> list[int]:
@@ -58,14 +64,34 @@ def _gap_scores(db: Session, user_id: int) -> dict[int, float]:
     return out
 
 
-def _subject_coverage(mastery: dict[int, dict], topics: list[Topic]) -> dict[int, float]:
-    """subject_id -> fraction of its topics at/above the coverage bar."""
+def _weakness(gate: dict) -> float:
+    """0..1 need for study from the learner state: confidence x state weakness + the rest x uncertainty."""
+    base = STATE_WEAKNESS.get(gate["state"])
+    if base is None:  # not_assessed, insufficient_evidence
+        return UNCERTAIN_WEAKNESS
+    confidence = gate["confidence"]
+    return confidence * base + (1.0 - confidence) * UNCERTAIN_WEAKNESS
+
+
+def _reason(gate: dict, unmet: list[int], gates: dict[int, dict], names: dict[int, str]) -> str:
+    """One fixed-template sentence: what blocks the topic, else why the state is what it is."""
+    if unmet:
+        # D18 (W4 D-3, default applied by the orchestrator, owner not yet decided): a deferred
+        # prerequisite keeps its dependents blocked until the learner reopens it.
+        deferred = [p for p in unmet if gates[p]["deferred"]]
+        if deferred:
+            return "Waiting on deferred prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in deferred)
+        return "Waiting on prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in unmet)
+    return gate["state_reason"]
+
+
+def _subject_coverage(gates: dict[int, dict], topics: list[Topic]) -> dict[int, float]:
+    """subject_id -> fraction of its topics in a covered learner state."""
     total: dict[int, int] = {}
     covered: dict[int, int] = {}
     for t in topics:
         total[t.subject_id] = total.get(t.subject_id, 0) + 1
-        m = mastery.get(t.id, {})
-        if m.get("classification") == "strong" or m.get("score", 0.0) >= COVERAGE_SCORE:
+        if gates[t.id]["state"] in COVERED_STATES:
             covered[t.subject_id] = covered.get(t.subject_id, 0) + 1
     return {sid: covered.get(sid, 0) / total for sid, total in total.items()}
 
@@ -111,11 +137,11 @@ def recommend(
         db.query(Topic).filter(Topic.user_id == user_id, Topic.id.in_(outside)).all() if outside else []
     )
     gates = gates_for_topics(db, user_id, topics + extra)
-    mastery = mastery_by_topic(db, user_id, topic_ids)
+    names = {t.id: t.name for t in topics + extra}
     due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today())}
     weights = settings.kb_recommend_weights
     gap_scores = _gap_scores(db, user_id)
-    coverage = _subject_coverage(mastery, topics)
+    coverage = _subject_coverage(gates, topics)
     exam_days = _exam_days(db, {t.subject_id for t in topics})
     session_mins = get_preferences(db, user_id).get("session_length_mins", 30)
 
@@ -128,9 +154,8 @@ def recommend(
         # GAP-01: gate-aware readiness; every prerequisite's evidence gate must be cleared.
         unmet = _unmet(gates, prereqs[t.id])
         ready = not unmet
-        m = mastery.get(t.id, {}).get("score", 0.0)
         readiness = 1.0 if ready else 0.0
-        weakness = 1.0 - m
+        weakness = _weakness(gate)
         due_score = 1.0 if t.id in due else 0.0
         gap_norm = min(1.0, gap_scores.get(t.id, 0.0) / GAP_NORM_DENOM)
         days = exam_days.get(t.subject_id)
@@ -151,6 +176,9 @@ def recommend(
                 "subject_id": t.subject_id,
                 "score": round(score, 4),
                 "stage": gate["stage"],
+                "state": gate["state"],
+                "confidence": gate["confidence"],
+                "reason": _reason(gate, unmet, gates, names),
                 "next_action": gate["next_action"],
                 "gate_cleared": gate["cleared"],
                 "override": gate["override"],

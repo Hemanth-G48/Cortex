@@ -322,6 +322,7 @@ export const Tutor = () => {
           <button
             key={m}
             type="button"
+            aria-pressed={mode === m}
             onClick={() => setMode(m)}
             style={{
               padding: '0.45rem 1rem',
@@ -392,7 +393,7 @@ export const Tutor = () => {
             }
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {turns.map((t, i) => (
               <div key={i}>
                 <div

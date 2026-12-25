@@ -121,6 +121,9 @@ export const Journal = () => {
             {moods.map((m) => (
               <button
                 key={m}
+                type="button"
+                aria-label={m}
+                aria-pressed={mood === m}
                 onClick={() => setMood(m)}
                 style={{ background: mood === m ? 'var(--accent-muted)' : 'transparent', border: mood === m ? '1px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.25rem 0.5rem', cursor: 'pointer', fontSize: '1rem' }}
               >{moodEmoji[m]}</button>

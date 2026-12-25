@@ -64,7 +64,7 @@ describe('Practice MCQ grading is server-side', () => {
   it('submits the chosen option with its interaction id and shows the server verdict', async () => {
     // The result panel links to the subject page, so the page needs a router.
     render(<MemoryRouter><Practice /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('button', { name: /Adaptive/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);

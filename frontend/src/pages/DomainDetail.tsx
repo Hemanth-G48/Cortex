@@ -4,6 +4,7 @@ import { Header } from '../components/layout/Header';
 import { GapCard, GapPathPhaseView, LevelBadge } from '../components/kb/GapAnalysisComponents';
 import { useGapNote } from '../hooks/useGapNote';
 import { endpoints } from '../services/api';
+import { activateOnKey } from '../utils/keyboard';
 import type { KbDomainDetail, KbDomainGapsResponse, KbDomainNode } from '../services/api';
 import type { KbHealth } from '../services/api';
 
@@ -356,7 +357,15 @@ export const DomainDetail = () => {
             ) : (
               <div className="document-list">
                 {domain.documents.map((doc) => (
-                  <div key={doc.id} className="document-card" style={{ cursor: 'pointer' }} onClick={() => openDoc(doc.id)}>
+                  <div
+                    key={doc.id}
+                    className="document-card"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => openDoc(doc.id)}
+                    onKeyDown={activateOnKey(() => openDoc(doc.id))}
+                    role="button"
+                    tabIndex={0}
+                  >
                     <div className="document-card-header">
                       <div className="document-icon">{docTypeIcon(doc.doc_type)}</div>
                       <div className="document-info">

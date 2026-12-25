@@ -100,21 +100,21 @@ export const Goals = () => {
 
       {showForm && (
         <div className="card" style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
+          <input aria-label="Goal title" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)}
             style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
           <div style={{ display: 'flex', gap: 8 }}>
-            <select value={quarter} onChange={(e) => setQuarter(e.target.value)}
+            <select aria-label="Quarter" value={quarter} onChange={(e) => setQuarter(e.target.value)}
               style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
               <option>Q1</option><option>Q2</option><option>Q3</option><option>Q4</option>
             </select>
-            <input type="number" value={yearText} onChange={(e) => setYearText(e.target.value)} style={{ width: 70, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
+            <input type="number" aria-label="Year" value={yearText} onChange={(e) => setYearText(e.target.value)} style={{ width: 70, padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
           </div>
           <select aria-label="Habit" value={habitId} onChange={(e) => setHabitId(e.target.value)}
             style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
             <option value="">No habit</option>
             {habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
           </select>
-          <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)}
+          <input type="date" aria-label="Target date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)}
             style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }} />
           <button className="btn-complete" onClick={create} disabled={!title.trim() || saving || !yearValid}>Create Goal</button>
         </div>
@@ -141,7 +141,7 @@ export const Goals = () => {
           <div className="card" key={g.id}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '0.5rem' }}>
               <h3 style={{ textDecoration: g.is_completed ? 'line-through' : 'none' }}>{g.title}</h3>
-              <button onClick={() => remove(g.id)} style={{ background: 'none', border: 'none', color: 'var(--habit-red)', cursor: 'pointer', fontSize: 14 }}>🗑</button>
+              <button aria-label={`Delete goal ${g.title}`} onClick={() => remove(g.id)} style={{ background: 'none', border: 'none', color: 'var(--habit-red)', cursor: 'pointer', fontSize: 14 }}>🗑</button>
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--vault-text-muted)', marginBottom: 4 }}>
               {g.quarter} {g.year}{g.habit_id ? ` · Habit #${g.habit_id}` : ''}{g.target_date ? ` · Due ${g.target_date}` : ''}

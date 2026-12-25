@@ -125,6 +125,19 @@ export const HabitLogs = () => {
     persistOrder(next, target.date);
   };
 
+  /** Keyboard alternative to drag: swap a row with its neighbour on the same day. */
+  const moveRow = (log: HabitLog, offset: -1 | 1) => {
+    const day = logs.filter((l) => l.date === log.date);
+    const neighbour = day[day.indexOf(log) + offset];
+    if (!neighbour) return;
+    const next = [...logs];
+    const a = next.indexOf(log);
+    const b = next.indexOf(neighbour);
+    next[a] = neighbour;
+    next[b] = log;
+    persistOrder(next, log.date);
+  };
+
   const formatDate = (iso: string) => {
     const d = new Date(`${iso}T00:00:00`);
     return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -279,6 +292,24 @@ export const HabitLogs = () => {
                           </>
                         ) : (
                           <>
+                            <button
+                              type="button"
+                              onClick={() => moveRow(log, -1)}
+                              disabled={logs.filter((l) => l.date === log.date)[0] === log}
+                              aria-label={`Move up ${formatDate(log.date)} log`}
+                              style={{ background: 'none', border: '1px solid var(--vault-border)', borderRadius: 6, color: 'var(--vault-text-muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '4px 6px', marginRight: 6 }}
+                            >
+                              ▲
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveRow(log, 1)}
+                              disabled={logs.filter((l) => l.date === log.date).at(-1) === log}
+                              aria-label={`Move down ${formatDate(log.date)} log`}
+                              style={{ background: 'none', border: '1px solid var(--vault-border)', borderRadius: 6, color: 'var(--vault-text-muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '4px 6px', marginRight: 6 }}
+                            >
+                              ▼
+                            </button>
                             <EditIcon
                               onClick={() => setEditing({ id: log.id, habit_id: log.habit_id, date: log.date, count: log.count, completed: log.completed })}
                               title={`Edit log ${formatDate(log.date)}`}

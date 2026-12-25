@@ -1,0 +1,1364 @@
+{
+ "about": "Citation calibration set (cortex-92, citefix). Paraphrases are correct sentences about the gold note, written with low word overlap. Wrong items cite a different note; related = same folder, unrelated = other folder. Calibration split: paraphrase index < 30 of each set; validation: the rest.",
+ "vault": "tests/fixtures/kb_eval_corpus/vault",
+ "rows": [
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Training a network means nudging its weights downhill along the slope of the loss, with the step size set by a rate you choose.",
+   "block": "ml/gradient-descent.md",
+   "gold_block": "ml/gradient-descent.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Adding a squared-weight term to the objective keeps the coefficients small.",
+   "block": "ml/regularisation.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A penalty on absolute weight values can switch some coefficients fully off, yielding a sparse model.",
+   "block": "ml/regularisation.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A model that fits random noise in its training set looks good there but fails on new data; early stopping is one cure.",
+   "block": "ml/overfitting.md",
+   "gold_block": "ml/overfitting.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Scores are averaged across k partitions of the dataset, each partition used once for testing.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Tuning hyperparameters needs an inner loop of splits on top of the outer evaluation.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Each branch point chooses the question that best purifies the groups, measured by Gini or entropy.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A small change in the training sample may alter the root split.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Searching a sorted list by halving the candidate range each step takes roughly logarithmically many comparisons.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Mistakes in the lower and upper bounds are the most frequent defect.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "The shortest route from one start vertex is found with a min-heap of tentative distances, provided no edge is negative.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "When some edges have negative cost, use Bellman-Ford instead.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Caching answers to repeated subproblems avoids recomputing them; a memo table and an iterative table both work.",
+   "block": "algo/dynamic-programming.md",
+   "gold_block": "algo/dynamic-programming.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Finding a row by key takes logarithmic time rather than a full table scan.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Piling on indexes makes inserts slower, since each write must update all of them.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Columns that depend on something other than the primary key move to their own tables; third normal form is the usual goal.",
+   "block": "db/normalization.md",
+   "gold_block": "db/normalization.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A group of operations either all commit or none do.",
+   "block": "db/transactions.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "The strictest isolation level prevents dirty reads, at a cost in throughput.",
+   "block": "db/transactions.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Rewriting a shared branch after pushing causes trouble for collaborators, so avoid rebasing published commits.",
+   "block": "eng/git-rebase.md",
+   "gold_block": "eng/git-rebase.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "For large inputs an n log n sort beats a quadratic one, whatever the constant factors.",
+   "block": "eng/big-o.md",
+   "gold_block": "eng/big-o.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Tests of a single unit should be quick and repeatable; stub only slow or external dependencies.",
+   "block": "eng/unit-testing.md",
+   "gold_block": "eng/unit-testing.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Hold roughly three to six months of necessary expenses in cash you can reach quickly.",
+   "block": "finance/emergency-fund.md",
+   "gold_block": "finance/emergency-fund.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Owning every firm in a market benchmark is cheap, but high fees erode returns over many years.",
+   "block": "finance/index-funds.md",
+   "gold_block": "finance/index-funds.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Clear the full monthly statement amount to dodge interest charges.",
+   "block": "finance/credit-cards.md",
+   "gold_block": "finance/credit-cards.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Eight cycles of one hard minute followed by two easy minutes make a demanding but doable session.",
+   "block": "fitness/interval-training.md",
+   "gold_block": "fitness/interval-training.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Increase weekly mileage gradually, never by more than a tenth; most runs should be easy enough to talk through.",
+   "block": "fitness/running-plan.md",
+   "gold_block": "fitness/running-plan.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Nitrogen comes from green matter and carbon from brown; a moist, turned pile breaks down faster.",
+   "block": "garden/composting-decomposition.md",
+   "gold_block": "garden/composting-decomposition.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Deep, infrequent watering beats shallow daily sprinkling, and drip systems conserve water.",
+   "block": "garden/irrigation.md",
+   "gold_block": "garden/irrigation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Drink alongside meals and more when it is hot; clear-ish urine suggests you are drinking enough.",
+   "block": "health/hydration.md",
+   "gold_block": "health/hydration.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A consistent wake time, dim lights before bed and a cool room all support rest.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "health/sleep-hygiene.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Caravans carried silk and spices between China and the Mediterranean, and ideas travelled too.",
+   "block": "history/silk-road.md",
+   "gold_block": "history/silk-road.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Steam-powered machines shifted spinning from cottages into factories.",
+   "block": "history/industrial-revolution.md",
+   "gold_block": "history/industrial-revolution.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Recursive resolvers consult authoritative servers to turn a domain name into an address; answers stay cached for the record's lifetime.",
+   "block": "net/dns.md",
+   "gold_block": "net/dns.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "A connection is opened with SYN, SYN-ACK and ACK, and closed with four FIN exchanges.",
+   "block": "net/tcp-handshake.md",
+   "gold_block": "net/tcp-handshake.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Crude suffix rules reduce 'running' and 'runs' to 'run'; they are fast but can merge unrelated words.",
+   "block": "nlp/stemming.md",
+   "gold_block": "nlp/stemming.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Four conditions must hold at once, and ordering lock acquisition removes the circular-wait one.",
+   "block": "os/deadlock.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Each ready process gets a fixed slice before the scheduler rotates; too short a slice raises switching overhead.",
+   "block": "os/round-robin.md",
+   "gold_block": "os/round-robin.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Page tables map virtual addresses to physical frames, and a missing page is loaded from disk.",
+   "block": "os/virtual-memory.md",
+   "gold_block": "os/virtual-memory.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Store passwords with a deliberately slow salted function such as bcrypt, never a fast plain hash.",
+   "block": "sec/password-hashing.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "A server proves its identity with a certificate from a trusted authority.",
+   "block": "sec/tls.md",
+   "gold_block": "sec/tls.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Updated belief comes from the prior multiplied by how likely the new evidence is; rare conditions make most positive tests false alarms.",
+   "block": "stats/bayes-theorem.md",
+   "gold_block": "stats/bayes-theorem.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "The 95 percent describes the procedure: across repeated samples, that share of intervals contain the true mean.",
+   "block": "stats/confidence-intervals.md",
+   "gold_block": "stats/confidence-intervals.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Reviews are timed for just before forgetting; each successful recall lengthens the gap and a miss resets it.",
+   "block": "study/spaced-repetition.md",
+   "gold_block": "study/spaced-repetition.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Twenty-five minute focus rounds with short rests; after four rounds, take a fifteen to thirty minute break.",
+   "block": "study/pomodoro.md",
+   "gold_block": "study/pomodoro.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Roughly sixty euros a day covers a mid-range hotel, food and transit, and a rechargeable card cuts tram costs.",
+   "block": "travel/lisbon-budget.md",
+   "gold_block": "travel/lisbon-budget.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Feed the starter the evening before, and let the dough rise until about doubled before shaping.",
+   "block": "cooking/sourdough.md",
+   "gold_block": "cooking/sourdough.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "The system fetches passages first and instructs the model to answer only from them.",
+   "block": "ai/rag.md",
+   "gold_block": "ai/rag.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Overlapping windows keep each piece within the context budget; pieces that are too small lose context.",
+   "block": "ai/chunking.md",
+   "gold_block": "ai/chunking.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Models get better by iteratively adjusting their internal values against the error's derivative, each adjustment scaled by a hyperparameter.",
+   "block": "ml/gradient-descent.md",
+   "gold_block": "ml/gradient-descent.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Large coefficients are shrunk by charging the objective for the squares of their magnitudes.",
+   "block": "ml/regularisation.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A learner that memorises incidental fluctuations generalises poorly, even though its scores on seen examples look excellent.",
+   "block": "ml/overfitting.md",
+   "gold_block": "ml/overfitting.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Each subset serves once as the evaluation set, and the results are pooled into one mean.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "At every node the algorithm picks the cut that reduces impurity the most, using Gini or entropy as the yardstick.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Each probe discards half of the remaining interval, so the number of probes grows only logarithmically with length.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Minimum-distance paths from a single origin can be computed greedily with a queue ordered by provisional cost, as long as costs are never below zero.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Remembering the results of smaller sub-instances avoids redoing them, whether the work runs top-down or bottom-up.",
+   "block": "algo/dynamic-programming.md",
+   "gold_block": "algo/dynamic-programming.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A balanced search structure lets a lookup avoid reading every record in the table.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Redundancy is eliminated by decomposing relations so that every attribute relies on the whole key alone.",
+   "block": "db/normalization.md",
+   "gold_block": "db/normalization.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Partial failure cannot leave a batch half applied; it is all-or-nothing.",
+   "block": "db/transactions.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Moving your branch onto a new starting point rewrites history, which is hazardous once others have fetched it.",
+   "block": "eng/git-rebase.md",
+   "gold_block": "eng/git-rebase.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Growth rate, not raw speed, determines which algorithm wins on huge data.",
+   "block": "eng/big-o.md",
+   "gold_block": "eng/big-o.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A focused check should execute swiftly and yield identical results on each run; fake only what is sluggish or remote.",
+   "block": "eng/unit-testing.md",
+   "gold_block": "eng/unit-testing.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "A cash cushion equal to half a year of essentials protects you from job loss.",
+   "block": "finance/emergency-fund.md",
+   "gold_block": "finance/emergency-fund.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Buying the whole market through a passive vehicle is inexpensive, while charges quietly compound against the investor.",
+   "block": "finance/index-funds.md",
+   "gold_block": "finance/index-funds.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Settling the entire billed sum each cycle avoids accruing finance charges.",
+   "block": "finance/credit-cards.md",
+   "gold_block": "finance/credit-cards.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Short punchy efforts alternating with brief recoveries, eight times over, make a manageable hard session.",
+   "block": "fitness/interval-training.md",
+   "gold_block": "fitness/interval-training.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Mileage may rise by at most a tenth weekly, and most outings should feel comfortable enough for conversation.",
+   "block": "fitness/running-plan.md",
+   "gold_block": "fitness/running-plan.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Nitrogen-rich greens pair with carbon-rich browns, and moisture plus aeration hasten the breakdown.",
+   "block": "garden/composting-decomposition.md",
+   "gold_block": "garden/composting-decomposition.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Watering less frequently but more thoroughly encourages deeper roots; trickle hoses save water.",
+   "block": "garden/irrigation.md",
+   "gold_block": "garden/irrigation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Fluid intake should accompany food, increasing in heat, and light urine is a practical gauge.",
+   "block": "health/hydration.md",
+   "gold_block": "health/hydration.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Rising at the same time every day, lowering illumination before bedtime and keeping the room chilly all help sleep.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "health/sleep-hygiene.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Merchants moved bolts of silk, spices and philosophies along overland routes between East Asia and the Mediterranean.",
+   "block": "history/silk-road.md",
+   "gold_block": "history/silk-road.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Power looms and engines relocated textile manufacturing from households to mills.",
+   "block": "history/industrial-revolution.md",
+   "gold_block": "history/industrial-revolution.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Name-to-address translation runs through caching intermediaries that query the nameservers of record; cached answers expire on a timer.",
+   "block": "net/dns.md",
+   "gold_block": "net/dns.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Three segments open a session and four close it.",
+   "block": "net/tcp-handshake.md",
+   "gold_block": "net/tcp-handshake.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Truncating affixes with heuristics maps inflected forms onto a common root quickly, though unrelated words can collide.",
+   "block": "nlp/stemming.md",
+   "gold_block": "nlp/stemming.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Circular waiting, mutual exclusion, non-preemption and hold-and-wait must coincide for processes to freeze.",
+   "block": "os/deadlock.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "calib",
+   "claim": "Time-sliced rotation hands each runnable task a quantum; a tiny quantum makes switching costly.",
+   "block": "os/round-robin.md",
+   "gold_block": "os/round-robin.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Address translation tables map logical locations to physical memory; absent pages are paged in from storage.",
+   "block": "os/virtual-memory.md",
+   "gold_block": "os/virtual-memory.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Credentials should go through an intentionally expensive, per-user-salted digest, not a quick checksum.",
+   "block": "sec/password-hashing.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Identity assurance rests on a chain of certificates signed by a recognised issuer.",
+   "block": "sec/tls.md",
+   "gold_block": "sec/tls.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Posterior probability combines the initial estimate with the strength of new observations; base rates dominate when the event is uncommon.",
+   "block": "stats/bayes-theorem.md",
+   "gold_block": "stats/bayes-theorem.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Across many resampled datasets, roughly nineteen in twenty of the computed ranges would capture the population mean.",
+   "block": "stats/confidence-intervals.md",
+   "gold_block": "stats/confidence-intervals.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Recall is rescheduled for the moment it begins to slip; successes extend the spacing, failures shorten it.",
+   "block": "study/spaced-repetition.md",
+   "gold_block": "study/spaced-repetition.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Work runs in bursts of about twenty-five minutes separated by brief pauses, with a longer pause after every four bursts.",
+   "block": "study/pomodoro.md",
+   "gold_block": "study/pomodoro.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "A daily allowance near sixty euros funds lodging, dining and public transport in a comfortable mid-tier style.",
+   "block": "travel/lisbon-budget.md",
+   "gold_block": "travel/lisbon-budget.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Maintain the leaven overnight, then let the mass expand to roughly double before forming loaves.",
+   "block": "cooking/sourdough.md",
+   "gold_block": "cooking/sourdough.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Relevant excerpts are gathered beforehand, and the language model is confined to them.",
+   "block": "ai/rag.md",
+   "gold_block": "ai/rag.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Sliding segments with shared edges keep each piece inside the window; very short pieces strip away surrounding meaning.",
+   "block": "ai/chunking.md",
+   "gold_block": "ai/chunking.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Pushing some weights exactly to zero produces models that rely on few features.",
+   "block": "ml/regularisation.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Hyperparameter search requires a nested arrangement of folds.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Trees are simple to interpret, but the top split can shift with minor data perturbations.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Imposing a global order on resource acquisition prevents the cycle that freezes processes.",
+   "block": "os/deadlock.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Locating an item in ordered data by repeatedly bisecting the search span is far faster than inspecting each entry.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Every insert or update must also adjust the auxiliary lookup structures, so heavy indexing costs write throughput.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "A unique random value mixed into each credential thwarts precomputed lookup tables.",
+   "block": "sec/password-hashing.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "paraphrase",
+   "split": "valid",
+   "claim": "Stochastic variants approximate the true slope using only a sample of the examples at each update.",
+   "block": "ml/gradient-descent.md",
+   "gold_block": "ml/gradient-descent.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Training a network means nudging its weights downhill along the slope of the loss, with the step size set by a rate you choose.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/gradient-descent.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Adding a squared-weight term to the objective keeps the coefficients small.",
+   "block": "ai/rag.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "A penalty on absolute weight values can switch some coefficients fully off, yielding a sparse model.",
+   "block": "ml/gradient-descent.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "A model that fits random noise in its training set looks good there but fails on new data; early stopping is one cure.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "ml/overfitting.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Scores are averaged across k partitions of the dataset, each partition used once for testing.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Tuning hyperparameters needs an inner loop of splits on top of the outer evaluation.",
+   "block": "cooking/sourdough.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Each branch point chooses the question that best purifies the groups, measured by Gini or entropy.",
+   "block": "ml/overfitting.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "A small change in the training sample may alter the root split.",
+   "block": "db/normalization.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Searching a sorted list by halving the candidate range each step takes roughly logarithmically many comparisons.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Mistakes in the lower and upper bounds are the most frequent defect.",
+   "block": "finance/credit-cards.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "The shortest route from one start vertex is found with a min-heap of tentative distances, provided no edge is negative.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "When some edges have negative cost, use Bellman-Ford instead.",
+   "block": "finance/index-funds.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Caching answers to repeated subproblems avoids recomputing them; a memo table and an iterative table both work.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/dynamic-programming.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Finding a row by key takes logarithmic time rather than a full table scan.",
+   "block": "fitness/running-plan.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Piling on indexes makes inserts slower, since each write must update all of them.",
+   "block": "db/normalization.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Columns that depend on something other than the primary key move to their own tables; third normal form is the usual goal.",
+   "block": "garden/irrigation.md",
+   "gold_block": "db/normalization.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "A group of operations either all commit or none do.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "The strictest isolation level prevents dirty reads, at a cost in throughput.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Rewriting a shared branch after pushing causes trouble for collaborators, so avoid rebasing published commits.",
+   "block": "eng/big-o.md",
+   "gold_block": "eng/git-rebase.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "For large inputs an n log n sort beats a quadratic one, whatever the constant factors.",
+   "block": "history/silk-road.md",
+   "gold_block": "eng/big-o.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Tests of a single unit should be quick and repeatable; stub only slow or external dependencies.",
+   "block": "eng/big-o.md",
+   "gold_block": "eng/unit-testing.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Hold roughly three to six months of necessary expenses in cash you can reach quickly.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "finance/emergency-fund.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Owning every firm in a market benchmark is cheap, but high fees erode returns over many years.",
+   "block": "finance/credit-cards.md",
+   "gold_block": "finance/index-funds.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Clear the full monthly statement amount to dodge interest charges.",
+   "block": "ml/overfitting.md",
+   "gold_block": "finance/credit-cards.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Eight cycles of one hard minute followed by two easy minutes make a demanding but doable session.",
+   "block": "fitness/running-plan.md",
+   "gold_block": "fitness/interval-training.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Increase weekly mileage gradually, never by more than a tenth; most runs should be easy enough to talk through.",
+   "block": "ml/regularisation.md",
+   "gold_block": "fitness/running-plan.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Nitrogen comes from green matter and carbon from brown; a moist, turned pile breaks down faster.",
+   "block": "garden/irrigation.md",
+   "gold_block": "garden/composting-decomposition.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Deep, infrequent watering beats shallow daily sprinkling, and drip systems conserve water.",
+   "block": "net/tcp-handshake.md",
+   "gold_block": "garden/irrigation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Drink alongside meals and more when it is hot; clear-ish urine suggests you are drinking enough.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "health/hydration.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "A consistent wake time, dim lights before bed and a cool room all support rest.",
+   "block": "os/deadlock.md",
+   "gold_block": "health/sleep-hygiene.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Caravans carried silk and spices between China and the Mediterranean, and ideas travelled too.",
+   "block": "history/industrial-revolution.md",
+   "gold_block": "history/silk-road.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Steam-powered machines shifted spinning from cottages into factories.",
+   "block": "os/virtual-memory.md",
+   "gold_block": "history/industrial-revolution.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Recursive resolvers consult authoritative servers to turn a domain name into an address; answers stay cached for the record's lifetime.",
+   "block": "net/tcp-handshake.md",
+   "gold_block": "net/dns.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "A connection is opened with SYN, SYN-ACK and ACK, and closed with four FIN exchanges.",
+   "block": "sec/tls.md",
+   "gold_block": "net/tcp-handshake.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Crude suffix rules reduce 'running' and 'runs' to 'run'; they are fast but can merge unrelated words.",
+   "block": "sec/tls.md",
+   "gold_block": "nlp/stemming.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Four conditions must hold at once, and ordering lock acquisition removes the circular-wait one.",
+   "block": "study/pomodoro.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Each ready process gets a fixed slice before the scheduler rotates; too short a slice raises switching overhead.",
+   "block": "os/deadlock.md",
+   "gold_block": "os/round-robin.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Page tables map virtual addresses to physical frames, and a missing page is loaded from disk.",
+   "block": "travel/lisbon-budget.md",
+   "gold_block": "os/virtual-memory.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Store passwords with a deliberately slow salted function such as bcrypt, never a fast plain hash.",
+   "block": "sec/tls.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "A server proves its identity with a certificate from a trusted authority.",
+   "block": "ai/chunking.md",
+   "gold_block": "sec/tls.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Updated belief comes from the prior multiplied by how likely the new evidence is; rare conditions make most positive tests false alarms.",
+   "block": "stats/confidence-intervals.md",
+   "gold_block": "stats/bayes-theorem.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "The 95 percent describes the procedure: across repeated samples, that share of intervals contain the true mean.",
+   "block": "algo/binary-search.md",
+   "gold_block": "stats/confidence-intervals.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Reviews are timed for just before forgetting; each successful recall lengthens the gap and a miss resets it.",
+   "block": "study/pomodoro.md",
+   "gold_block": "study/spaced-repetition.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Twenty-five minute focus rounds with short rests; after four rounds, take a fifteen to thirty minute break.",
+   "block": "algo/dynamic-programming.md",
+   "gold_block": "study/pomodoro.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Roughly sixty euros a day covers a mid-range hotel, food and transit, and a rechargeable card cuts tram costs.",
+   "block": "algo/dynamic-programming.md",
+   "gold_block": "travel/lisbon-budget.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Feed the starter the evening before, and let the dough rise until about doubled before shaping.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "cooking/sourdough.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "The system fetches passages first and instructs the model to answer only from them.",
+   "block": "ai/chunking.md",
+   "gold_block": "ai/rag.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Overlapping windows keep each piece within the context budget; pieces that are too small lose context.",
+   "block": "eng/git-rebase.md",
+   "gold_block": "ai/chunking.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Models get better by iteratively adjusting their internal values against the error's derivative, each adjustment scaled by a hyperparameter.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/gradient-descent.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Large coefficients are shrunk by charging the objective for the squares of their magnitudes.",
+   "block": "finance/emergency-fund.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "A learner that memorises incidental fluctuations generalises poorly, even though its scores on seen examples look excellent.",
+   "block": "ml/gradient-descent.md",
+   "gold_block": "ml/overfitting.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Each subset serves once as the evaluation set, and the results are pooled into one mean.",
+   "block": "fitness/interval-training.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "At every node the algorithm picks the cut that reduces impurity the most, using Gini or entropy as the yardstick.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Each probe discards half of the remaining interval, so the number of probes grows only logarithmically with length.",
+   "block": "garden/irrigation.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Minimum-distance paths from a single origin can be computed greedily with a queue ordered by provisional cost, as long as costs are never below zero.",
+   "block": "algo/binary-search.md",
+   "gold_block": "algo/dijkstra.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Remembering the results of smaller sub-instances avoids redoing them, whether the work runs top-down or bottom-up.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "algo/dynamic-programming.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "A balanced search structure lets a lookup avoid reading every record in the table.",
+   "block": "db/normalization.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Redundancy is eliminated by decomposing relations so that every attribute relies on the whole key alone.",
+   "block": "history/silk-road.md",
+   "gold_block": "db/normalization.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Partial failure cannot leave a batch half applied; it is all-or-nothing.",
+   "block": "db/b-tree-indexes.md",
+   "gold_block": "db/transactions.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Moving your branch onto a new starting point rewrites history, which is hazardous once others have fetched it.",
+   "block": "ml/decision-trees.md",
+   "gold_block": "eng/git-rebase.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Growth rate, not raw speed, determines which algorithm wins on huge data.",
+   "block": "eng/git-rebase.md",
+   "gold_block": "eng/big-o.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "A focused check should execute swiftly and yield identical results on each run; fake only what is sluggish or remote.",
+   "block": "ml/overfitting.md",
+   "gold_block": "eng/unit-testing.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "A cash cushion equal to half a year of essentials protects you from job loss.",
+   "block": "finance/credit-cards.md",
+   "gold_block": "finance/emergency-fund.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Buying the whole market through a passive vehicle is inexpensive, while charges quietly compound against the investor.",
+   "block": "net/dns.md",
+   "gold_block": "finance/index-funds.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Settling the entire billed sum each cycle avoids accruing finance charges.",
+   "block": "finance/emergency-fund.md",
+   "gold_block": "finance/credit-cards.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Short punchy efforts alternating with brief recoveries, eight times over, make a manageable hard session.",
+   "block": "net/dns.md",
+   "gold_block": "fitness/interval-training.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Mileage may rise by at most a tenth weekly, and most outings should feel comfortable enough for conversation.",
+   "block": "fitness/interval-training.md",
+   "gold_block": "fitness/running-plan.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Nitrogen-rich greens pair with carbon-rich browns, and moisture plus aeration hasten the breakdown.",
+   "block": "nlp/stemming.md",
+   "gold_block": "garden/composting-decomposition.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Watering less frequently but more thoroughly encourages deeper roots; trickle hoses save water.",
+   "block": "garden/composting-decomposition.md",
+   "gold_block": "garden/irrigation.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Fluid intake should accompany food, increasing in heat, and light urine is a practical gauge.",
+   "block": "os/round-robin.md",
+   "gold_block": "health/hydration.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Rising at the same time every day, lowering illumination before bedtime and keeping the room chilly all help sleep.",
+   "block": "health/hydration.md",
+   "gold_block": "health/sleep-hygiene.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Merchants moved bolts of silk, spices and philosophies along overland routes between East Asia and the Mediterranean.",
+   "block": "sec/password-hashing.md",
+   "gold_block": "history/silk-road.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Power looms and engines relocated textile manufacturing from households to mills.",
+   "block": "history/silk-road.md",
+   "gold_block": "history/industrial-revolution.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Name-to-address translation runs through caching intermediaries that query the nameservers of record; cached answers expire on a timer.",
+   "block": "stats/bayes-theorem.md",
+   "gold_block": "net/dns.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Three segments open a session and four close it.",
+   "block": "net/dns.md",
+   "gold_block": "net/tcp-handshake.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Truncating affixes with heuristics maps inflected forms onto a common root quickly, though unrelated words can collide.",
+   "block": "stats/bayes-theorem.md",
+   "gold_block": "nlp/stemming.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "calib",
+   "claim": "Circular waiting, mutual exclusion, non-preemption and hold-and-wait must coincide for processes to freeze.",
+   "block": "os/round-robin.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "calib",
+   "claim": "Time-sliced rotation hands each runnable task a quantum; a tiny quantum makes switching costly.",
+   "block": "ai/rag.md",
+   "gold_block": "os/round-robin.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Address translation tables map logical locations to physical memory; absent pages are paged in from storage.",
+   "block": "os/deadlock.md",
+   "gold_block": "os/virtual-memory.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Credentials should go through an intentionally expensive, per-user-salted digest, not a quick checksum.",
+   "block": "ai/rag.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Identity assurance rests on a chain of certificates signed by a recognised issuer.",
+   "block": "sec/password-hashing.md",
+   "gold_block": "sec/tls.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Posterior probability combines the initial estimate with the strength of new observations; base rates dominate when the event is uncommon.",
+   "block": "algo/dijkstra.md",
+   "gold_block": "stats/bayes-theorem.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Across many resampled datasets, roughly nineteen in twenty of the computed ranges would capture the population mean.",
+   "block": "stats/bayes-theorem.md",
+   "gold_block": "stats/confidence-intervals.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Recall is rescheduled for the moment it begins to slip; successes extend the spacing, failures shorten it.",
+   "block": "cooking/sourdough.md",
+   "gold_block": "study/spaced-repetition.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Work runs in bursts of about twenty-five minutes separated by brief pauses, with a longer pause after every four bursts.",
+   "block": "study/spaced-repetition.md",
+   "gold_block": "study/pomodoro.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "A daily allowance near sixty euros funds lodging, dining and public transport in a comfortable mid-tier style.",
+   "block": "cooking/sourdough.md",
+   "gold_block": "travel/lisbon-budget.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Maintain the leaven overnight, then let the mass expand to roughly double before forming loaves.",
+   "block": "db/normalization.md",
+   "gold_block": "cooking/sourdough.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Relevant excerpts are gathered beforehand, and the language model is confined to them.",
+   "block": "eng/unit-testing.md",
+   "gold_block": "ai/rag.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Sliding segments with shared edges keep each piece inside the window; very short pieces strip away surrounding meaning.",
+   "block": "ai/rag.md",
+   "gold_block": "ai/chunking.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Pushing some weights exactly to zero produces models that rely on few features.",
+   "block": "garden/composting-decomposition.md",
+   "gold_block": "ml/regularisation.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Hyperparameter search requires a nested arrangement of folds.",
+   "block": "ml/overfitting.md",
+   "gold_block": "ml/cross-validation.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Trees are simple to interpret, but the top split can shift with minor data perturbations.",
+   "block": "health/hydration.md",
+   "gold_block": "ml/decision-trees.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Imposing a global order on resource acquisition prevents the cycle that freezes processes.",
+   "block": "os/round-robin.md",
+   "gold_block": "os/deadlock.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "Locating an item in ordered data by repeatedly bisecting the search span is far faster than inspecting each entry.",
+   "block": "health/sleep-hygiene.md",
+   "gold_block": "algo/binary-search.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Every insert or update must also adjust the auxiliary lookup structures, so heavy indexing costs write throughput.",
+   "block": "db/normalization.md",
+   "gold_block": "db/b-tree-indexes.md"
+  },
+  {
+   "label": "wrong-unrelated",
+   "split": "valid",
+   "claim": "A unique random value mixed into each credential thwarts precomputed lookup tables.",
+   "block": "garden/composting-decomposition.md",
+   "gold_block": "sec/password-hashing.md"
+  },
+  {
+   "label": "wrong-related",
+   "split": "valid",
+   "claim": "Stochastic variants approximate the true slope using only a sample of the examples at each update.",
+   "block": "ml/cross-validation.md",
+   "gold_block": "ml/gradient-descent.md"
+  }
+ ]
+}

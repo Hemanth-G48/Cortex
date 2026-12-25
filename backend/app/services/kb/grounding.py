@@ -166,6 +166,135 @@ def _words(text: str) -> set[str]:
     return set(_WORD_RE.findall((text or "").lower()))
 
 
+_FUNCTION_WORDS = frozenset(
+    "a an and are as at be by for from in is it its of on or that the this to was were which with".split()
+)
+_NUMBER_WORDS = {
+    w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())
+}
+_SUFFIXES = ("ations", "ation", "ings", "ing", "ies", "ed", "es", "s", "ly")
+
+
+def _stem(word: str) -> str:
+    """A light suffix strip, so 'steps' matches 'step' and 'absorbed' matches 'absorb'. Not a full stemmer."""
+    for suffix in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)] + ("y" if suffix == "ies" else "")
+    return word
+
+
+def _tokens(text: str) -> set[str]:
+    out = set()
+    for word in _WORD_RE.findall((text or "").lower()):
+        word = _NUMBER_WORDS.get(word, word)
+        if word not in _FUNCTION_WORDS:
+            out.add(_stem(word))
+    return out
+
+
+def content_words(text: str | None) -> set[str]:
+    """The sentence's content words: citation markers, function words and inflection removed."""
+    return _tokens(_MARKER_LIKE_RE.sub(" ", text or ""))
+
+
+# Calibrated on tests/fixtures/citation_calibration.json (CITE_FIX_IMPLEMENTATION.md).
+SUPPORT_LEX_MIN = 0.10  # share of the sentence's content words that the block holds
+SUPPORT_SEM_MIN = 0.63  # cosine with the block; used only when a real embedding model is configured
+
+
+def support(words: set[str], item: dict) -> float:
+    """Share of the sentence's content words that one block's passage holds; 0 when there are none."""
+    if not words:
+        return 0.0
+    return len(words & _tokens(passage_text(item))) / len(words)
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = (sum(x * x for x in a) ** 0.5) * (sum(y * y for y in b) ** 0.5)
+    return dot / norm if norm else 0.0
+
+
+def semantic_scores(pairs: list[tuple[str, int]], items: list[dict]) -> list[float] | None:
+    """Cosine of each (sentence, block number) pair under the configured embedding model.
+
+    None when no real model is configured or it cannot embed: the hash embedder is token-based
+    and too weak to count, so lexical support must stand on its own there.
+    """
+    from app.services.kb import embedding_space as spaces  # lazy: the KB space imports this package
+
+    try:
+        space = spaces.configured()
+        if space.provider == spaces.HASH_PROVIDER:
+            return None
+        sentences = sorted({claim for claim, _ in pairs})
+        blocks = sorted({n for _, n in pairs})
+        vectors = spaces.embed(space, sentences + [passage_text(items[n - 1]) for n in blocks])
+    except Exception:  # noqa: BLE001 — no model available: lexical support only
+        return None
+    row = {claim: i for i, claim in enumerate(sentences)}
+    col = {n: len(sentences) + j for j, n in enumerate(blocks)}
+    return [_cosine(vectors[row[claim]], vectors[col[n]]) for claim, n in pairs]
+
+
+def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
+    """For each (sentence, block number): does that block support the sentence?
+
+    Supported when the lexical share reaches SUPPORT_LEX_MIN, or, with a real model, when the
+    cosine reaches SUPPORT_SEM_MIN. Either leg alone is enough.
+    """
+    sem = semantic_scores(pairs, items) if pairs else None
+    flags = []
+    for i, (claim, n) in enumerate(pairs):
+        lexical = support(content_words(claim), items[n - 1]) >= SUPPORT_LEX_MIN
+        flags.append(lexical or (sem is not None and sem[i] >= SUPPORT_SEM_MIN))
+    return flags
+
+
+_CLAIM_MARKER_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
+_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+_LINE_LEAD_RE = re.compile(r"(?:[-*]|\d+[.)])?")
+
+
+def answer_claims(answer: str):
+    """(sentence, marker) for each citation marker: the sentence the marker follows.
+
+    A marker written after a full stop cites the sentence that ends there, so that
+    final terminator is set aside before the sentence boundary is searched for. A marker
+    that opens its line (list form, as in the deterministic fallback) cites the rest of the line.
+    """
+    for m in _CLAIM_MARKER_RE.finditer(answer):
+        line_start = answer.rfind("\n", 0, m.start()) + 1
+        if _LINE_LEAD_RE.fullmatch(answer[line_start:m.start()].strip()):
+            line_end = answer.find("\n", m.end())
+            rest = answer[m.end(): len(answer) if line_end < 0 else line_end]
+            yield _CLAIM_MARKER_RE.sub(" ", rest).strip(), m.group()
+            continue
+        pre = answer[:m.start()].rstrip()
+        body = pre[:-1] if pre.endswith((".", "!", "?")) else pre
+        ends = [e.end() for e in _SENTENCE_END_RE.finditer(body)]
+        start = ends[-1] if ends else 0
+        yield _CLAIM_MARKER_RE.sub(" ", body[start:]).strip(), m.group()
+
+
+def cited_pairs(answer: str, items: list[dict]) -> list[tuple[str, int]]:
+    """(sentence, block number) for each marker that names a retrieved block and has content words."""
+    pairs = []
+    for claim, marker in answer_claims(answer or ""):
+        if not content_words(claim):
+            continue
+        for c in map_citations(marker, items)["citations"]:
+            pairs.append((claim, c["n"]))
+    return pairs
+
+
+def supported_numbers(answer: str, items: list[dict]) -> list[int]:
+    """Block numbers that a cited sentence names and that support the sentence (citefix)."""
+    pairs = cited_pairs(answer, items)
+    flags = supported(pairs, items) if pairs else []
+    return sorted({n for (_, n), ok in zip(pairs, flags) if ok})
+
+
 def _path_block(label: str, answer: str, items: list[dict]) -> int | None:
     """The block a ``[source: label]`` marker credits: one block, or none.
 

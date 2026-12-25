@@ -175,23 +175,18 @@ def verify_citations(answer: str, items: list[dict]) -> dict:
 
 
 def faithfulness(answer: str, items: list[dict]) -> float:
-    """0–1 groundedness: citation coverage × token overlap with sources."""
-    if not answer:
+    """0–1: the share of the answer's cited sentences that the block their marker names supports.
+
+    A marker counts only if it names a supplied block (W3-1), and only that block is checked
+    against its sentence (citefix). An answer with no supported citation scores 0.
+    """
+    if not answer or not items:
         return 0.0
-    if not items:
+    pairs = grounding.cited_pairs(answer, items)
+    if not pairs:
         return 0.0
-    # Only a marker that resolves to a supplied block counts as a citation (W3-1).
-    citation = 1.0 if grounding.map_citations(answer, items)["citations"] else 0.0
-    answer_tokens = set(re.findall(r"[a-z0-9']+", answer.lower()))
-    if not answer_tokens:
-        return citation
-    overlap = 0.0
-    for item in items[:6]:
-        src_tokens = set(re.findall(r"[a-z0-9']+", grounding.passage_text(item).lower()))
-        if src_tokens:
-            jac = len(answer_tokens & src_tokens) / len(answer_tokens | src_tokens)
-            overlap = max(overlap, jac)
-    return round(0.5 * citation + 0.5 * overlap, 4)
+    flags = grounding.supported(pairs, items)
+    return round(sum(flags) / len(flags), 4)
 
 
 def generate_grounded(
@@ -247,8 +242,9 @@ def generate_grounded(
 
     if answer is None:
         answer = _fallback(query, items)
-
-    score = faithfulness(answer, items)
+        score = _fallback_score(answer, items)
+    else:
+        score = faithfulness(answer, items)
     return {
         "answer": answer,
         "faithfulness_score": score,
@@ -260,6 +256,14 @@ def generate_grounded(
 
 def _blocks(items: list[dict]) -> str:
     return grounding.build_context(items)
+
+
+def _fallback_score(answer: str, items: list[dict]) -> float:
+    """The deterministic fallback quotes each block on its own line, so each line is scored alone.
+
+    Scored as one text, its header and numbering dilute the quoted words below the threshold.
+    """
+    return max((faithfulness(line, items) for line in answer.splitlines()), default=0.0)
 
 
 def _fallback(query: str, items: list[dict]) -> str:

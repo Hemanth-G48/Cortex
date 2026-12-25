@@ -14,6 +14,7 @@ rag result key `grounded` (read as the threshold decision when absent).
 """
 from __future__ import annotations
 
+import re
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -204,6 +205,18 @@ class TestAbstention:
         assert prompts == [], "model was called with the budget exhausted"
 
 
+def _quote_top_block(prompt, *a, **k) -> str:
+    """A model that quotes the first sentence of block [1] and cites it: a non-stub answer path.
+
+    The floors below read whether the answer kept a supported citation, so a regression in the
+    marker or support check shows up here, not only in the abstention counts (citefix)."""
+    m = re.search(r"\[1\] \[source: [^\]]+\] <passage>(.*?)</passage>", prompt, re.S)
+    if not m:
+        return "Not found in your notes."
+    sentence = re.split(r"(?<=[.!?])\s", m.group(1).strip(), maxsplit=1)[0]
+    return f"{sentence} [1]"
+
+
 # Abstention is measured once per module over the labelled eval corpus.
 @pytest.fixture(scope="module")
 def corpus_run(tmp_path_factory):
@@ -221,7 +234,7 @@ def corpus_run(tmp_path_factory):
         )
         try:
             mp.setattr(ai_client, "ai_available", lambda: True)
-            mp.setattr(ai_client, "generate", lambda *a, **k: "A cited answer [1].")
+            mp.setattr(ai_client, "generate", _quote_top_block)
             mp.setattr(tutor, "budget_allows", lambda db, uid: True)
             for q in ds["queries"]:
                 res = tutor.tutor_chat(db, uid, q["query"])
@@ -234,6 +247,7 @@ def corpus_run(tmp_path_factory):
                     "id": q["id"],
                     "expect_abstain": bool(q["expect_abstain"]),
                     "abstained": res.get("empty_retrieval") is True,
+                    "cited": bool(res.get("cited")),
                     "reason": res.get("reason"),
                     "ranking": ranking,
                     "relevant": relevant,
@@ -276,6 +290,13 @@ class TestCorpusAbstention:
         assert rate >= ANSWERABLE_ANSWER_MIN, (
             f"answerable queries answered {rate:.2f}, target {ANSWERABLE_ANSWER_MIN}"
         )
+
+    def test_answerable_answers_keep_a_supported_citation(self, corpus_run):
+        """citefix: the quoting model cites block [1] on every answerable query it answers, and the
+        support check must keep that citation. Measured, not stubbed to a fixed string."""
+        answered = [r for r in corpus_run if not r["expect_abstain"] and not r["abstained"]]
+        rate = sum(r["cited"] for r in answered) / len(answered)
+        assert rate >= 0.9, f"answerable answers with a supported citation {rate:.3f} ({len(answered)} answered)"
 
     def test_answerable_recall_not_reduced(self, corpus_run):
         """Regression guard, passes today: mean R@10 of the Tutor retrieval on answerable

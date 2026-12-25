@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta
 from app.config import settings
 from app.models import Course, CurriculumSubject, Exam, RevisionSchedule, Topic, User
 from app.services.kb import weekly_review
+from app.services.kb.day_window import local_today
 from app.services.kb.mastery import log_event
 from app.services.kb.revision import revision_queue
 from app.services.kb.today import today_overview
@@ -37,7 +38,7 @@ def _topic(db, uid, subject_id, name) -> Topic:
 
 def _due(db, uid, topic, days_ago: int) -> None:
     """A revision schedule for ``topic`` whose due date is ``days_ago`` days before today."""
-    due = datetime.combine(date.today() - timedelta(days=days_ago), time(12, 0))
+    due = datetime.combine(local_today() - timedelta(days=days_ago), time(12, 0))
     db.add(RevisionSchedule(user_id=uid, topic_id=topic.id, interval_days=1, ease=2.5, repetitions=1, due_date=due))
     db.commit()
 
@@ -54,15 +55,15 @@ def _world(db):
 def test_p6_today_old_keys_unchanged(db_session):
     db = db_session
     uid, _subject, _topics = _world(db)
-    out = today_overview(db, uid, date.today())
+    out = today_overview(db, uid, local_today())
     assert OLD_TOP <= set(out)
     assert OLD_MORNING <= set(out["morning"])
     assert OLD_EVENING <= set(out["evening"])
-    assert out["date"] == date.today().isoformat()
+    assert out["date"] == local_today().isoformat()
     assert isinstance(out["captured_today_count"], int)
     assert isinstance(out["evening"]["focus_minutes"], (int, float))
     # The old reviews_due keeps its meaning: the revision queue's due list for today.
-    expected = [i["schedule_id"] for i in revision_queue(db, uid, on=date.today())["due"]]
+    expected = [i["schedule_id"] for i in revision_queue(db, uid, on=local_today())["due"]]
     assert [i["schedule_id"] for i in out["morning"]["reviews_due"]] == expected
 
 
@@ -72,7 +73,7 @@ def test_p6_today_no_duplicate_revision_items(db_session, monkeypatch):
     _due(db, uid, topics[2], 30)  # overdue past the cutoff: still listed once
     # Cap of one: only one review fits today; the overflow is re-spaced and must not appear in due_revisions.
     monkeypatch.setattr(settings, "REVISION_DAILY_CAP", 1)
-    out = today_overview(db, uid, date.today())
+    out = today_overview(db, uid, local_today())
     schedule_ids = [i["schedule_id"] for i in out["due_revisions"]]
     topic_ids = [i["topic_id"] for i in out["due_revisions"]]
     assert len(schedule_ids) == len(set(schedule_ids)) == 1
@@ -87,14 +88,14 @@ def test_p6_today_additive_keys_present(db_session):
     course = Course(title="Synthetic course", user_id=uid, curriculum_subject_id=subject.id)
     db.add(course)
     db.flush()
-    db.add(Exam(title="Soon", course_id=course.id, date=date.today() + timedelta(days=3)))
-    db.add(Exam(title="Far away", course_id=course.id, date=date.today() + timedelta(days=60)))
+    db.add(Exam(title="Soon", course_id=course.id, date=local_today() + timedelta(days=3)))
+    db.add(Exam(title="Far away", course_id=course.id, date=local_today() + timedelta(days=60)))
     db.commit()
     for _ in range(2):
         log_event(db, uid, event_type="quiz", topic_id=topics[0].id, value=1.0, evidence_kind="observed")
     log_event(db, uid, event_type="session", topic_id=None, value=25.0)
 
-    out = today_overview(db, uid, date.today())
+    out = today_overview(db, uid, local_today())
     assert NEW_KEYS <= set(out)
 
     assert out["priority_topics"]

@@ -265,7 +265,8 @@ export const Quiz = () => {
                 <span style={{ color: 'var(--text-secondary)' }}>
                   Attempt #{h.id}{h.created_at ? ` · ${new Date(h.created_at).toLocaleDateString()}` : ''}
                 </span>
-                <span style={{ fontWeight: 700 }}>{h.score ?? 0}/{h.total_questions ?? 0}</span>
+                {/* A null score means the attempt was never graded; show that, not 0. */}
+                <span style={{ fontWeight: 700 }}>{h.score == null ? 'Not scored' : `${h.score}/${h.total_questions ?? '—'}`}</span>
               </div>
             ))}
           </div>

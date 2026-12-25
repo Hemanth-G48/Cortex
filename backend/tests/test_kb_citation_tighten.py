@@ -89,9 +89,69 @@ def test_semantic_leg_keeps_a_claim_close_to_one_sentence(monkeypatch):
 
 
 def test_two_adjacent_sentences_can_support_one_long_claim(monkeypatch):
-    claim = "A long claim joining two facts."
+    claim = "A long claim joining several facts."
     first, second = "The first fact stands alone.", "The second fact follows it."
     block = _block(f"{first} {second}")
     vectors = {claim: [1.0, 0.0, 0.0], first: [0.5, 0.87, 0.0], second: [0.5, 0.0, 0.87], f"{first} {second}": [0.98, 0.2, 0.0]}
     _fake_model(monkeypatch, vectors)
     assert grounding.supported([(claim, 1)], [block]) == [True]
+
+
+# --- B: numbers and named terms must be in the cited block -----------------------------------------
+
+PANCAKES = _block("Mix flour, milk, two eggs and a pinch of salt. Rest the batter ten minutes, then fry in butter over medium heat.")
+INTERVALS = _block("Alternate one minute hard with two minutes easy. Eight rounds make a hard but manageable session.")
+GRAPHS = _block("Dijkstra's algorithm finds shortest paths from one source when edge weights are non-negative. "
+                "Negative edges need Bellman-Ford.")
+
+
+@pytest.mark.parametrize("claim, expected", [
+    ("Rest the batter for ten minutes, then fry it in butter.", True),
+    ("Rest the batter for 10 minutes, then fry it in butter.", True),  # digits for a number word
+    ("Rest the batter for thirty minutes, then fry it in butter.", False),  # a different number
+    ("Mix flour, milk, three eggs and salt, then fry in butter.", False),
+    ("Mix flour, milk and eggs, then rest the batter and fry it in butter.", True),  # no number to check
+])
+def test_a_number_in_the_claim_must_be_in_the_block(claim, expected):
+    assert grounding.supported([(claim, 1)], [PANCAKES]) == [expected]
+
+
+def test_time_units_convert():
+    assert grounding.supported([("Alternate sixty seconds hard with two minutes easy.", 1)], [INTERVALS]) == [True]
+    assert grounding.supported([("Alternate ninety seconds hard with two minutes easy.", 1)], [INTERVALS]) == [False]
+
+
+def test_the_word_one_is_not_a_number_to_check():
+    claim = "Rest the batter, then fry it in butter: one of the steps."
+    assert grounding.supported([(claim, 1)], [PANCAKES]) == [True]
+
+
+def test_a_number_inside_a_word_is_not_a_number():
+    block = _block("The log2 n bound holds for sorted input in a binary search.")
+    assert grounding.supported([("The log2 n bound holds for a binary search.", 1)], [block]) == [True]
+
+
+@pytest.mark.parametrize("claim, expected", [
+    ("Dijkstra's algorithm finds shortest paths when weights are non-negative.", True),
+    ("Negative edges need Bellman-Ford instead.", True),
+    ("Negative edges are handled by Floyd-Warshall instead.", False),  # a named term the block lacks
+    ("Edge weights that are non-negative suit the Johnson method.", False),  # capitalised mid-sentence
+    ("Shortest paths from one source with non-negative edge weights.", True),
+])
+def test_a_named_term_in_the_claim_must_be_in_the_block(claim, expected):
+    assert grounding.supported([(claim, 1)], [GRAPHS]) == [expected]
+
+
+def test_an_acronym_is_checked_even_at_the_start_of_a_sentence():
+    block = _block("A certificate chain authenticates the server and encrypts the connection.")
+    assert grounding.supported([("TLS encrypts the connection and authenticates the server.", 1)], [block]) == [False]
+    assert grounding.supported([("The connection is encrypted and the server authenticated.", 1)], [block]) == [True]
+
+
+def test_a_hyphenated_number_and_a_hyphenated_ordinary_word_are_not_gates():
+    block = _block("TCP opens a connection with a three-way handshake. Closing uses a four-message exchange.")
+    assert grounding.supported([("Three segments open a session and four close it.", 1)], [block]) == [True]
+    assert grounding.supported([("Steam-powered machines shifted spinning from cottages into factories.", 1)],
+                               [_block("Mechanised spinning and steam power moved textile production into factories.")]) == [True]
+    assert grounding.supported([("Costs are never below zero when weights are non-negative.", 1)],
+                               [_block("Edge weights are non-negative so costs are never negative.")]) == [True]

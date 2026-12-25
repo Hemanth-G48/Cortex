@@ -280,10 +280,76 @@ def semantic_scores(pairs: list[tuple[str, int]], items: list[dict]) -> list[flo
     return [max((_cosine(vectors[claim], vectors[w]) for w in windows[n]), default=0.0) for claim, n in pairs]
 
 
+# --- details that must match: numbers and named terms ----------------------------------------------------
+# A claim can share most of its words with a block and still be wrong in a number or a name ("thirty minutes"
+# for ten, "Floyd-Warshall" for Bellman-Ford). Both checks run before any similarity score.
+_TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), start=2)}
+_UNITS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen".split())}
+_NUM_RE = re.compile(
+    r"(?<![\w.\-/])(?P<num>\d+(?:[.,]\d+)*|(?:" + "|".join(_TENS) + r")(?:[- ](?:" + "|".join(list(_UNITS)[1:10])
+    + r"))?|" + "|".join(sorted(set(_UNITS) - {"zero"}, key=len, reverse=True)) + r")(?!\w)(?:\s+(?P<unit>second|minute|hour|day|week|month)s?\b)?",
+    re.IGNORECASE,
+)
+_A_UNIT_RE = re.compile(r"\b(?:a|an)\s+(?P<unit>second|minute|hour|day|week|month)\b", re.IGNORECASE)
+_SECONDS = {"second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000}
+_NAMED_RE = re.compile(r"(?<![\w'])[A-Z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*")
+
+
+def _value(raw: str) -> float:
+    raw = raw.lower().replace(",", "")
+    if raw[0].isdigit():
+        return float(raw)
+    parts = re.split(r"[- ]", raw)
+    return float(sum(_TENS.get(p, _UNITS.get(p, 0)) for p in parts))
+
+
+def _numbers(text: str, *, skip_one: bool) -> list[tuple[float, str | None]]:
+    """(value, time unit) for each number in the text. On the claim side the bare word 'one' is not a number
+    ("one of the steps"); on the block side it is, so that "one minute" can equal "sixty seconds"."""
+    out = []
+    for m in _NUM_RE.finditer(text):
+        if skip_one and m.group("num").lower() == "one" and not m.group("unit"):
+            continue
+        out.append((_value(m.group("num")), (m.group("unit") or "").lower() or None))
+    if not skip_one:
+        out += [(1.0, m.group("unit").lower()) for m in _A_UNIT_RE.finditer(text)]
+    return out
+
+
+def numbers_match(claim: str, passage: str) -> bool:
+    """Every number the claim states is in the passage, as the same value or the same length of time."""
+    have = _numbers(passage, skip_one=False)
+    plain = {v for v, _ in have}
+    seconds = {v * _SECONDS[u] for v, u in have if u}
+    return all(v in plain or (u is not None and v * _SECONDS[u] in seconds) for v, u in _numbers(claim, skip_one=True))
+
+
+def named_terms(text: str) -> list[str]:
+    """Names in a sentence: capitalised words past the first, acronyms and names with digits or hyphens anywhere."""
+    out = []
+    for m in _NAMED_RE.finditer(text):
+        word = m.group().removesuffix("'s")
+        starts = not text[:m.start()].strip(" \"'([") or text[:m.start()].rstrip(" \"'([")[-1:] in ".!?:;"
+        # at a sentence start only a name that cannot be an ordinary capitalised word counts: ACRONYM, Argon2, Bellman-Ford
+        distinctive = word.isupper() or any(c.isdigit() or c == "_" or c.isupper() for c in word[1:])
+        if len(word) >= 2 and (distinctive or not starts):
+            out.append(word.lower())
+    return out
+
+
+def details_match(claim: str, item: dict) -> bool:
+    """The claim's numbers and named terms all appear in the cited block."""
+    passage = " ".join(block_sentences(item))
+    low = passage.lower()
+    return numbers_match(claim, passage) and all(t.rstrip("s") in low for t in named_terms(claim))
+
+
 def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
     """For each (claim, block number): does that block support the claim?
 
-    With a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
+    First the claim's numbers and named terms must all be in the block (details_match). Then, with a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
     or share most of its words with the block's best sentences (SUPPORT_LEX_STRONG). Without one the
     lexical share alone decides (SUPPORT_LEX_MIN): it is the weakest rule here and lets a claim through
     on a few shared words, so it is documented as the conservative-by-name, permissive-in-fact fallback.
@@ -291,6 +357,9 @@ def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
     sem = semantic_scores(pairs, items) if pairs else None
     flags = []
     for i, (claim, n) in enumerate(pairs):
+        if not details_match(claim, items[n - 1]):
+            flags.append(False)
+            continue
         lexical = support(content_words(claim), items[n - 1])
         if sem is None:
             flags.append(lexical >= SUPPORT_LEX_MIN)

@@ -21,6 +21,9 @@
 
   --success: #4ecdc4;
   --success-muted: rgba(78, 205, 196, 0.15);
+  /* F-09: text on the bright accent and success fills; white was 3.75:1 and 2.54:1 */
+  --on-accent: #0d0e0f;
+  --on-success: #0d0e0f;
   --warning: #f9ca24;
   --warning-muted: rgba(249, 202, 36, 0.15);
   --danger: #e8496d;
@@ -237,7 +240,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.15s;
 }
 
-.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); box-shadow: var(--shadow-glow); }
 
 .btn-ghost { background: transparent; color: var(--text-secondary); border-color: var(--border); }
@@ -1520,7 +1523,7 @@ textarea:focus-visible,
 .btn-complete.done {
   background: var(--success-teal);
   border-color: var(--success-teal);
-  color: #fff;
+  color: var(--on-success);
 }
 
 .btn-complete.done:hover {

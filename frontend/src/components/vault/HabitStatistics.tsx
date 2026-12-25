@@ -24,7 +24,7 @@ export const HabitStatistics = ({ stats }: HabitStatisticsProps) => (
               <span
                 style={{
                   background: 'var(--success-teal)',
-                  color: '#fff',
+                  color: 'var(--on-success)',
                   borderRadius: 6,
                   padding: '1px 6px',
                   fontSize: 11,

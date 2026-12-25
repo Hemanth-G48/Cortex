@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Today } from '../pages/Today';
+import { ToastProvider } from '../components/shared/Toast';
 import { endpoints } from '../services/api';
 import type { TodayOverview, MicroSession } from '../services/api';
 
@@ -87,6 +88,39 @@ const renderPage = () =>
       <Today />
     </MemoryRouter>,
   );
+
+describe('Today task toggle (phase 7, F-C)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(endpoints.kb.today.overview).mockResolvedValue(overview);
+  });
+
+  it('p7_today_task_toggle_shows_error', async () => {
+    let failToggle: (e: Error) => void = () => {};
+    vi.mocked(dailyScheduleApi.toggle).mockReturnValueOnce(
+      new Promise((_, reject) => { failToggle = reject; }) as never,
+    );
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <Today />
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    const box = await screen.findByTestId('toggle-11');
+    fireEvent.click(box);
+
+    // Busy while the toggle is in flight.
+    expect(box).toBeDisabled();
+
+    failToggle(new Error('Block is locked by a running session'));
+    // The failure is reported as an error toast, and the box is usable again.
+    const message = await screen.findByText('Block is locked by a running session');
+    expect(message.closest('.toast-container')).not.toBeNull();
+    expect(message.closest('.toast-error')).not.toBeNull();
+    expect(box).not.toBeDisabled();
+  });
+});
 
 describe('Today (start-session flow)', () => {
   beforeEach(() => {

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { StudyPlans } from '../pages/StudyPlans';
 import { endpoints } from '../services/api';
 
@@ -58,7 +59,7 @@ describe('StudyPlans page', () => {
   });
 
   it('renders the seeded plan with week cards', async () => {
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
     expect(screen.getByText('Cell Biology')).toBeInTheDocument();
     expect(screen.getByText('Genetics')).toBeInTheDocument();
@@ -69,7 +70,7 @@ describe('StudyPlans page', () => {
   it('generates and saves a new plan', async () => {
     // Saving a generated plan needs AI available; an offline sample is only previewed (see FN-08 tests).
     vi.mocked(endpoints.ai.health).mockResolvedValueOnce({ available: true, mode: 'openai', model: 'oc/test', models: [] } as never);
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
 
     const input = screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)');
@@ -81,7 +82,7 @@ describe('StudyPlans page', () => {
 
   it('opens the editor and saves changes through update', async () => {
     const { endpoints } = await import('../services/api');
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
 
     // The shared mock store may hold an earlier test's generated plan first;
@@ -121,7 +122,7 @@ describe('StudyPlans page', () => {
     const { endpoints } = await import('../services/api');
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     // Any saved plan works — the subject order depends on earlier tests
     // sharing the mock store, so just wait for a Delete button to appear.
     await waitFor(() => expect(screen.getByText('🗑 Delete')).toBeInTheDocument());
@@ -143,7 +144,7 @@ describe('FN-08 StudyPlans offline sample and draft', () => {
   });
 
   it('p7_study_plan_sample_not_persisted', async () => {
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
 
     fireEvent.change(screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
@@ -160,7 +161,7 @@ describe('FN-08 StudyPlans offline sample and draft', () => {
     ];
     vi.mocked(endpoints.studyPlans.list).mockResolvedValue(plans as never);
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await screen.findByRole('button', { name: 'Chemistry Mid' });
 
     fireEvent.click(screen.getByText('✏️ Edit'));

@@ -20,9 +20,19 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
   // Audit fix: a failed create used to be swallowed — clicking Save with the
   // backend down did nothing at all. Surface the failure instead.
   const [error, setError] = useState('');
+  // PROD-4: warn, do not block. The first Save on a duplicate only shows the
+  // warning; the second Save creates the task. The form has no date input, so
+  // "same date" means no due date. default applied by the orchestrator, owner not yet decided
+  const [duplicateWarned, setDuplicateWarned] = useState(false);
 
   const handleCreate = async () => {
     if (!title.trim() || submitting) return;
+    const key = title.trim().toLowerCase();
+    const duplicate = tasks.some((t) => t.title.trim().toLowerCase() === key && !t.due_date);
+    if (duplicate && !duplicateWarned) {
+      setDuplicateWarned(true);
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -36,6 +46,7 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
       setTitle('');
       setPriority('Medium');
       setSubject('');
+      setDuplicateWarned(false);
       setShowForm(false);
       onRefresh();
     } catch {
@@ -81,7 +92,7 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
           <input
             placeholder="Task title…"
             value={title}
-            onChange={(e) => { setTitle(e.target.value); if (error) setError(''); }}
+            onChange={(e) => { setTitle(e.target.value); setDuplicateWarned(false); if (error) setError(''); }}
             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
           />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -107,6 +118,11 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
           {error && (
             <div className="task-add-error" role="alert" style={{ fontSize: '0.72rem', color: 'var(--danger)', marginTop: '0.35rem' }}>
               ⚠ {error}
+            </div>
+          )}
+          {duplicateWarned && !error && (
+            <div className="task-add-warning" role="alert" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+              ⚠ A task with this title already exists. Click Save again to add it anyway.
             </div>
           )}
         </div>

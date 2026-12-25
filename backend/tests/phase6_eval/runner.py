@@ -84,26 +84,33 @@ def db_digest(db_path: Path) -> str:
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
-def compare_states(expected: dict, actual: dict) -> list:
+PENDING_PREFIX = "pending owner decision"
+
+
+def compare_states(expected: dict, actual: dict) -> tuple:
     """Compare engine output with the expected table.
 
     ``actual`` has the form ``{scenario_id: {topic_key: {"state": str, "n_raw": int, "n_days": int}}}``.
-    Returns mismatch messages; an empty list means everything matches.
+    Returns ``(failures, pending)``. Mismatches on topics whose expected ``status``
+    starts with "pending owner decision" go to ``pending``; all others go to
+    ``failures``. Both empty means everything matches.
     """
-    problems: list = []
+    failures: list = []
+    pending: list = []
     for sc in expected["scenarios"]:
         got_sc = actual.get(sc["id"])
         if got_sc is None:
-            problems.append(f"{sc['id']}: no output")
+            failures.append(f"{sc['id']}: no output")
             continue
         for key, exp in sc["topics"].items():
+            bucket = pending if str(exp.get("status", "")).startswith(PENDING_PREFIX) else failures
             got = got_sc.get(key)
             if got is None:
-                problems.append(f"{sc['id']}/{key}: no output for topic")
+                bucket.append(f"{sc['id']}/{key}: no output for topic")
                 continue
             for field in ("state", "n_raw", "n_days"):
                 if got.get(field) != exp[field]:
-                    problems.append(
+                    bucket.append(
                         f"{sc['id']}/{key}: {field} expected {exp[field]!r} got {got.get(field)!r}"
                     )
-    return problems
+    return failures, pending

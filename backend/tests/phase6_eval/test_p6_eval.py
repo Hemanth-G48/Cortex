@@ -103,13 +103,22 @@ def test_p6_eval_compare_states_flags_mismatch(expected):
                    for key, v in sc["topics"].items()}
         for sc in expected["scenarios"]
     }
-    assert R.compare_states(expected, actual) == []
+    assert R.compare_states(expected, actual) == ([], [])
 
+    # A real mismatch fails the comparison.
     broken = copy.deepcopy(actual)
     broken["S03_conflicting_results"]["A"]["state"] = "Strong"
-    problems = R.compare_states(expected, broken)
-    assert len(problems) == 1 and "S03_conflicting_results/A: state" in problems[0]
+    failures, pending = R.compare_states(expected, broken)
+    assert len(failures) == 1 and "S03_conflicting_results/A: state" in failures[0]
+    assert pending == []
+
+    # A mismatch on S08 (pending owner decision D35) is reported as pending, not failed.
+    s08_alt = copy.deepcopy(actual)
+    s08_alt["S08_missed_study_sessions"]["A"]["state"] = "Strong"
+    failures, pending = R.compare_states(expected, s08_alt)
+    assert failures == []
+    assert len(pending) == 1 and "S08_missed_study_sessions/A: state" in pending[0]
 
     missing = copy.deepcopy(actual)
     del missing["S01_cold_start"]
-    assert R.compare_states(expected, missing) == ["S01_cold_start: no output"]
+    assert R.compare_states(expected, missing) == (["S01_cold_start: no output"], [])

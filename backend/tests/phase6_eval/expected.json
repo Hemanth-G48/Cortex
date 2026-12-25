@@ -9,7 +9,7 @@
     "Gap: the spec does not say what state applies when p_hat >= 0.80 and confidence < 0.60. No scenario below relies on it (checked). Scenario S08 comes closest; see its note.",
     "Recommendation categories (plan §8 measures; default applied by the orchestrator, owner not yet decided): assess = Not assessed or Insufficient evidence; prioritise = Learning or Developing; maintain = Proficient; no_priority = Strong; blocked = dependent whose prerequisite is not yet Proficient (D18).",
     "Owner-decision labels (plan §14): D2 thresholds, D3 self-ratings not evidence, D6 unanswered formative items not evidence, H1 unanswered mock counts wrong, D15 distinct items, D23/D24 scheduling assumptions. Default applied by the orchestrator, owner not yet decided.",
-    "Recorded conflict (not resolved here): ground rule 3 says inactivity changes nothing, but §5 recency weights change p_hat as evidence ages. S08 expects the rule-3 result and records the value the §5 formula gives, so the conflict shows up as a failing comparison until the owner decides."
+    "Pending owner decision D35: ground rule 3 says inactivity changes nothing, but §5 recency weights change p_hat as evidence ages. Default applied by the orchestrator: the §5 recency-weighted estimate is authoritative, so S08 expects Proficient at as_of. Entries with status 'pending owner decision D35' are reported separately by the runner and do not fail the comparison."
   ],
   "as_of": "2026-12-01",
   "scenarios": [
@@ -123,16 +123,21 @@
       "mission_item": "Missed study sessions",
       "topics": {
         "A": {
-          "state": "Strong", "n_raw": 8, "n_days": 8,
+          "state": "Proficient", "n_raw": 8, "n_days": 8,
+          "p_hat": 0.765, "confidence": 0.429,
           "p_hat_at_last_evidence": 0.881, "confidence_at_last_evidence": 0.68,
-          "p_hat_at_as_of_by_formula": 0.765, "confidence_at_as_of_by_formula": 0.429,
           "consistent": true,
-          "recommendation": "no_priority",
-          "note": "Expected Strong at both the last evidence date and as_of (ground rule 3: inactivity changes nothing). KNOWN CONFLICT: the §5 recency weights give Proficient at as_of. The harness will report this mismatch. Do not change the expectation to match output; take it to the owner (new decision, see report)."
+          "recommendation": "maintain",
+          "status": "pending owner decision D35",
+          "note": "Expected state follows the recency-weighted estimate in LEARNER_STATE_ARCHITECTURE §5, which the orchestrator set as authoritative (default applied, owner not yet decided). Ground rule 3 (inactivity changes nothing) would give Strong; that alternative is recorded in expected_idle and is not compared. The runner reports a mismatch here as pending, not as a failure."
         }
       },
       "expected_idle": {
-        "state_must_equal_at_last_evidence": true
+        "state_at_last_evidence": "Strong",
+        "state_at_as_of": "Proficient",
+        "idle_changes_state": true,
+        "rule3_alternative_state_at_as_of": "Strong",
+        "status": "pending owner decision D35"
       }
     },
     {

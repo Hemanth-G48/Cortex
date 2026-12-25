@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
+// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 // F-09: text on the accent and success fills must reach WCAG AA 4.5:1.
 // Reads the default :root tokens from theme.css (the first :root block only).
-const css = readFileSync(resolve(__dirname, '../styles/theme.css'), 'utf8');
+// A variable path keeps Vite from rewriting the URL into an asset.
+const rel = '../styles/theme.css';
+const css = readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
 const rootBlock = css.slice(css.indexOf(':root'), css.indexOf('}', css.indexOf(':root')));
 
 const token = (name: string): string => {

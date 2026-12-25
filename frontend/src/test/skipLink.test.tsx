@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import App from '../App';
 
 // F-10: a "Skip to content" link must be the first focusable element and
@@ -22,7 +22,9 @@ describe('skip to content link', () => {
   });
 
   it('has a focus rule in theme.css that brings the link on screen', () => {
-    const css = readFileSync(resolve(__dirname, '../styles/theme.css'), 'utf8');
+    // A variable path keeps Vite from rewriting the URL into an asset.
+    const rel = '../styles/theme.css';
+    const css = readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
     expect(css).toMatch(/\.skip-link:focus(-visible)?\s*\{[^}]*top:\s*/);
   });
 });

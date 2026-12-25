@@ -35,13 +35,14 @@ describe('FN-18 Reading status and upload', () => {
   });
 
   it('p7_reading_upload_button_enabled_with_file', async () => {
-    const { container } = render(<Reading />);
+    render(<Reading />);
     fireEvent.click(await screen.findByRole('button', { name: /New Upload/ }));
 
     const uploadBtn = screen.getByRole('button', { name: 'Upload' });
     expect(uploadBtn).toBeDisabled();
 
-    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    // The Modal renders through a portal to document.body (F-01), so query the document, not the container.
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const file = new File(['%PDF'], 'essay.pdf', { type: 'application/pdf' });
     fireEvent.change(input, { target: { files: [file] } });
 

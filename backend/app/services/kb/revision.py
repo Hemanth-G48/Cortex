@@ -356,7 +356,23 @@ def materialize_due(db: Session, user_id: int, on: date | None = None) -> int:
     return created
 
 
-def revision_state(db: Session, user_id: int, topic_id: int) -> dict | None:
+def retention_now(rs: RevisionSchedule, now: datetime | None = None) -> float | None:
+    """FSRS retrievability of the stored card (P6-16, D7): the chance of recall now, or None without a review.
+
+    Display only. It is read on demand, stored nowhere, and never feeds mastery: no time-based decay.
+    """
+    if rs.last_reviewed_at is None or rs.stability is None:
+        return None  # entered into the schedule but never reviewed: no review history
+    at = now or utcnow()
+    at = at.replace(tzinfo=timezone.utc) if at.tzinfo is None else at  # the app stores naive UTC
+    card = card_from_state(
+        card_id=rs.topic_id, state=rs.state, step=rs.step, stability=rs.stability,
+        difficulty=rs.difficulty, due=rs.due_date, last_review=rs.last_reviewed_at,
+    )
+    return round(float(make_scheduler(settings.revision_max_interval).get_card_retrievability(card, at)), 4)
+
+
+def revision_state(db: Session, user_id: int, topic_id: int, *, now: datetime | None = None) -> dict | None:
     rs = (
         db.query(RevisionSchedule)
         .filter(
@@ -382,4 +398,6 @@ def revision_state(db: Session, user_id: int, topic_id: int) -> dict | None:
         "desired_retention": rs.desired_retention,
         "strategy_preset": rs.strategy_preset,
         "interval_scale": rs.interval_scale,
+        # P6-16: display only, never an input to mastery (None until the topic has been reviewed).
+        "retention": retention_now(rs, now),
     }

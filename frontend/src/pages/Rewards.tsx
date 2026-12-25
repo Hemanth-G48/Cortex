@@ -39,6 +39,9 @@ export const Rewards = () => {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Per-list failure: a failed list is never shown as "nothing here" (W3 load-state pass).
+  const [availFailed, setAvailFailed] = useState(false);
+  const [claimedFailed, setClaimedFailed] = useState(false);
   // Defect #83 fix: reward creation from this page.
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', xp_cost: 50, category: '' });
@@ -50,13 +53,16 @@ export const Rewards = () => {
       endpoints.rewards.list(true).catch(() => null),
       endpoints.rewards.claimed().catch(() => null),
     ]).then(([avail, claimedRewards]) => {
+      setAllRewards(avail ?? []);
+      setClaimed(claimedRewards ?? []);
+      setAvailFailed(avail === null);
+      setClaimedFailed(claimedRewards === null);
       // Defect #86 fix: surface load failures.
       if (avail === null && claimedRewards === null) {
         setError('Could not load rewards — is the backend running?');
-        return;
+      } else if (avail === null || claimedRewards === null) {
+        setError(`Could not load ${avail === null ? 'available' : 'claimed'} rewards`);
       }
-      setAllRewards(avail ?? []);
-      setClaimed(claimedRewards ?? []);
     }).finally(() => setLoading(false));
   }, []);
 
@@ -158,7 +164,7 @@ export const Rewards = () => {
           </div>
         )}
 
-        {!loading && !error && currentRewards.length === 0 ? (
+        {!loading && !(activeTab === 'available' ? availFailed : claimedFailed) && currentRewards.length === 0 ? (
           <div className="rpg-empty">
             <div className="rpg-empty-icon">🎁</div>
             <div className="rpg-empty-text">

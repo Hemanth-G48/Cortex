@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Sidebar } from './components/layout/Sidebar';
 import { AIChat } from './components/AIChat';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
@@ -186,7 +186,8 @@ function AppShell() {
               <Route path="/vault-database" element={<VaultDatabase />} />
               <Route path="/sleep" element={<SleepScreen />} />
               <Route path="/habits/:habitId/report" element={<HabitReport />} />
-              <Route path="/habits/archive" element={<ArchiveHabits />} />
+              {/* Legacy path redirect (IA §5 R3). Default applied by the orchestrator, owner not yet decided. */}
+              <Route path="/habits/archive" element={<Navigate to="/archive-habits" replace />} />
               <Route path="/goals-setting" element={<GoalsSetting />} />
               <Route path="/habit-logs" element={<HabitLogs />} />
               <Route path="/habit-report" element={<HabitReport />} />
@@ -199,6 +200,8 @@ function AppShell() {
               <Route path="/book-gaps" element={<BookGapReader />} />
               <Route path="/book-gaps/:bookId" element={<BookGapReader />} />
               <Route path="/knowledge-base" element={<KnowledgeBase />} />
+              {/* Legacy path redirect (IA §5 R4). Default applied by the orchestrator, owner not yet decided. */}
+              <Route path="/kb" element={<Navigate to="/knowledge-base" replace />} />
               <Route path="/writer" element={<Writer />} />
               <Route path="/knowledge-graph" element={<KnowledgeGraph />} />
               <Route path="/vault-search" element={<VaultSearch />} />

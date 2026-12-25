@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { BookGapReader } from '../pages/BookGapReader';
+import { ToastProvider } from '../components/shared/Toast';
 import { bookGapApi } from '../services/api';
 import type { BookGapTopic, BookGapItem } from '../services/api';
 
@@ -90,11 +91,13 @@ const setup = (opts: { fileUrl: string | null; topics?: BookGapTopic[]; queue?: 
   vi.mocked(bookGapApi.items).mockResolvedValue({ items: opts.queue ?? [] } as never);
   vi.mocked(bookGapApi.queue).mockResolvedValue({ items: opts.queue ?? [] } as never);
   return render(
-    <MemoryRouter initialEntries={['/book-gaps/1']}>
-      <Routes>
-        <Route path="/book-gaps/:bookId" element={<BookGapReader />} />
-      </Routes>
-    </MemoryRouter>,
+    <ToastProvider>
+      <MemoryRouter initialEntries={['/book-gaps/1']}>
+        <Routes>
+          <Route path="/book-gaps/:bookId" element={<BookGapReader />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
   );
 };
 
@@ -125,6 +128,17 @@ describe('FN-19 BookGap reader', () => {
     // The optimistic ANALYZING marker is rolled back, so the topic can be retried.
     expect(screen.getByRole('button', { name: 'Analyze Knowledge Gap' })).toBeEnabled();
     expect(screen.queryByText(/Analyzing this topic/)).not.toBeInTheDocument();
+  });
+
+  it('p7_bookgap_toast_uses_provider_live_region', async () => {
+    vi.mocked(bookGapApi.analyzeTopic).mockRejectedValueOnce(new Error('500'));
+    setup({ fileUrl: 'https://example.com/clean.pdf', topics: [topic({ status: 'KNOWN' })] });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Analyze Knowledge Gap' }));
+
+    await screen.findAllByText(/Deep analysis failed/);
+    // SH-03: the message is in the app toast region (a live region), not a page-local span.
+    expect(document.querySelector('.toast-container')).toHaveTextContent('Deep analysis failed.');
   });
 
   it('p7_book_gap_read_disabled_without_file', async () => {

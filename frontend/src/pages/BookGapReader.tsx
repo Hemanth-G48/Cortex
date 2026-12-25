@@ -4,6 +4,7 @@ import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { PDFReader } from '../components/reading/PDFReader';
+import { useToast } from '../hooks/useToast';
 import {
   bookApi,
   bookGapApi,
@@ -306,17 +307,12 @@ export const BookGapReader = () => {
   const [addedTopicIds, setAddedTopicIds] = useState<Set<number>>(new Set());
 
   const [pdf, setPdf] = useState<{ url: string; page: number | null } | null>(null);
-  const [toast, setToast] = useState<{ kind: string; msg: string } | null>(null);
-  const toastTimer = useRef<number | undefined>(undefined);
-
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const showToast = useCallback((kind: string, msg: string) => {
-    setToast({ kind, msg });
-    window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 5000);
-  }, []);
+  // SH-03: the app toast provider owns the live region and the timing.
+  const { toast: pushToast } = useToast();
+  const showToast = useCallback((kind: 'success' | 'error', msg: string) => pushToast(msg, kind), [pushToast]);
 
   // Load the book shelf.
   const loadOverview = useCallback(async () => {
@@ -333,7 +329,6 @@ export const BookGapReader = () => {
 
   useEffect(() => {
     void loadOverview();
-    return () => window.clearTimeout(toastTimer.current);
   }, [loadOverview]);
 
   const selectedBook = overview?.books.find((b) => b.book_id === selectedBookId) ?? null;
@@ -541,13 +536,6 @@ export const BookGapReader = () => {
   return (
     <div className="page-section">
       <Header title="📚 Knowledge Gap Reader" />
-
-      {toast && (
-        <div className={`toast toast-${toast.kind}`} style={{ position: 'fixed', bottom: '1.5rem', right: '1.5rem', zIndex: 9999 }} onClick={() => setToast(null)}>
-          <span className="toast-icon">{toast.kind === 'success' ? '✅' : '⚠️'}</span>
-          <span className="toast-message">{toast.msg}</span>
-        </div>
-      )}
 
       {selectedBook == null ? (
         /* ─────────────── SHELF VIEW ─────────────── */

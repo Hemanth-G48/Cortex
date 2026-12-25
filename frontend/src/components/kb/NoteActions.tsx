@@ -4,6 +4,8 @@ import { endpoints } from '../../services/api';
 
 interface Props {
   documentId: number;
+  /** Note title, so the Tutor banner can name the note without an extra request. */
+  title?: string;
   onFlash: (msg: string) => void;
 }
 

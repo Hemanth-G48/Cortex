@@ -19,14 +19,18 @@ export const FlashcardReview = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // A failed load is an error, never "Nothing to review" (W3 load-state pass).
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await endpoints.kb.flashcards.candidates('pending');
       setItems(res.items);
     } catch {
       setItems([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -73,6 +77,13 @@ export const FlashcardReview = () => {
 
       {loading ? (
         <p style={{ color: 'var(--text-secondary)' }}>Loading candidates…</p>
+      ) : loadError ? (
+        <EmptyState
+          icon="⚠️"
+          title="Could not load candidates"
+          message="The flashcard candidates failed to load. Retry to try again."
+          onRetry={() => void load()}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon="🃏"

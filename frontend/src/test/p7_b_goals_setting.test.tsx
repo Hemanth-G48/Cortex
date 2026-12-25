@@ -13,7 +13,7 @@ vi.mock('../services/api', () => ({
 }));
 
 vi.mock('../hooks/useToast', () => ({
-  useToast: () => vi.fn(),
+  useToast: () => ({ toast: vi.fn() }),
 }));
 
 const goal = {

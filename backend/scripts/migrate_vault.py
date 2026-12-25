@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,7 +25,9 @@ from app.services.kb.migrate import run_migration  # noqa: E402
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vault", default="/home/hemanth/productivity_app/second_brain")
+    # Repo-relative default (no personal home path); pass --vault for any other vault.
+    default_vault = str(Path(__file__).resolve().parents[2] / "second_brain")
+    parser.add_argument("--vault", default=default_vault)
     parser.add_argument("--dry-run", action="store_true", help="plan only, move nothing")
     parser.add_argument("--no-backup", action="store_true", help="skip vault/DB backups")
     parser.add_argument("--no-scan", action="store_true", help="skip the post-migration scan")

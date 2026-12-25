@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import GoogleToken
+from app.services import outbound
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +132,9 @@ def exchange_code(code: str, db: Session) -> dict:
 
 def _refresh(db: Session, row: GoogleToken) -> GoogleToken | None:
     if not row.refresh_token or not is_configured():
+        return None
+    # KB_LOCAL_ONLY: no token refresh request. Reached implicitly from GET /google/status.
+    if outbound.local_only_on():
         return None
     try:
         resp = httpx.post(

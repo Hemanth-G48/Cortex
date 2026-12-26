@@ -16,3 +16,4 @@ class StudyPlan(Base):
     # chunk_refs[], hours_estimate alongside the display fields.
     weeks_json = Column(Text, nullable=False, default="[]")
     created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL

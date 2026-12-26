@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey, DateTime, func
 from app.database import Base
 
 
@@ -15,6 +15,7 @@ class Grade(Base):
     points_possible = Column(Float, default=0.0)
     category_id = Column(Integer, ForeignKey("course_weights.id"), nullable=True)
     date = Column(Date, nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL
 
 
 class CourseWeight(Base):

@@ -1,8 +1,10 @@
 interface HabitStat {
   habit: string;
   records_this_month: number;
-  days_missed: number;
-  is_new_record: boolean;
+  /** null = not reported; shown as not available, never as 0. */
+  days_missed: number | null;
+  /** null = not reported; no badge is shown (a missing value is not a "no record" claim). */
+  is_new_record: boolean | null;
 }
 
 interface HabitStatisticsProps {
@@ -18,11 +20,11 @@ export const HabitStatistics = ({ stats }: HabitStatisticsProps) => (
         <div key={s.habit} style={{ border: '1px solid var(--vault-border)', borderRadius: 8, padding: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <span className="vault-body" style={{ fontWeight: 600 }}>{s.habit}</span>
-            {s.is_new_record && (
+            {s.is_new_record === true && (
               <span
                 style={{
                   background: 'var(--success-teal)',
-                  color: '#fff',
+                  color: 'var(--on-success)',
                   borderRadius: 6,
                   padding: '1px 6px',
                   fontSize: 11,
@@ -34,7 +36,7 @@ export const HabitStatistics = ({ stats }: HabitStatisticsProps) => (
             )}
           </div>
           <div className="vault-muted" style={{ marginTop: 4 }}>
-            Records this month: <strong>{s.records_this_month}</strong> · Days missed: <strong>{s.days_missed}</strong>
+            Records this month: <strong>{s.records_this_month}</strong> · Days missed: <strong>{s.days_missed ?? 'not available'}</strong>
           </div>
         </div>
       ))}

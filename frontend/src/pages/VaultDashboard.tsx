@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '../hooks/useToast';
 import {
@@ -15,7 +15,6 @@ import {
   WeekProgressStrip,
   WeeklyCalendarRow,
   PerformanceWidget,
-  HabitStatistics,
   QuickActionLink,
 } from '../components/vault';
 import { toIso, type LogEntry } from '../utils/vaultDates';
@@ -60,6 +59,20 @@ export const VaultDashboard = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // The Projects page links here with ?project=<id>: open that project's drill-down once.
+  // Wait for the page to finish loading: projects arrive before the sections above them render,
+  // and a drill-down opened early gets scrolled into view and then pushed off-screen.
+  const projectParam = searchParams.get('project');
+  const openedFromParam = useRef(false);
+  useEffect(() => {
+    if (loading || openedFromParam.current || !projectParam) return;
+    const match = projects.find((p) => String(p.id) === projectParam);
+    if (match) {
+      openedFromParam.current = true;
+      setDrillProject(match);
+    }
+  }, [loading, projects, projectParam]);
 
   // Persist tab changes to URL + localStorage.
   const changeTab = useCallback((tab: string) => {
@@ -141,6 +154,7 @@ export const VaultDashboard = () => {
 
   const load = useCallback(() => {
     setLoading(true);
+    setError(null);
     Promise.all([
       endpoints.vault.summary(),
       endpoints.habits.list(),
@@ -245,29 +259,31 @@ export const VaultDashboard = () => {
               <QuickActionLink label="Database" icon="🗄" onClick={() => navigate('/vault-database')} />
             </div>
           </div>
-          {summary && (
-            <HabitStatistics
-              stats={summary.current_week_streaks.map((s) => ({
-                habit: s.habit,
-                records_this_month: s.streak,
-                days_missed: 0,
-                is_new_record: false,
-              }))}
-            />
+          {summary && summary.current_week_streaks.length > 0 && (
+            <div className="vault-muted" style={{ fontSize: 12 }}>
+              {summary.current_week_streaks.map((s) => (
+                <div key={s.habit}>{s.habit}: {s.streak}-day streak</div>
+              ))}
+            </div>
           )}
         </aside>
 
         {/* Main content */}
         <main style={{ flex: 1, minWidth: 0 }}>
           {loading && <div className="vault-muted">Loading…</div>}
-          {error && <div style={{ color: 'var(--habit-red)' }}>{error}</div>}
-          {!loading && !error && (
+          {error && (
+            <div role="alert" className="notice notice-error" style={{ marginBottom: 12 }}>
+              {error}{' '}
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => load()}>Retry</button>
+            </div>
+          )}
+          {!loading && (
             <>
               {summary && (
                 <PerformanceWidget
                   date={new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                   overdueTasks={summary.overdue_tasks}
-                  overdueLastWeek={summary.overdue_last_week ?? 0}
+                  overdueLastWeek={summary.overdue_last_week ?? null}
                   streakGraph={firstHabitStats?.streak_graph ?? []}
                 />
               )}

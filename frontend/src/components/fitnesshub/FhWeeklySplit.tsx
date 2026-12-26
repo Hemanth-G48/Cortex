@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { endpoints } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
+import { Modal } from '../shared/Modal';
 import type { SplitDay, WeekActualDay, Workout } from '../../services/api';
 
+import { ClipScroller } from '../shared/ClipScroller';
 interface Props {
   week1: SplitDay[];
   week2: SplitDay[];
@@ -104,7 +106,7 @@ export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props
           </span>
         </div>
       ) : (
-        <div className="fh-split-scroll">
+        <ClipScroller className="fh-split-scroll" label="Weekly split days">
           {days.length === 0 && (
             <div className="fh-empty" style={{ flex: 1 }}>
               <span className="fh-empty-icon" aria-hidden="true">📅</span>
@@ -147,19 +149,12 @@ export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props
             </div>
             );
           })}
-        </div>
+        </ClipScroller>
       )}
 
       {showLog && (
-        <div className="modal-overlay" onClick={() => setShowLog(false)}>
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Log Today's Workout"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-title">Log Today's Workout</div>
+        <Modal title="Log Today's Workout" onClose={() => setShowLog(false)}>
+          <div>
             <div className="fh-modal-body">
               <div className="fh-field">
                 <label htmlFor="fh-wk-type">Workout Type</label>
@@ -188,7 +183,7 @@ export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props
               </button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </section>
   );

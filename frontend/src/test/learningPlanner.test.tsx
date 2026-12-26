@@ -541,4 +541,23 @@ describe('LearningPlanner', () => {
     fireEvent.click(screen.getByRole('button', { name: /Discover paths/ }));
     await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
   });
+
+  it('p7_form_fields_have_labels', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/New learning plan/)).toBeInTheDocument());
+
+    expect(screen.getByLabelText('Learning goal')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Source URL — one per line/)).toBeInTheDocument();
+    expect(screen.getByLabelText('I already know (comma-separated)')).toBeInTheDocument();
+    expect(screen.getByLabelText("I don't know (comma-separated)")).toBeInTheDocument();
+    expect(screen.getByLabelText('Optional notes')).toBeInTheDocument();
+  });
+
+  it('p7_icon_buttons_have_accessible_name', async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText(/New learning plan/)).toBeInTheDocument());
+
+    // The saved-plan delete icon is named for its plan.
+    expect(screen.getByRole('button', { name: /^Delete plan / })).toBeInTheDocument();
+  });
 });

@@ -39,7 +39,7 @@ export const RpgHeader = () => {
           <p
             style={{
               fontSize: '0.7rem',
-              color: '#707070',
+              color: '#9ca3af',
               margin: '0.25rem 0 0 0',
             }}
           >
@@ -54,7 +54,7 @@ export const RpgHeader = () => {
           alignItems: 'center',
           gap: '0.5rem',
           fontSize: '0.65rem',
-          color: '#707070',
+          color: '#9ca3af',
         }}
       >
         <span>⚡</span>

@@ -89,7 +89,7 @@ export const IndexIntegrityCard = () => {
 
       <div aria-live="polite">
         {error && (
-          <p style={{ fontSize: '0.8rem', color: '#ef4444', margin: '0.6rem 0 0' }}>
+          <p style={{ fontSize: '0.8rem', color: '#f87171', margin: '0.6rem 0 0' }}>
             Couldn’t check the index: {error}
           </p>
         )}

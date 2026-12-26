@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
+import { Modal } from '../components/shared/Modal';
 import { EmptyState } from '../components/shared/EmptyState';
 import { endpoints, type SubjectProfile, type UserSkillItem } from '../services/api';
 
@@ -81,7 +82,7 @@ export const Skills = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -89,7 +90,7 @@ export const Skills = () => {
       {/* Actions */}
       <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Map a confirmed subject’s topics → skills:</span>
-        <select value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ minWidth: 220 }}>
+        <select aria-label="Subject to map to skills" value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ minWidth: 220 }}>
           {subjects.map((s) => (
             <option key={s.id} value={s.curriculum_subject_id ?? s.id}>
               {s.parsed?.title ?? `Subject #${s.id}`}
@@ -110,7 +111,8 @@ export const Skills = () => {
       </div>
 
       {skills.length === 0 ? (
-        <EmptyState icon="🛠️" title="No skills mapped yet" message="Map a confirmed subject to build your skill profile — or complete an interview to seed it." />
+        // A failed load is the error above, never "No skills mapped yet" (W3 load-state pass).
+        error ? null : <EmptyState icon="🛠️" title="No skills mapped yet" message="Map a confirmed subject to build your skill profile — or complete an interview to seed it." />
       ) : (
         <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
           {skills.map((s) => (
@@ -144,45 +146,32 @@ export const Skills = () => {
 
       {/* Export preview modal */}
       {exportOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.6)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-            zIndex: 1000,
-          }}
-          onClick={() => setExportOpen(false)}
-        >
-          <div className="card" style={{ maxWidth: 640, width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column', padding: '1.1rem' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '0.6rem' }}>
-              <strong style={{ flex: 1 }}>Skill portfolio ({exportFormat})</strong>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExportOpen(false)}>✕</button>
-            </div>
-            <pre
-              style={{
-                flex: 1,
-                overflow: 'auto',
-                fontSize: '0.72rem',
-                lineHeight: 1.5,
-                background: 'var(--bg-hover)',
-                borderRadius: 8,
-                padding: '0.75rem',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                margin: 0,
-              }}
-            >
-              {exportText}
-            </pre>
-            <button type="button" className="btn btn-primary btn-sm" onClick={saveFile} style={{ marginTop: '0.6rem', alignSelf: 'flex-end' }}>
+        <Modal title={`Skill portfolio (${exportFormat})`} onClose={() => setExportOpen(false)}>
+          <pre
+            style={{
+              width: 'min(600px, 80vw)',
+              boxSizing: 'border-box',
+              maxHeight: '50vh',
+              overflow: 'auto',
+              fontSize: '0.72rem',
+              lineHeight: 1.5,
+              background: 'var(--bg-hover)',
+              borderRadius: 8,
+              padding: '0.75rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              margin: 0,
+            }}
+          >
+            {exportText}
+          </pre>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExportOpen(false)}>Close</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={saveFile}>
               ⬇ Download file
             </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

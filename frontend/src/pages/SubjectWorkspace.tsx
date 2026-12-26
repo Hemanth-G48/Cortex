@@ -476,7 +476,7 @@ function TopicsTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy: 
             type="button"
             className="badge"
             style={{ cursor: 'pointer', border: 'none', background: filter === st ? 'var(--accent)' : 'var(--bg-hover)', color: filter === st ? '#0b0e14' : 'var(--text-secondary)', padding: '0.3rem 0.65rem', textTransform: 'capitalize' }}
-            onClick={() => { setFilter(st); load(st); }}
+            onClick={() => setFilter(st)} // PERF-3: the effect on `filter` reloads; calling load here fetched twice
           >
             {st}
           </button>
@@ -702,6 +702,7 @@ function DependenciesTab({ profile, busy, setBusy }: { profile: SubjectProfile; 
       load();
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not seed dependencies.');
+      setBusy('');
     }
   };
 
@@ -715,6 +716,7 @@ function DependenciesTab({ profile, busy, setBusy }: { profile: SubjectProfile; 
       load();
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not add edge.');
+      setBusy('');
     }
   };
 
@@ -725,6 +727,7 @@ function DependenciesTab({ profile, busy, setBusy }: { profile: SubjectProfile; 
       load();
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not remove edge.');
+      setBusy('');
     }
   };
 
@@ -804,15 +807,20 @@ function RoadmapTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy:
   const [note, setNote] = useState('');
   // Phase 8 (Idea 80): adaptive recompute + plan diff banner
   const [adaptation, setAdaptation] = useState<KbAdaptation | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     endpoints.subjects.roadmap
       .get(profile.id)
       .then((r) => {
+        setLoadError(null);
         setRoadmap(r.roadmap);
         if (r.roadmap) setBudget(r.roadmap.plan.weekly_budget_minutes ?? 300);
       })
-      .catch(() => setRoadmap(null));
+      .catch(() => {
+        setRoadmap(null);
+        setLoadError('Could not load your roadmap. Try again.');
+      });
   }, [profile.id]);
 
   useEffect(() => {
@@ -908,7 +916,12 @@ function RoadmapTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy:
 
       {note && <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>{note}</p>}
 
-      {weeks.length === 0 ? (
+      {loadError ? (
+        <div className="notice notice-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <span>{loadError}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={load}>Retry</button>
+        </div>
+      ) : weeks.length === 0 ? (
         <EmptyState icon="🗺" title="No roadmap yet" message="Generate a week-by-week plan from the topic dependency graph and time estimates." />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -920,10 +933,11 @@ function RoadmapTab({ profile, busy, setBusy }: { profile: SubjectProfile; busy:
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                 {w.topics.map((name, i) => (
-                  <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', cursor: 'pointer' }}>
-                    <input type="checkbox" />
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+                    {/* Roadmap status is read-only until topic state exists (default applied by the orchestrator, owner not yet decided: D-P7-13). */}
+                    <span aria-hidden style={{ color: 'var(--text-muted)' }}>•</span>
                     <span>{name}</span>
-                  </label>
+                  </div>
                 ))}
               </div>
             </div>

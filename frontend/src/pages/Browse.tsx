@@ -17,17 +17,24 @@ export const Browse = () => {
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [instId, setInstId] = useState<number | null>(null);
   const [progId, setProgId] = useState<number | null>(null);
-  const [error, setError] = useState('');
+  // Each level has its own error and Retry: a failed level never shows a skeleton forever (W3).
+  const [institutionsError, setInstitutionsError] = useState(false);
+  const [programsError, setProgramsError] = useState(false);
+  const [subjectsError, setSubjectsError] = useState(false);
+  const [institutionsKey, setInstitutionsKey] = useState(0);
+  const [programsKey, setProgramsKey] = useState(0);
+  const [subjectsKey, setSubjectsKey] = useState(0);
 
   useEffect(() => {
+    setInstitutionsError(false);
     endpoints.curriculum
       .institutions()
       .then((rows) => {
         setInstitutions(rows);
         if (rows.length === 1) setInstId(rows[0].id);
       })
-      .catch(() => setError('Could not load institutions.'));
-  }, []);
+      .catch(() => setInstitutionsError(true));
+  }, [institutionsKey]);
 
   useEffect(() => {
     if (instId == null) return;
@@ -35,6 +42,7 @@ export const Browse = () => {
     setPrograms(null);
     setSubjects(null);
     setProgId(null);
+    setProgramsError(false);
     endpoints.curriculum
       .programs(instId)
       .then((rows) => {
@@ -42,24 +50,25 @@ export const Browse = () => {
         setPrograms(rows);
         if (rows.length === 1) setProgId(rows[0].id);
       })
-      .catch(() => !stale && setError('Could not load programs.'));
+      .catch(() => !stale && setProgramsError(true));
     return () => {
       stale = true;
     };
-  }, [instId]);
+  }, [instId, programsKey]);
 
   useEffect(() => {
     if (progId == null) return;
     let stale = false;
     setSubjects(null);
+    setSubjectsError(false);
     endpoints.curriculum
       .subjects(progId)
       .then((rows) => !stale && setSubjects(rows))
-      .catch(() => !stale && setError('Could not load subjects.'));
+      .catch(() => !stale && setSubjectsError(true));
     return () => {
       stale = true;
     };
-  }, [progId]);
+  }, [progId, subjectsKey]);
 
   const selectedInstitution = useMemo(
     () => institutions?.find((i) => i.id === instId) ?? null,
@@ -85,13 +94,18 @@ export const Browse = () => {
         Explore institutions, programs and subjects from the public catalog — then dive into units, materials, summaries and quizzes.
       </p>
 
-      {error && <div className="card" style={{ borderColor: 'var(--danger)', color: 'var(--danger)', marginBottom: '1rem' }}>{error}</div>}
-
       <div className="browse-cascade" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
         {/* Level 1 — Institutions */}
         <section aria-label="Institutions">
           <h3 className="browse-level-label">1 · Institution</h3>
-          {institutions === null ? (
+          {institutionsError ? (
+            <EmptyState
+              icon="⚠️"
+              title="Could not load institutions"
+              message="The catalog failed to load. Retry to try again."
+              onRetry={() => setInstitutionsKey((k) => k + 1)}
+            />
+          ) : institutions === null ? (
             <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /><SkeletonCard /></div>
           ) : institutions.length === 0 ? (
             <EmptyState icon="🏛️" title="No institutions yet" message="The catalog is empty — check back soon." />
@@ -109,6 +123,13 @@ export const Browse = () => {
           <h3 className="browse-level-label">2 · Program</h3>
           {!selectedInstitution ? (
             <EmptyState icon="👈" title="Pick an institution" message="Programs appear here once you select one." />
+          ) : programsError ? (
+            <EmptyState
+              icon="⚠️"
+              title="Could not load programs"
+              message="The programs failed to load. Retry to try again."
+              onRetry={() => setProgramsKey((k) => k + 1)}
+            />
           ) : programs === null ? (
             <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /></div>
           ) : programs.length === 0 ? (
@@ -127,6 +148,13 @@ export const Browse = () => {
           <h3 className="browse-level-label">3 · Subjects</h3>
           {!selectedProgram ? (
             <EmptyState icon="👈" title="Pick a program" message="Semester-grouped subjects appear here once you select one." />
+          ) : subjectsError ? (
+            <EmptyState
+              icon="⚠️"
+              title="Could not load subjects"
+              message="The subjects failed to load. Retry to try again."
+              onRetry={() => setSubjectsKey((k) => k + 1)}
+            />
           ) : subjects === null ? (
             <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /><SkeletonCard /></div>
           ) : subjects.length === 0 ? (

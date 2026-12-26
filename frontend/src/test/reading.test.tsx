@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { Reading } from '../pages/Reading';
+import { expectModalContract } from './modalContract';
 
 vi.mock('../services/api', () => {
   const books = [
@@ -70,5 +71,19 @@ describe('Reading page', () => {
     await waitFor(() => expect(screen.getByText('📊 Reading Insights')).toBeInTheDocument());
     expect(screen.getByText('Total')).toBeInTheDocument();
     expect(screen.getByText('Completion')).toBeInTheDocument();
+  });
+});
+
+describe('DS-1 Reading dialogs use the shared Modal', () => {
+  it('p7_reading_add_book_modal_contract', async () => {
+    render(<Reading />);
+    await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
+    await expectModalContract(screen.getByRole('button', { name: '＋ Add Book' }), 'Add Book');
+  });
+
+  it('p7_reading_upload_modal_contract', async () => {
+    render(<Reading />);
+    await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
+    await expectModalContract(screen.getByRole('button', { name: '📤 New Upload' }), 'Upload PDF');
   });
 });

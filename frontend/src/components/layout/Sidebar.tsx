@@ -59,12 +59,13 @@ export const Sidebar = () => {
 
     // Poll every 60s so the bell stays live.
     const t = window.setInterval(() => {
+      // A failed poll keeps the last known values: it must not read as "0 jobs" (W3).
       Promise.all([
-        endpoints.kb.jobs.list().then((j) => j.items.filter((x) => x.status === 'queued' || x.status === 'running').length).catch(() => 0),
+        endpoints.kb.jobs.list().then((j) => j.items.filter((x) => x.status === 'queued' || x.status === 'running').length).catch(() => null),
         endpoints.kb.health().then((h) => h.score).catch(() => null),
       ]).then(([jobs, health]) => {
-        setJobCount(jobs);
-        setHealthScore(health);
+        if (jobs !== null) setJobCount(jobs);
+        if (health !== null) setHealthScore(health);
       }).catch(() => {});
     }, 60_000);
     return () => window.clearInterval(t);

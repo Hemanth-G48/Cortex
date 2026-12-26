@@ -403,7 +403,7 @@ export function ClipWebPageModal({ onClose, onSaved, flash }: ClipWebPageModalPr
                 margin: '0.5rem 0',
                 paddingLeft: '1.1rem',
                 fontSize: '0.78rem',
-                color: '#b45309',
+                color: 'var(--warning)',
               }}
             >
               {preview.warnings.map((warning) => (

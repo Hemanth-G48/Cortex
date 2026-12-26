@@ -5,7 +5,7 @@ import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { EmptyState } from '../components/shared/EmptyState';
-import type { Project } from '../services/api';
+import type { Project, ProjectSummary } from '../services/api';
 
 export const Projects = () => {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -14,6 +14,7 @@ export const Projects = () => {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [form, setForm] = useState({ name: '', description: '', status: 'Not started', deadline: '' });
+  const [summaries, setSummaries] = useState<Record<string, ProjectSummary>>({});
 
   const load = useCallback(() => {
     setLoading(true);
@@ -23,6 +24,8 @@ export const Projects = () => {
       // Defect #28 fix: surface load failures.
       .catch(() => setError('Could not load projects — is the backend running?'))
       .finally(() => setLoading(false));
+    // Task counts come from the existing batch summary. On failure show no count, not 0.
+    endpoints.projects.summaries().then(setSummaries).catch(() => setSummaries({}));
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -78,15 +81,15 @@ export const Projects = () => {
       {showForm && (
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ margin: 0 }}>{editing ? 'Edit Project' : 'New Project'}</h3>
-          <input placeholder="Project name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <input aria-label="Project name" placeholder="Project name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input aria-label="Project description" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ width: 'auto' }}>
+            <select aria-label="Project status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ width: 'auto' }}>
               <option>Not started</option>
               <option>In progress</option>
               <option>Completed</option>
             </select>
-            <input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} style={{ width: 180 }} />
+            <input type="date" aria-label="Project deadline" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} style={{ width: 180 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleSave()} disabled={!form.name.trim()}>
               {editing ? 'Save Changes' : 'Create'}
             </button>
@@ -120,7 +123,7 @@ export const Projects = () => {
         ) : projects.map((p) => (
           <div className="card" key={p.id}>
             {/* Defect #27 fix: card links to project detail. */}
-            <Link to={`/vault`} state={{ projectId: p.id }} style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link to={`/vault?project=${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
               <h3 style={{ marginBottom: '0.25rem' }}>{p.name}</h3>
             </Link>
             {p.description && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>{p.description}</p>}
@@ -128,6 +131,11 @@ export const Projects = () => {
               <span className={`badge badge-${p.status === 'Completed' ? 'success' : p.status === 'In progress' ? 'warning' : 'info'}`}>{p.status}</span>
               {p.deadline && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Deadline: {p.deadline}</span>}
             </div>
+            {summaries[p.id] && (
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+                {summaries[p.id].total_tasks - summaries[p.id].incomplete_tasks} of {summaries[p.id].total_tasks} tasks done
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
               <button onClick={() => openEdit(p)} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: '0.75rem' }}>Edit</button>
               <button onClick={() => handleDelete(p.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem' }}>Delete</button>

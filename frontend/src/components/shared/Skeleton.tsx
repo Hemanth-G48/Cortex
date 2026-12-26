@@ -24,14 +24,21 @@ export const SkeletonCard = () => (
   </div>
 );
 
-export const SkeletonTable = (rows = 3) => (
-  <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-    <SkeletonBox height={12} width="100%" />
-    {Array.from({ length: rows }).map((_, i) => (
-      <SkeletonBox key={i} height={10} width={`${85 - i * 10}%`} />
-    ))}
-  </div>
-);
+interface SkeletonTableProps {
+  rows?: number;
+}
+
+/** JSX only: `<SkeletonTable rows={4} />`. The positional form was removed in SH-05. */
+export const SkeletonTable = ({ rows = 3 }: SkeletonTableProps = {}) => {
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      <SkeletonBox height={12} width="100%" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <SkeletonBox key={i} height={10} width={`${85 - i * 10}%`} />
+      ))}
+    </div>
+  );
+};
 
 export const SkeletonStatTile = () => (
   <div className="stat-tile" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

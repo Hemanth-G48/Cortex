@@ -23,4 +23,19 @@ describe('note action: Ask Tutor about this note (W5-3)', () => {
 
     expect(screen.getByTestId('tutor-state')).toHaveTextContent('{"documentId":7}');
   });
+
+  it('F-12: passes the note title so the Tutor banner can name it', () => {
+    render(
+      <MemoryRouter initialEntries={['/notes']}>
+        <Routes>
+          <Route path="/notes" element={<NoteActions documentId={7} title="Gradient descent" onFlash={() => {}} />} />
+          <Route path="/tutor" element={<TutorProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /ask tutor about this note/i }));
+
+    expect(screen.getByTestId('tutor-state')).toHaveTextContent('{"documentId":7,"documentTitle":"Gradient descent"}');
+  });
 });

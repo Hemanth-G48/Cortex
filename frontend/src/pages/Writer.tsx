@@ -117,6 +117,8 @@ export const Writer = () => {
   const [options, setOptions] = useState<WriterOptions | null>(null);
   const [drafts, setDrafts] = useState<WriterDraftSummary[]>([]);
   const [draftsLoading, setDraftsLoading] = useState(true);
+  // A failed drafts list is an error with Retry, not an empty list (W3 load-state pattern).
+  const [draftsError, setDraftsError] = useState(false);
   const [notes, setNotes] = useState<KbDocument[]>([]);
   const [notesLoading, setNotesLoading] = useState(true);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -167,6 +169,8 @@ export const Writer = () => {
   const dirty = active !== null && content !== active.content;
   const titleDirty = active !== null && title.trim() !== active.title;
   const canSave = active !== null && (dirty || titleDirty) && !saving;
+  // Any unsaved edit, title included, must block navigation that would discard it.
+  const anyDirty = dirty || titleDirty;
 
   const purposeOptions = options?.purposes ?? FALLBACK_PURPOSES;
   const lengthOptions = options?.lengths ?? FALLBACK_LENGTHS;
@@ -203,11 +207,12 @@ export const Writer = () => {
 
   const loadDrafts = useCallback(async () => {
     setDraftsLoading(true);
+    setDraftsError(false);
     try {
       const rows = await writerApi.list();
       setDrafts(rows);
-    } catch (err) {
-      setError(formatError(err));
+    } catch {
+      setDraftsError(true);
     } finally {
       setDraftsLoading(false);
     }
@@ -278,14 +283,14 @@ export const Writer = () => {
   }, [loadDrafts, loadOptions, loadNotes]);
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!anyDirty) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
+  }, [anyDirty]);
 
   const touchForm = () => {
     requestIdRef.current = null;
@@ -331,7 +336,7 @@ export const Writer = () => {
   };
 
   const startNew = () => {
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
     setError(null);
     setNotice(null);
     resetEditor();
@@ -356,7 +361,7 @@ export const Writer = () => {
 
   const openDraft = async (id: number) => {
     if (active?.id === id) return;
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
     setLoadingDraft(true);
     setError(null);
     setNotice(null);
@@ -381,7 +386,7 @@ export const Writer = () => {
       setError('Select at least one note to draft from.');
       return;
     }
-    if (dirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
+    if (anyDirty && !window.confirm('Discard unsaved changes in the current draft?')) return;
 
     setGenerating(true);
     setError(null);
@@ -633,7 +638,7 @@ export const Writer = () => {
 
   const restoreRevision = async (revisionId: number) => {
     if (!active || restoringId !== null) return;
-    if (dirty) {
+    if (anyDirty) {
       setError('Save or discard your changes before restoring a revision.');
       return;
     }
@@ -686,6 +691,11 @@ export const Writer = () => {
           </div>
           {draftsLoading ? (
             <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>Loading drafts…</p>
+          ) : draftsError ? (
+            <p style={{ color: 'var(--danger)', marginTop: '0.75rem' }}>
+              Could not load your drafts.{' '}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void loadDrafts()}>Retry</button>
+            </p>
           ) : drafts.length === 0 ? (
             <p style={{ color: 'var(--text-muted)', marginTop: '0.75rem' }}>
               No drafts yet. Pick notes and generate your first draft.

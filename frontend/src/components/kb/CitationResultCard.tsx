@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { KbSearchItem } from '../../services/api';
+import { stripFrontMatter, stripHeadingMarker } from '../../utils/frontMatter';
 
 const MARK_RE = /<mark>|<\/mark>/g;
 
@@ -38,7 +39,7 @@ function HighlightedSnippet({ snippet }: { snippet: string }) {
     <>
       {parts.map((p, i) =>
         p.hit ? (
-          <mark key={i} style={{ background: 'rgba(245, 158, 11, 0.35)', borderRadius: 3, padding: '0 0.1rem' }}>
+          <mark key={i} style={{ background: '#fcd34d', color: '#111827', borderRadius: 3, padding: '0 0.1rem' }}>
             {p.text}
           </mark>
         ) : (
@@ -54,6 +55,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
   const page = item.page ?? null;
   const path = item.source_path || item.title || `doc ${item.document_id}`;
   const sources = item.sources?.length ? item.sources : [];
+  const snippetBody = stripHeadingMarker(stripFrontMatter(item.snippet));
 
   const handleOpen = () => {
     onOpen?.(item);
@@ -80,10 +82,11 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', flexWrap: 'wrap' }}>
         <button
           type="button"
-          className="btn btn-sm btn-ghost"
+          className="btn btn-sm"
           onClick={handleOpen}
           title="Open document"
-          style={{ flex: 1, textAlign: 'left', justifyContent: 'flex-start', padding: 0, minWidth: 180 }}
+          // A bare title link: btn-ghost's border drew a full-width outlined bar around it (VQA 12).
+          style={{ flex: 1, textAlign: 'left', justifyContent: 'flex-start', padding: 0, minWidth: 180, border: 'none', background: 'transparent', color: 'var(--text-primary)' }}
         >
           <strong style={{ fontSize: '0.88rem' }}>{item.title || path}</strong>
         </button>
@@ -92,7 +95,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
             {item.doc_type}
           </span>
           {sources.map((s) => (
-            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: '#047857', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
+            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: 'var(--success)', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
               {s}
             </span>
           ))}
@@ -116,10 +119,12 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
         {item.doc_date && <span>· {item.doc_date}</span>}
       </div>
 
-      {/* Highlighted snippet */}
-      <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text, #111)' }}>
-        <HighlightedSnippet snippet={item.snippet} />
-      </p>
+      {/* Highlighted snippet. A snippet that is only front matter has no text to show, so no line is drawn (F-04, F-22). */}
+      {snippetBody !== '' && (
+        <p style={{ fontSize: '0.78rem', lineHeight: 1.5, margin: 0, color: 'var(--text-primary)' }}>
+          <HighlightedSnippet snippet={snippetBody} />
+        </p>
+      )}
 
       {/* Actions: open + feedback */}
       <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', marginTop: '0.15rem' }}>

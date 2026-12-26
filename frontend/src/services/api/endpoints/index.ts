@@ -15,7 +15,7 @@ import type { GapAnalysisResponse, GapGoalInfo, GapHistoryResponse } from '../ty
 import type { CalendarSyncEvent, ClassroomAssignmentsResponse, ClassroomCoursesResponse, GmailMessage, GmailUnread, GoogleConnectResponse, GoogleStatus } from '../types/google'
 import type { CourseWeight, GPAResponse, Grade, GradeCalculateResult, NeededOnFinalResponse } from '../types/grade'
 import type { Habit, HabitCalendarDay, HabitHeatmap, HabitLog, HabitStats, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, PomodoroSession } from '../types/habit'
-import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbKnowledgeType, KbMastery, KbMasteryOverride, KbMasteryOverrideInput, KbMasteryOverview, KbMasteryStage, KbMemoryItem, KbReviewStrategies, KbReviewStrategyInput, KbReviewStrategyView, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
+import type { DailyNoteWriteResult, GlobalSearchResponse, KbAdaptation, KbAgentRun, KbAutoSubjectDetectResult, KbAutoSubjectPreview, KbAutomationJob, KbAutomationRunResult, KbChunk, KbCitation, KbConcept, KbConnectSuggestionsResponse, KbContextBundle, KbDailyNotes, KbDerivedGoal, KbDiffResponse, KbDocument, KbDocumentListResponse, KbDocumentTagsResponse, KbDomainsResponse, KbDuplicatesResponse, KbExplainResponse, KbFlashcardCandidate, KbFlashcardGenerateResult, KbForecast, KbGapsResponse, KbGoalItem, KbGraphResponse, KbHealth, KbIntegrityRepairResult, KbEmbeddingRollbackResult, KbEmbeddingSpaceInfo, KbEmbeddingSpacePurge, KbEmbeddingSpaceValidation, KbEmbeddingSpacesOverview, KbExamReadiness, KbLearningAnalytics, KbIntegrityReport, KbJob, KbBacklinksPage, KbLinksResponse, KbKnowledgeType, KbMastery, KbMasteryOverride, KbMasteryOverrideInput, KbMasteryOverview, KbMasteryStage, KbMemoryItem, KbReviewStrategies, KbReviewStrategyInput, KbReviewStrategyView, KbMemoryTimeline, KbMetadataUpdate, KbMindMapNode, KbMissingNoteSuggestion, KbObservabilityPayload, KbOutdatedNote, KbPersonalizedExplainResponse, KbPromptVersion, KbQualityItem, KbQualityResult, KbQualitySuggestion, KbRecommendItem, KbRecommendationItem, KbReflection, KbRelatedPaper, KbRelatedResponse, KbResearchExplainResult, KbScanResult, KbSearchEventItem, KbSearchFilters, KbSearchMode, KbSearchResponse, KbSource, KbSourcePathValidation, KbSourceSyncResult, KbSourceSyncStatus, KbStats, KbSummaryResponse, KbUploadResult, KbVersion } from '../types/kb'
 import type { LearningPlanDetail, LearningPlanSummary, LearningReverifyReport, LearningSchedule, LearningTask, PortswiggerSessionStatus } from '../types/learning'
 import type { LifeArea } from '../types/life-area'
 import type { LifePlannerEvent, LifePlannerSummary } from '../types/life-planner'
@@ -365,6 +365,10 @@ export const endpoints = {
   pomodoro: {
     list: () => api.get<PomodoroSession[]>('/pomodoro-sessions'),
     create: (d: Partial<PomodoroSession>) => api.post<PomodoroSession>('/pomodoro-sessions', d),
+  },
+  weeklyReset: {
+    // POST /api/weekly-reset creates this week's quests. Wired by WeeklyReview (D-P7-14; default applied by the orchestrator, owner not yet decided).
+    run: () => api.post<{ message: string }>('/weekly-reset'),
   },
   fitness: {
     workouts: () => api.get<Workout[]>('/workouts'),
@@ -1180,6 +1184,11 @@ export const endpoints = {
         }) => api.post<{ schedule: LearningSchedule }>(`/kb/learning-plans/${planId}/schedule`, d),
         remove: (planId: number) =>
           api.del<{ ok: boolean }>(`/kb/learning-plans/${planId}/schedule`),
+        // P6-21: nothing is applied until accept. Reject discards the proposal only.
+        accept: (planId: number) =>
+          api.post<{ schedule: LearningSchedule }>(`/kb/learning-plans/${planId}/schedule/accept`),
+        reject: (planId: number) =>
+          api.post<{ schedule: LearningSchedule }>(`/kb/learning-plans/${planId}/schedule/reject`),
       },
     },
     // Vault Health Audit: read-only aggregate + explicit dismiss/resolve actions.
@@ -1216,6 +1225,14 @@ export const endpoints = {
     forecast: {
       get: (subjectId: number) => api.get<KbForecast>(`/kb/forecast/${subjectId}`),
       scan: () => api.post<{ processed: number; at_risk: number; alerted: number }>('/kb/forecast/scan'),
+    },
+    // P6-27: buckets only (no grade or percentage). Read-only.
+    examReadiness: {
+      get: (subjectId: number) => api.get<KbExamReadiness>(`/kb/exam-readiness/${subjectId}`),
+    },
+    // P6-29: evidence-only analytics with a definition per metric. Read-only.
+    learningAnalytics: {
+      get: () => api.get<KbLearningAnalytics>('/kb/learning-analytics'),
     },
     observability: {
       dashboard: () => api.get<KbObservabilityPayload>('/kb/observability'),

@@ -371,7 +371,7 @@ export const WeeklyCalendar = ({
           }
         >
           {ev.start_time && (
-            <span style={{ color: '#888', marginRight: 4 }}>
+            <span style={{ color: '#9ca3af', marginRight: 4 }}>
               {ev.start_time.slice(0, 5)}
             </span>
           )}
@@ -398,6 +398,7 @@ export const WeeklyCalendar = ({
         >
           <input
             type="text"
+            aria-label="Quick event title"
             placeholder="Event title..."
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
@@ -411,6 +412,7 @@ export const WeeklyCalendar = ({
           <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
             <input
               type="time"
+              aria-label="Quick event start time"
               value={quickStart}
               onChange={(e) => setQuickStart(e.target.value)}
               style={{ ...inputStyle, width: '50%' }}
@@ -418,6 +420,7 @@ export const WeeklyCalendar = ({
             />
             <input
               type="time"
+              aria-label="Quick event end time"
               value={quickEnd}
               onChange={(e) => setQuickEnd(e.target.value)}
               style={{ ...inputStyle, width: '50%' }}
@@ -547,7 +550,7 @@ export const WeeklyCalendar = ({
               <span
                 style={{
                   fontSize: '0.6rem',
-                  color: '#505050',
+                  color: 'var(--text-muted)',
                   textAlign: 'center',
                   fontFamily: 'monospace',
                   marginTop: 8,
@@ -684,7 +687,7 @@ export const WeeklyCalendar = ({
           <div className="qc-empty-pixel">
             <span className="qc-empty-icon">📭</span>
             <p>No quests or events scheduled this week.</p>
-            <p style={{ fontSize: '0.6rem', color: '#666', fontFamily: 'monospace' }}>
+            <p style={{ fontSize: '0.6rem', color: '#9ca3af', fontFamily: 'monospace' }}>
               Click on any day column to add an event.
             </p>
             <Link to="/schedule" className="qc-cal-open-link">

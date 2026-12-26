@@ -18,7 +18,13 @@ import { EmptyState } from '../components/shared/EmptyState';
 const PAGE_SIZE = 20;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 
+// Keyed by the route id, so switching topics remounts the page and its quiz and summary state start fresh.
 export const Unit = () => {
+  const { id } = useParams<{ id: string }>();
+  return <UnitView key={id} />;
+};
+
+const UnitView = () => {
   const { id } = useParams<{ id: string }>();
   const unitId = Number(id);
   const { toast } = useToast();
@@ -90,6 +96,13 @@ export const Unit = () => {
           </>
         )}
         <span>Unit {unit.unit_number}</span>
+      </nav>
+
+      {/* Unscoped on purpose: a unit has no KB topic id, so /practice?topic= and /knowledge-base?doc= wait for the unit-to-topic mapping (LRN-1, owner question). */}
+      <nav aria-label="Study tools for this unit" style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+        <Link to="/practice" style={{ color: 'var(--accent)' }}>Practice</Link>
+        <Link to="/knowledge-base" style={{ color: 'var(--accent)' }}>Notes</Link>
+        <Link to="/tutor" style={{ color: 'var(--accent)' }}>Tutor</Link>
       </nav>
 
       {unit.description && (

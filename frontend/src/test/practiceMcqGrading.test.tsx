@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { Practice } from '../pages/Practice';
 
 // GAP-04: a multiple-choice answer is graded on the server. The served question
@@ -61,8 +62,9 @@ vi.mock('../services/api', () => ({
 
 describe('Practice MCQ grading is server-side', () => {
   it('submits the chosen option with its interaction id and shows the server verdict', async () => {
-    render(<Practice />);
-    fireEvent.click(screen.getByRole('button', { name: /Adaptive/i }));
+    // The result panel links to the subject page, so the page needs a router.
+    render(<MemoryRouter><Practice /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);

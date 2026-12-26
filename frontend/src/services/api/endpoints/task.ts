@@ -5,8 +5,9 @@ import type { AppNotification, BrainDump, DailyCategory, DailyScheduleItem, Dail
 import type { DayPlanResult, DayReview } from '../types/workflow'
 
 export const brainDumpApi = {
-  get: () => api.get<{ content: string | null; linked_document_id?: number | null }>('/braindumps'),
-  save: (content: string) => api.put<BrainDump>('/braindumps', { content }),
+  // Trailing slash: the backend route is "/" under /api/braindumps; no-slash form redirects (F-18).
+  get: () => api.get<{ content: string | null; linked_document_id?: number | null }>('/braindumps/'),
+  save: (content: string) => api.put<BrainDump>('/braindumps/', { content }),
 };
 
 

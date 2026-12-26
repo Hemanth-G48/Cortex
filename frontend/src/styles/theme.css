@@ -11,20 +11,26 @@
   --accent-hover: #f05a7c;
   --accent-glow: rgba(232, 73, 109, 0.25);
   --accent-muted: rgba(232, 73, 109, 0.15);
+  /* F-09: accent as text on dark surfaces; #e8496d was 4.3:1 on the sidebar tint */
+  --accent-text: #f47a94;
 
   --text-primary: #e8eaed;
   --text-secondary: #9aa0a6;
-  --text-muted: #5f6368;
+  --text-muted: #878a8e;
 
   --border: #2a2c30;
   --border-light: #333539;
 
   --success: #4ecdc4;
   --success-muted: rgba(78, 205, 196, 0.15);
+  /* F-09: text on the bright accent and success fills; white was 3.75:1 and 2.54:1 */
+  --on-accent: #0d0e0f;
+  --on-success: #0d0e0f;
   --warning: #f9ca24;
   --warning-muted: rgba(249, 202, 36, 0.15);
-  --danger: #e8496d;
-  --info: #6c5ce7;
+  --danger: #f87171;
+  /* F-09: text tints, the saturated values were 3.1-3.6:1 on the dark cards */
+  --info: #a29bfe;
   --info-muted: rgba(108, 92, 231, 0.15);
 
   --radius: 8px;
@@ -51,11 +57,20 @@
   --vault-text-primary: #f8f9fa;
   --vault-text-muted: #9ca3af;
   --vault-border: #262626;
-  --habit-blue: #3b82f6;
+  --habit-blue: #60a5fa;
+  /* solid fills that carry white text (streak chip, completed week cells) */
+  --habit-blue-solid: #2563eb;
   --habit-green: #22c55e;
   --habit-orange: #f97316;
-  --habit-red: #ef4444;
+  --habit-red: #f87171;
+  /* solid red fill that carries white text (archive Delete button) */
+  --habit-red-solid: #b91c1c;
   --success-teal: #10b981;
+}
+
+/* color-scheme: dark makes unstyled buttons Chromium's light-grey ButtonFace (107,107,107); keep them on the dark surface */
+:where(button) {
+  background-color: var(--bg-hover);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -127,7 +142,7 @@ a:hover { color: var(--accent-hover); }
 
 .sidebar-link.active {
   background: var(--accent-muted);
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
@@ -140,6 +155,9 @@ a:hover { color: var(--accent-hover); }
   min-width: 0;
   margin-left: 240px;
   padding: 2rem;
+  /* The bottom padding keeps the last controls (Tutor Send) clear of the fixed
+     AI-assistant and quick-capture buttons, which sit in the bottom-right 5.5rem. */
+  padding-bottom: 6rem;
   max-width: 1200px;
   animation: fadeIn 0.25s ease;
 }
@@ -234,7 +252,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.15s;
 }
 
-.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn-primary:hover { background: var(--accent-hover); box-shadow: var(--shadow-glow); }
 
 .btn-ghost { background: transparent; color: var(--text-secondary); border-color: var(--border); }
@@ -1234,7 +1252,7 @@ input::placeholder, textarea::placeholder {
 
 @media (max-width: 768px) {
   .sidebar { width: 200px; }
-  .main-content { margin-left: 200px; padding: 1.25rem; }
+  .main-content { margin-left: 200px; padding: 1.25rem 1.25rem 6rem; }
   .card-grid { grid-template-columns: 1fr; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid-2col { grid-template-columns: 1fr; }
@@ -1249,7 +1267,7 @@ input::placeholder, textarea::placeholder {
   .sidebar-link span:first-child { font-size: 1.1rem; }
   .sidebar-link span:not(:first-child) { display: none; }
   .sidebar-nav .nav-group-label { display: none; }
-  .main-content { margin-left: 56px; padding: 1rem; }
+  .main-content { margin-left: 56px; padding: 1rem 1rem 6rem; }
   .stat-grid { grid-template-columns: 1fr; }
   .stat-tile .value { font-size: 1.25rem; }
   .calendar-week { grid-template-columns: 1fr; }
@@ -1279,7 +1297,7 @@ input::placeholder, textarea::placeholder {
 
 /* Change Grid (spec UX): fixed column count driven by --vault-cols (1/2/3/4). */
 .vault-grid.vault-grid-fixed {
-  grid-template-columns: repeat(var(--vault-cols, 3), 1fr);
+  grid-template-columns: repeat(var(--vault-cols, 3), minmax(0, 1fr));
 }
 
 .vault-section {
@@ -1357,6 +1375,9 @@ input::placeholder, textarea::placeholder {
 .weekgrid {
   display: grid;
   width: max-content;
+  /* Wider than a vault card column at 1366: scroll inside the card, not the page. */
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .week-cell {
@@ -1366,7 +1387,7 @@ input::placeholder, textarea::placeholder {
   user-select: none;
 }
 
-.week-cell-done { background: var(--habit-blue); }
+.week-cell-done { background: var(--habit-blue-solid); }
 .week-cell-missed { background: transparent; }
 .week-cell-blank { background: transparent; opacity: 0.4; }
 
@@ -1517,7 +1538,7 @@ textarea:focus-visible,
 .btn-complete.done {
   background: var(--success-teal);
   border-color: var(--success-teal);
-  color: #fff;
+  color: var(--on-success);
 }
 
 .btn-complete.done:hover {
@@ -1543,7 +1564,7 @@ textarea:focus-visible,
   --accent-muted: rgba(59, 130, 246, 0.15);
   --text-primary: #f8f9fa;
   --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --text-muted: #848a96;
   --border: #262626;
   --border-light: #333539;
 }
@@ -1559,7 +1580,7 @@ textarea:focus-visible,
   --accent-muted: rgba(232, 73, 109, 0.15);
   --text-primary: #f5f5f5;
   --text-secondary: #a3a3a3;
-  --text-muted: #6e6e6e;
+  --text-muted: #8e8e8e;
   --border: #2a2a2a;
   --border-light: #3a3a3a;
 }
@@ -1590,7 +1611,7 @@ textarea:focus-visible,
   --success-muted: rgba(34, 197, 94, 0.15);
   --warning: #fbbf24;
   --warning-muted: rgba(251, 191, 36, 0.15);
-  --danger: #ef4444;
+  --danger: #f87171;
   --danger-muted: rgba(239, 68, 68, 0.15);
   --info: #3b82f6;
   --info-muted: rgba(59, 130, 246, 0.15);
@@ -1601,8 +1622,8 @@ textarea:focus-visible,
   --shadow-glow: 0 0 20px rgba(251, 191, 36, 0.2);
   --qc-gold: #fbbf24;
   --qc-success: #22c55e;
-  --qc-progress: #3b82f6;
-  --qc-locked: #ef4444;
+  --qc-progress: #60a5fa;
+  --qc-locked: #f87171;
   --qc-border: #282a2d;
 }
 
@@ -1613,21 +1634,22 @@ textarea:focus-visible,
   --bg-hover: #232323;
   --bg-sidebar: #0f0f0f;
   --accent: #ffd700;
+  --accent-text: #ffd700;
   --accent-hover: #ffe24d;
   --accent-glow: rgba(255, 215, 0, 0.22);
   --accent-muted: rgba(255, 215, 0, 0.12);
   --text-primary: #f5f5f5;
   --text-secondary: #a3a3a3;
-  --text-muted: #6e6e6e;
+  --text-muted: #8b8b8b;
   --border: #262626;
   --border-light: #383838;
   --success: #4ade80;
   --success-muted: rgba(74, 222, 128, 0.15);
   --warning: #ffd700;
   --warning-muted: rgba(255, 215, 0, 0.15);
-  --danger: #f43f5e;
+  --danger: #fb7185;
   --danger-muted: rgba(244, 63, 94, 0.15);
-  --info: #3b82f6;
+  --info: #60a5fa;
   --info-muted: rgba(59, 130, 246, 0.15);
   --radius: 8px;
   --radius-lg: 12px;
@@ -1637,8 +1659,8 @@ textarea:focus-visible,
   /* Habit-tracker spec tokens */
   --ht-gold: #ffd700;
   --ht-good: #4ade80;
-  --ht-bad: #f43f5e;
-  --ht-blue: #3b82f6;
+  --ht-bad: #fb7185;
+  --ht-blue: #60a5fa;
   --ht-border: #262626;
 }
 
@@ -1654,25 +1676,26 @@ textarea:focus-visible,
   --accent-muted: rgba(59, 130, 246, 0.15);
   --text-primary: #f8f9fa;
   --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
+  --text-muted: #8c919c;
   --border: #282a2d;
   --border-light: #383b3f;
   --success: #10b981;
   --success-muted: rgba(16, 185, 129, 0.15);
   --warning: #eab308;
   --warning-muted: rgba(234, 179, 8, 0.15);
-  --danger: #ef4444;
+  --danger: #f87171;
   --danger-muted: rgba(239, 68, 68, 0.15);
-  --info: #3b82f6;
+  --info: #60a5fa;
   --info-muted: rgba(59, 130, 246, 0.15);
   --radius: 10px;
   --radius-lg: 14px;
   --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
   /* Fitness-hub spec tokens */
-  --fh-blue: #3b82f6;
+  --fh-blue: #60a5fa;
+  --accent-text: #60a5fa;
   --fh-green: #22c55e;
   --fh-yellow: #eab308;
-  --fh-red: #ef4444;
+  --fh-red: #f87171;
   --fh-success: #10b981;
   --fh-border: #282a2d;
 }
@@ -1681,6 +1704,8 @@ textarea:focus-visible,
 
 .theme-switcher {
   display: flex;
+  /* Nine buttons are wider than the 200px sidebar content box: wrap, never clip (VQA 7). */
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   padding: 0.35rem 0.4rem;
@@ -1691,7 +1716,8 @@ textarea:focus-visible,
 }
 
 .theme-switcher-btn {
-  flex: 1;
+  flex: 1 0 1.9rem;
+  min-width: 0;
   border: none;
   background: transparent;
   border-radius: 6px;
@@ -1825,7 +1851,7 @@ textarea:focus-visible,
 .mini-calendar .mc-day.other { color: var(--text-muted); opacity: 0.45; }
 .mini-calendar .mc-day.today {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
   box-shadow: var(--shadow-glow);
 }
@@ -1926,7 +1952,7 @@ textarea:focus-visible,
 
 .lp-tab.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .lp-goal-grid {
@@ -2797,7 +2823,7 @@ textarea:focus-visible,
   height: 1.15rem;
   border-radius: 50%;
   background: var(--accent-muted);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.62rem;
   font-weight: 800;
   flex-shrink: 0;
@@ -2915,7 +2941,7 @@ textarea:focus-visible,
 .gap-goal-chip-active {
   background: var(--accent-muted);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: var(--shadow-glow);
 }
 
@@ -2985,7 +3011,7 @@ textarea:focus-visible,
 .group-row td { background: var(--bg-hover, rgba(128,128,128,0.08)); }
 .btn-success {
   background: var(--success, #2ecc71);
-  color: #fff;
+  color: var(--on-success);
 }
 .btn-success:hover { filter: brightness(1.1); }
 .pdf-frame {
@@ -3175,7 +3201,7 @@ textarea:focus-visible,
 .outline-item {
   padding: 0.2rem 0;
   font-size: 0.82rem;
-  color: var(--text);
+  color: var(--text-primary);
 }
 .outline-level-1 {
   font-weight: 600;
@@ -3246,7 +3272,7 @@ textarea:focus-visible,
   min-width: 140px;
 }
 .info-value {
-  color: var(--text);
+  color: var(--text-primary);
 }
 @media (max-width: 768px) {
   .course-detail-nav {
@@ -3612,4 +3638,73 @@ a.dash-row-title:hover { text-decoration: underline; }
   .dash-page * {
     min-width: 0;
   }
+}
+
+/* phase7-g-1: F-10 skip-to-content link (hidden until focused) */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 0.5rem;
+  z-index: 1000;
+  padding: 0.5rem 0.875rem;
+  border-radius: 6px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 2px solid var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 0.5rem;
+}
+
+/* phase7-g-1: F-17 visible focus ring on native date inputs (study-plans exam date) */
+input[type="date"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The picker button (last Tab stop) does not match :focus-visible on the host; focus-within covers it. */
+input[type="date"]:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* F-08 / F-07: horizontal card strips (ClipScroller). A thin visible scrollbar, a fade on the side
+   that is clipped (data-clip-start / data-clip-end are set by the component), and a focus ring. */
+.ht-habit-scroll,
+.fh-split-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-light) transparent;
+}
+.ht-habit-scroll::-webkit-scrollbar,
+.fh-split-scroll::-webkit-scrollbar { height: 6px; }
+.ht-habit-scroll::-webkit-scrollbar-thumb,
+.fh-split-scroll::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
+.ht-habit-scroll[data-clip-end='true'],
+.fh-split-scroll[data-clip-end='true'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+          mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.ht-habit-scroll[data-clip-start='true'],
+.fh-split-scroll[data-clip-start='true'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+          mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+.ht-habit-scroll[data-clip-start='true'][data-clip-end='true'],
+.fh-split-scroll[data-clip-start='true'][data-clip-end='true'] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+          mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+.ht-habit-scroll:focus-visible,
+.fh-split-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── phase7-g-2 (F-05): qc-* tokens also on :root, so qc-btn and qc-cal-tab keep their fills on
+   habit-tracker and rpg-dashboard. Values match [data-theme='quest-centre'] above. ── */
+:root {
+  --qc-gold: #fbbf24;
+  --qc-success: #22c55e;
+  --qc-progress: #60a5fa;
+  --qc-locked: #f87171;
+  --qc-border: #282a2d;
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '../shared/Modal';
 
 interface SettingsModalProps {
   focusMinutes: number;
@@ -20,9 +21,7 @@ export const SettingsModal = ({ focusMinutes, breakMinutes, onSave, onClose }: S
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3 className="modal-title">Timer Settings</h3>
+    <Modal title="Timer Settings" onClose={onClose}>
         <label className="modal-field">
           <span>Focus duration (min)</span>
           <input type="number" value={focus} onChange={(e) => setFocus(e.target.value)} min={1} max={120} />
@@ -35,7 +34,6 @@ export const SettingsModal = ({ focusMinutes, breakMinutes, onSave, onClose }: S
           <button className="badge badge-info" style={{ cursor: 'pointer', border: 'none', padding: '0.4rem 1rem' }} onClick={onClose}>Cancel</button>
           <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.4rem 1rem' }} onClick={handleSave}>Save</button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

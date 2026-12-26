@@ -18,6 +18,7 @@ export const HabitReport = () => {
   // relying on the derived streak series alone.
   const [heatmapDays, setHeatmapDays] = useState<HabitHeatmapDay[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [habitError, setHabitError] = useState<'missing' | 'failed' | null>(null);
 
   useEffect(() => {
     if (!habitId) {
@@ -28,7 +29,14 @@ export const HabitReport = () => {
       return;
     }
     const id = Number(habitId);
-    endpoints.habits.list().then((h) => setHabit(h.find((x) => x.id === id) ?? null));
+    endpoints.habits
+      .list()
+      .then((h) => {
+        const found = h.find((x) => x.id === id) ?? null;
+        setHabit(found);
+        setHabitError(found ? null : 'missing');
+      })
+      .catch(() => setHabitError('failed'));
     endpoints.habits.stats(id).then(setStats).catch(() => {});
     endpoints.habits
       .heatmap(id)
@@ -61,7 +69,11 @@ export const HabitReport = () => {
     );
   }
 
-  if (!habit) return <div className="vault-muted">Loading…</div>;
+  if (!habit) {
+    if (habitError === 'missing') return <div className="vault-muted">Habit not found.</div>;
+    if (habitError === 'failed') return <div className="notice notice-error" role="alert">Could not load this habit.</div>;
+    return <div className="vault-muted">Loading…</div>;
+  }
 
   const graphData = stats?.streak_graph ?? [];
 
@@ -72,11 +84,11 @@ export const HabitReport = () => {
         <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
           <div>
             <div className="label">Records this month</div>
-            <div className="value">{stats?.records_this_month ?? 0}</div>
+            <div className="value">{stats ? stats.records_this_month : 'Not available'}</div>
           </div>
           <div>
             <div className="label">Days missed</div>
-            <div className="value">{stats?.days_missed ?? 0}</div>
+            <div className="value">{stats ? stats.days_missed : 'Not available'}</div>
           </div>
           <div>
             <div className="label">Current streak</div>

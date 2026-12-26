@@ -31,8 +31,9 @@ export const Mocks = () => {
   const [subjects, setSubjects] = useState<SubjectProfile[]>([]);
   const [subjectId, setSubjectId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
-  const [count, setCount] = useState(10);
-  const [duration, setDuration] = useState(45);
+  // Kept as text so a blank field is rejected instead of silently becoming 0.
+  const [countText, setCountText] = useState('10');
+  const [durationText, setDurationText] = useState('45');
   const [mocks, setMocks] = useState<MockTestItem[]>([]);
   const [running, setRunning] = useState<RunningState | null>(null);
   const [result, setResult] = useState<MockSubmitResponse | null>(null);
@@ -43,6 +44,8 @@ export const Mocks = () => {
   // bank size is hydrated from the practice question bank.
   const [statusFilter, setStatusFilter] = useState('');
   const [bankReady, setBankReady] = useState<number | null>(null);
+  // The result only carries topic ids; names come from the subject's topic list.
+  const [topicNames, setTopicNames] = useState<Record<number, string>>({});
   const autoSubmitRef = useRef(false);
   const submittingRef = useRef(false);
   const submitRef = useRef<() => Promise<void>>(async () => {});
@@ -127,14 +130,24 @@ export const Mocks = () => {
 
   const build = async () => {
     if (subjectId == null) return;
+    const questionCount = Number(countText);
+    const minutes = Number(durationText);
+    if (!Number.isInteger(questionCount) || questionCount < 3 || questionCount > 50) {
+      setError('Questions must be a whole number from 3 to 50.');
+      return;
+    }
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 240) {
+      setError('Minutes must be a whole number from 5 to 240.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       const res = await endpoints.kb.mocks.build({
         subject_id: subjectId,
         title: title.trim() || undefined,
-        question_count: count,
-        duration_mins: duration,
+        question_count: questionCount,
+        duration_mins: minutes,
       });
       setMocks((m) => [res.mock, ...m]);
       setTitle('');
@@ -174,6 +187,25 @@ export const Mocks = () => {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!result) return;
+    const paper = mocks.find((m) => m.id === result.mock_test_id);
+    const profile = subjects.find((s) => s.curriculum_subject_id != null && s.curriculum_subject_id === paper?.subject_id);
+    if (!profile) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await endpoints.subjects.topics.list(profile.id);
+        if (!cancelled) setTopicNames(Object.fromEntries(res.items.map((t) => [t.id, t.name])));
+      } catch {
+        /* names are optional: the breakdown falls back to a neutral label */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [result, mocks, subjects]);
 
   const submit = async () => {
     if (!running || submittingRef.current) return;
@@ -232,7 +264,7 @@ export const Mocks = () => {
         >
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{questions.length} questions</span>
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>⏱ {fmtClock(remainingSecs)}</span>
-          <span style={{ fontSize: '0.72rem', color: over ? '#ef4444' : 'var(--text-secondary)' }}>
+          <span style={{ fontSize: '0.72rem', color: over ? '#f87171' : 'var(--text-secondary)' }}>
             {over ? (busy ? '⏱ time is up — submitting…' : '⛔ time is up — auto-submitting') : `${answered}/${questions.length} answered`}
           </span>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy} style={{ marginLeft: 'auto' }}>
@@ -286,7 +318,8 @@ export const Mocks = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {Object.entries(result.per_topic).map(([tid, b]) => (
                 <div key={tid} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', minWidth: 80 }}>Topic #{tid}</span>
+                  {/* Fallback label when a topic name is missing (default applied by the orchestrator, owner not yet decided). */}
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', minWidth: 80 }}>{topicNames[Number(tid)] ?? 'Unnamed topic'}</span>
                   <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--bg-hover)', overflow: 'hidden' }}>
                     <div style={{ width: `${(b.correct / Math.max(1, b.total)) * 100}%`, height: '100%', background: b.correct === b.total ? '#10b981' : '#f59e0b' }} />
                   </div>
@@ -308,7 +341,7 @@ export const Mocks = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -333,11 +366,11 @@ export const Mocks = () => {
           </label>
           <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
             Questions
-            <input type="number" min={3} max={50} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ display: 'block', marginTop: '0.25rem', width: 90 }} />
+            <input type="number" min={3} max={50} value={countText} onChange={(e) => setCountText(e.target.value)} style={{ display: 'block', marginTop: '0.25rem', width: 90 }} />
           </label>
           <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
             Minutes
-            <input type="number" min={5} max={240} value={duration} onChange={(e) => setDuration(Number(e.target.value))} style={{ display: 'block', marginTop: '0.25rem', width: 90 }} />
+            <input type="number" min={5} max={240} value={durationText} onChange={(e) => setDurationText(e.target.value)} style={{ display: 'block', marginTop: '0.25rem', width: 90 }} />
           </label>
           <button type="button" className="btn btn-primary" onClick={() => void build()} disabled={busy || subjectId == null}>
             {busy ? 'Building…' : '＋ Build paper'}

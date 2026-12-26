@@ -7,19 +7,24 @@ import { endpoints, type KbQualityItem } from '../services/api';
 const scoreColor = (score: number) =>
   score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--danger)';
 
-const fmtPct = (n: number | undefined) => (n === undefined ? 0 : Math.round(n * 100));
+// An unknown component score is "—", never a fabricated 0% (W3 load-state pass).
+const fmtPct = (n: number | undefined) => (n === undefined ? '—' : `${Math.round(n * 100)}%`);
 
 export const QualityList = () => {
   const [items, setItems] = useState<KbQualityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load is an error, never "No notes yet" (W3 load-state pass).
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await endpoints.kb.quality.list();
       setItems(res.items);
     } catch {
       setItems([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -39,6 +44,13 @@ export const QualityList = () => {
 
       {loading ? (
         <p style={{ color: 'var(--text-secondary)' }}>Scoring notes…</p>
+      ) : loadError ? (
+        <EmptyState
+          icon="⚠️"
+          title="Could not load notes"
+          message="The note quality list failed to load. Retry to try again."
+          onRetry={() => void load()}
+        />
       ) : items.length === 0 ? (
         <EmptyState icon="🏆" title="No notes yet" message="Scan a source or upload documents to start scoring note quality." />
       ) : (
@@ -64,11 +76,11 @@ export const QualityList = () => {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.7rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-                <span>📏 {fmtPct(d.components?.length)}%</span>
-                <span>#️⃣ {fmtPct(d.components?.headings)}%</span>
-                <span>🔗 {fmtPct(d.components?.links)}%</span>
-                <span>🕒 {fmtPct(d.components?.recency)}%</span>
-                <span>💡 {fmtPct(d.components?.coverage)}%</span>
+                <span>📏 {fmtPct(d.components?.length)}</span>
+                <span>#️⃣ {fmtPct(d.components?.headings)}</span>
+                <span>🔗 {fmtPct(d.components?.links)}</span>
+                <span>🕒 {fmtPct(d.components?.recency)}</span>
+                <span>💡 {fmtPct(d.components?.coverage)}</span>
               </div>
             </Link>
           ))}

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { StudyPlans } from '../pages/StudyPlans';
+import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => {
   const saved = [
@@ -57,7 +59,7 @@ describe('StudyPlans page', () => {
   });
 
   it('renders the seeded plan with week cards', async () => {
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
     expect(screen.getByText('Cell Biology')).toBeInTheDocument();
     expect(screen.getByText('Genetics')).toBeInTheDocument();
@@ -66,7 +68,9 @@ describe('StudyPlans page', () => {
   });
 
   it('generates and saves a new plan', async () => {
-    render(<StudyPlans />);
+    // Saving a generated plan needs AI available; an offline sample is only previewed (see FN-08 tests).
+    vi.mocked(endpoints.ai.health).mockResolvedValueOnce({ available: true, mode: 'openai', model: 'oc/test', models: [] } as never);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
 
     const input = screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)');
@@ -78,7 +82,7 @@ describe('StudyPlans page', () => {
 
   it('opens the editor and saves changes through update', async () => {
     const { endpoints } = await import('../services/api');
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
 
     // The shared mock store may hold an earlier test's generated plan first;
@@ -118,7 +122,7 @@ describe('StudyPlans page', () => {
     const { endpoints } = await import('../services/api');
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
-    render(<StudyPlans />);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
     // Any saved plan works — the subject order depends on earlier tests
     // sharing the mock store, so just wait for a Delete button to appear.
     await waitFor(() => expect(screen.getByText('🗑 Delete')).toBeInTheDocument());
@@ -127,5 +131,49 @@ describe('StudyPlans page', () => {
 
     expect(confirmSpy).toHaveBeenCalledWith('Delete this study plan? This cannot be undone.');
     expect(endpoints.studyPlans.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('FN-08 StudyPlans offline sample and draft', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Earlier tests mutate the shared mock store, so pin the list for this block.
+    vi.mocked(endpoints.studyPlans.list).mockResolvedValue([
+      { id: 1, subject: 'Biology Final', exam_date: null, weeks: [{ week: 1, topic: 'Cell Biology', tasks: ['Read Ch 1-2'] }], created_at: null },
+    ] as never);
+  });
+
+  it('p7_study_plan_sample_not_persisted', async () => {
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
+
+    fireEvent.change(screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
+    fireEvent.click(screen.getByText('✨ Generate'));
+
+    await waitFor(() => expect(screen.getByText(/Sample preview/)).toBeInTheDocument());
+    expect(endpoints.studyPlans.create).not.toHaveBeenCalled();
+  });
+
+  it('p7_study_plan_switch_with_draft_asks_confirm', async () => {
+    const plans = [
+      { id: 1, subject: 'Biology Final', exam_date: null, weeks: [{ week: 1, topic: 'Cell Biology', tasks: ['Read Ch 1-2'] }], created_at: null },
+      { id: 2, subject: 'Chemistry Mid', exam_date: null, weeks: [{ week: 1, topic: 'Bonds', tasks: ['Practice'] }], created_at: null },
+    ];
+    vi.mocked(endpoints.studyPlans.list).mockResolvedValue(plans as never);
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
+    await screen.findByRole('button', { name: 'Chemistry Mid' });
+
+    fireEvent.click(screen.getByText('✏️ Edit'));
+    // Edit whichever plan is active, then switch to the other chip.
+    const subjectInput = screen.getByPlaceholderText('Subject') as HTMLInputElement;
+    const other = subjectInput.value === 'Biology Final' ? 'Chemistry Mid' : 'Biology Final';
+    fireEvent.change(subjectInput, { target: { value: 'Edited draft' } });
+    fireEvent.click(screen.getByRole('button', { name: other }));
+
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    // Declined: the unsaved draft stays open.
+    expect(screen.getByDisplayValue('Edited draft')).toBeInTheDocument();
+    confirmSpy.mockRestore();
   });
 });

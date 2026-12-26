@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Grades } from '../pages/Grades';
+import { endpoints } from '../services/api';
+import { expectModalContract } from './modalContract';
 
 // Mock the whole API module — the page fetches on mount.
 vi.mock('../services/api', () => {
@@ -21,6 +23,9 @@ vi.mock('../services/api', () => {
           { id: 2, title: 'OOP', status: 'In progress', credits: 4, user_id: 1, image_url: null, current_assignment: 0, total_assignments: 0, next_exam: null, total_exams: 0 },
         ]),
         create: vi.fn().mockResolvedValue({}),
+      },
+      enrollment: {
+        summary: vi.fn().mockResolvedValue({ subjects: [] }),
       },
       grades: {
         list: vi.fn().mockResolvedValue(grades),
@@ -93,5 +98,103 @@ describe('Grades page', () => {
 
     expect(screen.getByText('Weighted Categories')).toBeInTheDocument();
     expect(screen.getByText(/no weighted categories/i)).toBeInTheDocument();
+  });
+});
+
+describe('FN-04 Grades data integrity', () => {
+  const openAddGradeFor = async (courseIndex: number) => {
+    render(<Grades />);
+    await waitFor(() => expect(screen.getByText('3.70')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: '＋ Grade' })[courseIndex]);
+    return screen.getByText('Add Grade', { selector: 'h2' }).closest('.modal') as HTMLElement;
+  };
+  const numberInput = (modal: HTMLElement, label: string) =>
+    within(modal).getByText(label).closest('div')!.querySelector('input') as HTMLInputElement;
+
+  it('p7_grades_load_does_not_write_weights', async () => {
+    vi.mocked(endpoints.enrollment.summary).mockResolvedValueOnce({
+      subjects: [
+        { name: 'Computer Science', credits: 3 },
+        { name: 'OOP', credits: 4 },
+      ],
+    } as never);
+    render(<Grades />);
+    await waitFor(() => expect(screen.getByText('3.70')).toBeInTheDocument());
+    expect(endpoints.grades.createWeight).not.toHaveBeenCalled();
+  });
+
+  it('p7_grades_weight_suggestion_needs_explicit_accept', async () => {
+    vi.mocked(endpoints.enrollment.summary).mockResolvedValue({
+      subjects: [
+        { name: 'Computer Science', credits: 3 },
+        { name: 'OOP', credits: 4 },
+      ],
+    } as never);
+    render(<Grades />);
+    await waitFor(() => expect(screen.getByText('3.70')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: '⚖ Weights' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Use suggestion' }));
+    await waitFor(() =>
+      expect(endpoints.grades.createWeight).toHaveBeenCalledWith({
+        course_id: 1,
+        name: 'Computer Science (curriculum credits)',
+        weight: 43,
+      }),
+    );
+  });
+
+  afterAll(() => {
+    vi.mocked(endpoints.enrollment.summary).mockResolvedValue({ subjects: [] } as never);
+  });
+
+  it('p7_grade_blank_points_rejected', async () => {
+    const modal = await openAddGradeFor(0);
+    fireEvent.change(numberInput(modal, 'Points possible'), { target: { value: '10' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Add Grade' }));
+
+    expect(endpoints.grades.create).not.toHaveBeenCalled();
+    expect(within(modal).getByRole('alert')).toHaveTextContent(/blank/i);
+  });
+
+  it('p7_grade_save_failure_visible', async () => {
+    vi.mocked(endpoints.grades.create).mockRejectedValueOnce(new Error('500'));
+    const modal = await openAddGradeFor(0);
+    fireEvent.change(numberInput(modal, 'Points earned'), { target: { value: '8' } });
+    fireEvent.change(numberInput(modal, 'Points possible'), { target: { value: '10' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Add Grade' }));
+
+    await waitFor(() => expect(within(modal).getByRole('alert')).toHaveTextContent(/Could not save/));
+  });
+});
+
+describe('DS-1 Grades dialogs use the shared Modal', () => {
+  const open = async () => {
+    render(<Grades />);
+    await waitFor(() => expect(screen.getByText('3.70')).toBeInTheDocument());
+  };
+
+  it('p7_grades_add_course_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getByRole('button', { name: '＋ Add Course' }), 'Add Course');
+  });
+
+  it('p7_grades_add_grade_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getAllByRole('button', { name: '＋ Grade' })[0], 'Add Grade');
+  });
+
+  it('p7_grades_weights_modal_contract', async () => {
+    await open();
+    await expectModalContract(screen.getAllByRole('button', { name: '⚖ Weights' })[0], 'Weighted Categories');
+  });
+
+  // F-11: the Add Grade fields were label text with no association, so screen readers got no name.
+  it('p7_h2_add_grade_fields_have_accessible_names', async () => {
+    await open();
+    fireEvent.click(screen.getAllByRole('button', { name: '＋ Grade' })[0]);
+    const modal = screen.getByText('Add Grade', { selector: 'h2' }).closest('.modal') as HTMLElement;
+    expect(within(modal).getByRole('textbox', { name: 'Assignment name' })).toBeTruthy();
+    expect(within(modal).getByRole('spinbutton', { name: 'Points earned' })).toBeTruthy();
+    expect(within(modal).getByRole('spinbutton', { name: 'Points possible' })).toBeTruthy();
   });
 });

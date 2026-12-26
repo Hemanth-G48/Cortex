@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
+import { StateLabel } from '../components/mastery/StateLabel';
+import { DailyLoopSections } from '../components/today/DailyLoopSections';
+import { useToast } from '../hooks/useToast';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
 const styles = {
@@ -34,6 +37,7 @@ export const Today = () => {
   const [reviewing, setReviewing] = useState(false);
   const [dayNotice, setDayNotice] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const { toast } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -89,7 +93,8 @@ export const Today = () => {
       await dailyScheduleApi.toggle(id);
       await load();
     } catch (e) {
-      setDayNotice(e instanceof Error ? e.message : 'Could not update this block');
+      // Failure is an error toast; the checkbox is re-enabled in finally.
+      toast(e instanceof Error ? e.message : 'Could not update this block', 'error');
     } finally {
       setTogglingId(null);
     }
@@ -106,19 +111,6 @@ export const Today = () => {
       setSessionNotice(e instanceof Error ? e.message : 'Could not start session');
     } finally {
       setStartingId(null);
-    }
-  };
-
-  const launchPomodoro = async (s: MicroSession) => {
-    setSessionBusy(true);
-    setSessionNotice(null);
-    try {
-      const res = await endpoints.kb.sessions.pomodoro(s.id);
-      setSessionNotice(`Pomodoro launched (${res.duration_minutes}m) — ${res.task_description ?? ''}`.trim());
-    } catch (e) {
-      setSessionNotice(e instanceof Error ? e.message : 'Could not launch pomodoro');
-    } finally {
-      setSessionBusy(false);
     }
   };
 
@@ -172,9 +164,21 @@ export const Today = () => {
         {dayName} — plan in the morning, focus, then close the day. Everything below is live from your vault, schedule and study plan.
       </p>
 
-      {error && <div className="notice notice-error" style={{ marginBottom: '1rem' }}>{error}</div>}
+      {error && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <span>Could not load today: {error}</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>Retry</button>
+        </div>
+      )}
 
-      <div style={styles.grid}>
+      {/* Cards need loaded data; on a failed load they would show empty headings as if the day were empty. */}
+      {data && <div style={styles.grid}>
+        {/* ── Daily loop (P6-INT-4): renders nothing on an older backend ── */}
+        <DailyLoopSections
+          data={data}
+          excludeDueTopicIds={(morning?.reviews_due ?? []).map((r) => r.topic_id)}
+        />
+
         {/* ── Morning review ── */}
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🌅 Morning review</h3>
@@ -207,7 +211,8 @@ export const Today = () => {
             <p style={styles.empty}>No study topics yet — import a syllabus or scan your vault.</p>
           ) : (
             morning?.next_actions.map((a) => (
-              <div key={a.topic_id} style={styles.row}>
+              <Fragment key={a.topic_id}>
+              <div style={styles.row}>
                 <span>🎯</span>
                 <Link to={`/subjects/${a.subject_id ?? ''}`} style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--accent)', textDecoration: 'none' }}>
                   {a.topic_name}
@@ -223,6 +228,13 @@ export const Today = () => {
                   {startingId === a.topic_id ? 'Starting…' : session?.topic_id === a.topic_id ? 'Running' : '▶ Start'}
                 </button>
               </div>
+              {/* P6-INT-2: the six-state label and its reason, under the topic it describes. */}
+              {a.state && (
+                <div style={{ padding: '0 0 0.4rem 1.6rem' }}>
+                  <StateLabel state={a.state} reason={a.reason} />
+                </div>
+              )}
+              </Fragment>
             ))
           )}
 
@@ -251,9 +263,7 @@ export const Today = () => {
                 {session.practice_task ?? 'Focus on this topic.'} · {session.duration_mins ?? 25}m
               </div>
               <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm btn-primary" disabled={sessionBusy} onClick={() => void launchPomodoro(session)}>
-                  {sessionBusy ? 'Launching…' : '🍅 Launch pomodoro'}
-                </button>
+                <Link className="btn btn-sm btn-primary" to="/pomodoro">🍅 Open pomodoro timer</Link>
                 <button type="button" className="btn btn-sm btn-ghost" disabled={sessionBusy} onClick={() => void completeSession(session)}>
                   ✓ Complete
                 </button>
@@ -309,7 +319,7 @@ export const Today = () => {
                   data-testid={`toggle-${s.id}`}
                   onChange={() => void toggleBlock(s.id)}
                 />
-                <span style={{ ...styles.chip, background: s.done ? 'var(--success-muted)' : 'var(--accent-muted)', color: s.done ? 'var(--success)' : 'var(--accent)' }}>
+                <span style={{ ...styles.chip, background: s.done ? 'var(--success-muted)' : 'var(--accent-muted)', color: s.done ? 'var(--success)' : 'var(--accent-text)' }}>
                   {s.time_range}
                 </span>
                 <span style={{ flex: 1, textDecoration: s.done ? 'line-through' : 'none', opacity: s.done ? 0.6 : 1 }}>
@@ -411,7 +421,7 @@ export const Today = () => {
 
         {/* ── Learning journal ── */}
         {data && <LearningJournalCard today={data.date} />}
-      </div>
+      </div>}
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>
         <Link className="btn btn-sm btn-ghost" to="/pomodoro">⏱️ Start a pomodoro</Link>

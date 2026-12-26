@@ -8,7 +8,8 @@ export const ProgressBars = () => {
   const monthDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const monthPct = Math.round(((now.getDate() - 1) / monthDays) * 100);
 
-  const weekDays = now.getDay();
+  // Weeks start on Monday across the app (getDay() is 0 for Sunday): Monday = 0 days elapsed (W3).
+  const weekDays = (now.getDay() + 6) % 7;
   const weekPct = Math.round((weekDays / 7) * 100);
 
   return (

@@ -179,6 +179,11 @@ export interface KbMasteryGateTopic {
   evidence_count: number;
   gate: { threshold: number | null; cleared: boolean; missing: string[]; reason: string };
   override: KbMasteryOverride | null;
+  // P6-09/P6-12: six-state label, confidence and reason sentence (absent on older backends).
+  state?: KbLearnerState;
+  confidence?: number;
+  state_reason?: string;
+  method?: string;
 }
 
 export interface KbMasteryOverview {
@@ -866,6 +871,10 @@ export interface KbRecommendItem {
   blocked_by: number[];
   session_length_mins: number;
   reasons: Record<string, number>;
+  /** P6-12: six-state label and its reason sentence (absent on older backends). */
+  state?: KbLearnerState;
+  confidence?: number;
+  reason?: string;
 }
 
 export interface KbConnectSuggestion {
@@ -1125,3 +1134,94 @@ export interface KbPromptVersion {
   template: string;
   created_at: string | null;
 }
+
+// ── Phase 6 read models (P6-27 exam readiness, P6-29 learning analytics) ──
+// Contract frozen in phase6 W5/W6 reports. Readiness has no grade or
+// percentage field by design (D20); keep it that way in the UI.
+
+export type KbLearnerState =
+  | 'not_assessed'
+  | 'insufficient_evidence'
+  | 'learning'
+  | 'developing'
+  | 'proficient'
+  | 'strong'
+
+export interface KbExamReadinessTopic {
+  topic_id: number;
+  name: string;
+  state: KbLearnerState;
+  n_raw: number;
+  n_days: number;
+  unmet_prerequisites: number;
+  /** Engine sentence. Shown on hover/tooltip only where a view needs it. */
+  reason: string;
+}
+
+export interface KbExamReadiness {
+  subject_id: number;
+  method: string;
+  topic_count: number;
+  buckets: {
+    strong: KbExamReadinessTopic[];
+    weak: KbExamReadinessTopic[];
+    insufficient_evidence: KbExamReadinessTopic[];
+    prerequisite_gaps: KbExamReadinessTopic[];
+  };
+  priority_revision: { topic_id: number; name: string; priority: number; reason: string; overdue_days: number }[];
+  days_remaining: number | null;
+  weighting: 'known' | 'unknown';
+  confidence: 'none' | 'low' | 'medium' | 'high';
+  data_limitations: string[];
+}
+
+export interface KbAnalyticsMetric<T> {
+  definition: string;
+  unit: string;
+  value: T;
+  [extra: string]: unknown;
+}
+
+export interface KbLearningAnalytics {
+  generated_at: string;
+  window_days: number;
+  window_start: string;
+  excluded: string[];
+  metrics: {
+    topic_progress: KbAnalyticsMetric<Record<KbLearnerState, number>>;
+    mastery_trend: KbAnalyticsMetric<{ topic_id: number; week_start: string; observed_results: number }[]>;
+    revision_completion: KbAnalyticsMetric<number | null> & { explicit_reviews?: number; items_reviewed?: number; items_due?: number };
+    practice_accuracy: KbAnalyticsMetric<number | null> & { verified_answers?: number; correct?: number };
+    consistency: KbAnalyticsMetric<number>;
+    planned_vs_completed: KbAnalyticsMetric<number | null> & { scheduled?: number; completed?: number };
+    weak_topic_distribution: KbAnalyticsMetric<Record<string, number>>;
+    readiness_evidence: KbAnalyticsMetric<
+      { subject_id: number; strong: number; weak: number; insufficient_evidence: number; prerequisite_gaps: number }[]
+    >;
+  };
+}
+
+/** The proposal is the same shape as a schedule plus the diff against the stored one (P6-21). */
+export interface KbScheduleProposal {
+  diff: { added: number[]; removed: number[]; moved: { task_id: number; from: string; to: string }[]; unchanged: number };
+  missed: number[];
+  days: { date: string; label?: string; tasks: { task_id: number; title: string; minutes: number; done: boolean }[] }[];
+  generated_at: string;
+  mode: string;
+  engine: string;
+  stats: { days: number; total_hours: number };
+}
+
+/** Additive daily-loop keys on GET /api/kb/today (P6-30). Absent on older backends. */
+export interface KbPriorityTopic { topic_id: number; topic_name: string; subject_id: number; score: number; reason: string }
+export interface KbDueRevisionItem {
+  schedule_id: number;
+  topic_id: number;
+  topic_name: string;
+  priority: number;
+  priority_reason: string;
+  overdue_days: number;
+  effective_due_date: string;
+}
+export interface KbUpcomingAssessment { id: number; title: string; course_id: number; date: string; days_until: number }
+export interface KbProgressWindow { observed_results: number; sessions: number; focus_minutes: number }

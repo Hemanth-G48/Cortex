@@ -17,7 +17,7 @@ import type {
 function scoreColor(score: number): string {
   if (score >= 80) return '#10b981';
   if (score >= 50) return '#f59e0b';
-  return '#ef4444';
+  return '#f87171';
 }
 
 interface SignalCardProps {
@@ -51,7 +51,7 @@ const SignalCard = ({ icon, title, count, detail, hint }: SignalCardProps) => (
   </div>
 );
 
-const strengthColor = (s: number) => (s >= 0.6 ? '#10b981' : s >= 0.3 ? '#f59e0b' : '#ef4444');
+const strengthColor = (s: number) => (s >= 0.6 ? '#10b981' : s >= 0.3 ? '#f59e0b' : '#f87171');
 
 export const KbInsights = () => {
   const navigate = useNavigate();
@@ -67,6 +67,7 @@ export const KbInsights = () => {
   const [outdated, setOutdated] = useState<KbOutdatedNote[]>([]);
   const [memory, setMemory] = useState<KbMemoryItem[]>([]);
   const [p8Busy, setP8Busy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,53 +108,71 @@ export const KbInsights = () => {
 
   const openDoc = (docId: number) => navigate(`/knowledge-base?doc=${docId}`);
 
-  const scanOutdated = async () => {
-    setP8Busy(true);
+  // Phase 8 actions: a failed call shows an alert instead of failing silently.
+  const runAction = async (action: () => Promise<void>) => {
+    setActionError(null);
     try {
-      await endpoints.kb.outdated.scan();
-      await loadPhase8();
-    } finally {
-      setP8Busy(false);
+      await action();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'That action did not complete. Try again.');
     }
   };
 
-  const resolveOutdated = async (noteId: number, action: 'updated' | 'archived' | 'dismissed') => {
-    await endpoints.kb.outdated.resolve(noteId, action);
-    await loadPhase8();
-  };
+  const scanOutdated = () =>
+    runAction(async () => {
+      setP8Busy(true);
+      try {
+        await endpoints.kb.outdated.scan();
+        await loadPhase8();
+      } finally {
+        setP8Busy(false);
+      }
+    });
 
-  const acceptSuggestion = async (id: number) => {
-    const res = await endpoints.kb.missingNotes.accept(id);
-    await loadPhase8();
-    if (res.document_id) openDoc(res.document_id);
-  };
-
-  const dismissSuggestion = async (id: number) => {
-    await endpoints.kb.missingNotes.dismiss(id);
-    await loadPhase8();
-  };
-
-  const generateSuggestions = async () => {
-    setP8Busy(true);
-    try {
-      await endpoints.kb.missingNotes.generate();
+  const resolveOutdated = (noteId: number, action: 'updated' | 'archived' | 'dismissed') =>
+    runAction(async () => {
+      await endpoints.kb.outdated.resolve(noteId, action);
       await loadPhase8();
-    } finally {
-      setP8Busy(false);
-    }
-  };
+    });
+
+  const acceptSuggestion = (id: number) =>
+    runAction(async () => {
+      const res = await endpoints.kb.missingNotes.accept(id);
+      await loadPhase8();
+      if (res.document_id) openDoc(res.document_id);
+    });
+
+  const dismissSuggestion = (id: number) =>
+    runAction(async () => {
+      await endpoints.kb.missingNotes.dismiss(id);
+      await loadPhase8();
+    });
+
+  const generateSuggestions = () =>
+    runAction(async () => {
+      setP8Busy(true);
+      try {
+        await endpoints.kb.missingNotes.generate();
+        await loadPhase8();
+      } finally {
+        setP8Busy(false);
+      }
+    });
 
   if (loading) return <div className="page-section"><Header title="Knowledge Health" /><p style={{ padding: '2rem', color: 'var(--text-secondary)' }}>Analyzing vault…</p></div>;
 
   return (
     <div className="page-section">
       <Header title="Knowledge Health" />
+      {actionError && (
+        <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>{actionError}</div>
+      )}
       <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
         Signals over your vault: orphans, dead links, stale notes, unindexed files, coverage gaps, concept-level gaps, missing notes, and outdated notes.
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -262,7 +281,7 @@ export const KbInsights = () => {
                     {Math.round(g.coverage * 100)}% covered
                   </span>
                   <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate('/knowledge-base')}>
-                    + Capture note
+                    Go to Second Brain
                   </button>
                 </div>
               ))}
@@ -364,8 +383,8 @@ export const KbInsights = () => {
                     style={{
                       fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
                       padding: '0.15rem 0.5rem', borderRadius: 999,
-                      color: n.reason === 'contradiction' ? '#ef4444' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6',
-                      background: `${n.reason === 'contradiction' ? '#ef4444' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6'}1a`,
+                      color: n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6',
+                      background: `${n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6'}1a`,
                     }}
                   >
                     {n.reason.replace('_', ' ')}

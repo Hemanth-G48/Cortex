@@ -72,7 +72,7 @@ describe('KbInsights page', () => {
     expect(screen.getByText('Coverage gaps')).toBeInTheDocument();
 
     expect(screen.getByText('cryptography')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Capture note/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Second Brain' })).toBeInTheDocument();
   });
 
   it('shows doc-level detail for orphans', async () => {

@@ -10,16 +10,22 @@ export const LifeAreas = () => {
   const [areas, setAreas] = useState<LifeArea[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // A failed load is shown by the error banner, never as "No life areas yet" (W3).
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ name: '', satisfaction_score: 5, goal: '' });
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
+    setLoadFailed(false);
     endpoints.lifeAreas.list()
       .then(setAreas)
       // Defect #35 fix: surface load failures.
-      .catch(() => setError('Could not load life areas — is the backend running?'))
+      .catch(() => {
+        setLoadFailed(true);
+        setError('Could not load life areas — is the backend running?');
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -97,7 +103,7 @@ export const LifeAreas = () => {
           // Defect #35/#88 fix: skeletons while loading.
           <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
         ) : areas.length === 0 ? (
-          <EmptyState
+          loadFailed ? null : <EmptyState
             icon="🎯"
             title="No life areas yet"
             message="Track the areas of your life that matter most."

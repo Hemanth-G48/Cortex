@@ -142,12 +142,14 @@ export const MissionCenter = ({ onXpAwarded }: MissionCenterProps) => {
       >
         <input
           type="text"
+          aria-label="Search missions"
           placeholder="Search missions..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           style={{ ...INPUT_STYLE, maxWidth: 240 }}
         />
         <select
+          aria-label="Filter missions by priority"
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           style={{ ...INPUT_STYLE, width: 140 }}

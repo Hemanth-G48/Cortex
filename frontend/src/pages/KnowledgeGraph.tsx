@@ -121,7 +121,7 @@ export const KnowledgeGraph = () => {
             borderRadius: '8px',
             marginBottom: '1rem',
             background: '#ef444422',
-            color: '#ef4444',
+            color: '#f87171',
             fontSize: '0.85rem',
           }}
         >
@@ -133,6 +133,7 @@ export const KnowledgeGraph = () => {
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem', alignItems: 'center' }}>
         <select
           className="form-input"
+          aria-label="Filter by source"
           style={{ maxWidth: 220 }}
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value)}
@@ -165,6 +166,7 @@ export const KnowledgeGraph = () => {
         <input
           className="form-input"
           style={{ minWidth: 160, flex: 1 }}
+          aria-label="Search concepts and tags"
           placeholder="Search concepts / tags…"
           value={conceptTagSearch}
           onChange={(e) => setConceptTagSearch(e.target.value)}
@@ -228,6 +230,23 @@ export const KnowledgeGraph = () => {
         <p style={{ marginTop: '0.75rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
           {graphData.total_nodes ?? 0} nodes · {graphData.total_edges ?? 0} edges
         </p>
+      )}
+
+      {/* Text alternative to the canvas, which cannot be used from the keyboard. */}
+      {fgNodes.length > 0 && (
+        <ul aria-label="Graph nodes" style={{ marginTop: '0.75rem', listStyle: 'none', padding: 0, display: 'grid', gap: '0.25rem' }}>
+          {fgNodes.map((n) => (
+            <li key={n.id} style={{ fontSize: '0.8rem' }}>
+              {n.id.startsWith('doc:') ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleNodeClick(n)}>
+                  {n.label}
+                </button>
+              ) : (
+                <span>{n.label} · {n.kind}</span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

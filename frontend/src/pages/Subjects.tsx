@@ -26,6 +26,8 @@ export const Subjects = () => {
   // are derived from it so they never collapse while a filter is active.
   const [all, setAll] = useState<SubjectProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed list load is an error, not an empty list (W3 load-state pass).
+  const [loadError, setLoadError] = useState(false);
   const [semester, setSemester] = useState('');
   const [status, setStatus] = useState<SubjectProfileStatus | ''>('');
   // Defect #27: subjects auto-detected from the vault (Second Brain docs) are
@@ -35,10 +37,11 @@ export const Subjects = () => {
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError(false);
     endpoints.subjects
       .list()
       .then((r) => setAll(r.items))
-      .catch(() => setAll([]))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
     // Best-effort: a vault with no documents simply yields no suggestions.
     endpoints.kb.autoSubjects
@@ -163,6 +166,13 @@ export const Subjects = () => {
 
       {loading ? (
         <SkeletonCard />
+      ) : loadError ? (
+        <EmptyState
+          icon="⚠️"
+          title="Could not load subjects"
+          message="The subject list failed to load. Nothing has been removed."
+          onRetry={load}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon="📘"

@@ -138,6 +138,7 @@ export const LearningPreferences = () => {
         </label>
         <input
           type="range"
+          aria-label="Examples versus theory"
           min={0}
           max={1}
           step={0.1}
@@ -155,6 +156,7 @@ export const LearningPreferences = () => {
       <div className="field-row">
         <label>Preferred session length</label>
         <select
+          aria-label="Session length"
           value={prefs.session_length_mins}
           onChange={(e) => setPrefs((p) => ({ ...p, session_length_mins: Number(e.target.value) }))}
         >

@@ -31,7 +31,7 @@ const SKILL_SUGGESTIONS = [
 
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 
-const scoreColor = (s: number) => (s >= 8 ? '#10b981' : s >= 6 ? '#f59e0b' : '#ef4444');
+const scoreColor = (s: number) => (s >= 8 ? '#10b981' : s >= 6 ? '#f59e0b' : '#f87171');
 
 export const Interview = () => {
   const [skill, setSkill] = useState('');
@@ -102,6 +102,11 @@ export const Interview = () => {
     setAnswers({});
   };
 
+  // Quitting discards every answer and score, so it asks first.
+  const quit = () => {
+    if (window.confirm('Quit this interview? Your answers and scores will be lost.')) reset();
+  };
+
   // ── Summary view ──
   if (summary && session) {
     return (
@@ -147,7 +152,7 @@ export const Interview = () => {
                 {g && (
                   <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                     <div><strong style={{ color: '#10b981' }}>Strengths: </strong>{g.strengths.join(' · ') || '—'}</div>
-                    <div><strong style={{ color: '#ef4444' }}>Misconceptions: </strong>{g.misconceptions.join(' · ') || 'none'}</div>
+                    <div><strong style={{ color: '#f87171' }}>Misconceptions: </strong>{g.misconceptions.join(' · ') || 'none'}</div>
                     <div><strong style={{ color: '#f59e0b' }}>Next: </strong>{g.action_items.join(' · ')}</div>
                   </div>
                 )}
@@ -211,7 +216,7 @@ export const Interview = () => {
         </div>
 
         {error && (
-          <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+          <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
             {error}
           </div>
         )}
@@ -244,7 +249,7 @@ export const Interview = () => {
                 {busy ? 'Scoring…' : '🏁 Finish interview'}
               </button>
             )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reset} style={{ marginLeft: 'auto' }}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={quit} style={{ marginLeft: 'auto' }}>
               ✕ Quit
             </button>
           </div>
@@ -260,7 +265,7 @@ export const Interview = () => {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
               <div><strong style={{ color: '#10b981' }}>Strengths: </strong>{graded[current].strengths.join(' · ') || '—'}</div>
-              <div><strong style={{ color: '#ef4444' }}>Misconceptions: </strong>{graded[current].misconceptions.join(' · ') || 'none'}</div>
+              <div><strong style={{ color: '#f87171' }}>Misconceptions: </strong>{graded[current].misconceptions.join(' · ') || 'none'}</div>
               <div><strong style={{ color: '#f59e0b' }}>Action items: </strong>{graded[current].action_items.join(' · ')}</div>
             </div>
           </div>
@@ -279,7 +284,7 @@ export const Interview = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -292,6 +297,7 @@ export const Interview = () => {
           value={skill}
           onChange={(e) => setSkill(e.target.value)}
           list="interview-skills"
+          aria-label="Skill to practise"
           placeholder="e.g. Machine Learning Foundations"
           style={{ width: '100%', fontSize: '0.85rem', marginBottom: '0.75rem' }}
         />

@@ -11,6 +11,7 @@ import { playDing } from '../utils/sounds';
 export const Pomodoro = () => {
   const [sessions, setSessions] = useState<PomodoroSession[]>([]);
   const [showSettings, setShowSettings] = useState(false);
+  const [pomError, setPomError] = useState<string | null>(null);
 
   // The hook owns the clock: it stores the phase end time, so the countdown
   // stays correct across page leaves and throttled background tabs, and a
@@ -28,8 +29,9 @@ export const Pomodoro = () => {
           duration_minutes: durationMinutes,
           completed: true,
         })
-        .then(() => endpoints.pomodoro.list().then(setSessions))
-        .catch(() => {});
+        // Only a saved record counts; a failed list refresh does not undo the save.
+        .then(() => endpoints.pomodoro.list().then(setSessions).catch(() => {}))
+        .catch(() => setPomError('This focus session was not saved, so it is not counted. Try again.'));
     },
     [],
   );
@@ -63,16 +65,23 @@ export const Pomodoro = () => {
   // Defect #58: persist the chosen durations server-side (kb/preferences.py) so
   // they are the user's settings, not in-memory state.
   const handleSaveSettings = (s: { focusMinutes: number; breakMinutes: number }) => {
+    // Saving durations stops the running session, so ask first.
+    if (pom.running && !window.confirm('Saving new durations stops the running session. Continue?')) return;
     pom.updateSettings(s);
     pom.stop();
     endpoints.kb.preferences
       .update({ session_length_mins: s.focusMinutes, pomodoro_break_mins: s.breakMinutes })
-      .catch(() => {});
+      .catch(() => setPomError('Timer settings were not saved to your profile. Try again.'));
   };
 
   return (
     <div>
       <Header title="Pomodoro Timer" />
+      {pomError && (
+        <div role="alert" className="notice notice-error" style={{ marginBottom: 12 }}>
+          {pomError}
+        </div>
+      )}
       <div className="pomodoro-center">
         <div className="pomodoro-ring-container">
           <ProgressRing progress={pom.progress} size={220} strokeWidth={8} color={timerColor} />

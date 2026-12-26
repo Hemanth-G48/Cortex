@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from '../components/layout/Header';
+import { Modal } from '../components/shared/Modal';
 import { GradeTrendChart } from '../components/grades/GradeTrendChart';
 import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
@@ -35,6 +36,8 @@ export const Grades = () => {
   const [showAddCourse, setShowAddCourse] = useState(false);
   const [showAddGrade, setShowAddGrade] = useState(false);
   const [showWeights, setShowWeights] = useState(false);
+  const [weightSuggestions, setWeightSuggestions] = useState<Record<number, { name: string; weight: number }>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [courseForm, setCourseForm] = useState(EMPTY_COURSE);
   const [gradeForm, setGradeForm] = useState(EMPTY_GRADE);
 
@@ -71,38 +74,29 @@ export const Grades = () => {
           }
         }),
       );
-      // Defect #70: courses with no weights yet are seeded from the enrolled
-      // curriculum's credit hours (GET /enrollment/summary) — the real
-      // weighting factor the curriculum records — rather than starting empty.
+      // Defect #70: courses with no weights yet get a suggestion from the enrolled
+      // curriculum's credit hours (GET /enrollment/summary). Nothing is written on
+      // load; the user accepts a suggestion explicitly (default applied by the
+      // orchestrator, owner not yet decided: D-P7-05, GPA figures change on accept).
+      const suggested: Record<number, { name: string; weight: number }> = {};
       const missing = gpa.courses.filter((c) => (wMap[c.course_id] ?? []).length === 0);
       if (missing.length > 0) {
         const enrollmentSummary = await endpoints.enrollment.summary().catch(() => null);
         const subjects = enrollmentSummary?.subjects ?? [];
         const totalCredits = subjects.reduce((s, sub) => s + (sub.credits ?? 0), 0);
         if (totalCredits > 0) {
-          await Promise.all(
-            missing.map(async (c) => {
-              const title = c.title.trim().toLowerCase();
-              const subject =
-                subjects.find((s) => s.name.trim().toLowerCase() === title) ??
-                subjects.find((s) => title.includes(s.name.trim().toLowerCase()));
-              if (!subject) return;
-              const share = Math.round(((subject.credits ?? 0) / totalCredits) * 100);
-              if (share <= 0) return;
-              try {
-                const created = await endpoints.grades.createWeight({
-                  course_id: c.course_id,
-                  name: `${subject.name} (curriculum credits)`,
-                  weight: share,
-                });
-                wMap[c.course_id] = [created];
-              } catch {
-                /* leave the course without weights */
-              }
-            }),
-          );
+          for (const c of missing) {
+            const title = c.title.trim().toLowerCase();
+            const subject =
+              subjects.find((s) => s.name.trim().toLowerCase() === title) ??
+              subjects.find((s) => title.includes(s.name.trim().toLowerCase()));
+            if (!subject) continue;
+            const share = Math.round(((subject.credits ?? 0) / totalCredits) * 100);
+            if (share > 0) suggested[c.course_id] = { name: `${subject.name} (curriculum credits)`, weight: share };
+          }
         }
       }
+      setWeightSuggestions(suggested);
       setWeights(wMap);
     } catch {
       /* silent */
@@ -165,13 +159,24 @@ export const Grades = () => {
 
   const openAddGrade = (courseId?: number) => {
     setGradeForm({ ...EMPTY_GRADE, course_id: courseId ?? courses[0]?.id ?? 0 });
+    setFormError(null);
     setShowAddGrade(true);
   };
 
   const handleAddGrade = async () => {
+    // Number('') is 0, so blank inputs must be rejected before conversion.
+    if (!gradeForm.course_id) return;
+    if (gradeForm.points_earned.trim() === '' || gradeForm.points_possible.trim() === '') {
+      setFormError('Enter points earned and points possible. A blank is not zero.');
+      return;
+    }
     const earned = Number(gradeForm.points_earned);
     const possible = Number(gradeForm.points_possible);
-    if (!gradeForm.course_id || !possible || Number.isNaN(earned) || Number.isNaN(possible)) return;
+    if (Number.isNaN(earned) || Number.isNaN(possible) || possible <= 0) {
+      setFormError('Points possible must be a number greater than 0.');
+      return;
+    }
+    setFormError(null);
     try {
       await endpoints.grades.create({
         course_id: Number(gradeForm.course_id),
@@ -184,13 +189,27 @@ export const Grades = () => {
       setShowAddGrade(false);
       void refresh();
     } catch {
-      /* silent */
+      setFormError('Could not save this grade. Your entry is still here; try again.');
+    }
+  };
+
+  // Suggested curriculum weights are written only when the user accepts them.
+  const acceptSuggestion = async (courseId: number) => {
+    const s = weightSuggestions[courseId];
+    if (!s) return;
+    setFormError(null);
+    try {
+      await endpoints.grades.createWeight({ course_id: courseId, name: s.name, weight: s.weight });
+      void refresh();
+    } catch {
+      setFormError('Could not add the suggested category. Try again.');
     }
   };
 
   const openWeights = (courseId: number) => {
     setGradeForm((f) => ({ ...f, course_id: courseId }));
     setNewWeight({ name: '', weight: '' });
+    setFormError(null);
     setShowWeights(true);
   };
 
@@ -370,6 +389,7 @@ export const Grades = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.75rem', flexWrap: 'wrap' }}>
             <h2 className="widget-title" style={{ margin: 0 }}>Grade Trend — {activeCourse.title}</h2>
             <select
+              aria-label="Trend course"
               value={trendCourse ?? ''}
               onChange={(e) => setTrendCourse(Number(e.target.value))}
               style={{ width: 'auto', fontSize: '0.75rem', padding: '0.3rem 0.5rem' }}
@@ -437,6 +457,7 @@ export const Grades = () => {
                 {label}
               </label>
               <input
+                aria-label={label}
                 type="number"
                 min={0}
                 max={100}
@@ -478,179 +499,189 @@ export const Grades = () => {
 
       {/* Add Course modal */}
       {showAddCourse && (
-        <div className="modal-overlay" onClick={() => setShowAddCourse(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Add Course</h2>
-            <label className="modal-field" style={{ justifyContent: 'flex-start' }}>
-              <span style={{ width: 90 }}>Course name</span>
-              <input
-                value={courseForm.title}
-                onChange={(e) => setCourseForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. AP Biology"
-                onKeyDown={(e) => e.key === 'Enter' && void handleAddCourse()}
-                style={{ flex: 1, width: 'auto' }}
-              />
-            </label>
-            <label className="modal-field">
-              <span>Credits</span>
-              <input
-                type="number"
-                min={0}
-                step={0.5}
-                value={courseForm.credits}
-                onChange={(e) => setCourseForm((f) => ({ ...f, credits: Number(e.target.value) }))}
-              />
-            </label>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAddCourse(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleAddCourse()}>Add Course</button>
-            </div>
+        <Modal title="Add Course" onClose={() => setShowAddCourse(false)}>
+          <label className="modal-field" style={{ justifyContent: 'flex-start' }}>
+            <span style={{ width: 90 }}>Course name</span>
+            <input
+              value={courseForm.title}
+              onChange={(e) => setCourseForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="e.g. AP Biology"
+              onKeyDown={(e) => e.key === 'Enter' && void handleAddCourse()}
+              style={{ flex: 1, width: 'auto' }}
+            />
+          </label>
+          <label className="modal-field">
+            <span>Credits</span>
+            <input
+              type="number"
+              min={0}
+              step={0.5}
+              value={courseForm.credits}
+              onChange={(e) => setCourseForm((f) => ({ ...f, credits: Number(e.target.value) }))}
+            />
+          </label>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setShowAddCourse(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={() => void handleAddCourse()}>Add Course</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Add Grade modal */}
       {showAddGrade && (
-        <div className="modal-overlay" onClick={() => setShowAddGrade(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Add Grade</h2>
+        <Modal title="Add Grade" onClose={() => setShowAddGrade(false)}>
+          <div style={{ marginBottom: '0.75rem' }}>
+            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Course</label>
+            <select
+              aria-label="Course"
+              value={gradeForm.course_id}
+              onChange={(e) => setGradeForm((f) => ({ ...f, course_id: Number(e.target.value) }))}
+              style={{ width: '100%' }}
+            >
+              <option value={0} disabled>Select course</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>{c.title}</option>
+              ))}
+            </select>
+          </div>
+          <div style={{ marginBottom: '0.75rem' }}>
+            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Assignment name</label>
+            <input
+              value={gradeForm.title}
+              onChange={(e) => setGradeForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="e.g. Midterm Exam"
+              aria-label="Assignment name"
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points earned</label>
+              <input
+                type="number"
+                min={0}
+                aria-label="Points earned"
+                value={gradeForm.points_earned}
+                onChange={(e) => setGradeForm((f) => ({ ...f, points_earned: e.target.value }))}
+                style={{ width: '100%', fontWeight: 600 }}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points possible</label>
+              <input
+                type="number"
+                min={0}
+                aria-label="Points possible"
+                value={gradeForm.points_possible}
+                onChange={(e) => setGradeForm((f) => ({ ...f, points_possible: e.target.value }))}
+                style={{ width: '100%', fontWeight: 600 }}
+              />
+            </div>
+          </div>
+          {(weights[gradeForm.course_id]?.length ?? 0) > 0 && (
             <div style={{ marginBottom: '0.75rem' }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Course</label>
+              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Category (optional)</label>
               <select
-                value={gradeForm.course_id}
-                onChange={(e) => setGradeForm((f) => ({ ...f, course_id: Number(e.target.value) }))}
+                aria-label="Category"
+                value={gradeForm.category_id}
+                onChange={(e) => setGradeForm((f) => ({ ...f, category_id: e.target.value }))}
                 style={{ width: '100%' }}
               >
-                <option value={0} disabled>Select course</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
+                <option value="">— Uncategorized —</option>
+                {weights[gradeForm.course_id]?.map((w) => (
+                  <option key={w.id} value={w.id}>{w.name} ({w.weight}%)</option>
                 ))}
               </select>
             </div>
-            <div style={{ marginBottom: '0.75rem' }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Assignment name</label>
-              <input
-                value={gradeForm.title}
-                onChange={(e) => setGradeForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. Midterm Exam"
-                style={{ width: '100%' }}
-              />
-            </div>
-            <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points earned</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={gradeForm.points_earned}
-                  onChange={(e) => setGradeForm((f) => ({ ...f, points_earned: e.target.value }))}
-                  style={{ width: '100%', fontWeight: 600 }}
-                />
-              </div>
-              <div style={{ flex: 1 }}>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points possible</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={gradeForm.points_possible}
-                  onChange={(e) => setGradeForm((f) => ({ ...f, points_possible: e.target.value }))}
-                  style={{ width: '100%', fontWeight: 600 }}
-                />
-              </div>
-            </div>
-            {(weights[gradeForm.course_id]?.length ?? 0) > 0 && (
-              <div style={{ marginBottom: '0.75rem' }}>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Category (optional)</label>
-                <select
-                  value={gradeForm.category_id}
-                  onChange={(e) => setGradeForm((f) => ({ ...f, category_id: e.target.value }))}
-                  style={{ width: '100%' }}
-                >
-                  <option value="">— Uncategorized —</option>
-                  {weights[gradeForm.course_id]?.map((w) => (
-                    <option key={w.id} value={w.id}>{w.name} ({w.weight}%)</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAddGrade(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleAddGrade()}>Add Grade</button>
-            </div>
+          )}
+          {formError && (
+            <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>{formError}</div>
+          )}
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setShowAddGrade(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={() => void handleAddGrade()}>Add Grade</button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Weights modal */}
       {showWeights && (
-        <div className="modal-overlay" onClick={() => setShowWeights(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="modal-title">Weighted Categories</h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-              {gpaData?.courses.find((c) => c.course_id === gradeForm.course_id)?.title ?? 'Course'} — categories with %
-            </p>
-            {(weights[gradeForm.course_id] ?? []).length === 0 ? (
-              <div className="empty-state" style={{ padding: '1rem' }}>
-                <div className="empty-message">No weighted categories — grades are averaged as points.</div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>
-                {(weights[gradeForm.course_id] ?? []).map((w) => (
-                  <div
-                    key={w.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      background: 'var(--bg-primary)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 'var(--radius)',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    <span>{w.name}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span className="badge badge-info">{w.weight}%</span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ color: 'var(--danger)' }}
-                        onClick={() => void handleDeleteWeight(w.id)}
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <input
-                value={newWeight.name}
-                onChange={(e) => setNewWeight((w) => ({ ...w, name: e.target.value }))}
-                placeholder="Category name"
-                style={{ flex: 1 }}
-              />
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={newWeight.weight}
-                onChange={(e) => setNewWeight((w) => ({ ...w, weight: e.target.value }))}
-                placeholder="%"
-                style={{ width: 64 }}
-              />
-              <button type="button" className="btn btn-primary" onClick={() => void handleAddWeight()}>
-                Add
-              </button>
+        <Modal title="Weighted Categories" onClose={() => setShowWeights(false)}>
+          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
+            {gpaData?.courses.find((c) => c.course_id === gradeForm.course_id)?.title ?? 'Course'} — categories with %
+          </p>
+          {(weights[gradeForm.course_id] ?? []).length === 0 ? (
+            <div className="empty-state" style={{ padding: '1rem' }}>
+              <div className="empty-message">No weighted categories — grades are averaged as points.</div>
+              {weightSuggestions[gradeForm.course_id] && (
+                <div style={{ fontSize: '0.8rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  Suggested from curriculum credits: {weightSuggestions[gradeForm.course_id].weight}%
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => void acceptSuggestion(gradeForm.course_id)}>
+                    Use suggestion
+                  </button>
+                  {formError && <span role="alert" style={{ color: 'var(--danger)' }}>{formError}</span>}
+                </div>
+              )}
             </div>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowWeights(false)}>Done</button>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>
+              {(weights[gradeForm.course_id] ?? []).map((w) => (
+                <div
+                  key={w.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    padding: '0.5rem 0.75rem',
+                    background: 'var(--bg-primary)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius)',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  <span>{w.name}</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span className="badge badge-info">{w.weight}%</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ color: 'var(--danger)' }}
+                      onClick={() => void handleDeleteWeight(w.id)}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                </div>
+              ))}
             </div>
+          )}
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+            <input
+              aria-label="Category name"
+              value={newWeight.name}
+              onChange={(e) => setNewWeight((w) => ({ ...w, name: e.target.value }))}
+              placeholder="Category name"
+              style={{ flex: 1 }}
+            />
+            <input
+              aria-label="Category weight"
+              type="number"
+              min={0}
+              max={100}
+              value={newWeight.weight}
+              onChange={(e) => setNewWeight((w) => ({ ...w, weight: e.target.value }))}
+              placeholder="%"
+              style={{ width: 64 }}
+            />
+            <button type="button" className="btn btn-primary" onClick={() => void handleAddWeight()}>
+              Add
+            </button>
           </div>
-        </div>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setShowWeights(false)}>Done</button>
+          </div>
+        </Modal>
       )}
     </div>
   );

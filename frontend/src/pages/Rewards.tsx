@@ -1,33 +1,13 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
 import { RpgLayout } from '../components/rpg/RpgLayout';
 import { RpgCard } from '../components/rpg/RpgCard';
 import { RpgBadge } from '../components/rpg/RpgBadge';
 import { RpgButton } from '../components/rpg/RpgButton';
 import { RpgTabs } from '../components/rpg/RpgTabs';
+import { Notice } from '../components/shared/Notice';
 import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import type { Reward } from '../services/api';
-
-const sidebar = (
-  <nav style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-    <Link to="/character" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>👤</span> Profile
-    </Link>
-    <Link to="/quests" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>⚔️</span> Quests
-    </Link>
-    <Link to="/missions" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>🎯</span> Missions
-    </Link>
-    <Link to="/rewards" className="sidebar-link active" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>🎁</span> Rewards
-    </Link>
-    <Link to="/rpg-dashboard" className="sidebar-link" style={{ textDecoration: 'none', color: 'inherit' }}>
-      <span>📊</span> Dashboard
-    </Link>
-  </nav>
-);
 
 type TabId = 'available' | 'claimed';
 
@@ -36,9 +16,12 @@ export const Rewards = () => {
   const [claimed, setClaimed] = useState<Reward[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>('available');
   const [claimingId, setClaimingId] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; kind: 'success' | 'error' } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Per-list failure: a failed list is never shown as "nothing here" (W3 load-state pass).
+  const [availFailed, setAvailFailed] = useState(false);
+  const [claimedFailed, setClaimedFailed] = useState(false);
   // Defect #83 fix: reward creation from this page.
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', xp_cost: 50, category: '' });
@@ -50,13 +33,16 @@ export const Rewards = () => {
       endpoints.rewards.list(true).catch(() => null),
       endpoints.rewards.claimed().catch(() => null),
     ]).then(([avail, claimedRewards]) => {
+      setAllRewards(avail ?? []);
+      setClaimed(claimedRewards ?? []);
+      setAvailFailed(avail === null);
+      setClaimedFailed(claimedRewards === null);
       // Defect #86 fix: surface load failures.
       if (avail === null && claimedRewards === null) {
         setError('Could not load rewards — is the backend running?');
-        return;
+      } else if (avail === null || claimedRewards === null) {
+        setError(`Could not load ${avail === null ? 'available' : 'claimed'} rewards`);
       }
-      setAllRewards(avail ?? []);
-      setClaimed(claimedRewards ?? []);
     }).finally(() => setLoading(false));
   }, []);
 
@@ -89,12 +75,12 @@ export const Rewards = () => {
     setMessage(null);
     try {
       await endpoints.rewards.claim(rewardId, 1);
-      setMessage(`Reward claimed!`);
+      setMessage({ text: 'Reward claimed!', kind: 'success' });
       endpoints.rewards.list(true).then(setAllRewards).catch(() => {});
       endpoints.rewards.claimed().then(setClaimed).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to claim reward';
-      setMessage(msg);
+      setMessage({ text: msg, kind: 'error' });
     } finally {
       setClaimingId(null);
     }
@@ -108,25 +94,16 @@ export const Rewards = () => {
   const currentRewards = activeTab === 'available' ? allRewards : claimed;
 
   return (
-    <RpgLayout sidebar={sidebar}>
+    <RpgLayout>
       <div style={{ maxWidth: '700px', margin: '0 auto' }}>
         <h2 className="pixel-text" style={{ color: '#ff9800', fontSize: '1rem', marginBottom: '16px' }}>
           🎁 Rewards Vault
         </h2>
 
         {message && (
-          <div
-            style={{
-              padding: '8px 14px',
-              borderRadius: '8px',
-              background: message.startsWith('Claimed') ? 'var(--rpg-success-muted)' : 'var(--rpg-danger-muted)',
-              color: message.startsWith('Claimed') ? 'var(--rpg-success)' : 'var(--rpg-danger)',
-              fontSize: '0.8rem',
-              marginBottom: '12px',
-            }}
-          >
-            {message}
-          </div>
+          <Notice kind={message.kind} style={{ marginBottom: '12px' }}>
+            {message.text}
+          </Notice>
         )}
 
         <RpgTabs tabs={tabs} activeTab={activeTab} onChange={(id) => setActiveTab(id as TabId)} />
@@ -158,7 +135,7 @@ export const Rewards = () => {
           </div>
         )}
 
-        {!loading && !error && currentRewards.length === 0 ? (
+        {!loading && !(activeTab === 'available' ? availFailed : claimedFailed) && currentRewards.length === 0 ? (
           <div className="rpg-empty">
             <div className="rpg-empty-icon">🎁</div>
             <div className="rpg-empty-text">

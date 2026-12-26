@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import type { CSSProperties } from 'react';
 import { Header } from '../components/layout/Header';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { KnowledgeGraphCanvas } from '../components/kb/KnowledgeGraphCanvas';
@@ -7,6 +8,7 @@ import { KIND_COLORS } from '../components/kb/graphConstants';
 import { GapCard, GapHistoryView, GapPathPhaseView, LevelBadge } from '../components/kb/GapAnalysisComponents';
 import { useGapNote } from '../hooks/useGapNote';
 import { endpoints } from '../services/api';
+import { activateOnKey } from '../utils/keyboard';
 import type {
   CourseContentResponse,
   CourseDocument,
@@ -14,6 +16,14 @@ import type {
   CourseTopicNode,
   GapHistorySnapshot,
 } from '../services/api';
+
+// No notice-warning rule exists in the CSS (SH-02). Colours are set here, on this page only.
+// Default applied by the orchestrator, owner not yet decided: warning variant.
+const WARNING_NOTICE_STYLE: CSSProperties = {
+  background: 'var(--warning-muted)',
+  borderColor: 'var(--warning)',
+  color: 'var(--warning)',
+};
 
 const formatTime = (iso?: string | null) => {
   if (!iso) return 'never';
@@ -49,7 +59,13 @@ const docTypeIcon = (type: string) => {
 
 /** Compact document card used inside topic nodes. */
 const DocMiniCard = ({ doc, onOpen }: { doc: CourseDocument; onOpen: (id: number) => void }) => (
-  <div className="course-doc-mini" onClick={() => onOpen(doc.id)} role="button" tabIndex={0}>
+  <div
+    className="course-doc-mini"
+    onClick={() => onOpen(doc.id)}
+    onKeyDown={activateOnKey(() => onOpen(doc.id))}
+    role="button"
+    tabIndex={0}
+  >
     <span className="document-icon">{docTypeIcon(doc.doc_type)}</span>
     <div className="course-doc-mini-body">
       <span className="course-doc-mini-title">{doc.title}</span>
@@ -83,7 +99,14 @@ const TopicNodeView = ({ node, expanded, onToggle, onOpenDoc, folderPath = null 
     : folderPath;
   return (
     <div className={`course-topic-node level-${Math.min(node.level, 3)}`}>
-      <div className="course-topic-row" onClick={() => onToggle(node.id)}>
+      <div
+        className="course-topic-row"
+        onClick={() => onToggle(node.id)}
+        onKeyDown={activateOnKey(() => onToggle(node.id))}
+        role="button"
+        tabIndex={0}
+        aria-expanded={isOpen}
+      >
         <span className="topic-caret">{isOpen ? '▾' : '▸'}</span>
         <span className="topic-icon">{isFolder ? '📁' : '📖'}</span>
         <span className="topic-name">{node.name}</span>
@@ -500,7 +523,7 @@ export const CourseDetail = () => {
             <div
               className={`notice ${(gaps.new_notes_since_analysis ?? 0) > 0 ? 'notice-warning' : 'notice-info'}`}
               data-testid="gaps-cached-notice"
-              style={{ marginBottom: '0.75rem' }}
+              style={{ marginBottom: '0.75rem', ...((gaps.new_notes_since_analysis ?? 0) > 0 ? WARNING_NOTICE_STYLE : {}) }}
             >
               Showing your saved analysis from{' '}
               <strong>{formatTime(gaps.analyzed_at)}</strong> — it is reused, not recomputed.
@@ -808,7 +831,7 @@ export const CourseDetail = () => {
           <ErrorBoundary
             resetKey={`${course.id}:${content.second_brain.graph?.total_nodes ?? 0}:${content.second_brain.graph?.total_edges ?? 0}`}
             fallback={(_error, reset) => (
-              <div className="notice notice-warning" role="alert" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div className="notice notice-warning" role="alert" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', ...WARNING_NOTICE_STYLE }}>
                 <strong>The knowledge graph failed to render.</strong>{' '}
                 <span>The rest of the subject content below is unaffected.</span>
                 <button className="btn btn-ghost btn-sm" onClick={reset}>
@@ -846,6 +869,10 @@ export const CourseDetail = () => {
                     <div
                       className="document-card-header"
                       onClick={() => setExpandedDoc(isExpanded ? null : doc.id)}
+                      onKeyDown={activateOnKey(() => setExpandedDoc(isExpanded ? null : doc.id))}
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
                     >
                       <div className="document-icon">{docTypeIcon(doc.doc_type)}</div>
                       <div className="document-info">
@@ -983,6 +1010,23 @@ export const CourseDetail = () => {
           <div className="info-row">
             <span className="info-label">Source:</span>
             <span className="info-value">{sourceEmoji} {sourceLabel}</span>
+          </div>
+          {/* Subject link: default applied by the orchestrator for D8 (INFORMATION_ARCHITECTURE §4), owner not yet decided. Uses the course's curriculum link. */}
+          {course.curriculum_subject_id != null && (
+            <div className="info-row">
+              <span className="info-label">Subject:</span>
+              <span className="info-value">
+                <Link to={`/subjects/${course.curriculum_subject_id}`}>Open subject ↗</Link>
+              </span>
+            </div>
+          )}
+          <div className="info-row">
+            <span className="info-label">Study:</span>
+            <span className="info-value" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <Link to="/practice">Practice</Link>
+              <Link to="/study-plans">Study plans</Link>
+              <Link to="/exams">Exams</Link>
+            </span>
           </div>
           {course.google_id && (
             <div className="info-row">

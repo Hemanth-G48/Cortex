@@ -27,7 +27,7 @@ export const RpgTabs = ({ tabs, activeTab, onChange, className = '' }: RpgTabsPr
               style={{
                 marginLeft: '6px',
                 fontSize: '0.65rem',
-                color: activeTab === tab.id ? '#ff9800' : '#707070',
+                color: activeTab === tab.id ? '#ff9800' : '#9ca3af',
               }}
             >
               ({tab.count})

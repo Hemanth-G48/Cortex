@@ -1,6 +1,7 @@
 // Learning Path Planner types.
 // Extracted from services/api.ts (F8 split).
 
+import type { KbScheduleProposal } from './kb';
 export type LearningTopicStatus = 'known' | 'partial' | 'unknown' | 'advanced_unknown';
 
 export interface LearningTopic {
@@ -126,6 +127,8 @@ export interface LearningScheduleDay {
  * live task rows so the UI can suggest a manual regeneration.
  */
 export interface LearningSchedule {
+  /** P6-21: a regenerated schedule waits here until the user accepts it. */
+  proposed?: KbScheduleProposal | null;
   plan_id: number;
   goal: string;
   mode: string;

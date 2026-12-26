@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { KeyboardEvent } from 'react';
 import { Header } from '../components/layout/Header';
 import { EmptyState } from '../components/shared/EmptyState';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
@@ -17,7 +19,19 @@ import {
 type Tab = 'bank' | 'adaptive' | 'review' | 'mistakes';
 
 const difficultyColor = (d: string) =>
-  d === 'E' ? '#10b981' : d === 'H' ? '#ef4444' : '#f59e0b';
+  d === 'E' ? '#10b981' : d === 'H' ? '#f87171' : '#f59e0b';
+
+// Arrow keys move between tabs and select the tab they land on (automatic activation).
+const moveTabFocus = (e: KeyboardEvent<HTMLElement>) => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+  next.focus();
+  next.click();
+};
 
 const readDeepLinkTopic = (): number | null => {
   if (typeof window === 'undefined') return null;
@@ -228,7 +242,7 @@ export const Practice = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -275,7 +289,7 @@ export const Practice = () => {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
+      <div role="tablist" aria-label="Practice sections" onKeyDown={moveTabFocus} style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
         {(
           [
             ['bank', '🗂️ Question Bank'],
@@ -287,6 +301,9 @@ export const Practice = () => {
           <button
             key={t}
             type="button"
+            role="tab"
+            aria-selected={tab === t}
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
             style={{
               padding: '0.45rem 1rem',
@@ -294,7 +311,7 @@ export const Practice = () => {
               border: 'none',
               cursor: 'pointer',
               background: tab === t ? 'var(--accent)' : 'transparent',
-              color: tab === t ? '#fff' : 'var(--text-secondary)',
+              color: tab === t ? 'var(--on-accent)' : 'var(--text-secondary)',
             }}
           >
             {label}
@@ -468,6 +485,10 @@ export const Practice = () => {
                   {lastResult.tier_moved
                     ? `🎉 Tier moved up! Accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`
                     : `Recorded — accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`}
+                  {/* No topic route exists; the subject page lists this topic. */}
+                  {subjectId != null && (
+                    <div style={{ marginTop: '0.35rem' }}><Link to={`/subjects/${subjectId}`}>Open subject</Link></div>
+                  )}
                 </div>
               )}
               <button type="button" className="btn btn-primary" onClick={() => void startAdaptive()} disabled={busy}>

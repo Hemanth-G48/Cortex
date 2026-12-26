@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Flashcards } from '../pages/Flashcards';
-import { downloadAsFile } from '../services/api';
+import { downloadAsFile, endpoints } from '../services/api';
+import { expectModalContract } from './modalContract';
 
 vi.mock('../services/api', () => {
   const decks = [
@@ -40,6 +41,7 @@ vi.mock('../services/api', () => {
         addCard: vi.fn().mockResolvedValue({}),
         updateCard: vi.fn().mockResolvedValue({}),
         deleteCard: vi.fn().mockResolvedValue({ ok: true }),
+        review: vi.fn().mockResolvedValue({ schedule: { interval_days: 1 } }),
       },
       notes: { list: vi.fn().mockResolvedValue([]) },
       ai: {
@@ -99,7 +101,7 @@ describe('Flashcards page', () => {
     fireEvent.change(textarea, { target: { value: 'some answer' } });
     fireEvent.click(screen.getByText('Submit Answer'));
 
-    await waitFor(() => expect(screen.getByText(/Correct! \+5 XP/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('Correct!').length).toBeGreaterThan(0));
   });
 
   it('opens the generate modal', async () => {
@@ -130,5 +132,75 @@ describe('Flashcards page', () => {
         'cortex-deck-1.txt',
       ),
     );
+  });
+});
+
+describe('FN-09 Flashcards data integrity', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const openStudy = async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('Study')[0]);
+    await waitFor(() => expect(screen.getByText(/click to flip/i)).toBeInTheDocument());
+  };
+
+  it('p7_flashcard_grade_failure_visible', async () => {
+    vi.mocked(endpoints.flashcards.review).mockRejectedValueOnce(new Error('500'));
+    await openStudy();
+    fireEvent.click(screen.getByText('What is u-substitution?'));
+    fireEvent.click(screen.getByRole('button', { name: 'Good' }));
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Could not record/));
+  });
+
+  it('p7_flashcard_counter_not_labelled_xp', async () => {
+    await openStudy();
+    fireEvent.click(screen.getByText('Written'));
+    fireEvent.change(screen.getByPlaceholderText('Type your answer…'), { target: { value: 'some answer' } });
+    fireEvent.click(screen.getByText('Submit Answer'));
+    await waitFor(() => expect(screen.getAllByText('Correct!').length).toBeGreaterThan(0));
+
+    expect(screen.queryByText(/XP/)).not.toBeInTheDocument();
+  });
+
+  it('p7_flashcard_offline_does_not_insert_sample_cards', async () => {
+    await openStudy();
+    fireEvent.click(screen.getByText('✨ Generate'));
+    expect(screen.queryByText(/sample cards will be generated/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('Paste study material to generate cards from…'), { target: { value: 'Some notes' } });
+    fireEvent.click(screen.getByRole('button', { name: '✨ Generate 8 Cards' }));
+
+    await waitFor(() => expect(screen.getByText(/no cards were added/i)).toBeInTheDocument());
+    expect(endpoints.ai.flashcards).not.toHaveBeenCalled();
+    expect(endpoints.flashcards.addCard).not.toHaveBeenCalled();
+  });
+});
+
+describe('DS-1 Flashcards dialogs use the shared Modal', () => {
+  it('p7_flashcards_new_deck_modal_contract', async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+    await expectModalContract(screen.getByRole('button', { name: '＋ New Deck' }), 'New Deck');
+  });
+
+  const openStudy = async () => {
+    render(<Flashcards />);
+    await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
+    fireEvent.click(screen.getAllByText('Study')[0]);
+    await waitFor(() => expect(screen.getByText(/click to flip/i)).toBeInTheDocument());
+  };
+
+  it('p7_flashcards_add_card_modal_contract', async () => {
+    await openStudy();
+    await expectModalContract(screen.getByRole('button', { name: '＋ Card' }), 'Add Card');
+  });
+
+  it('p7_flashcards_generate_modal_contract', async () => {
+    await openStudy();
+    await expectModalContract(screen.getByRole('button', { name: '✨ Generate' }), '✨ Generate with AI');
   });
 });

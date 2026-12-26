@@ -56,13 +56,13 @@ export const RewardCard = ({ reward, characterXp, onClaim, onDelete, onEdit }: R
         <RpgBadge variant={statusVariant}>{statusLabel}</RpgBadge>
       </div>
       {!unlocked && !isClaimed && (
-        <div style={{ fontSize: '0.72rem', color: '#ef4444', fontWeight: 700, marginBottom: '8px' }}>
+        <div style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 700, marginBottom: '8px' }}>
           Not available — need {reward.xp_cost} XP (have {characterXp})
         </div>
       )}
 
       {reward.claimed_date && (
-        <div style={{ fontSize: '0.75rem', color: '#888', marginBottom: '8px' }}>
+        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
           Claimed: {reward.claimed_date}
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { endpoints, type KbSummaryResponse } from '../../services/api';
+import { stripFrontMatter } from '../../utils/frontMatter';
 
 interface Props {
   documentId: number;
@@ -31,6 +32,17 @@ const styles = {
   list: { margin: 0, paddingLeft: '1.1rem', fontSize: '0.76rem', color: 'var(--text-secondary)' },
 };
 
+// The model often repeats a point with different case or spacing; keep the first.
+const uniqueKeyPoints = (items: string[]): string[] => {
+  const seen = new Set<string>();
+  return items.filter((k) => {
+    const norm = k.trim().toLowerCase();
+    if (!norm || seen.has(norm)) return false;
+    seen.add(norm);
+    return true;
+  });
+};
+
 export const SummaryPanel = ({ documentId }: Props) => {
   const [data, setData] = useState<KbSummaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +64,9 @@ export const SummaryPanel = ({ documentId }: Props) => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
+
+  // F-22: a note whose only content is front matter must not show the YAML as its summary.
+  const summaryText = data ? stripFrontMatter(data.summary.content) : '';
 
   return (
     <div className="card" style={styles.card}>
@@ -80,13 +95,13 @@ export const SummaryPanel = ({ documentId }: Props) => {
         <p style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>{error}</p>
       ) : data ? (
         <>
-          <p style={styles.body}>{data.summary.content}</p>
+          <p style={styles.body}>{summaryText || 'No summary text for this note.'}</p>
 
-          {data.summary.key_points.length > 0 && (
+          {uniqueKeyPoints(data.summary.key_points).length > 0 && (
             <>
               <div style={styles.sub}>Key points</div>
               <ul style={styles.list}>
-                {data.summary.key_points.map((k, i) => (
+                {uniqueKeyPoints(data.summary.key_points).map((k, i) => (
                   <li key={i}>{k}</li>
                 ))}
               </ul>

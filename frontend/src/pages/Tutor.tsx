@@ -13,6 +13,7 @@ import {
 import { streamTutorTurn } from '../hooks/useTutorStream';
 import { SolveSteps } from '../components/tutor/SolveSteps';
 import { confirmDelete } from '../utils/confirm';
+import { localIso } from '../utils/localDate';
 
 interface ChatTurn {
   kind: 'chat' | 'solve' | 'doubt';
@@ -56,6 +57,16 @@ const REASON_NOTES: Record<string, string> = {
   retrieval_error: 'Your notes could not be searched, so this reply has no sources.',
   budget: "Today's AI budget is used up, so this is a deterministic answer.",
   provider_unavailable: 'The AI provider is unavailable, so this is a deterministic answer.',
+};
+
+// Two sessions can share a title; the start time tells the chips apart (VQA 8).
+const sessionChipLabel = (sess: { id: number; title?: string; created_at?: string | null }): string => {
+  const base = sess.title ?? `Session ${sess.id}`;
+  const started = sess.created_at ? new Date(sess.created_at) : null;
+  if (!started || Number.isNaN(started.getTime())) return base;
+  const hh = String(started.getHours()).padStart(2, '0');
+  const mm = String(started.getMinutes()).padStart(2, '0');
+  return `${base} · ${localIso(started)} ${hh}:${mm}`;
 };
 
 const SourceChips = ({ sources }: { sources: TutorSource[] }) => {
@@ -146,6 +157,9 @@ export const Tutor = () => {
   const [scopeDocId, setScopeDocId] = useState<number | null>(
     () => (location.state as { documentId?: number } | null)?.documentId ?? null,
   );
+  const [scopeTitle, setScopeTitle] = useState<string | null>(
+    () => (location.state as { documentTitle?: string } | null)?.documentTitle ?? null,
+  );
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('');
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -161,6 +175,27 @@ export const Tutor = () => {
   const bottomRef = useRef<HTMLDivElement>(null);
   // Phase 8 (Idea 74, phrase 37): "you studied X" chips from user_memory.
   const [known, setKnown] = useState<{ concept: string; strength: number }[]>([]);
+
+  // Title from the first retrieved source that belongs to the scoped note.
+  const scopeSourceTitle =
+    scopeDocId === null ? null : turns.flatMap((t) => t.response.sources).find((s) => s.document_id === scopeDocId && s.title)?.title ?? null;
+  const scopeDisplayTitle = scopeTitle ?? scopeSourceTitle;
+
+  // Default applied by the orchestrator, owner not yet decided (plan LRN-2b, owner question 2):
+  // with no title from the route, one KB document request names the scoped note.
+  useEffect(() => {
+    if (scopeDocId === null || scopeTitle !== null) return;
+    let alive = true;
+    endpoints.kb.documents
+      .get(scopeDocId)
+      .then((doc) => {
+        if (alive && doc?.title) setScopeTitle(doc.title);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [scopeDocId, scopeTitle]);
 
   const loadSessions = useCallback(async () => {
     try {
@@ -299,6 +334,7 @@ export const Tutor = () => {
           style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}
         >
           📄 Answering from one note only
+          {scopeDisplayTitle ? `: ${scopeDisplayTitle}` : ''}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setScopeDocId(null)}>
             Use all notes
           </button>
@@ -311,6 +347,7 @@ export const Tutor = () => {
           <button
             key={m}
             type="button"
+            aria-pressed={mode === m}
             onClick={() => setMode(m)}
             style={{
               padding: '0.45rem 1rem',
@@ -318,7 +355,7 @@ export const Tutor = () => {
               border: 'none',
               cursor: 'pointer',
               background: mode === m ? 'var(--accent)' : 'transparent',
-              color: mode === m ? '#fff' : 'var(--text-secondary)',
+              color: mode === m ? 'var(--on-accent)' : 'var(--text-secondary)',
             }}
           >
             {m === 'chat'
@@ -346,7 +383,7 @@ export const Tutor = () => {
               onClick={() => void openSession(sess.id)}
               title={`${sess.message_count ?? 0} messages`}
             >
-              {sess.title ?? `Session ${sess.id}`}
+              {sessionChipLabel(sess)}
             </button>
           ))}
         </div>
@@ -361,7 +398,7 @@ export const Tutor = () => {
       )}
 
       {error && (
-        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -381,7 +418,7 @@ export const Tutor = () => {
             }
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {turns.map((t, i) => (
               <div key={i}>
                 <div
@@ -483,6 +520,7 @@ export const Tutor = () => {
                 void submit();
               }
             }}
+            aria-label="Tutor question"
             placeholder={mode === 'doubt' ? 'e.g. Why does maximum likelihood estimation fail on small samples?' : mode === 'solve' ? 'e.g. Find the gradient of the squared loss for linear regression…' : 'e.g. Explain linear regression and how gradient descent fits it…'}
             rows={2}
             style={{ flex: 1, resize: 'vertical', fontSize: '0.85rem' }}

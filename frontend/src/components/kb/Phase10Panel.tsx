@@ -6,7 +6,7 @@ type Tab = 'agents' | 'recommend' | 'memory' | 'reflect' | 'forecast' | 'observe
 const DOMAIN_META: Record<string, { icon: string; color: string }> = {
   study: { icon: '📚', color: '#2563eb' },
   revisit: { icon: '🔁', color: '#7c3aed' },
-  read: { icon: '📄', color: '#0d9488' },
+  read: { icon: '📄', color: '#2dd4bf' },
   practice: { icon: '✏️', color: '#d97706' },
 };
 
@@ -113,7 +113,7 @@ function AgentsTab({ onFlash }: { onFlash?: (msg: string) => void }) {
       {run && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Chip label={run.status ?? 'done'} color={run.status === 'failed' ? '#ef4444' : '#10b981'} />
+            <Chip label={run.status ?? 'done'} color={run.status === 'failed' ? '#f87171' : '#10b981'} />
             <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
               {fmt(run.latency_ms, 0)} ms · ${fmt(run.cost_estimate, 5)}
             </span>
@@ -489,7 +489,7 @@ function ForecastTab() {
           )}
           <Chip
             label={forecast.at_risk ? 'AT RISK' : 'on track'}
-            color={forecast.at_risk ? '#ef4444' : '#10b981'}
+            color={forecast.at_risk ? '#f87171' : '#10b981'}
           />
         </div>
       )}
@@ -510,7 +510,7 @@ function ForecastTab() {
               const y2 = 78 - (p.value / maxVal) * 62;
               return <line key={`l-${i}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#38bdf8" strokeWidth={1.5} />;
             })}
-          <line x1={16} y1={78 - (forecast.forecast / maxVal) * 62} x2={304} y2={78 - (forecast.forecast / maxVal) * 62} stroke={forecast.at_risk ? '#ef4444' : '#10b981'} strokeWidth={1.5} strokeDasharray="4 3" />
+          <line x1={16} y1={78 - (forecast.forecast / maxVal) * 62} x2={304} y2={78 - (forecast.forecast / maxVal) * 62} stroke={forecast.at_risk ? '#f87171' : '#10b981'} strokeWidth={1.5} strokeDasharray="4 3" />
           <text x={16} y={86} fill="#94a3b8" fontSize={8}>forecast</text>
         </svg>
       ) : (
@@ -536,7 +536,7 @@ function ObserveTab() {
       .catch((e) => setError((e as Error).message));
   }, []);
 
-  if (error) return <p style={{ fontSize: '0.75rem', color: '#ef4444' }}>Could not load observability — {error}</p>;
+  if (error) return <p style={{ fontSize: '0.75rem', color: '#f87171' }}>Could not load observability — {error}</p>;
   if (!payload) return <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Loading dashboard…</p>;
 
   return (

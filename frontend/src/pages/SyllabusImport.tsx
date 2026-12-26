@@ -233,6 +233,7 @@ export const SyllabusImport = () => {
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
+        aria-label="Syllabus text"
         placeholder="Paste your syllabus text here..."
         rows={6}
         style={{ width: '100%', resize: 'vertical', marginBottom: '1rem' }}

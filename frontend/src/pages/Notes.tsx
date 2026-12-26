@@ -3,6 +3,7 @@ import { Header } from '../components/layout/Header';
 import { confirmDelete } from '../utils/confirm';
 import { endpoints } from '../services/api';
 import type { Course, Note } from '../services/api';
+import { localIso } from '../utils/localDate';
 
 /** Tiny markdown-ish renderer (headings, bold, italics, inline code, lists). */
 const renderMarkdown = (text: string) => {
@@ -56,6 +57,10 @@ export const Notes = () => {
   const [preview, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Switching or creating a note replaces the open editor; unsaved edits need an explicit OK.
+  const discardOk = () => !dirty || window.confirm('Discard unsaved changes to this note?');
 
   const selectNote = useCallback((n: Note) => {
     setSelectedId(n.id);
@@ -97,12 +102,13 @@ export const Notes = () => {
   }, [notes, search]);
 
   const newNote = async () => {
+    if (!discardOk()) return;
     try {
       const created = await endpoints.notes.create({
         title: 'Untitled',
         content: '',
         course_id: courses[0]?.id ?? 0,
-        created_date: new Date().toISOString().slice(0, 10),
+        created_date: localIso(),
         pinned: false,
       });
       await refresh();
@@ -116,17 +122,19 @@ export const Notes = () => {
   const save = async () => {
     if (selectedId === null) return;
     setSaving(true);
+    setSaveError(null);
     try {
       await endpoints.notes.update(selectedId, {
         title: title.trim() || 'Untitled',
         content,
         course_id: courseId,
-        created_date: notes.find((n) => n.id === selectedId)?.created_date ?? new Date().toISOString().slice(0, 10),
+        created_date: notes.find((n) => n.id === selectedId)?.created_date ?? localIso(),
       });
       setDirty(false);
       await refresh();
     } catch {
-      /* silent */
+      // Edits stay in the editor so the user can retry without retyping.
+      setSaveError('Save failed. Your changes are still here; try again.');
     }
     setSaving(false);
   };
@@ -164,6 +172,7 @@ export const Notes = () => {
         {/* ── List pane ── */}
         <div style={{ width: 260, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
           <input
+            aria-label="Search notes"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="🔍 Search notes…"
@@ -182,7 +191,9 @@ export const Notes = () => {
                 <button
                   key={n.id}
                   type="button"
-                  onClick={() => selectNote(n)}
+                  onClick={() => {
+                    if (n.id === selectedId || discardOk()) selectNote(n);
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '0.6rem 0.75rem',
@@ -218,6 +229,7 @@ export const Notes = () => {
             <>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <input
+                  aria-label="Note title"
                   value={title}
                   onChange={(e) => {
                     setTitle(e.target.value);
@@ -227,6 +239,7 @@ export const Notes = () => {
                   style={{ flex: 1, fontWeight: 600, minWidth: 180 }}
                 />
                 <select
+                  aria-label="Course"
                   value={courseId}
                   onChange={(e) => {
                     setCourseId(Number(e.target.value));
@@ -265,6 +278,11 @@ export const Notes = () => {
                     {saving ? 'Saving…' : dirty ? '💾 Save' : 'Saved ✓'}
                   </button>
                 </div>
+                {saveError && (
+                  <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '0.4rem' }}>
+                    {saveError}
+                  </div>
+                )}
               </div>
               {preview ? (
                 <div
@@ -273,6 +291,7 @@ export const Notes = () => {
                 />
               ) : (
                 <textarea
+                  aria-label="Note content"
                   value={content}
                   onChange={(e) => {
                     setContent(e.target.value);

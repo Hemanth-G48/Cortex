@@ -95,7 +95,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
             {item.doc_type}
           </span>
           {sources.map((s) => (
-            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: '#047857', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
+            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: 'var(--success)', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
               {s}
             </span>
           ))}

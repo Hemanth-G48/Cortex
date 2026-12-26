@@ -73,4 +73,12 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
       for (const s of SURFACES)
         expect(chipRatio(t, 'var(--warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
+
+  // N-01 residual: vault-search source chips (FTS, ...) used #047857 on the #10b98122 tint (2.59:1).
+  it('N-01: vault-search source chips use a token that reaches 4.5:1', () => {
+    expect(src('../components/kb/CitationResultCard.tsx')).not.toContain('#047857');
+    for (const [name, t] of themes)
+      for (const s of SURFACES)
+        expect(chipRatio(t, 'var(--success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
 });

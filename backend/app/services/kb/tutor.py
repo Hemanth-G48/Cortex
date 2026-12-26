@@ -298,6 +298,13 @@ class _Turn:
     reason: str | None = None
     # Teaching mode for the chat prompt (W4-1): "chat", "hint" or "check".
     teaching: str = "chat"
+    # P8-06: the Cortex-data groups the question names, the reply built from them, and the
+    # evidence and unavailable sources it cites (all from the unified context bundle, W-B).
+    data_groups: list = field(default_factory=list)
+    data_summary: str = ""
+    evidence: list = field(default_factory=list)
+    unavailable: list = field(default_factory=list)
+    recommendations: list = field(default_factory=list)
 
 
 # Abstention (D6). A question abstains when none of its content words appears in the
@@ -352,6 +359,159 @@ def _presentable(db: Session, user_id: int, found: list[dict]) -> list[dict]:
     return kept
 
 
+# P8-06: the Cortex data a question can be answered from. Each word routes the question to one
+# context-bundle group (W-B). A question with no notes and one of these words is answered from the
+# bundle alone; a question with notes gets the bundle as evidence in the prompt.
+_DATA_GROUP_WORDS: tuple[tuple[str, frozenset[str]], ...] = (
+    ("assignments", frozenset({"deadline", "deadlines", "due", "assignment", "assignments", "homework",
+                               "exam", "exams", "midterm", "midterms"})),
+    ("academic", frozenset({"grade", "grades", "marks", "gpa", "score", "scores"})),
+    ("tasks", frozenset({"task", "tasks", "todo", "todos"})),
+    ("mastery", frozenset({"mastery", "mastered", "weak", "weakest", "revise", "revision"})),
+    ("plan", frozenset({"plan", "schedule", "agenda"})),
+    ("history", frozenset({"history", "completed", "productivity"})),
+)
+_RECOMMEND_WORDS = frozenset({"recommend", "recommendation", "recommendations", "suggest", "next", "focus"})
+_DATA_GROUP_NAMES = {
+    "assignments": "deadlines, assignments and exams",
+    "academic": "grades",
+    "tasks": "tasks",
+    "mastery": "learning progress",
+    "plan": "study plan",
+    "history": "history",
+    "activity": "activity",
+    "recommendations": "recommendations",
+}
+_DATA_LIST_LIMIT = 5
+_DATA_TERM_STOP = frozenset({"the", "and", "for", "are", "was", "that", "this", "with", "what", "when", "where",
+                             "which", "have", "need", "any", "my", "your", "me", "i", "do", "does", "is", "it"})
+
+
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+
+def _data_words() -> frozenset[str]:
+    return frozenset().union(*(words for _, words in _DATA_GROUP_WORDS), _RECOMMEND_WORDS)
+
+
+def _data_groups(message: str) -> list[str]:
+    """Cortex-data groups the question names, in a fixed order. Empty when it names none."""
+    tokens = set(_tokens(message))
+    groups = [group for group, words in _DATA_GROUP_WORDS if tokens & words]
+    if tokens & _RECOMMEND_WORDS:
+        groups.append("recommendations")
+    return groups
+
+
+def _terms(text: str) -> set[str]:
+    """Content words of a question or label, plural-folded, with routing and stop words removed."""
+    skip = _data_words() | _DATA_TERM_STOP
+    return {t.rstrip("s") for t in _tokens(text) if len(t) > 2 and t not in skip}
+
+
+def _recommendations(db: Session, user_id: int) -> list[dict] | None:
+    """The top recommendations from the existing service (W-C is not merged; see the W-G log). None on failure."""
+    try:
+        from app.services.kb import recommendations as recommendation_service
+
+        items = recommendation_service.list_recommendations(db, user_id, limit=3)["items"]
+    except Exception as exc:  # noqa: BLE001 — a failed read is reported as unavailable, never guessed
+        logger.warning("Tutor recommendations unavailable: %s", exc)
+        return None
+    return [
+        {"id": i.get("id"), "domain": i.get("domain"), "title": i.get("title"), "reason": i.get("reason")}
+        for i in items
+    ]
+
+
+def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str], list[dict], list[str]]:
+    """Answer lines, evidence and unavailable groups for the Cortex-data groups a question names.
+
+    Every line is a bundle item or a fixed sentence. An item the bundle does not hold is never named,
+    so an unknown deadline, grade or task comes back as "not in your Cortex data".
+    """
+    sources = bundle.get("sources") or {}
+    terms = _terms(message)
+    lines: list[str] = []
+    evidence: list[dict] = []
+    unavailable: list[str] = []
+    for group in groups:
+        if group == "recommendations":
+            continue
+        name = _DATA_GROUP_NAMES.get(group, group)
+        section = sources.get(group) or {}
+        if section.get("status") == "unavailable":
+            unavailable.append(group)
+            lines.append(f"I can't read your {name} right now, so I can't say what is there.")
+            continue
+        items = section.get("items") or []
+        if not items:
+            lines.append(f"There are no {name} in your Cortex data.")
+            continue
+        matched = [i for i in items if not terms or terms & _terms(i.get("label") or "")]
+        if not matched:
+            lines.append(f"I don't have a matching item for {name} in your Cortex data.")
+            continue
+        for item in matched[:_DATA_LIST_LIMIT]:
+            label = grounding.neutralise(item.get("label") or "")
+            lines.append(f"- {label} ({item.get('source')}, {item.get('freshness')})")
+            evidence.append({
+                "source": item.get("source"), "label": label, "as_of": item.get("as_of"),
+                "freshness": item.get("freshness"), "confidence": item.get("confidence"),
+            })
+    return lines, evidence, unavailable
+
+
+def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
+    """Fill the turn's Cortex-data fields from the bundle for the groups its question names."""
+    groups = _data_groups(turn.message)
+    if not groups:
+        return
+    lines, evidence, unavailable = _data_lines(bundle, groups, turn.message)
+    if "recommendations" in groups:
+        recs = _recommendations(db, user_id)
+        if recs is None:
+            unavailable.append("recommendations")
+            lines.append("I can't read your recommendations right now.")
+        elif not recs:
+            lines.append("I have no recommendation grounded in your data right now.")
+        else:
+            turn.recommendations = recs
+            lines.append("Suggested next (from your recommendations):")
+            lines.extend(f"- {r['title']}: {r['reason']}" for r in recs)
+            # The recommendation service is the source of these lines, so they are evidence for the reply.
+            evidence.extend(
+                {"source": f"recommendation:{r['id']}", "label": f"{r['title']}: {r['reason']}",
+                 "as_of": None, "freshness": None, "confidence": "inferred"}
+                for r in recs
+            )
+    turn.data_groups = groups
+    turn.data_summary = "\n".join(lines)
+    turn.evidence = evidence
+    turn.unavailable = unavailable
+
+
+def _data_block(turn: _Turn) -> str:
+    """The prompt block for a model answer: the Cortex data for this question and what is not available."""
+    if not turn.data_summary:
+        return ""
+    return (
+        "Cortex data for this question (the only facts you may state about the student's deadlines, grades, "
+        "tasks and history; anything not listed is not in their data, so say so):\n" + turn.data_summary
+    )
+
+
+def _data_turn(db: Session, user_id: int, turn: _Turn) -> _Turn:
+    """A turn with no usable notes: attach Cortex data when the question names some."""
+    groups = _data_groups(turn.message)
+    if groups:
+        from app.services.kb import context as context_service
+
+        _attach_data(db, user_id, turn, context_service.build_bundle(db, user_id))
+    return turn
+
+
 def _start_turn(
     db: Session, user_id: int, message: str, session_id: int | None, document_id: int | None = None,
 ) -> _Turn:
@@ -365,17 +525,21 @@ def _start_turn(
     session = get_or_create_session(db, user_id, session_id)
     if error or not retrieved or _off_topic(message, retrieved):
         reason = error or "no_evidence"
-        return _Turn(message=message, session=session, items=[], retrieved=retrieved, reason=reason)
+        turn = _Turn(message=message, session=session, items=[], retrieved=retrieved, reason=reason)
+        return _data_turn(db, user_id, turn)
     # After the abstention decision, so D6 and the recall guard see the raw retrieval.
     items = _presentable(db, user_id, retrieved)
     if not items:
-        return _Turn(message=message, session=session, items=[], retrieved=retrieved, reason="no_evidence")
+        turn = _Turn(message=message, session=session, items=[], retrieved=retrieved, reason="no_evidence")
+        return _data_turn(db, user_id, turn)
     known_context = _known_context(db, user_id)
     # Phase 10 (Ideas 92/95): durable facts + learner context blocks.
     from app.services.kb import context as context_service
     from app.services.kb import memory_longterm
 
-    return _Turn(
+    # P8-06: one bundle per turn, from the unified context engine (W-B).
+    bundle = context_service.build_bundle(db, user_id)
+    turn = _Turn(
         message=message,
         session=session,
         items=items,
@@ -386,8 +550,11 @@ def _start_turn(
         known_context=known_context,
         known_set={k["concept"].lower() for k in known_context},
         durable_facts=memory_longterm.durable_facts_block(db, user_id),
-        learner_context=context_service.context_prompt_block(context_service.build_bundle(db, user_id)),
+        learner_context=context_service.context_prompt_block(bundle),
     )
+    _attach_data(db, user_id, turn, bundle)
+    turn.learner_context = "\n\n".join(b for b in (turn.learner_context, _data_block(turn)) if b)
+    return turn
 
 
 def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
@@ -404,10 +571,10 @@ def _turn_prompt(turn: _Turn, *, insist_cite: bool = False) -> str:
 def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     """One budget-capped answer, with one citation retry. Falls back to the cited deterministic answer."""
     if not budget_allows(db, user_id):
-        return _fallback_answer(turn.message, turn.items), False
+        return _fallback_answer(turn.message, turn.items, turn.data_summary), False
     raw = _roll(_turn_prompt(turn), system=TUTOR_SYSTEM_RULE)
     if not raw:
-        return _fallback_answer(turn.message, turn.items), False
+        return _fallback_answer(turn.message, turn.items, turn.data_summary), False
     record_generation(db, user_id, "tutor")
     answer = grounding.strip_unresolved(raw, turn.items)
     # Post-generation citation check — regenerate once if missing (phrase 7).
@@ -490,7 +657,7 @@ def _solve_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool, di
 
     result = solve_service.run_solve(turn.message, turn.blocks, generate)
     if result.answer is None:
-        return _fallback_answer(turn.message, turn.items), False, {"steps": [], "replans": 0}
+        return _fallback_answer(turn.message, turn.items, turn.data_summary), False, {"steps": [], "replans": 0}
     return result.answer, result.ai_used, result.to_state()
 
 
@@ -507,9 +674,44 @@ def _finish_empty(db: Session, user_id: int, turn: _Turn, mode: str) -> dict:
         "retrieved": _sources_dict(turn.retrieved),
         "empty_retrieval": True,
         "reason": turn.reason or "no_evidence",
+        "fallback_reason": turn.reason or "no_evidence",
         "ai_used": False,
         "mode": mode,
         "steps": [],
+        "evidence": [],
+        "unavailable": list(turn.unavailable),
+        "recommendations": [],
+    }
+
+
+def _finish_data(db: Session, user_id: int, turn: _Turn, mode: str) -> dict:
+    """A question about Cortex data, with no usable notes: answered from the context bundle, no model call.
+
+    Every line names a bundle item, or says the item is not in the user's data. The reply carries the
+    evidence it was built from and the sources that were unavailable (P8-06).
+    """
+    answer = "From your Cortex data:\n" + turn.data_summary
+    save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
+    save_message(db, user_id, turn.session, "assistant", answer, sources=[], mode=mode)
+    db.flush()
+    return {
+        "session_id": turn.session.id,
+        "answer": answer,
+        "sources": [],
+        "retrieved": _sources_dict(turn.retrieved),
+        "empty_retrieval": True,
+        # ``reason`` keeps the notes result (no_evidence or retrieval_error); the answer's source is separate.
+        "reason": turn.reason or "no_evidence",
+        "answered_from": "cortex_data",
+        "fallback_reason": None,
+        "ai_used": False,
+        "cited": False,
+        "conflicts": [],
+        "mode": mode,
+        "steps": [],
+        "evidence": list(turn.evidence),
+        "unavailable": list(turn.unavailable),
+        "recommendations": list(turn.recommendations),
     }
 
 
@@ -526,6 +728,21 @@ def _fallback_reason(db: Session, user_id: int) -> str:
     return "provider_unavailable" if budget_allows(db, user_id) else "budget"
 
 
+def _strip_unsupported(answer: str, turn: _Turn) -> str:
+    """P8-06 claim check: a model sentence stating a date, deadline, grade or score that neither the
+    Cortex data nor the retrieved notes contain is removed, and the reply says so."""
+    evidence_text = "\n".join(
+        [f"{e.get('label') or ''} {e.get('source') or ''} {e.get('freshness') or ''}" for e in turn.evidence]
+        + [grounding.passage_text(i) for i in turn.items]
+    )
+    flagged = grounding.unsupported_data_claims(answer, evidence_text)
+    if not flagged:
+        return answer
+    for sentence in flagged:
+        answer = answer.replace(sentence, "", 1)
+    return answer.strip() + "\n\nI removed a date, deadline, grade or score I could not find in your Cortex data or notes."
+
+
 def _finish_turn(
     db: Session, user_id: int, turn: _Turn, answer: str, used_ai: bool, mode: str, state: dict | None
 ) -> dict:
@@ -533,6 +750,8 @@ def _finish_turn(
     reason = None if used_ai else _fallback_reason(db, user_id)
     # Unresolved citation markers are not citations: drop them (W3-1).
     answer = grounding.strip_unresolved(answer, turn.items)
+    if used_ai:
+        answer = _strip_unsupported(answer, turn)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
     answer = _rule_a_sanitize(answer, turn.known_set)
     # Retrieval never changes user_memory (W4-2): memory moves only on quiz, practice and revision evidence.
@@ -572,8 +791,17 @@ def _finish_turn(
         # X-CITE: cited blocks that disagree; the answer is returned unchanged (see grounding.conflicts).
         "conflicts": grounding.conflicts(answer, turn.items),
         "reason": reason,
+        "fallback_reason": reason,
         "mode": mode,
         "steps": (state or {}).get("steps", []),
+        # P8-06: what the reply was built from (Cortex-data items and cited notes) and what was unavailable.
+        "evidence": list(turn.evidence) + [
+            {"source": "note", "label": s.get("title") or s.get("source_path"), "as_of": None,
+             "freshness": None, "confidence": "confirmed"}
+            for s in sources
+        ],
+        "unavailable": list(turn.unavailable),
+        "recommendations": list(turn.recommendations),
     }
 
 
@@ -585,6 +813,8 @@ def tutor_chat(
     turn = _start_turn(db, user_id, message, session_id, document_id)
     turn.teaching = mode
     if not turn.items:
+        if turn.data_groups:
+            return _finish_data(db, user_id, turn, mode)
         return _finish_empty(db, user_id, turn, mode)
     if mode == "solve":
         answer, used_ai, state = _solve_answer(db, user_id, turn)
@@ -631,7 +861,7 @@ def _stream_chat(db: Session, user_id: int, turn: _Turn):
     if text.strip():
         record_generation(db, user_id, "tutor")
         return text, True
-    answer = _fallback_answer(turn.message, turn.items)
+    answer = _fallback_answer(turn.message, turn.items, turn.data_summary)
     yield from _words(answer)
     return answer, False
 
@@ -655,6 +885,11 @@ def tutor_chat_events(
         "empty_retrieval": not turn.items,
     }
     if not turn.items:
+        if turn.data_groups:
+            done = _finish_data(db, user_id, turn, mode)
+            yield from _words(done["answer"])
+            yield "done", done
+            return
         yield from _words(_empty_answer(turn.reason))
         yield "done", _finish_empty(db, user_id, turn, mode)
         return
@@ -670,14 +905,18 @@ def tutor_chat_events(
     yield "done", _finish_turn(db, user_id, turn, answer, used_ai, mode, None)
 
 
-def _fallback_answer(message: str, items: list[dict]) -> str:
-    """Deterministic cited fallback (phrase 9) — no LLM, always cited."""
+def _fallback_answer(message: str, items: list[dict], data_summary: str = "") -> str:
+    """Deterministic cited fallback (phrase 9) — no LLM, always cited.
+
+    P8-06: ``data_summary`` is the Cortex-data answer for the question (from the context bundle), so
+    the no-provider reply is a grounded summary too.
+    """
     if not items:
         return (
             "I don't have this in your Second Brain yet. Add a note about it and "
             "I'll be able to help."
         )
-    lines = ["Here's what your notes say:"]
+    lines = (["From your Cortex data:", data_summary] if data_summary else []) + ["Here's what your notes say:"]
     for i, item in enumerate(items[:3], start=1):
         src = grounding.source_label(item)
         # The passage itself as one plain line — not the search highlight,
@@ -790,6 +1029,17 @@ def tutor_doubt(
     session = get_or_create_session(db, user_id, session_id)
     used_ai = False
 
+    # Log a doubt event only for a genuinely resolved, owned topic: the explicit request topic, else
+    # the first blocking concept's topic. Never attribute to an arbitrary first topic of the user.
+    # This runs before the no-notes return, so an explicit owned topic is attributed with no notes too
+    # (Phase 4 F2). "doubt" is not in mastery_policy.OBSERVED_EVENT_TYPES, so it moves no mastery.
+    resolved_topic_id = topic_id
+    if resolved_topic_id is None and blocking:
+        resolved_topic_id = blocking[0].get("topic_id")
+    if resolved_topic_id is not None:
+        log_event(db, user_id, event_type="doubt", topic_id=resolved_topic_id, value=0.5)
+        db.flush()
+
     if not items:
         answer = (
             "I don't have notes on this yet — add them to your Second Brain "
@@ -825,16 +1075,6 @@ def tutor_doubt(
             answer = _doubt_fallback(question, items, blocking)
     else:
         answer = _doubt_fallback(question, items, blocking)
-
-    # Log a doubt event only for a genuinely resolved, owned topic: the
-    # explicit request topic, else the first blocking concept's topic. Never
-    # attribute to an arbitrary first topic of the user.
-    resolved_topic_id = topic_id
-    if resolved_topic_id is None and blocking:
-        resolved_topic_id = blocking[0].get("topic_id")
-    if resolved_topic_id is not None:
-        log_event(db, user_id, event_type="doubt", topic_id=resolved_topic_id, value=0.5)
-        db.flush()
 
     sources = _sources_dict(items)
     save_message(db, user_id, session, "user", question)

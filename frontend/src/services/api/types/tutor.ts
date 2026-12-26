@@ -210,6 +210,10 @@ export interface PracticeAnswerResponse {
   streak: number;
   tier_moved: boolean;
   accuracy_at_tier: number;
+  /** FIX_G R4-2: a question no longer approved gets the verdict but does not count toward mastery. */
+  evidence_status?: 'approved' | 'unverified';
+  counts_toward_mastery?: boolean;
+  evidence_note?: string;
 }
 
 export interface MistakeAnalysisResponse {
@@ -270,6 +274,10 @@ export interface MockSubmitResponse {
   percentage: number;
   late_submission: boolean;
   per_topic: Record<string, { correct: number; total: number }>;
+  /** FIX_G R4-2: unverified items are scored but do not count toward mastery. */
+  item_evidence?: { question_id: number; evidence_status: 'approved' | 'unverified'; counts_toward_mastery: boolean }[];
+  unverified_items?: number;
+  evidence_note?: string;
 }
 
 export interface InterviewQuestion {

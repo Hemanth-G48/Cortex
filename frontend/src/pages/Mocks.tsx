@@ -306,6 +306,11 @@ export const Mocks = () => {
           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
             {result.score} / {result.total} correct{result.late_submission ? ' · ⚠ late submission' : ''}
           </div>
+          {(result.unverified_items ?? 0) > 0 && (
+            <div style={{ fontSize: '0.78rem', color: '#f59e0b', marginTop: '0.35rem' }}>
+              Unverified practice: does not count toward mastery
+            </div>
+          )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResult(null)} style={{ marginTop: '0.75rem' }}>
             ← Back to papers
           </button>

@@ -485,6 +485,11 @@ export const Practice = () => {
                   {lastResult.tier_moved
                     ? `🎉 Tier moved up! Accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`
                     : `Recorded — accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`}
+                  {lastResult.counts_toward_mastery === false && (
+                    <div style={{ fontSize: '0.75rem', color: '#f59e0b', marginTop: '0.25rem' }}>
+                      Unverified practice: does not count toward mastery
+                    </div>
+                  )}
                   {/* No topic route exists; the subject page lists this topic. */}
                   {subjectId != null && (
                     <div style={{ marginTop: '0.35rem' }}><Link to={`/subjects/${subjectId}`}>Open subject</Link></div>

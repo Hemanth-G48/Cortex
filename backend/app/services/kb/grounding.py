@@ -637,9 +637,44 @@ def strip_unresolved(answer: str | None, items: list[dict]) -> str:
     )
 
 
+# --- Cortex-data claims (P8-06) -----------------------------------------------------------------------
+# A sentence that states a date, deadline, grade or score is a claim about the student's own data. It
+# is kept only when every number and named term it states is in the evidence (the Cortex data labels
+# and the retrieved passages). Heuristic, like numbers_match: it does not prove every claim (risk R10).
+_DATA_CLAIM_RE = re.compile(
+    r"\d|%|\b(?:due|deadlines?|grades?|marks?|scores?|scored|gpa|exams?|midterms?|submitted|submission"
+    r"|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?"
+    r"|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b",
+    re.IGNORECASE,
+)
+_CITE_MARK_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
+_CLAIM_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
+# The app's own name is not a claim about the student's data ("in your Cortex data").
+_APP_TERMS = frozenset({"cortex"})
+
+
+def unsupported_data_claims(answer: str | None, evidence: str) -> list[str]:
+    """Sentences of ``answer`` that state a date, deadline, grade or score the evidence does not contain.
+
+    ``evidence`` is all the text the answer may draw on: Cortex data labels and passage text. A sentence
+    without such a claim is never flagged. Citation markers are ignored, so they cannot add support.
+    """
+    low = (evidence or "").lower()
+    flagged = []
+    for sentence in _CLAIM_SPLIT_RE.split(answer or ""):
+        claim = _CITE_MARK_RE.sub("", sentence).strip()
+        if not claim or not _DATA_CLAIM_RE.search(claim):
+            continue
+        names = [t.rstrip("s") for t in named_terms(claim) if t.rstrip("s") not in _APP_TERMS]
+        if not numbers_match(claim, evidence or "") or not all(t in low for t in names):
+            flagged.append(sentence.strip())
+    return flagged
+
+
 __all__ = [
     "MAX_PASSAGE_CHARS",
     "block_sentences",
+    "unsupported_data_claims",
     "build_context",
     "map_citations",
     "strip_unresolved",

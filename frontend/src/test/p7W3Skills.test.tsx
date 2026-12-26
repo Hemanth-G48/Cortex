@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Skills } from '../pages/Skills';
 import { endpoints } from '../services/api';
@@ -45,5 +45,25 @@ describe('DS-1 Skills export dialog uses the shared Modal', () => {
     renderPage();
 
     await expectModalContract(await screen.findByRole('button', { name: '⬇ Markdown' }), 'Skill portfolio (markdown)');
+  });
+});
+
+describe('Skills export dialog focus return', () => {
+  it('p7_skills_export_returns_focus_to_trigger_after_slow_load', async () => {
+    vi.mocked(endpoints.kb.skills.profile).mockResolvedValue({ skills: [] } as never);
+    vi.mocked(endpoints.subjects.list).mockResolvedValue({ items: [] } as never);
+    let resolveExport!: (v: unknown) => void;
+    vi.mocked(endpoints.kb.skills.export).mockReturnValue(new Promise((r) => { resolveExport = r; }) as never);
+
+    renderPage();
+
+    const trigger = await screen.findByRole('button', { name: '⬇ JSON' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    await act(async () => resolveExport({ content: '{}' }));
+    await screen.findByRole('dialog', { name: 'Skill portfolio (json)' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
   });
 });

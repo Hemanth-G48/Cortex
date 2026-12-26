@@ -45,6 +45,12 @@ describe('AIChat', () => {
     expect(screen.getByText(/Hey! I'm Shiori/)).toBeInTheDocument();
   });
 
+  it('returns focus to the assistant button when the panel is closed', () => {
+    openChat();
+    fireEvent.click(screen.getByLabelText('Close AI assistant'));
+    expect(screen.getByLabelText('Open AI assistant')).toHaveFocus();
+  });
+
   it('sends a message and renders the AI reply', async () => {
     openChat();
 

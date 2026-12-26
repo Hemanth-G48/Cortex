@@ -86,11 +86,19 @@ export const AIChat = () => {
   const [typing, setTyping] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
     const off = onAIChatToggle(() => setOpen((o) => !o));
     return off;
   }, []);
+
+  // The panel replaces its assistant button while open, so focus would fall to <body> on close.
+  useEffect(() => {
+    if (wasOpen.current && !open) fabRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   // Persist the conversation (cap at the last 100 messages; transient
   // streaming frames and error bubbles are never saved).
@@ -215,6 +223,7 @@ export const AIChat = () => {
   if (!open) {
     return (
       <button
+        ref={fabRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open AI assistant"

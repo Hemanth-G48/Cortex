@@ -539,10 +539,9 @@ def _payload(item: dict, now: datetime, prefs_minutes: int, ttl_days: int) -> di
     return out
 
 
-def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
-    """The single recommendation list: dismissals, the domain preference, the cap and expiry all applied."""
+def _ranked(db: Session, user_id: int, *, cap: int | None) -> list[dict]:
+    """Ranked payloads after dismissals, the domain preference and expiry. ``cap=None`` keeps them all."""
     now = utcnow()
-    cap = min(limit, settings.KB_INTEL_RECOMMENDATION_CAP)
     view = preference_view(db, user_id)
     # Only a domain the user switched off explicitly is honoured; inferred or unknown values are not applied.
     off = (
@@ -557,10 +556,40 @@ def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
     ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS
     payloads = [p for p in (_payload(i, now, minutes, ttl) for i in items) if p is not None]
     payloads.sort(key=lambda p: (-p["priority"], p["id"]))
-    payloads = payloads[:cap]
+    return payloads if cap is None else payloads[:cap]
+
+
+def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
+    """The single recommendation list: dismissals, the domain preference, the cap and expiry all applied."""
+    payloads = _ranked(db, user_id, cap=min(limit, settings.KB_INTEL_RECOMMENDATION_CAP))
     for rank, p in enumerate(payloads, start=1):
         p["rank"] = rank
     return {"items": payloads, "total": len(payloads), "weights": settings.kb_recommendation_weights}
+
+
+def next_items(db: Session, user_id: int, *, limit: int = 1) -> list[dict]:
+    """GET /api/kb/recommend/next, derived from the unified list (R5).
+
+    Only topic items come back: the card reads ``ready``, ``blocked_by`` and ``reasons``, which only a topic has.
+    A topic keeps every key ``next_action.recommend`` returned (its values win), and the unified fields are added
+    to it, so existing clients read the same values as before.
+    """
+    topics = {
+        f"study:{rec['topic_id']}": rec
+        for rec in next_action_service.ranked_pool(db, user_id, apply_dismissals=True)
+    }
+    out: list[dict] = []
+    for item in _ranked(db, user_id, cap=None):
+        rec = topics.get(item["id"])
+        if rec is None:
+            continue
+        legacy = {k: v for k, v in rec.items() if k not in next_action_service.INTERNAL_KEYS}
+        out.append({**{k: v for k, v in item.items() if k not in legacy}, **legacy})
+        if len(out) == limit:
+            break
+    for rank, row in enumerate(out, start=1):
+        row["rank"] = rank
+    return out
 
 
 # --------------------------------------------------------------------------- #

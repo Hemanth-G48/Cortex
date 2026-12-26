@@ -466,6 +466,27 @@ export const Tutor = () => {
                       {REASON_NOTES[t.response.reason]}
                     </div>
                   )}
+                  {/* P8-06: evidence labels and the honest "not available" states (never invented). */}
+                  {(t.response.evidence?.length ?? 0) > 0 && (
+                    <div data-testid="tutor-evidence" style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
+                      Evidence:{' '}
+                      {t.response.evidence?.map((ev, i) => (
+                        <span key={`${ev.source}-${i}`} style={{ marginRight: '0.5rem' }}>
+                          {ev.label}{ev.freshness && ev.freshness !== 'fresh' ? ` (${ev.freshness})` : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {(t.response.unavailable?.length ?? 0) > 0 && (
+                    <div data-testid="tutor-unavailable" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                      Not available: {t.response.unavailable?.join(', ')}
+                    </div>
+                  )}
+                  {t.response.fallback_reason && (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                      Deterministic answer: {t.response.fallback_reason}
+                    </div>
+                  )}
                   {t.kind === 'doubt' && <DoubtPanel response={t.response as TutorDoubtResponse} />}
                   <SourceChips sources={t.response.sources} />
                   {t.reopened ? (

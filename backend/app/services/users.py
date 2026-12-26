@@ -49,3 +49,8 @@ def owner_from_db(db: Session) -> User:
 def current_user_id(db: Session) -> int:
     """Return the owner's id (kept for the services that take an int)."""
     return current_user(db).id
+
+
+def owner_id_for(user_id: int | None, db: Session) -> int:
+    """An explicit ``user_id`` is honoured; a missing one defaults to the owner."""
+    return user_id if user_id is not None else current_user_id(db)

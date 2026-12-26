@@ -46,7 +46,8 @@ class MissionTaskBase(BaseModel):
 
 
 class MissionTaskCreate(MissionTaskBase):
-    pass
+    # The route takes the mission from the URL and drops this value, so it is optional.
+    mission_id: Optional[int] = None
 
 
 class MissionTaskUpdate(BaseModel):

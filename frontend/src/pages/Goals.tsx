@@ -84,7 +84,8 @@ export const Goals = () => {
   // Defect #49 fix: inline progress update.
   const setProgress = (g: Goal, pct: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-    endpoints.goals.update(g.id, { progress_percentage: clamped })
+    // The API replaces the whole goal, so send the stored fields back with the new progress.
+    endpoints.goals.update(g.id, { ...g, progress_percentage: clamped })
       .then(load)
       .catch(() => setError('Could not update progress'));
   };

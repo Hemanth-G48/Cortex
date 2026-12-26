@@ -113,7 +113,8 @@ export const Fitness = () => {
 
   // Defect #85 fix: update goal progress.
   const updateGoalProgress = (g: FitnessGoal, current: number) => {
-    endpoints.fitness.updateGoal(g.id, { current: Math.max(0, Math.min(current, g.target)) })
+    // The API replaces the whole goal, so send the stored fields back with the new progress.
+    endpoints.fitness.updateGoal(g.id, { ...g, current: Math.max(0, Math.min(current, g.target)) })
       .then(load)
       .catch(() => setError('Could not update goal progress'));
   };

@@ -12,7 +12,8 @@ class ProjectBase(BaseModel):
 
 
 class ProjectCreate(ProjectBase):
-    user_id: int
+    # Optional: the router fills in the single local owner when it is omitted.
+    user_id: Optional[int] = None
 
 
 class ProjectResponse(ProjectBase):

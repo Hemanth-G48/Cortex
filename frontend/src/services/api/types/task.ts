@@ -110,6 +110,8 @@ export interface DailyScheduleItem {
   // Phase 0 daily loop: planner provenance (null = owner-created block).
   source_type: string | null;
   source_id: number | null;
+  // P8 W-A2: a user edit or an applied proposal locks the row. Optional so older fixtures still type-check.
+  locked?: boolean;
   created_at: string;
 }
 

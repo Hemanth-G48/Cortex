@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, Time, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, Time, Boolean, ForeignKey, DateTime, func
 from app.database import Base
 
 
@@ -14,6 +14,7 @@ class Task(Base):
     status = Column(String(50), default="Not started")
     project_id = Column(Integer, ForeignKey("projects.id"), nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"))
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL
 
 
 class Reminder(Base):

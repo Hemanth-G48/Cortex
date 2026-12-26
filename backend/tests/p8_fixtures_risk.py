@@ -222,7 +222,7 @@ class Result:
     expected: frozenset[str]
     predicted_risk: frozenset[str]  # kinds shown with tier "risk"
     predicted_watch: frozenset[str]  # kinds shown with tier "watch"
-    items: list  # every RiskItemOut produced, for wording and evidence checks
+    items: list  # every RiskItem produced, for wording and evidence checks
 
 
 def run_labelled_set(client, db, today: date | None = None) -> list[Result]:

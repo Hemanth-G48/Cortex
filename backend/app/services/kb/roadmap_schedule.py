@@ -261,17 +261,17 @@ def _fmt_window(a: int, b: int) -> str:
 def _day_free(db: Session, user_id: int, offset: int, mode: str, params: dict) -> tuple[int, list[str]]:
     """(free minutes, free slot strings) for the day ``offset`` days from today, after existing commitments (P6-19).
 
-    Commitments come from ``day_plan._busy_intervals``: the weekly timetable, calendar events and blocks already on
+    Commitments come from ``day_plan.busy_intervals``: the weekly timetable, calendar events and blocks already on
     that day. In ``time_slots`` mode the day offers the explicit slots minus those commitments; in the other modes
     the budget is capped by the free time of the waking day (08:00-22:00).
     """
-    from app.services.day_plan import _DAY_END, _DAY_START, _busy_intervals
+    from app.services.day_plan import DAY_END, DAY_START, busy_intervals
 
-    busy = _busy_intervals(db, user_id, date.today() + timedelta(days=offset))
+    busy = busy_intervals(db, user_id, date.today() + timedelta(days=offset))
     if mode == "time_slots":
         windows = _free_windows(params["time_slots"], busy)
         return sum(b - a for a, b in windows), [_fmt_window(a, b) for a, b in windows]
-    free = _free_windows([_fmt_window(_DAY_START, _DAY_END)], busy)
+    free = _free_windows([_fmt_window(DAY_START, DAY_END)], busy)
     return min(params["budget_minutes"] if params["budget_minutes"] else MINUTES_CAP, sum(b - a for a, b in free)), []
 
 

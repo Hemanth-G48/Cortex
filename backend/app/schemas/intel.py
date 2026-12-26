@@ -66,7 +66,11 @@ class ContextSection(BaseModel):
 
 
 class ContextSources(BaseModel):
+    # Eleven groups (P8 W-A2 added courses, academic and tasks, which the bundle already sent).
     assignments: ContextSection
+    courses: ContextSection
+    academic: ContextSection
+    tasks: ContextSection
     mastery: ContextSection
     activity: ContextSection
     notes: ContextSection
@@ -96,7 +100,8 @@ class ExpectedBenefit(BaseModel):
 
 class RecommendationItem(BaseModel):
     id: str  # domain:target
-    domain: Literal["study", "revisit", "read", "practice", "deadline"]
+    # "project" and "workload" were added in W-A2; facts.kind keeps the exact kind.
+    domain: Literal["study", "revisit", "read", "practice", "deadline", "project", "workload"]
     action: str  # imperative
     title: str
     reason: str
@@ -175,12 +180,22 @@ class RiskItem(BaseModel):
     freshness: Freshness
     dismissible: Literal[True] = True
     corrected: bool = False
+    # "risk": the rule met the gate on the labelled set. "watch": shown, not gated.
+    tier: Literal["risk", "watch"]
 
 
 class RiskList(BaseModel):
     items: list[RiskItem]
     total: int = Field(ge=0)
     as_of: datetime
+
+
+class RiskCorrectionResult(BaseModel):
+    """A correction can make the item disappear, so ``item`` may be null."""
+
+    saved: bool
+    status: Literal["active", "no_longer_flagged"]
+    item: RiskItem | None
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +242,9 @@ class DayPlanProposal(BaseModel):
     diff: PlanDiff
     input_fingerprint: str
     created_at: datetime
+    # GET /api/day/plan/proposal sets this: stored fingerprint == current inputs.
+    # A fresh proposal is current by construction, so the default is True.
+    is_current: bool = True
 
 
 # ---------------------------------------------------------------------------

@@ -140,7 +140,7 @@ def test_plan_avoids_timetable_and_events(client, db_session, monkeypatch):
     )
     # One-off calendar event at 10:00-11:00 local (in the calendar store;
     # the legacy events table is retired — see the merge resolution in
-    # day_plan._busy_intervals).
+    # day_plan.busy_intervals).
     from app.services.deeptutor.calendar.models import EventInput
     from app.services.deeptutor.calendar.recurrence import zone as _zone
     from app.services.deeptutor.calendar.store import get_calendar_store

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Date, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, ForeignKey, DateTime, func
 from app.database import Base
 
 
@@ -17,6 +17,7 @@ class Assignment(Base):
     type_color = Column(String(20), nullable=True)
     time_estimate = Column(Integer, nullable=True)  # minutes
     file_url = Column(String(500), nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL
 
 
 class Exam(Base):
@@ -27,3 +28,4 @@ class Exam(Base):
     course_id = Column(Integer, ForeignKey("courses.id"))
     date = Column(Date, nullable=False)
     status = Column(String(50), default="Not started")
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL

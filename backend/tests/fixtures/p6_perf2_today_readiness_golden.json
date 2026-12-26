@@ -593,6 +593,8 @@
           "override": null,
           "ready": true,
           "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+          "reason_code": "weak_state",
+          "reason_text": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,
@@ -627,6 +629,8 @@
           "override": "master",
           "ready": true,
           "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+          "reason_code": "weak_state",
+          "reason_text": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,
@@ -663,6 +667,8 @@
           "override": null,
           "ready": true,
           "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+          "reason_code": "weak_state",
+          "reason_text": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,

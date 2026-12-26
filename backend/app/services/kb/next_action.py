@@ -35,6 +35,13 @@ COVERED_STATES = frozenset({"proficient", "strong"})
 # F6: a covered topic is not recommended as filler at this confidence or higher. Default applied by the
 # orchestrator, owner not yet decided (same 0.6 as the E05 "false recommendation" check).
 COVERED_CONFIDENCE = 0.6
+# F5: fixed machine-readable reason codes on every recommendation (the UI and the metric classify on these).
+# A proficient or strong topic below COVERED_CONFIDENCE is recommended because its evidence gate is open.
+REASON_BLOCKED = "blocked_by_prerequisite"
+REASON_DEFERRED = "blocked_by_deferred_prerequisite"
+REASON_LOW_CONFIDENCE = "evidence_below_threshold"
+REASON_WEAK = "weak_state"
+RECOMMEND_REASON_CODES = frozenset({REASON_BLOCKED, REASON_DEFERRED, REASON_LOW_CONFIDENCE, REASON_WEAK})
 
 
 def _prereqs(db: Session, user_id: int, topic_id: int) -> list[int]:
@@ -86,6 +93,24 @@ def _reason(gate: dict, unmet: list[int], gates: dict[int, dict], names: dict[in
             return "Waiting on deferred prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in deferred)
         return "Waiting on prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in unmet)
     return gate["state_reason"]
+
+
+def _reason_code(gate: dict, unmet: list[int], gates: dict[int, dict]) -> str:
+    """F5: why the topic is recommended, as a code. Blocked first, then the covered-but-unconfirmed case."""
+    if unmet:
+        return REASON_DEFERRED if any(gates[p]["deferred"] for p in unmet) else REASON_BLOCKED
+    if gate["state"] in COVERED_STATES:  # only reached below COVERED_CONFIDENCE (higher ones are skipped)
+        return REASON_LOW_CONFIDENCE
+    return REASON_WEAK
+
+
+def _reason_text(code: str, gate: dict, reason: str) -> str:
+    if code == REASON_LOW_CONFIDENCE:
+        return (
+            f"{gate['state'].capitalize()} at confidence {(gate['confidence'] or 0.0):.2f}, "
+            f"below {COVERED_CONFIDENCE:.2f}: practise to confirm it."
+        )
+    return reason
 
 
 def _subject_coverage(gates: dict[int, dict], topics: list[Topic]) -> dict[int, float]:
@@ -181,6 +206,8 @@ def recommend(
             + proximity * weights.get("exam_proximity", 0.1)
             + coverage_factor * weights.get("subject_coverage", 0.1)
         )
+        reason = _reason(gate, unmet, gates, names)
+        code = _reason_code(gate, unmet, gates)
         candidates.append(
             {
                 "topic_id": t.id,
@@ -190,7 +217,9 @@ def recommend(
                 "stage": gate["stage"],
                 "state": gate["state"],
                 "confidence": gate["confidence"],
-                "reason": _reason(gate, unmet, gates, names),
+                "reason": reason,
+                "reason_code": code,
+                "reason_text": _reason_text(code, gate, reason),
                 "next_action": gate["next_action"],
                 "gate_cleared": gate["cleared"],
                 "override": gate["override"],

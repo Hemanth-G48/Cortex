@@ -20,13 +20,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Application code: where a leaked identifier is a real privacy defect.
+# Application code and tracked docs/harness: where a leaked identifier is a privacy defect.
 SCANNED_PREFIXES = (
     "backend/app/",
     "backend/scripts/",
     "backend/tests/",
     "frontend/src/",
     "scripts/",
+    "docs/",
+    "audit-harness/",
 )
 
 # Deliberately personal fixture: already in git history, not rewritten (see report).
@@ -56,6 +58,8 @@ def runtime_identifiers() -> set[str]:
         pass
     values.add(Path.home().name)
     values.add(_git("config", "--get", "user.name").strip())
+    email = _git("config", "--get", "user.email").strip()
+    values.update({email, email.partition("@")[0]})
     for part in os.environ.get("CORTEX_PRIVACY_IDENTIFIERS", "").split(","):
         values.add(part.strip())
     # Each word of a multi-word name is an identifier too.

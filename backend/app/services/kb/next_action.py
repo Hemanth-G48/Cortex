@@ -41,7 +41,15 @@ REASON_BLOCKED = "blocked_by_prerequisite"
 REASON_DEFERRED = "blocked_by_deferred_prerequisite"
 REASON_LOW_CONFIDENCE = "evidence_below_threshold"
 REASON_WEAK = "weak_state"
-RECOMMEND_REASON_CODES = frozenset({REASON_BLOCKED, REASON_DEFERRED, REASON_LOW_CONFIDENCE, REASON_WEAK})
+# F2: a covered qualitative prerequisite (concept/design) that blocks a dependent. Accuracy cannot clear it; only a
+# manual mark does (an explanation check is not built yet), so it is recommended for that, not skipped as covered.
+REASON_NEEDS_CHECK = "needs_explanation_check"
+RECOMMEND_REASON_CODES = frozenset(
+    {REASON_BLOCKED, REASON_DEFERRED, REASON_LOW_CONFIDENCE, REASON_WEAK, REASON_NEEDS_CHECK}
+)
+QUALITATIVE_CLEAR_HINT = (
+    "Clear it with Mark mastered on the mastery map (an explanation check is not available yet)."
+)
 
 
 def _prereqs(db: Session, user_id: int, topic_id: int) -> list[int]:
@@ -91,8 +99,17 @@ def _reason(gate: dict, unmet: list[int], gates: dict[int, dict], names: dict[in
         deferred = [p for p in unmet if gates[p]["deferred"]]
         if deferred:
             return "Waiting on deferred prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in deferred)
-        return "Waiting on prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in unmet)
+        text = "Waiting on prerequisite: " + ", ".join(names.get(p, f"topic {p}") for p in unmet)
+        # F2: a qualitative prerequisite cannot clear on accuracy, so the text says what does.
+        if any(_qualitative_open(gates[p]) for p in unmet):
+            text += ". " + QUALITATIVE_CLEAR_HINT
+        return text
     return gate["state_reason"]
+
+
+def _qualitative_open(gate: dict) -> bool:
+    """A concept/design topic (no accuracy threshold) whose gate is still open."""
+    return gate.get("threshold") is None and not gate.get("cleared")
 
 
 def _reason_code(gate: dict, unmet: list[int], gates: dict[int, dict]) -> str:
@@ -111,6 +128,15 @@ def _reason_text(code: str, gate: dict, reason: str) -> str:
             f"below {COVERED_CONFIDENCE:.2f}: practise to confirm it."
         )
     return reason
+
+
+def _needs_check_text(gate: dict, dependents: list[str]) -> str:
+    """F2: covered, but a qualitative topic is cleared only by a manual mark; says which dependents it releases."""
+    return (
+        f"{gate['state'].capitalize()} at confidence {(gate['confidence'] or 0.0):.2f}, but a qualitative topic "
+        f"is cleared only by a manual mark. Clearing it releases: {', '.join(dependents)}. "
+        f"{QUALITATIVE_CLEAR_HINT}"
+    )
 
 
 def _subject_coverage(gates: dict[int, dict], topics: list[Topic]) -> dict[int, float]:
@@ -179,13 +205,21 @@ def recommend(
     exam_days = _exam_days(db, {t.subject_id for t in topics})
     session_mins = get_preferences(db, user_id).get("session_length_mins", 30)
 
+    # F2: an open qualitative prerequisite that blocks dependents, and the dependents it releases.
+    released: dict[int, list[str]] = {}
+    for t in topics:
+        for p in _unmet(gates, prereqs[t.id]):
+            if _qualitative_open(gates[p]) and not gates[p]["deferred"]:
+                released.setdefault(p, []).append(names.get(t.id, f"topic {t.id}"))
+
     candidates: list[dict] = []
     for t in topics:
         gate = gates[t.id]
         if gate["deferred"]:
             # GAP-01: a learner-deferred objective is not recommended until resumed.
             continue
-        if gate["state"] in COVERED_STATES and (gate["confidence"] or 0) >= COVERED_CONFIDENCE:
+        needs_check = t.id in released and gate["state"] in COVERED_STATES
+        if gate["state"] in COVERED_STATES and (gate["confidence"] or 0) >= COVERED_CONFIDENCE and not needs_check:
             # F6: already covered, so it is not filler. Read from the same gate the learner-state facade reports.
             continue
         # GAP-01: gate-aware readiness; every prerequisite's evidence gate must be cleared.
@@ -208,6 +242,10 @@ def recommend(
         )
         reason = _reason(gate, unmet, gates, names)
         code = _reason_code(gate, unmet, gates)
+        text = _reason_text(code, gate, reason)
+        if needs_check and not unmet:
+            code = REASON_NEEDS_CHECK
+            text = _needs_check_text(gate, released[t.id])
         candidates.append(
             {
                 "topic_id": t.id,
@@ -219,7 +257,7 @@ def recommend(
                 "confidence": gate["confidence"],
                 "reason": reason,
                 "reason_code": code,
-                "reason_text": _reason_text(code, gate, reason),
+                "reason_text": text,
                 "next_action": gate["next_action"],
                 "gate_cleared": gate["cleared"],
                 "override": gate["override"],

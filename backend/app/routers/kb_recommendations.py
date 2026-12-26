@@ -1,8 +1,9 @@
-"""Idea 97 — recommendation engine router.
+"""Idea 97 / P8-02 — recommendation engine router.
 
-- ``GET /api/kb/recommendations`` — ranked cross-domain items with explainable
-  reasons (phrase 65).
-- ``POST /api/kb/recommendations/feedback`` — accept/skip logged (phrase 66).
+- ``GET /api/kb/recommendations`` — the one ranked list with explainable reasons (phrase 65).
+- ``POST /api/kb/recommendations/{item_id}/feedback`` — accept/skip logged (phrase 66); skip dismisses,
+  accept records acceptance.
+- ``POST /api/kb/recommendations/{item_id}/dismiss`` and ``/restore`` — persistent dismissal (report 2.3).
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api/kb", tags=["kb-recommendations"])
 
 @router.get("/recommendations")
 def list_recommendations(
-    limit: int = Query(default=8, ge=1, le=30),
+    limit: int = Query(default=5, ge=1, le=30),
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
@@ -45,5 +46,30 @@ def recommendation_feedback(
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
+    db.commit()
+    return result
+
+
+@router.post("/recommendations/{item_id}/dismiss")
+def dismiss_recommendation(
+    item_id: str,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        result = rec_service.dismiss(db, current_user.id, item_id)
+    except LookupError:
+        raise HTTPException(404, "not a current recommendation")
+    db.commit()
+    return result
+
+
+@router.post("/recommendations/{item_id}/restore")
+def restore_recommendation(
+    item_id: str,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    result = rec_service.restore(db, current_user.id, item_id)
     db.commit()
     return result

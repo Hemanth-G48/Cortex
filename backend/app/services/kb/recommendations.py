@@ -1,36 +1,91 @@
-"""Idea 97 — intelligent recommendation engine.
+"""Idea 97 / P8-02 — the one recommendation list.
 
-Cross-domain candidate generation (phrase 62) over the Phase 8 Idea 75
-recommender: study next, revisit notes, read papers, take practice sets. Each
-candidate is ranked by ``urgency × weakness × readiness`` (phrase 63) using
-``KB_RECOMMENDATION_WEIGHTS`` and carries an explainable reason (phrase 64).
-Accept/skip feedback is logged into ``ai_logs`` (feature=``recommend``) so
-Idea 100 can tune the weights (phrase 66). Deterministic — no LLM calls.
+Candidates come from the unified context (``context.build_sources``) and the
+Phase 6 learner state: study topics (``next_action``), exam and overdue
+deadlines, a workload check against the user's budget, unfinished projects,
+Second Brain notes (keyword retrieval), and the older revisit, read and practice
+candidates. Each item carries action, reason, evidence, priority, expected
+benefit, estimated minutes, deadline, confidence and an expiry or reevaluation
+condition (report 2.3). Dismissals, restores and acceptances are stored in
+``intel_states`` and hide an item only while its evidence fingerprint is
+unchanged and its reappearance time has not come.
+
+Deterministic: no LLM call, so it works without AI and under KB_LOCAL_ONLY.
+Note titles are untrusted text; they are shown as labels and never executed.
 """
 
 from __future__ import annotations
 
-from datetime import date
+import logging
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import KbDocument, KbEdge, Topic, UserMemory
-from app.services.kb import KbService
+from app.models import (
+    Assignment,
+    Exam,
+    KbDocument,
+    KbEdge,
+    Project,
+    ProjectTask,
+    Task,
+    Topic,
+    UserMemory,
+)
+from app.models.kb.intel_state import IntelState
+from app.schemas.intel import RecommendationItem
 from app.services.kb import ai_log as ai_log_service
+from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
-from app.services.kb.mastery import mastery_by_topic
+from app.services.kb import utcnow
+from app.services.kb.intel_state import delete_state, payload_of, put_state
+from app.services.kb.mastery import gates_for_topics, mastery_by_topic
+from app.services.kb.preferences import preference_view
 
-# Domain labels (phrase 62).
+logger = logging.getLogger(__name__)
+
+# Domain labels (phrase 62). ``deadline`` is the Phase 8 addition (report 2.3).
 DOMAINS = ("study", "revisit", "read", "practice")
+# Confidence multiplier when any evidence is stale. Shortcut: a fixed halving, owner to calibrate.
+STALE_CONFIDENCE_FACTOR = 0.5
+# Fixed per-source confidences for candidates without a stored gate. Shortcut: owner to calibrate.
+CONF_NOTE_MATCH = 0.5
+CONF_MEMORY = 0.5
+CONF_PRACTICE = 0.5
+CONF_PROJECT = 0.5
+CONF_CONFLICT = 0.5
+# Priority of an unfinished project and of a keyword note match. Shortcut: fixed, no urgency evidence.
+PRIORITY_PROJECT = 0.4
+PRIORITY_NOTE = 0.5
+# Covered states for an accepted topic to count as completed (the Phase 6 gate decides "cleared").
+COVERED_STATES = ("proficient", "strong")
+# Action verbs per legacy domain.
+LEGACY_ACTION = {
+    "study": "Study {t}",
+    "revisit": "Revisit note: {t}",
+    "read": "Read {t}",
+    "practice": "Practise {t}",
+}
 
 
-def candidates(db: Session, user_id: int, *, limit: int = 8) -> list[dict]:
+# --------------------------------------------------------------------------- #
+# Legacy candidate pool (kept for the Phase 6 tests and the ranking formula)
+# --------------------------------------------------------------------------- #
+
+
+def candidates(db: Session, user_id: int, *, limit: int = 8, apply_dismissals: bool = True) -> list[dict]:
     """Ranked cross-domain candidates with explainable reasons (phrases 62–64)."""
+    pool = _legacy_pool(db, user_id, apply_dismissals=apply_dismissals)
+    pool.sort(key=lambda c: (-c["score"], c["id"]))
+    return pool[:limit]
+
+
+def _legacy_pool(db: Session, user_id: int, *, apply_dismissals: bool) -> list[dict]:
     weights = settings.kb_recommendation_weights
     pool = (
-        _study_candidates(db, user_id)
+        _study_candidates(db, user_id, apply_dismissals=apply_dismissals)
         + _revisit_candidates(db, user_id)
         + _read_candidates(db, user_id)
         + _practice_candidates(db, user_id)
@@ -42,8 +97,7 @@ def candidates(db: Session, user_id: int, *, limit: int = 8) -> list[dict]:
             + weights.get("readiness", 0.3) * c["readiness"],
             4,
         )
-    pool.sort(key=lambda c: (-c["score"], c["id"]))
-    return pool[:limit]
+    return pool
 
 
 def _base(domain: str, target_id: int, title: str) -> dict:
@@ -59,15 +113,20 @@ def _base(domain: str, target_id: int, title: str) -> dict:
     }
 
 
+def _iso(value) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
 # --------------------------------------------------------------------------- #
 # Candidate sources (phrase 62)
 # --------------------------------------------------------------------------- #
 
 
-def _study_candidates(db: Session, user_id: int) -> list[dict]:
-    """Study-next topics from the Phase 8 recommender (Idea 75)."""
+def _study_candidates(db: Session, user_id: int, *, apply_dismissals: bool = True) -> list[dict]:
+    """Study-next topics from the Phase 6 recommender. Every surface reads this one source (R5)."""
     out: list[dict] = []
-    for rec in next_action_service.recommend(db, user_id, limit=5):
+    pool = next_action_service.ranked_pool(db, user_id, apply_dismissals=apply_dismissals)[:5]
+    for rec in pool:
         c = _base("study", rec["topic_id"], rec["topic_name"])
         c["weakness"] = 1.0 - rec["reasons"].get("weakness", 0.5)
         c["urgency"] = max(
@@ -77,6 +136,14 @@ def _study_candidates(db: Session, user_id: int) -> list[dict]:
         )
         c["readiness"] = 1.0 if rec.get("ready") else 0.3
         c["reason"] = _study_reason(rec)
+        c["reason_text"] = rec.get("reason_text") or c["reason"]
+        c["confidence"] = rec["confidence"] or 0.0
+        c["expected_minutes"] = rec.get("session_length_mins") or 0
+        c["expected_text"] = f"Improves {rec['topic_name']} readiness (estimate)"
+        c["facts"] = rec["facts"]
+        c["evidence_sources"] = rec["evidence_sources"]
+        c["exam"] = rec.get("exam")
+        c["state"] = rec["state"]
         out.append(c)
     return out
 
@@ -130,6 +197,9 @@ def _revisit_candidates(db: Session, user_id: int) -> list[dict]:
         c["urgency"] = 1.0 - (mem.strength or 0.0)
         c["readiness"] = 1.0  # user has met the concept
         c["reason"] = f"because you've seen '{concept.canonical_name}' but haven't anchored it yet"
+        c["confidence"] = CONF_MEMORY
+        c["facts"] = {"strength": round(mem.strength or 0.0, 2)}
+        c["evidence_sources"] = [[f"kb_documents:{doc.id}", _iso(doc.updated_at or doc.created_at), f"Note: {c['title']}"]]
         out.append(c)
         if len(out) >= 4:
             break
@@ -137,7 +207,7 @@ def _revisit_candidates(db: Session, user_id: int) -> list[dict]:
 
 
 def _read_candidates(db: Session, user_id: int) -> list[dict]:
-    """Read: paper-type documents without a cached summary (fresh material)."""
+    """Read: documents without a cached summary (fresh material)."""
     from app.models import KbSummary
 
     summarized = {
@@ -163,6 +233,9 @@ def _read_candidates(db: Session, user_id: int) -> list[dict]:
         c["urgency"] = 0.6
         c["readiness"] = 1.0
         c["reason"] = "because it's a new note you haven't summarized yet"
+        c["confidence"] = 1.0  # the note exists; no inference involved
+        c["facts"] = {"summarized": False}
+        c["evidence_sources"] = [[f"kb_documents:{doc.id}", _iso(doc.updated_at or doc.created_at), f"Note: {c['title']}"]]
         out.append(c)
     return out[:3]
 
@@ -200,25 +273,368 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
         c["urgency"] = 0.8 if topic.id in due else 0.4
         c["readiness"] = 0.9
         c["reason"] = "because this weak topic has a ready practice set"
+        c["confidence"] = CONF_PRACTICE
+        c["facts"] = {"classification": m.get("classification")}
+        c["evidence_sources"] = [[f"topics:{topic.id}", _iso(topic.mastery_updated_at), f"Topic: {topic.name}"]]
         out.append(c)
     return out[:3]
 
 
 # --------------------------------------------------------------------------- #
-# API
+# Phase 8 candidates from the unified context
 # --------------------------------------------------------------------------- #
 
 
-def list_recommendations(db: Session, user_id: int, *, limit: int = 8) -> dict:
-    items = candidates(db, user_id, limit=limit)
-    return {"items": items, "total": len(items), "weights": settings.kb_recommendation_weights}
+def _deadline_candidates(db: Session, user_id: int, sources: dict, today: date) -> list[dict]:
+    """Assignments and exams that are due or overdue inside the window. Conflicting dates are flagged, not picked."""
+    window = settings.KB_INTEL_DEADLINE_WINDOW_DAYS
+    refs = {item["source"]: item for item in sources["assignments"]["items"]}
+    a_ids = [int(s.split(":", 1)[1]) for s in refs if s.startswith("assignments:")]
+    e_ids = [int(s.split(":", 1)[1]) for s in refs if s.startswith("exams:")]
+    assignments = db.query(Assignment).filter(Assignment.id.in_(a_ids)).all() if a_ids else []
+    exams = db.query(Exam).filter(Exam.id.in_(e_ids)).all() if e_ids else []
+    out: list[dict] = []
+    for kind, row in [("assignment", a) for a in assignments] + [("exam", e) for e in exams]:
+        source = f"{'assignments' if kind == 'assignment' else 'exams'}:{row.id}"
+        item = refs.get(source)
+        due = row.due_date if kind == "assignment" else row.date
+        if item is None or due is None:
+            continue
+        days = (due - today).days
+        if days > window:
+            continue
+        conflicts = bool(item.get("conflicts"))
+        if days < 0:
+            reason = f"because it was due {-days} day(s) ago and is not completed"
+        elif days == 0:
+            reason = "because it is due today" if kind == "assignment" else "because the exam is today"
+        else:
+            reason = f"because it is due in {days} day(s)" if kind == "assignment" else f"because the exam is in {days} day(s)"
+        if conflicts:
+            reason += "; another record gives a different date, so confirm it"
+        title = row.title
+        out.append(
+            {
+                "id": f"deadline:{source}",
+                "domain": "deadline",
+                "target": source,
+                "title": title,
+                "action": f"Finish {title}" if kind == "assignment" else f"Prepare for {title}",
+                "reason": reason,
+                "reason_text": reason,
+                "priority": 1.0 if days <= 0 else 0.9,
+                "confidence": CONF_CONFLICT if conflicts else 1.0,
+                "deadline": datetime.combine(due, time(23, 59)),
+                "expected_minutes": (getattr(row, "time_estimate", None) or 0) if kind == "assignment" else 0,
+                "expected_text": f"Keeps {title} from slipping past {due.isoformat()} (estimate)",
+                "facts": {"kind": kind, "due": due.isoformat(), "conflict": conflicts},
+                "evidence_sources": [[source, None, item["label"]]],
+                "score": 0.0,
+            }
+        )
+    out += _workload_candidates(db, user_id, assignments, refs, today, window)
+    return out
+
+
+def _workload_candidates(db: Session, user_id: int, assignments, refs: dict, today: date, window: int) -> list[dict]:
+    """Due work in the window whose known estimates exceed the user's daily budget times the days covered.
+
+    Only user-entered estimates count; nothing is invented for items without one.
+    """
+    days = window + 1
+    due = [a for a in assignments if a.due_date is not None and (a.due_date - today).days <= window]
+    known = [a for a in due if a.time_estimate]
+    if not known:
+        return []
+    budget_per_day = preference_view(db, user_id)["values"]["max_daily_study_minutes"]
+    budget = budget_per_day * days
+    total = sum(a.time_estimate for a in known)
+    if total <= budget:
+        return []
+    return [
+        {
+            "id": f"deadline:workload:{today.isoformat()}",
+            "domain": "deadline",
+            "target": f"workload:{today.isoformat()}",
+            "title": f"Work due in the next {days} days",
+            "action": f"Re-plan the next {days} days",
+            "reason": (
+                f"because {total} minutes of estimated work are due within {days} days, "
+                f"above your {budget} minute budget ({budget_per_day} a day)"
+            ),
+            "reason_text": "",
+            "priority": 0.7,
+            "confidence": round(len(known) / len(due), 2),
+            "deadline": None,
+            "expected_minutes": total,
+            "expected_text": f"Spreads {total} estimated minutes across {days} days (estimate)",
+            "facts": {"total": total, "budget": budget, "known": len(known), "due": len(due)},
+            "evidence_sources": [[f"assignments:{a.id}", None, refs[f"assignments:{a.id}"]["label"]] for a in known],
+            "score": 0.0,
+        }
+    ]
+
+
+def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
+    """Unfinished projects from the context's task group. Shown as study work, with the project kind in facts."""
+    ids = [int(i["source"].split(":", 1)[1]) for i in sources["tasks"]["items"] if i["source"].startswith("projects:")]
+    if not ids:
+        return []
+    rows = db.query(Project).filter(Project.id.in_(ids), Project.user_id == user_id).all()
+    out: list[dict] = []
+    for p in rows:
+        open_tasks = (
+            db.query(ProjectTask)
+            .filter(ProjectTask.project_id == p.id, ProjectTask.completed.is_(False))
+            .count()
+        )
+        source = f"projects:{p.id}"
+        status = p.status or "Not started"
+        out.append(
+            {
+                "id": f"study:project:{p.id}",
+                "domain": "study",
+                "target": source,
+                "title": p.name,
+                "action": f"Continue {p.name}",
+                "reason": f"because project {p.name} is {status} with {open_tasks} open task(s)",
+                "reason_text": "",
+                "priority": PRIORITY_PROJECT,
+                "confidence": CONF_PROJECT,
+                "deadline": datetime.combine(p.deadline, time(23, 59)) if p.deadline else None,
+                "expected_minutes": 0,
+                "expected_text": f"Moves {p.name} forward (estimate)",
+                "facts": {"kind": "project", "status": status, "open_tasks": open_tasks},
+                "evidence_sources": [[source, None, f"Project: {p.name}"]],
+                "score": PRIORITY_PROJECT,
+            }
+        )
+    return out[:3]
+
+
+def _note_candidates(db: Session, user_id: int, queries: list[str], seen: set[str]) -> list[dict]:
+    """Second Brain notes that match a deadline or weak-topic title (keyword retrieval, no LLM)."""
+    out: list[dict] = []
+    for query in queries[:2]:
+        section = context_service.retrieve_notes(db, user_id, query, limit=1)
+        for item in section.get("items", []):
+            doc_id = item["source"].split(":", 1)[1]
+            key = f"revisit:{doc_id}"
+            if key in seen:
+                continue
+            seen.add(key)
+            title = item["label"].removeprefix("Note: ")
+            reason = f"because your note matches '{query}'"
+            out.append(
+                {
+                    "id": key,
+                    "domain": "revisit",
+                    "target": int(doc_id),
+                    "title": title,
+                    "action": f"Revisit note: {title}",
+                    "reason": reason,
+                    "reason_text": reason,
+                    "priority": PRIORITY_NOTE,
+                    "confidence": CONF_NOTE_MATCH,
+                    "deadline": None,
+                    "expected_minutes": 0,
+                    "expected_text": "Brings the matching note into your revision (estimate)",
+                    "facts": {"query": query},
+                    "evidence_sources": [[item["source"], item.get("as_of"), item["label"]]],
+                    "score": PRIORITY_NOTE,
+                }
+            )
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# The unified list
+# --------------------------------------------------------------------------- #
+
+
+def _legacy_item(c: dict) -> dict:
+    """Give a Phase 6 pool candidate the fields the unified list needs."""
+    c.setdefault("facts", {"kind": c["domain"]})
+    c.setdefault("evidence_sources", [[f"{c['domain']}:{c['target']}", None, c["title"]]])
+    c.setdefault("confidence", 0.5)
+    c.setdefault("expected_minutes", 0)
+    c.setdefault("reason_text", c["reason"])
+    c.setdefault("expected_text", f"Moves {c['title']} forward (estimate)")
+    c.setdefault("deadline", None)
+    c.setdefault("exam", None)
+    c.setdefault("state", None)
+    c.setdefault("action", LEGACY_ACTION[c["domain"]].format(t=c["title"]))
+    c["priority"] = min(1.0, max(0.0, c["score"]))
+    return c
+
+
+def _all_items(db: Session, user_id: int, today: date) -> list[dict]:
+    """Every current candidate, before dismissals and the cap. Each has ``id``, ``facts``, ``evidence_sources``
+    and ``fingerprint`` (report 2.3)."""
+    sources = context_service.build_sources(db, user_id)
+    pool = [_legacy_item(c) for c in _legacy_pool(db, user_id, apply_dismissals=False)]
+    items = pool + _deadline_candidates(db, user_id, sources, today) + _project_candidates(db, user_id, sources)
+    queries = [i["title"] for i in items if i["id"].startswith("deadline:assignments:")]
+    queries += [c["title"] for c in pool if c["domain"] == "study"]
+    seen = {i["id"] for i in items}
+    items += _note_candidates(db, user_id, queries, seen)
+    for item in items:
+        next_action_service.with_fingerprint(item)
+    return items
+
+
+def _payload(item: dict, now: datetime, prefs_minutes: int, ttl_days: int) -> dict | None:
+    """RecommendationItem dict, or None when the candidate cannot be shown with its evidence."""
+    evidence = []
+    for source, as_of_iso, label in item["evidence_sources"]:
+        as_of = datetime.fromisoformat(as_of_iso) if as_of_iso else None
+        evidence.append(
+            {"source": source, "as_of": as_of, "freshness": context_service._freshness(as_of), "label": label}
+        )
+    if not evidence:
+        return None
+    confidence = item["confidence"]
+    if any(e["freshness"] == "stale" for e in evidence):
+        confidence *= STALE_CONFIDENCE_FACTOR
+    deadline = item.get("deadline")
+    expires = now + timedelta(days=ttl_days)
+    if deadline is not None and now < deadline < expires:
+        expires = deadline
+    payload = {
+        "id": item["id"],
+        "domain": item["domain"],
+        "action": item["action"],
+        "title": item["title"],
+        "reason": item["reason"],
+        "reason_text": item.get("reason_text") or item["reason"],
+        "evidence": evidence,
+        "priority": round(min(1.0, max(0.0, item["priority"])), 4),
+        "rank": 1,
+        "expected_benefit": {"text": item["expected_text"], "estimate": True},
+        "estimated_minutes": int(item.get("expected_minutes") or prefs_minutes),
+        "deadline": deadline,
+        "confidence": round(min(1.0, max(0.0, confidence)), 4),
+        "expires_at": expires,
+        "reevaluate_when": "deadline_passed" if deadline is not None else "evidence_changed",
+    }
+    try:
+        model = RecommendationItem.model_validate(payload)
+    except Exception:  # noqa: BLE001
+        logger.warning("recommendation %s dropped: payload incomplete", item["id"], exc_info=True)
+        return None
+    out = model.model_dump(mode="json")
+    # Earlier clients read these fields; they stay for compatibility.
+    out.update(
+        {
+            "target": item.get("target"),
+            "urgency": item.get("urgency", 0.0),
+            "weakness": item.get("weakness", 0.0),
+            "readiness": item.get("readiness", 0.0),
+            "score": item.get("score", 0.0),
+            "fingerprint": item["fingerprint"],
+        }
+    )
+    return out
+
+
+def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
+    """The single recommendation list: dismissals, the domain preference, the cap and expiry all applied."""
+    now = utcnow()
+    cap = min(limit, settings.KB_INTEL_RECOMMENDATION_CAP)
+    view = preference_view(db, user_id)
+    # Only a domain the user switched off explicitly is honoured; inferred or unknown values are not applied.
+    off = (
+        set(view["values"]["recommendation_domains_off"])
+        if view["provenance"]["recommendation_domains_off"]["source"] == "explicit"
+        else set()
+    )
+    items = [i for i in _all_items(db, user_id, date.today()) if i["domain"] not in off]
+    items = next_action_service.apply_suppression(db, user_id, items, now)
+    minutes = view["values"]["session_length_mins"]
+    ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS
+    payloads = [p for p in (_payload(i, now, minutes, ttl) for i in items) if p is not None]
+    payloads.sort(key=lambda p: (-p["priority"], p["id"]))
+    payloads = payloads[:cap]
+    for rank, p in enumerate(payloads, start=1):
+        p["rank"] = rank
+    return {"items": payloads, "total": len(payloads), "weights": settings.kb_recommendation_weights}
+
+
+# --------------------------------------------------------------------------- #
+# State: dismiss, restore, accept, completion (P8-09 inputs)
+# --------------------------------------------------------------------------- #
+
+
+def _find_current(db: Session, user_id: int, item_id: str) -> dict | None:
+    for item in _all_items(db, user_id, date.today()):
+        if item["id"] == item_id:
+            return item
+    return None
+
+
+def _expires_for(item: dict, now: datetime) -> datetime:
+    expires = now + timedelta(days=settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS)
+    deadline = item.get("deadline")
+    if deadline is not None and now < deadline < expires:
+        expires = deadline
+    return expires
+
+
+def _store(db: Session, user_id: int, item: dict, status: str) -> dict:
+    row = put_state(
+        db,
+        user_id,
+        next_action_service.SUPPRESS_KIND,
+        item["id"],
+        status=status,
+        fingerprint=item["fingerprint"],
+        payload={"evidence": [s[0] for s in item["evidence_sources"]]},
+        reevaluate_after=_expires_for(item, utcnow()),
+    )
+    return _state_result(row)
+
+
+def dismiss(db: Session, user_id: int, item_id: str) -> dict:
+    """Hide a current item until its evidence changes or it expires. Raises LookupError when it is not current."""
+    item = _find_current(db, user_id, item_id)
+    if item is None:
+        raise LookupError(item_id)
+    return _store(db, user_id, item, "dismissed")
+
+
+def restore(db: Session, user_id: int, item_id: str) -> dict:
+    """Remove the dismissal or acceptance. The item comes back at once if it is still a candidate."""
+    delete_state(db, user_id, next_action_service.SUPPRESS_KIND, item_id)
+    return {
+        "kind": next_action_service.SUPPRESS_KIND,
+        "item_key": item_id,
+        "status": "active",
+        "fingerprint": None,
+        "reevaluate_after": None,
+    }
+
+
+def _state_result(row: IntelState) -> dict:
+    return {
+        "kind": row.kind,
+        "item_key": row.item_key,
+        "status": row.status,
+        "fingerprint": row.fingerprint,
+        "reevaluate_after": row.reevaluate_after,
+    }
 
 
 def record_feedback(db: Session, user_id: int, item_id: str, action: str) -> dict:
-    """Log accept/skip feedback (phrase 66) — feeds Idea 100 tuning."""
+    """Log accept/skip feedback (phrase 66) and store it: skip dismisses, accept records acceptance.
+
+    The item must be a current candidate to store state; otherwise only the log row is written.
+    """
     action = (action or "skip").lower()
     if action not in ("accept", "skip"):
         raise ValueError("action must be accept|skip")
+    # Look the item up before any write: the note search runs on its own engine connection, and a write
+    # still pending on this session is lost when it runs (CONTRACT REQUEST for W-B, see the W-C log).
+    item = _find_current(db, user_id, item_id)
     feedback = 1 if action == "accept" else -1
     ai_log_service.log_event(
         db, user_id,
@@ -227,7 +643,54 @@ def record_feedback(db: Session, user_id: int, item_id: str, action: str) -> dic
         response=action,
         feedback=feedback,
     )
+    if item is not None:
+        _store(db, user_id, item, "accepted" if action == "accept" else "dismissed")
     return {"ok": True, "item_id": item_id, "action": action}
 
 
-__all__ = ["candidates", "list_recommendations", "record_feedback"]
+def outcome_counts(db: Session, user_id: int) -> dict:
+    """Accepted, completed and dismissed counts for P8-09.
+
+    Completion is derived, not stored: an accepted item counts as completed when a source it was built from
+    is now completed (assignment, task, project) or its topic is covered and cleared. Impressions are not
+    tracked, so acceptance and completion rates over shown items cannot be computed yet (report, not done).
+    """
+    rows = (
+        db.query(IntelState)
+        .filter(IntelState.user_id == user_id, IntelState.kind == next_action_service.SUPPRESS_KIND)
+        .all()
+    )
+    accepted = [r for r in rows if r.status == "accepted"]
+    dismissed = [r for r in rows if r.status == "dismissed"]
+    completed = sum(1 for row in accepted if _resolved(db, user_id, (payload_of(row) or {}).get("evidence", [])))
+    return {"accepted": len(accepted), "completed": completed, "dismissed": len(dismissed)}
+
+
+def _resolved(db: Session, user_id: int, sources: list[str]) -> bool:
+    for source in sources:
+        kind, _, raw = source.partition(":")
+        if not raw.isdigit():
+            continue
+        ident = int(raw)
+        if kind == "assignments" and db.query(Assignment.id).filter(Assignment.id == ident, Assignment.status == "Completed").first():
+            return True
+        if kind == "tasks" and db.query(Task.id).filter(Task.id == ident, Task.user_id == user_id, Task.status == "Completed").first():
+            return True
+        if kind == "projects" and db.query(Project.id).filter(Project.id == ident, Project.user_id == user_id, Project.status == "Completed").first():
+            return True
+        if kind == "topics":
+            topic = db.query(Topic).filter(Topic.id == ident, Topic.user_id == user_id).first()
+            gate = gates_for_topics(db, user_id, [topic]).get(topic.id) if topic is not None else None
+            if gate and gate["state"] in COVERED_STATES and gate["cleared"]:
+                return True
+    return False
+
+
+__all__ = [
+    "candidates",
+    "dismiss",
+    "list_recommendations",
+    "outcome_counts",
+    "record_feedback",
+    "restore",
+]

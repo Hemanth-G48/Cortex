@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 // Vitest turns every CSS import into an empty string, so read the files directly (same as p7DesignTokens).
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
+import { JOB_COLORS } from '../components/kb/library/format';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 // Theme blocks live in the themes/ files as well as theme.css (same four files as p7DesignTokens).
@@ -88,5 +89,12 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     for (const [name, t] of themes)
       for (const s of SURFACES)
         expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // N-07: the RUNNING job chip is Chip(color = JOB_COLORS.running) with a 0x1a tint: #3b82f6 was 4.20:1 on the card.
+  it('N-07: running job chip text reaches 4.5:1 on its tint', () => {
+    for (const [name, t] of themes)
+      for (const s of SURFACES)
+        expect(chipRatio(t, JOB_COLORS.running, s, `${JOB_COLORS.running}1a`), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 });

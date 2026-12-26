@@ -11,7 +11,8 @@ export const STATUS_COLORS: Record<string, string> = {
 
 export const JOB_COLORS: Record<string, string> = {
   queued: '#6b7280',
-  running: '#3b82f6',
+  // #3b82f6 was 4.20:1 on its chip tint; #60a5fa clears 4.5:1 (also the progress-bar fill).
+  running: '#60a5fa',
   done: '#10b981',
   failed: '#ef4444',
   interrupted: '#f59e0b',

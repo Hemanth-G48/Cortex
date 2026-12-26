@@ -9,7 +9,7 @@ flags whether the first-run questionnaire has been finished.
 
 from __future__ import annotations
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, func
 
 from app.database import Base
 
@@ -34,3 +34,6 @@ class UserPreference(Base):
     onboarding_completed = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, nullable=True)
+    # Phase 8 (P8-07): field -> {source: default|explicit|inferred|unknown, updated_at}.
+    # NULL on rows written before this column existed (their values read as unknown).
+    provenance_json = Column(Text, nullable=True)

@@ -78,7 +78,9 @@ def test_rag_keeps_grounding_for_correct_paraphrases(split, monkeypatch):
     grounded = 0
     for row in rows:
         monkeypatch.setattr(ai_client, "generate", lambda prompt, *a, _claim=row["claim"], **k: f"{_claim} [1]")
-        result = rag.generate_grounded(None, 1, "question", [_note_item(row["block"])])
+        # Round 4: the question is the claim itself, so this measures support alone. The placeholder "question"
+        # shares no words with any note and is now (correctly) rejected by the question-relevance floor.
+        result = rag.generate_grounded(None, 1, row["claim"], [_note_item(row["block"])])
         grounded += bool(result["grounded"])
     assert grounded / len(rows) >= FLOOR, f"{split}: grounded {grounded}/{len(rows)} paraphrased answers"
 

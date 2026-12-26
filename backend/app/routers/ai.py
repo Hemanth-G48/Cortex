@@ -675,6 +675,7 @@ def ai_grade_answer(
         # the owner's learning events.
         from app.services.kb.grading import grade_answer
 
+        # FIX_G R4-1 (owner default D16): free text counts only when the learner attached a topic.
         result = grade_answer(
             db,
             current_user.id,
@@ -682,9 +683,17 @@ def ai_grade_answer(
             data.expected,
             data.answer,
             topic_id=data.topic_id,
+            counts_as_evidence=data.topic_id is not None,
         )
         db.commit()
-        return {**result["grade"], "ai_used": result["ai_used"], "mode": "advanced"}
+        return {
+            **result["grade"],
+            "ai_used": result["ai_used"],
+            "mode": "advanced",
+            "evidence_status": result["evidence_status"],
+            "counts_toward_mastery": result["counts_toward_mastery"],
+            "evidence_note": result["evidence_note"],
+        }
 
     prompt = (
         f'You are grading a student\'s flashcard answer. Question: "{data.question}"\n'

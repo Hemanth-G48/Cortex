@@ -258,11 +258,14 @@ def record_answer(
     )
 
     # Learning event (phrase 65): value = accuracy-ish correctness signal.
-    log_event(
-        db, user_id, event_type="practice", topic_id=topic_id, value=1.0 if correct else 0.0,
-        source_type=source_type, source_id=source_id, evidence_kind=evidence_kind, event_key=event_key,
-        question_id=question_id,
-    )
+    # FIX_G R4-1: an answer with no bank question id is not observed evidence; the tier still moves.
+    counted = False
+    if question_id is not None:
+        counted = log_event(
+            db, user_id, event_type="practice", topic_id=topic_id, value=1.0 if correct else 0.0,
+            source_type=source_type, source_id=source_id, evidence_kind=evidence_kind, event_key=event_key,
+            question_id=question_id,
+        ) is not None
     db.flush()
     return {
         "topic_id": topic_id,
@@ -270,6 +273,7 @@ def record_answer(
         "streak": state.streak,
         "tier_moved": moved,
         "accuracy_at_tier": round(acc, 3),
+        "counts_toward_mastery": counted,
     }
 
 

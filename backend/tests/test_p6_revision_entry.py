@@ -96,7 +96,8 @@ def test_p6_first_observed_result_enters_schedule(db_session, monkeypatch):
     monkeypatch.setattr(grading_service, "budget_allows", lambda *a, **k: True)
     monkeypatch.setattr(grading_service, "record_generation", lambda *a, **k: None)
     monkeypatch.setattr(grading_service, "retrieve_chunks", lambda *a, **k: [])
-    grading_service.grade_answer(db, uid, "Q?", "A", "A", topic_id=t_grade.id)
+    # FIX_G R4-1: the learner attached this free-text answer to a topic (D16), so it counts.
+    grading_service.grade_answer(db, uid, "Q?", "A", "A", topic_id=t_grade.id, counts_as_evidence=True)
     db.commit()
 
     schedules = {s.topic_id: s for s in _schedules(db, uid)}

@@ -295,6 +295,7 @@ def submit_attempt(
     # The old per-topic aggregate is no longer written; existing rows are not rewritten (D14, D31).
     # F1: log_event writes nothing for a question that is not approved, so such an item is not evidence.
     observed_topics: set[int] = set()
+    item_evidence: list[dict] = []
     for qid, tid, correct in item_results:
         event = log_event(
             db, user_id, event_type="quiz",
@@ -303,7 +304,14 @@ def submit_attempt(
             source_type="mock_attempt", source_id=attempt.id, evidence_kind="observed",
             event_key=f"mock_item:{attempt.id}:{qid}", question_id=qid,
         )
-        if event is not None and tid is not None:
+        counted = event is not None
+        # FIX_G R4-2: each item says whether it counts, so the learner can see the unverified ones.
+        item_evidence.append({
+            "question_id": qid,
+            "evidence_status": "approved" if counted else "unverified",
+            "counts_toward_mastery": counted,
+        })
+        if counted and tid is not None:
             observed_topics.add(int(tid))
     from app.services.kb import practice_review as review_service
     from app.services.kb.revision import enter_from_evidence
@@ -325,6 +333,13 @@ def submit_attempt(
         "per_topic": {
             str(tid): bucket for tid, bucket in per_topic.items()
         },
+        # FIX_G R4-2: the score is shown; only approved items count toward mastery.
+        "item_evidence": item_evidence,
+        "unverified_items": sum(1 for row in item_evidence if not row["counts_toward_mastery"]),
+        "evidence_note": (
+            "Items marked unverified are not approved questions: they are scored for this attempt "
+            "but do not count toward mastery."
+        ),
     }
 
 

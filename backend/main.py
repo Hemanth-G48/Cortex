@@ -47,6 +47,7 @@ from app.routers import (
     kb_domains,
     kb_capture_xp,
     kb_mastery,
+    kb_risk,
     leaderboard,
     writer,
 )
@@ -249,6 +250,7 @@ app.include_router(kb_folders.router)
 app.include_router(kb_domains.router)
 app.include_router(kb_capture_xp.router)
 app.include_router(kb_mastery.router)
+app.include_router(kb_risk.router)
 app.include_router(leaderboard.router)
 app.include_router(writer.router)
 

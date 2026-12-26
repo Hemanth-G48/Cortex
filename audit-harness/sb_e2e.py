@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 
 BASE = "http://localhost:8010"
-FIX = "/home/hemanth/cortex-audit-fixture/vault"
+FIX = "<home-path>/cortex-audit-fixture/vault"
 EVID = "/mnt/DataSSD/projects/cortex/productivity_app/audit-harness/evidence/sb-e2e-results.json"
 RESULTS = []
 
@@ -92,7 +92,7 @@ def search(q, mode=None):
 # ── Pre-cleanup: remove any leftover fixture source from an earlier run ────────
 sources = (req("GET", "/api/kb/sources")["json"] or {}).get("items", [])
 for s in sources:
-    if s.get("name") == "AUDIT fixture vault" or (s.get("root_path") or "").startswith("/home/hemanth/cortex-audit-fixture"):
+    if s.get("name") == "AUDIT fixture vault" or (s.get("root_path") or "").startswith("<home-path>/cortex-audit-fixture"):
         req("DELETE", f"/api/kb/sources/{s['id']}")
         print(f"pre-cleanup: removed stale fixture source {s['id']}")
 

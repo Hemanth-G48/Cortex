@@ -63,7 +63,7 @@ Business total (119 tables, excl. `kb_fts` family + `sqlite_stat1`): **80,249 ro
 `kb_eval_runs(id,user_id,golden_set,mode,queries,recall_at_k,precision_at_k,mrr,faithfulness,created_at)` ·
 `kb_chunks(id,user_id,document_id,seq,content,char_start,char_end,heading_path,token_estimate)` ·
 `kb_edges(…,provenance,target_type,target_concept_id,status)` ·
-`users`: 3 rows (1 Alex · 2 Demo Teacher · 3 hemanth; owner = id 1).
+`users`: 3 rows (1 Alex · 2 Demo Teacher · 3 `<owner-handle>`; owner = id 1).
 
 ## (c) Schema drift vs baseline / declared models
 

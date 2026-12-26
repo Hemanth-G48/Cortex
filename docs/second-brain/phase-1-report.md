@@ -123,7 +123,7 @@ Known test issues that this phase did not fix:
 - Vectors do not record which embedding model produced them, so a model change cannot be detected per vector.
 - Documents longer than 60,000 extracted characters are truncated without any flag.
 - Schema changes rely on hand-written additive column migrations; there is no schema version.
-- Two checkouts of the project exist (`/mnt/DataSSD/projects/cortex/productivity_app` and `/home/hemanth/productivity_app`). The registered vault lives under the second one.
+- Two checkouts of the project exist (`/mnt/DataSSD/projects/cortex/productivity_app` and `<home-path>/productivity_app`). The registered vault lives under the second one.
 
 ## Proposed for Phase 2
 

@@ -13,7 +13,7 @@ DB integrity before/after: `backend/student_os.db` md5 `d1a3404dd8d43244366bf2e0
 
 Env note: the agent shell exports a polluted `PYTHONPATH` (Hermes py3.14 site-packages)
 that breaks the backend venv numpy import. All Python checks below were run with
-`env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python …` (clean env).
+`env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python …` (clean env).
 
 ---
 

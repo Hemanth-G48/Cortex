@@ -7,7 +7,7 @@ no `backend/benchmark_gpu.py` run. This file is the only repo output.
 ## 1. Python baseline — PASS, exact Phase 0 count
 
 Command (clean env, literal `--ignore` form):
-`env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
+`env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
 
 Result: **`1788 passed, 1 skipped, 6 deselected, 79 warnings in 411.23s (0:06:51)`**, exit 0.
 Matches Phase 0 §10 expectation (~1788) exactly. The 6 deselected are conftest-marked as usual; the `--ignore` excludes only the mcp-backlinks file (known `requirements.txt:49` collection artefact).

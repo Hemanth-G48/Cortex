@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MAX_ITEMS, toneStyle, type DashTone } from './dashUtils';
 
@@ -11,6 +11,8 @@ export interface DashItem {
   chip?: { label: string; tone: DashTone };
   /** Control before the title, e.g. a completion checkbox. */
   leading?: ReactNode;
+  /** One quiet line under the row, e.g. the state label and reason (same as Today's items). */
+  detail?: ReactNode;
 }
 
 interface DashSectionProps {
@@ -64,15 +66,18 @@ export const DashSection = ({
               <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>{emptyText}</p>
             ) : (
               shown.map((it) => (
-                <div className="dash-row" key={it.key}>
-                  {it.leading}
-                  {it.to ? (
-                    <Link className="dash-row-title" to={it.to}>{it.title}</Link>
-                  ) : (
-                    <span className="dash-row-title">{it.title}</span>
-                  )}
-                  {it.chip && <span className="dash-chip" style={toneStyle[it.chip.tone]}>{it.chip.label}</span>}
-                </div>
+                <Fragment key={it.key}>
+                  <div className="dash-row">
+                    {it.leading}
+                    {it.to ? (
+                      <Link className="dash-row-title" to={it.to}>{it.title}</Link>
+                    ) : (
+                      <span className="dash-row-title">{it.title}</span>
+                    )}
+                    {it.chip && <span className="dash-chip" style={toneStyle[it.chip.tone]}>{it.chip.label}</span>}
+                  </div>
+                  {it.detail && <div style={{ padding: '0 0 0.4rem 1.6rem' }}>{it.detail}</div>}
+                </Fragment>
               ))
             )}
             {notice && (

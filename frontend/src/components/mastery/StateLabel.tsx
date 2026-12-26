@@ -16,6 +16,10 @@ const LABELS: Record<KbLearnerState, string> = {
   strong: 'Strong',
 };
 
+/** The state's display name, or null for a missing or unknown state. */
+export const stateLabel = (state?: string | null): string | null =>
+  state && state in LABELS ? LABELS[state as KbLearnerState] : null;
+
 export const StateLabel = ({ state, reason }: { state?: string | null; reason?: string | null }) => {
   if (!state || !(state in LABELS)) return null;
   return (

@@ -15,7 +15,8 @@ import { NextBestAction } from '../components/dashboard/NextBestAction';
 import { ExamReadinessCard } from '../components/dashboard/ExamReadinessCard';
 import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useExamReadiness } from '../hooks/useExamReadiness';
-import { byPriorityThenDue, dueInfo, pickNextAction, toneStyle } from '../components/dashboard/dashUtils';
+import { byPriorityThenDue, dueInfo, pickNextAction, recommendationReason, toneStyle } from '../components/dashboard/dashUtils';
+import { StateLabel } from '../components/mastery/StateLabel';
 import type { Task } from '../services/api';
 
 /**
@@ -138,6 +139,8 @@ export const Dashboard = () => {
 
   const reviewsDue = today.data?.morning.reviews_due ?? [];
   const learningState = statusOf(today, weekly);
+  // The weak-topic list has no reasons; the recommendation for the same topic (Today's payload) does.
+  const recByTopic = new Map((today.data?.morning.next_actions ?? []).map((r) => [r.topic_id, r]));
   const learningItems: DashItem[] = [
     ...(reviewsDue.length > 0
       ? [{
@@ -147,13 +150,17 @@ export const Dashboard = () => {
           chip: { label: 'revise', tone: 'warn' as const },
         }]
       : []),
-    ...(weekly.data?.weak_topics ?? []).map((w) => ({
-      key: `w-${w.topic_id}`,
-      title: w.topic_name,
-      // DASH-3: topic_id is a KB topic id (not a curriculum unit id), so use the topic's practice deep link.
-      to: `/practice?topic=${w.topic_id}`,
-      chip: { label: w.classification || 'weak', tone: 'muted' as const },
-    })),
+    ...(weekly.data?.weak_topics ?? []).map((w) => {
+      const rec = recByTopic.get(w.topic_id);
+      return {
+        key: `w-${w.topic_id}`,
+        title: w.topic_name,
+        // DASH-3: topic_id is a KB topic id (not a curriculum unit id), so use the topic's practice deep link.
+        to: `/practice?topic=${w.topic_id}`,
+        chip: { label: w.classification || 'weak', tone: 'muted' as const },
+        detail: rec && <StateLabel state={rec.state} reason={recommendationReason(rec)} />,
+      };
+    }),
   ];
 
   const deadlineState = statusOf(assignments, exams);

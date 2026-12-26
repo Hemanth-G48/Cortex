@@ -877,6 +877,8 @@ export interface KbRecommendItem {
   reason?: string;
   /** The full reason sentence the backend shows for this recommendation (preferred over `reason`). */
   reason_text?: string;
+  /** Machine-readable reason (e.g. `weak_state`, `blocked_by_prerequisite`), used when `reason_text` is absent. */
+  reason_code?: string;
 }
 
 export interface KbConnectSuggestion {

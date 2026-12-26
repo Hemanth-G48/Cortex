@@ -294,17 +294,21 @@ def _assignment_items(db: Session, user_id: int) -> list[dict]:
     if not course_ids:
         return []
     rows = [
-        (f"assignments:{a.id}", "Assignment", a.title, a.course_id, a.due_date)
+        (f"assignments:{a.id}", "Assignment", a.title, a.course_id, a.due_date, a.updated_at)
         for a in db.query(Assignment).filter(Assignment.course_id.in_(course_ids), Assignment.status != "Completed").all()
     ] + [
-        (f"exams:{e.id}", "Exam", e.title, e.course_id, e.date)
+        (f"exams:{e.id}", "Exam", e.title, e.course_id, e.date, e.updated_at)
         for e in db.query(Exam).filter(Exam.course_id.in_(course_ids), Exam.date >= date.today()).all()
     ]
     rows.sort(key=lambda r: (r[4], r[0]))
-    items = [_item(src, f"{kind}: {title} due {due.isoformat()}", "confirmed") for src, kind, title, _c, due in rows]
+    # as_of is the row's updated_at (W-A2). NULL (rows from before the column) means freshness unknown.
+    items = [
+        _item(src, f"{kind}: {title} due {due.isoformat()}", "confirmed", _as_dt(stamp))
+        for src, kind, title, _c, due, stamp in rows
+    ]
     # Same normalised title and course, different due dates: flag every row, pick none.
     groups: dict[tuple, list[int]] = defaultdict(list)
-    for idx, (_src, _kind, title, course_id, _due) in enumerate(rows):
+    for idx, (_src, _kind, title, course_id, _due, _stamp) in enumerate(rows):
         groups[(" ".join(title.lower().split()), course_id)].append(idx)
     for idxs in groups.values():
         if len({rows[i][4] for i in idxs}) > 1:
@@ -322,7 +326,10 @@ def _course_items(db: Session, user_id: int) -> list[dict]:
         .all()
     )
     return [
-        _item(f"courses:{c.id}", f"Course: {c.title}" + (f" (subject: {name})" if name else ""), "confirmed")
+        _item(
+            f"courses:{c.id}", f"Course: {c.title}" + (f" (subject: {name})" if name else ""), "confirmed",
+            _as_dt(c.updated_at),
+        )
         for c, name in rows
     ]
 
@@ -341,7 +348,7 @@ def _grade_items(db: Session, user_id: int) -> list[dict]:
             f"grades:{g.id}",
             f"Grade: {g.title} {(g.points_earned or 0):g}/{(g.points_possible or 0):g} in {course_title}",
             "confirmed",
-            _as_dt(g.date),
+            _as_dt(g.updated_at),  # W-A2: the row's own timestamp; the exam date is not a freshness stamp
         )
         for g, course_title in rows
     ]
@@ -351,7 +358,10 @@ def _task_items(db: Session, user_id: int) -> list[dict]:
     tasks = db.query(Task).filter(Task.user_id == user_id, Task.status != "Completed").order_by(Task.id).all()
     projects = db.query(Project).filter(Project.user_id == user_id, Project.status != "Completed").order_by(Project.id).all()
     items = [
-        _item(f"tasks:{t.id}", f"Task: {t.title}" + (f" due {t.due_date.isoformat()}" if t.due_date else ""), "confirmed")
+        _item(
+            f"tasks:{t.id}", f"Task: {t.title}" + (f" due {t.due_date.isoformat()}" if t.due_date else ""),
+            "confirmed", _as_dt(t.updated_at),
+        )
         for t in tasks
     ]
     items += [
@@ -359,6 +369,7 @@ def _task_items(db: Session, user_id: int) -> list[dict]:
             f"projects:{p.id}",
             f"Project: {p.name}" + (f" deadline {p.deadline.isoformat()}" if p.deadline else ""),
             "confirmed",
+            _as_dt(p.updated_at),
         )
         for p in projects
     ]
@@ -505,7 +516,7 @@ def _plan_items(db: Session, user_id: int) -> list[dict]:
         return []
     # A study plan is generated, not typed by the user, so it is never labelled confirmed.
     when = f", exam {plan.exam_date}" if plan.exam_date else ""
-    return [_item(f"study_plans:{plan.id}", f"Study plan: {plan.subject}{when}", "inferred")]
+    return [_item(f"study_plans:{plan.id}", f"Study plan: {plan.subject}{when}", "inferred", _as_dt(plan.updated_at))]
 
 
 SOURCE_BUILDERS = (

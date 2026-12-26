@@ -45,6 +45,13 @@ def _revision_events(db, uid: int) -> int:
 
 def _mock(db, uid: int, topic: Topic, topic_id_in_paper: int | None = None):
     tid = topic.id if topic_id_in_paper is None else topic_id_in_paper
+    # F1: the paper's question 1 must be an approved bank row for its answer to count as evidence.
+    if db.get(PracticeQuestion, 1) is None:
+        db.add(PracticeQuestion(
+            id=1, user_id=uid, topic_id=tid, question="Paper question one?", options=json.dumps(["A", "B"]),
+            answer="A", difficulty="M", status="approved", question_hash=question_hash("Paper question one?"),
+        ))
+        db.commit()
     mock = MockTest(
         user_id=uid, subject_id=topic.subject_id, title="Synthetic mock", duration_mins=60, status="active",
         structure_json=json.dumps({"questions": [{"id": 1, "topic_id": tid, "answer": "A"}]}),

@@ -211,6 +211,7 @@ def record_answer(
     source_id: int | None = None,
     event_key: str | None = None,
     evidence_kind: str | None = None,
+    question_id: int | None = None,
 ) -> dict:
     """Record one answer and apply the IRT-lite tier update (phrases 63–65).
 
@@ -260,6 +261,7 @@ def record_answer(
     log_event(
         db, user_id, event_type="practice", topic_id=topic_id, value=1.0 if correct else 0.0,
         source_type=source_type, source_id=source_id, evidence_kind=evidence_kind, event_key=event_key,
+        question_id=question_id,
     )
     db.flush()
     return {

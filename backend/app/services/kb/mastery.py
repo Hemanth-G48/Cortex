@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.models import CurriculumSubject, LearningEvent, MasteryOverride, Topic
 from app.models.kb.practice_interaction import PracticeInteraction
+from app.models.kb.practice_question import PracticeQuestion
 from app.services.kb import utcnow
 from app.services.kb.mastery_policy import (
     DEFAULT_KNOWLEDGE_TYPE,
@@ -42,6 +43,24 @@ def _existing_by_key(db: Session, user_id: int, event_key: str) -> LearningEvent
     )
 
 
+_APPROVED = "approved"  # same value as questions.APPROVED; literal here to avoid an import cycle
+
+
+def approved_question_ids(db: Session, user_id: int, question_ids) -> set[int]:
+    """Which of ``question_ids`` are this user's approved questions (one query)."""
+    ids = [int(q) for q in question_ids if q is not None]
+    if not ids:
+        return set()
+    return {
+        row[0]
+        for row in db.query(PracticeQuestion.id).filter(
+            PracticeQuestion.user_id == user_id,
+            PracticeQuestion.id.in_(ids),
+            PracticeQuestion.status == _APPROVED,
+        )
+    }
+
+
 def log_event(
     db: Session,
     user_id: int,
@@ -53,17 +72,28 @@ def log_event(
     source_id: int | None = None,
     evidence_kind: str | None = None,
     event_key: str | None = None,
-) -> LearningEvent:
+    question_id: int | None = None,
+) -> LearningEvent | None:
     """Append a learning event and recompute the topic's mastery (phrase 72).
 
     With ``event_key``, a replay returns the original row and writes nothing (P6-02).
     The insert runs in a savepoint so a racing writer's unique-index violation is
     caught here, not raised to the caller.
+
+    F1: an observed result on a question that is not approved (pending, rejected or unknown)
+    is not evidence. Nothing is written and ``None`` is returned, for every caller. The learner's
+    own score for the attempt is computed by the caller and is unaffected.
     """
     if event_key is not None:
         existing = _existing_by_key(db, user_id, event_key)
         if existing is not None:
             return existing
+    if (
+        evidence_kind == "observed"
+        and question_id is not None
+        and int(question_id) not in approved_question_ids(db, user_id, [question_id])
+    ):
+        return None
     event = LearningEvent(
         user_id=user_id,
         topic_id=topic_id,

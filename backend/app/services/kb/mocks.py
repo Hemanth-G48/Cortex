@@ -293,19 +293,23 @@ def submit_attempt(
 
     # One observed item event per question (P6-05, W4 D-1). Keyed, so a replay cannot double count.
     # The old per-topic aggregate is no longer written; existing rows are not rewritten (D14, D31).
+    # F1: log_event writes nothing for a question that is not approved, so such an item is not evidence.
+    observed_topics: set[int] = set()
     for qid, tid, correct in item_results:
-        log_event(
+        event = log_event(
             db, user_id, event_type="quiz",
             topic_id=None if tid is None else int(tid),
             value=1.0 if correct else 0.0,
             source_type="mock_attempt", source_id=attempt.id, evidence_kind="observed",
-            event_key=f"mock_item:{attempt.id}:{qid}",
+            event_key=f"mock_item:{attempt.id}:{qid}", question_id=qid,
         )
+        if event is not None and tid is not None:
+            observed_topics.add(int(tid))
     from app.services.kb import practice_review as review_service
     from app.services.kb.revision import enter_from_evidence
 
     # First observed result puts the topic into the revision schedule (P6-13); idempotent per topic.
-    for tid in {t for _, t, _ in item_results if t is not None}:
+    for tid in observed_topics:
         enter_from_evidence(db, user_id, tid)
     for qid in missed:
         review_service.enqueue_wrong_answer(db, user_id, qid)

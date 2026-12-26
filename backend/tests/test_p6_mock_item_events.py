@@ -10,8 +10,9 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from app.models import CurriculumSubject, LearningEvent, MockTest, MockTestAttempt, Topic, User
+from app.models import CurriculumSubject, LearningEvent, MockTest, MockTestAttempt, PracticeQuestion, Topic, User
 from app.services.kb.mocks import submit_attempt
+from app.services.kb.questions import question_hash
 
 QUESTIONS = [
     {"id": 101, "topic_id": None, "answer": "A"},  # topic filled in the fixture
@@ -33,8 +34,16 @@ def paper(db_session):
     t2 = Topic(user_id=uid, subject_id=subject.id, name="Scheduling", normalized_name="scheduling", status="confirmed")
     db_session.add_all([t1, t2])
     db_session.commit()
+    # F1: an item counts as evidence only if its question is approved, so the paper's questions are real approved rows.
     questions = [dict(QUESTIONS[0], topic_id=t1.id), dict(QUESTIONS[1], topic_id=t1.id),
                  dict(QUESTIONS[2], topic_id=t2.id)]
+    for q in questions:
+        db_session.add(PracticeQuestion(
+            id=q["id"], user_id=uid, topic_id=q["topic_id"], question=f"Approved bank question {q['id']}?",
+            options=json.dumps(["A", "B", "C", "D"]), answer=q["answer"], difficulty="M", status="approved",
+            question_hash=question_hash(f"Approved bank question {q['id']}?"),
+        ))
+    db_session.commit()
     mock = MockTest(user_id=uid, subject_id=subject.id, title="Synthetic mock", duration_mins=60,
                     structure_json=json.dumps({"questions": questions}), status="active")
     db_session.add(mock)

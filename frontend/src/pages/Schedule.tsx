@@ -198,7 +198,7 @@ export const Schedule = () => {
                       <td>{e.start_time}–{e.end_time}</td>
                       <td style={{ color: 'var(--text-secondary)' }}>{e.location ?? e.event_type ?? '—'}</td>
                       <td>
-                        <button onClick={() => handleDelete(e.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem' }}>Delete</button>
+                        <button aria-label={`Delete ${e.title}`} onClick={() => handleDelete(e.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem' }}>Delete</button>
                       </td>
                     </tr>
                   ))}

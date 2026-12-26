@@ -161,6 +161,13 @@ class Harness:
             self.db.execute(table.delete())
         self.db.commit()
         self.db.expunge_all()
+        # The calendar store is a separate SQLite file. The app's demo seed writes events relative to
+        # today (e.g. "Grocery run" 18:00 on today+3), which would leak into a scenario on that day.
+        from app.services.deeptutor.calendar.store import get_calendar_store
+
+        store = get_calendar_store()
+        for event in store.list_events():
+            store.delete_event(event.id)
         _health.clear_health_cache()
         _vi.invalidate()
         user = User(name="Owner")

@@ -238,6 +238,8 @@ def grade_interaction(
     review_service.record_graded(db, user_id, question.id, verdict.correct)
     if approved_question_ids(db, user_id, [question.id]):
         revision_service.enter_from_evidence(db, user_id, row.topic_id)  # first observed result (P6-13)
+    # FIX_G R4-2: say whether this answer counts. A question rejected after it was served is shown but not counted.
+    counts = bool(state["counts_toward_mastery"])
     payload = {
         "interaction_id": row.id,
         "status": ANSWERED,
@@ -247,6 +249,13 @@ def grade_interaction(
         "correct_answer": question.answer,
         "explanation": question.explanation or "",
         **state,
+        "evidence_status": "approved" if counts else "unverified",
+        "counts_toward_mastery": counts,
+        "evidence_note": (
+            "Approved practice question: counted as observed evidence."
+            if counts
+            else "This question is no longer approved: the verdict is shown, but the answer is not counted as mastery evidence."
+        ),
     }
     row.result_json = KbService.json_dumps(payload)
     db.flush()

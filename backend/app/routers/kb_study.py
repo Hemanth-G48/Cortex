@@ -30,6 +30,7 @@ from app.services.kb import plans as plans_service
 from app.services.kb import review_strategies
 from app.services.kb import revision as revision_service
 from app.services.kb import sessions as sessions_service
+from app.services.kb import study_priority
 from app.services.kb.mastery import mastery_by_topic, progress_payload
 from app.services.users import current_user
 
@@ -326,7 +327,7 @@ def weak_topics(
     )
     if subject_id:
         q = q.filter(Topic.subject_id == subject_id)
-    topics = q.all()
+    topics = q.order_by(Topic.id).all()
     mastery = mastery_by_topic(db, current_user.id, [t.id for t in topics])
     weak = [
         {
@@ -340,7 +341,9 @@ def weak_topics(
         for t in topics
         if mastery[t.id]["classification"] in ("weak", "unknown")
     ]
-    weak.sort(key=lambda x: x["score"])
+    # The one study-priority order (P6-18, rank_topics): the weakest-first mastery sort is not used here.
+    priority = study_priority.topic_priorities(db, current_user.id, topics)
+    weak.sort(key=lambda x: -priority[x["topic_id"]]["score"])  # stable: ties keep topic id order
     return {"items": weak[:limit], "total": len(weak)}
 
 

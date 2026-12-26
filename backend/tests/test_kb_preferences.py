@@ -152,19 +152,24 @@ class TestInferenceNudge:
         assert r.status_code == 200, r.text
         data = r.json()
         assert data["provenance"] == "inferred"
-        assert data["changed"]["explanation_style"]["to"] == "plain"
-        assert data["changed"]["style"]["to"] == "concise"
+        # R3 change: these two fields were set explicitly above, and explicit beats
+        # inferred, so the nudge suggests nothing and applies nothing.
+        assert data["suggested"] == {}
+        assert data["applied"] is False
+        profile = client.get("/api/users/me/preferences", headers=_auth(token)).json()
+        assert profile["explanation_style"] == "formal"
+        assert profile["style"] == "detailed"
 
     def test_examples_feedback_nudges_slider(self, client):
         token = _signup(client)
         r = client.post("/api/kb/preferences/nudge", json={"feedback": "show me concrete examples"}, headers=_auth(token))
         assert r.status_code == 200, r.text
-        assert r.json()["changed"]["examples_vs_theory"]["to"] == 0.8
+        assert r.json()["suggested"]["examples_vs_theory"]["to"] == 0.8
 
     def test_no_signal_no_change(self, client):
         token = _signup(client)
         r = client.post("/api/kb/preferences/nudge", json={"feedback": "thanks that was useful"}, headers=_auth(token))
-        assert r.json()["changed"] == {}
+        assert r.json()["suggested"] == {}
 
     def test_behavior_nudge_requires_evidence(self, client, db_session):
         from app.services.kb.preferences import nudge_from_behavior
@@ -174,7 +179,7 @@ class TestInferenceNudge:
 
         user_id = decode_bearer_token(token)["user_id"]
         # Fewer than min_sessions events → no-op.
-        assert nudge_from_behavior(db_session, user_id)["changed"] == {}
+        assert nudge_from_behavior(db_session, user_id)["suggested"] == {}
 
     def test_behavior_nudge_averages_sessions(self, client, db_session):
         from app.models import LearningEvent
@@ -189,8 +194,8 @@ class TestInferenceNudge:
             db_session.add(LearningEvent(user_id=user_id, event_type="session", value=mins))
         db_session.commit()
         result = nudge_from_behavior(db_session, user_id)
-        assert "session_length_mins" in result["changed"]
-        assert result["changed"]["session_length_mins"]["to"] == 20
+        assert "session_length_mins" in result["suggested"]
+        assert result["suggested"]["session_length_mins"]["to"] == 20
 
 
 class TestIsolation:

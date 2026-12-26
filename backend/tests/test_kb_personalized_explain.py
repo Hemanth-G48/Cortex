@@ -192,7 +192,8 @@ class TestNudge:
         r = client.post("/api/kb/preferences/nudge", json={"feedback": "simpler please"}, headers=_auth(token))
         assert r.status_code == 200, r.text
         assert r.json()["provenance"] == "inferred"
-        assert "explanation_style" in r.json()["changed"]
+        # R3 change: explanation_style was set explicitly above, so no suggestion.
+        assert r.json()["suggested"] == {}
 
 
 class TestBudget:

@@ -36,6 +36,11 @@ export interface TutorChatResponse {
   /** False when the reply has no marker that resolves to a retrieved block. */
   cited?: boolean;
   reason?: TutorReason | null;
+  // P8 W-A2 (W-G): the Cortex-data items the reply was built from, the sources that could not be read,
+  // and why the deterministic fallback ran (null when a model answered).
+  evidence?: { source: string; label: string; freshness?: string }[];
+  unavailable?: string[];
+  fallback_reason?: string | null;
 }
 
 export interface BlockingConcept {

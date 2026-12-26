@@ -32,6 +32,9 @@ export interface IntelContextSection {
 
 export interface IntelContextSources {
   assignments: IntelContextSection
+  courses: IntelContextSection
+  academic: IntelContextSection
+  tasks: IntelContextSection
   mastery: IntelContextSection
   activity: IntelContextSection
   notes: IntelContextSection
@@ -54,7 +57,7 @@ export interface IntelExpectedBenefit {
 
 export interface IntelRecommendationItem {
   id: string // domain:target
-  domain: 'study' | 'revisit' | 'read' | 'practice' | 'deadline'
+  domain: 'study' | 'revisit' | 'read' | 'practice' | 'deadline' | 'project' | 'workload'
   action: string
   title: string
   reason: string
@@ -122,12 +125,21 @@ export interface IntelRiskItem {
   freshness: IntelFreshness
   dismissible: true
   corrected: boolean
+  // 'risk' = the rule met the gate on the labelled set; 'watch' = shown, not gated.
+  tier: 'risk' | 'watch'
 }
 
 export interface IntelRiskList {
   items: IntelRiskItem[]
   total: number
   as_of: string
+}
+
+// A correction can remove the item (item is null then); the stored correction stays.
+export interface IntelRiskCorrectionResult {
+  saved: boolean
+  status: 'active' | 'no_longer_flagged'
+  item: IntelRiskItem | null
 }
 
 export interface IntelPlanBlock {
@@ -169,6 +181,8 @@ export interface IntelDayPlanProposal {
   diff: IntelPlanDiff
   input_fingerprint: string
   created_at: string
+  // Set by GET /day/plan/proposal: stored fingerprint still matches the current inputs.
+  is_current: boolean
 }
 
 export interface IntelPreferenceProvenance {

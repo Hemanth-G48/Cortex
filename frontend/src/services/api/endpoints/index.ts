@@ -30,7 +30,7 @@ import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, DayPlanResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
-import type { IntelContextBundle, IntelDayPlanProposal, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskItem, IntelRiskList, IntelStateResult } from '../types/intel'
+import type { IntelContextBundle, IntelDayPlanProposal, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskCorrectionResult, IntelRiskList, IntelStateResult } from '../types/intel'
 
 // ----- API endpoint helpers -----
 export const endpoints = {
@@ -980,8 +980,9 @@ export const endpoints = {
     preferences: {
       get: () => api.get<UserPreference>('/users/me/preferences'),
       update: (d: Partial<UserPreference>) => api.put<UserPreference>('/users/me/preferences', d),
+      // W-A2: the nudge only suggests. Nothing is applied until the user accepts it.
       nudge: (feedback: string) =>
-        api.post<{ provenance: string; changed: Record<string, unknown> }>('/kb/preferences/nudge', { feedback }),
+        api.post<{ provenance: string; applied: boolean; suggested: Record<string, unknown> }>('/kb/preferences/nudge', { feedback }),
     },
     memory: {
       get: (limit = 200) => api.get<{ items: KbMemoryItem[] }>(`/kb/memory?limit=${limit}`),
@@ -1343,19 +1344,22 @@ export const endpoints = {
     recommendNext: (limit = 5) => api.get<{ items: IntelRecommendationItem[] }>(`/kb/recommend/next?limit=${limit}`),
     risk: () => api.get<IntelRiskList>('/kb/risk'),
     riskDismiss: (itemId: string) => api.post<IntelStateResult>(`/kb/risk/${encodeURIComponent(itemId)}/dismiss`),
-    riskCorrect: (itemId: string, body: { note: string; due_date?: string }) =>
-      api.post<IntelRiskItem>(`/kb/risk/${encodeURIComponent(itemId)}/correct`, body),
+    riskCorrect: (itemId: string, body: { note?: string; due_date?: string }) =>
+      api.post<IntelRiskCorrectionResult>(`/kb/risk/${encodeURIComponent(itemId)}/correct`, body),
     planPropose: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/propose?date=${date}`),
     planProposal: (date: string) => api.get<IntelDayPlanProposal>(`/day/plan/proposal?date=${date}`),
     planAccept: (date: string) => api.post<DayPlanResult>(`/day/plan/accept?date=${date}`),
     planReject: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/reject?date=${date}`),
     preferences: () => api.get<IntelPreferenceView>('/users/me/preferences'),
+    preferencesSave: (values: Record<string, unknown>) => api.put<IntelPreferenceView>('/users/me/preferences', values),
     preferenceReset: (field: string) =>
       api.post<IntelPreferenceView>(`/users/me/preferences/${encodeURIComponent(field)}/reset`),
     inferenceAccept: (key: string) =>
       api.post<IntelPreferenceView>(`/users/me/preferences/inferences/${encodeURIComponent(key)}/accept`),
     inferenceReject: (key: string) =>
       api.post<IntelPreferenceView>(`/users/me/preferences/inferences/${encodeURIComponent(key)}/reject`),
+    // P8-06 assistant: the same route as kb.tutor.chat; the reply carries evidence, unavailable and fallback_reason.
+    assistantChat: (body: Record<string, unknown>) => api.post<TutorChatResponse>('/kb/tutor/chat', body),
   },
 };
 

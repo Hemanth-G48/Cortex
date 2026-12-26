@@ -395,10 +395,13 @@ class KbSearcher:
         backend = fts.get_fts_backend()
         try:
             with _stage("fts"):
+                # Run on the request session's own connection: a pooled one would roll back
+                # writes still pending on this session when it is returned (W-J fix).
+                conn = self.db.connection()
                 # Self-heal: ensure the index exists on this engine (startup hook
                 # may not have run for in-memory/test engines).
-                fts.ensure_fts_schema_for(self.engine)
-                hits = backend.search(self.engine, self.user_id, query, limit=limit)
+                fts.ensure_fts_schema_for(conn)
+                hits = backend.search(conn, self.user_id, query, limit=limit)
         except Exception as exc:  # noqa: BLE001 — index may not exist yet
             logger.warning("FTS search failed (%s); returning empty", exc)
             hits = []

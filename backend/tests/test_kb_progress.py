@@ -94,8 +94,9 @@ class TestProgressPayload:
         ).json()
         assert data["hours_logged"] == round(25 / 60, 2)
         assert data["events"].get("session") == 1
-        # The topic gained evidence.
-        assert data["mastery"][str(topics[0]["id"])]["evidence"] == 1
+        # P6-10 (D13): a study session is activity, not observed evidence, so the topic's
+        # evidence count stays 0 (it was 1 when sessions counted as mastery evidence).
+        assert data["mastery"][str(topics[0]["id"])]["evidence"] == 0
 
     def test_quiz_trend(self, client, db_session):
         from app.models import LearningEvent

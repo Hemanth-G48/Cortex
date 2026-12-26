@@ -141,7 +141,8 @@ class TestSelectTier:
         data = r.json()
         assert data["session"]["tier"] == "M"
         assert data["session"]["available_tiers"] == ["E", "M", "H"]
-        assert "started from mastery classification" in data["session"]["reason"]
+        # P6-11: the start tier now comes from the learner state, so the reason names the state.
+        assert "started from mastery state" in data["session"]["reason"]
 
     def test_strong_mastery_starts_hard(self, client, db_session):
         from app.services.kb.mastery import log_event
@@ -151,9 +152,19 @@ class TestSelectTier:
         _, topic = _first_topic(client, token)
         _seed_bank(db_session, token, topic["id"])
         user_id = decode_bearer_token(token)["user_id"]
-        for _ in range(6):
-            log_event(db_session, user_id, event_type="quiz",
-                      topic_id=topic["id"], value=1.0)
+        # P6-11: tier follows the learner state, and six quizzes on one day are only
+        # insufficient evidence (one day, no distinct items). Strong needs 5+ distinct
+        # observed items on 2+ days, so the same six correct results are spread over two days.
+        from datetime import datetime
+
+        from app.models import LearningEvent
+
+        for i in range(6):
+            event = log_event(db_session, user_id, event_type="quiz",
+                              topic_id=topic["id"], value=1.0, event_key=f"mock_item:t{i}:{i}")
+            day = 14 + i % 2
+            db_session.query(LearningEvent).filter(LearningEvent.id == event.id).update(
+                {LearningEvent.created_at: datetime(2026, 12, day, 12, 0, 0)})
         db_session.commit()
 
         data = client.post(

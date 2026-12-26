@@ -21,6 +21,7 @@ from datetime import date, datetime
 from sqlalchemy.orm import Session
 
 from app.models import Assignment, Book, BrainDump, DailyScheduleItem, User
+from app.seed import is_fresh_database
 from app.services.security import hash_password
 
 DEMO_TEACHER_USERNAME = "demo.teacher"
@@ -28,8 +29,13 @@ DEMO_TEACHER_EMAIL = "teacher@student-os.dev"
 DEMO_PASSWORD = "demo-password-123"
 
 
-def seed_student_planar(db: Session) -> None:
-    """Run all STUDENT-PLANAR demo seeds (each idempotent)."""
+def seed_student_planar(db: Session, *, fresh: bool | None = None) -> None:
+    """Run all STUDENT-PLANAR demo seeds (each idempotent). Only on an empty
+    database: ``fresh`` is decided by the caller before seed_database runs."""
+    if fresh is None:
+        fresh = is_fresh_database(db)
+    if not fresh:
+        return
     seed_demo_student_teacher(db)
     seed_demo_books(db)
     seed_assignment_types(db)

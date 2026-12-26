@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     # An automatic refresh runs the whole-vault passes (shared concepts,
     # near-duplicate scan) only when it covers at least this many documents.
     KB_AUTO_REFRESH_GLOBAL_THRESHOLD: int = 25
+    # Startup index backfill (resume interrupted index jobs, queue catch-up refresh)
+    # writes courses, tags, concepts and edges. On an existing database it is off by
+    # default, so a start never rewrites the owner's data. Rebuild the index with
+    # POST /api/kb/admin/backfill. On a fresh database it always runs (no-op there).
+    # Default applied by the orchestrator, owner not yet decided.
+    KB_STARTUP_BACKFILL: bool = False
     # Relevance floor for semantic search: hits with a cosine similarity below
     # this are dropped, so a question the vault cannot answer returns nothing
     # instead of its nearest unrelated notes. Tuned for the default local model
@@ -222,6 +228,10 @@ class Settings(BaseSettings):
     KB_REVISION_INITIAL_INTERVAL: int = 1
     KB_REVISION_MIN_EASE: float = 1.3
     KB_REVISION_MAX_INTERVAL: int = 365
+    # Phase 6 (P6-14, D23): reviews due per day and the overdue age after which a review is re-spaced.
+    # Default applied by the orchestrator, owner not yet decided; assumptions to calibrate in P6-34.
+    REVISION_DAILY_CAP: int = 15
+    REVISION_OVERDUE_CUTOFF_DAYS: int = 14
     # Attendance (Idea 56): N consecutive misses triggers a falling-pattern
     # alert notification.
     KB_ATTENDANCE_ALERT_STREAK: int = 3
@@ -249,6 +259,12 @@ class Settings(BaseSettings):
     # difficulty tier after each answer (IRT-lite, phrase 63).
     KB_ADAPTIVE_RAISE_ACC: float = 0.7
     KB_ADAPTIVE_LOWER_ACC: float = 0.4
+    # P6-23: a question answered within the last N practice answers on the topic is not served again
+    # unless the mistake queue asks for it. Default applied by the orchestrator, owner not yet decided.
+    KB_ADAPTIVE_RECENT_WINDOW: int = 5
+    # P6-24: the tier moves only after this many answers at the current tier (spec 7.2).
+    # Default applied by the orchestrator, owner not yet decided.
+    KB_ADAPTIVE_MIN_TIER_ANSWERS: int = 3
     # Capture/revision XP (Idea 69): amounts per trigger, zero-defaults so the
     # feature ships disabled for determinism (phrase 85).
     KB_XP_REWARDS: dict[str, int] = {

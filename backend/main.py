@@ -39,7 +39,7 @@ from app.routers import (
     kb_auto_subjects,
     kb_book_gaps,
     kb_agents, kb_memory, kb_context, kb_research,
-    kb_recommendations, kb_reflections, kb_forecast, kb_observability,
+    kb_recommendations, kb_reflections, kb_forecast, kb_observability, kb_exam_readiness, kb_learning_analytics,
     kb_today, kb_triage, kb_backup, kb_weekly_review,
     kb_learning_plans,
     kb_health_audit, kb_focus,
@@ -50,7 +50,7 @@ from app.routers import (
     leaderboard,
     writer,
 )
-from app.seed import seed_database
+from app.seed import is_fresh_database, seed_database
 from app.seed.student_planar import seed_student_planar
 
 
@@ -67,20 +67,22 @@ async def lifespan(app: FastAPI):
     from app.database import SessionLocal
     db = SessionLocal()
     try:
-        seed_database(db)
+        # Decided once, before any seed write: demo rows only on an empty database.
+        fresh = is_fresh_database(db)
+        seed_database(db, fresh=fresh)
         # STUDENT-PLANAR demo data (reading shelf, demo teacher/student, daily
         # schedule day, brain dump, assignment taxonomy) — live app only, so
         # test isolation is preserved (tests call seed_database directly).
-        seed_student_planar(db)
-        # Second Brain (Phase 1): resume jobs interrupted by a restart (Idea 10,
-        # phrase 95). Idempotent — safe on every boot; skipped under pytest so
-        # tests never touch the app's SQLite file.
-        if "pytest" not in sys.modules:
+        seed_student_planar(db, fresh=fresh)
+        # Second Brain index backfill: resume jobs interrupted by a restart (Idea 10,
+        # phrase 95), then queue a refresh for notes whose tags or graph links are
+        # out of date. It writes courses, tags, concepts and edges, so on an
+        # existing database it runs only with KB_STARTUP_BACKFILL (default off).
+        # A fresh database has no index to rebuild, so it keeps running there.
+        if fresh or settings.KB_STARTUP_BACKFILL:
             from app.services.kb import jobs, lifecycle
 
             jobs.resume_interrupted_jobs()
-            # Then queue a refresh for notes whose tags or graph links are
-            # still out of date and that no resumed job covers.
             lifecycle.schedule_pending()
     finally:
         db.close()
@@ -233,6 +235,8 @@ app.include_router(kb_research.router)
 app.include_router(kb_recommendations.router)
 app.include_router(kb_reflections.router)
 app.include_router(kb_forecast.router)
+app.include_router(kb_exam_readiness.router)
+app.include_router(kb_learning_analytics.router)
 app.include_router(kb_observability.router)
 app.include_router(kb_today.router)
 app.include_router(kb_triage.router)

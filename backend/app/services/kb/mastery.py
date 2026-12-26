@@ -12,12 +12,17 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import CurriculumSubject, LearningEvent, MasteryOverride, Topic
+from app.models.kb.practice_interaction import PracticeInteraction
+from app.models.kb.practice_question import PracticeQuestion
 from app.services.kb import utcnow
 from app.services.kb.mastery_policy import (
     DEFAULT_KNOWLEDGE_TYPE,
+    GRADE_WEIGHT,
+    OBSERVED_EVENT_TYPES,
     OVERRIDE_ACTIONS,
     evaluate_gate,
     observed_outcomes,
@@ -26,10 +31,34 @@ from app.services.kb.mastery_policy import (
 # Classification thresholds (phrase 73).
 WEAK_MAX = 0.4
 STRONG_MIN = 0.75
-# A topic needs at least this many evidence events to leave ``unknown``.
+# A topic needs at least this many observed results to leave ``unknown``.
 MIN_EVIDENCE = 2
-# Mastery decays toward the prior after this many idle days.
-DECAY_DAYS = 14
+
+
+def _existing_by_key(db: Session, user_id: int, event_key: str) -> LearningEvent | None:
+    return (
+        db.query(LearningEvent)
+        .filter(LearningEvent.user_id == user_id, LearningEvent.event_key == event_key)
+        .first()
+    )
+
+
+_APPROVED = "approved"  # same value as questions.APPROVED; literal here to avoid an import cycle
+
+
+def approved_question_ids(db: Session, user_id: int, question_ids) -> set[int]:
+    """Which of ``question_ids`` are this user's approved questions (one query)."""
+    ids = [int(q) for q in question_ids if q is not None]
+    if not ids:
+        return set()
+    return {
+        row[0]
+        for row in db.query(PracticeQuestion.id).filter(
+            PracticeQuestion.user_id == user_id,
+            PracticeQuestion.id.in_(ids),
+            PracticeQuestion.status == _APPROVED,
+        )
+    }
 
 
 def log_event(
@@ -39,17 +68,55 @@ def log_event(
     event_type: str,
     topic_id: int | None = None,
     value: float = 1.0,
-) -> LearningEvent:
-    """Append a learning event and recompute the topic's mastery (phrase 72)."""
+    source_type: str | None = None,
+    source_id: int | None = None,
+    evidence_kind: str | None = None,
+    event_key: str | None = None,
+    question_id: int | None = None,
+) -> LearningEvent | None:
+    """Append a learning event and recompute the topic's mastery (phrase 72).
+
+    With ``event_key``, a replay returns the original row and writes nothing (P6-02).
+    The insert runs in a savepoint so a racing writer's unique-index violation is
+    caught here, not raised to the caller.
+
+    F1: an observed result on a question that is not approved (pending, rejected or unknown)
+    is not evidence. Nothing is written and ``None`` is returned, for every caller. The learner's
+    own score for the attempt is computed by the caller and is unaffected.
+    """
+    if event_key is not None:
+        existing = _existing_by_key(db, user_id, event_key)
+        if existing is not None:
+            return existing
+    if (
+        evidence_kind == "observed"
+        and question_id is not None
+        and int(question_id) not in approved_question_ids(db, user_id, [question_id])
+    ):
+        return None
     event = LearningEvent(
         user_id=user_id,
         topic_id=topic_id,
         event_type=event_type,
         value=max(0.0, float(value)),
+        source_type=source_type,
+        source_id=source_id,
+        evidence_kind=evidence_kind,
+        event_key=event_key,
     )
-    db.add(event)
-    # The session has autoflush off: flush so the recompute query sees this row.
-    db.flush()
+    try:
+        # Savepoint, so a failed keyed insert never rolls back the caller's pending work.
+        with db.begin_nested():
+            db.add(event)
+            db.flush()
+    except IntegrityError:
+        if event_key is None:
+            raise
+        # Another writer committed this key between our check and the insert.
+        existing = _existing_by_key(db, user_id, event_key)
+        if existing is None:
+            raise
+        return existing
     if topic_id is not None:
         recompute_mastery(db, user_id, topic_id)
     db.flush()
@@ -61,7 +128,7 @@ def topic_events(db: Session, user_id: int, topic_id: int) -> list[LearningEvent
     return (
         db.query(LearningEvent)
         .filter(LearningEvent.user_id == user_id, LearningEvent.topic_id == topic_id)
-        .order_by(LearningEvent.created_at.asc())
+        .order_by(LearningEvent.created_at.asc(), LearningEvent.id.asc())  # id breaks ties, as observation_rows does
         .all()
     )
 
@@ -70,7 +137,7 @@ def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
     """Recalculate a topic's mastery score and gate from its events (phrase 71, GAP-01)."""
     events = topic_events(db, user_id, topic_id)
     score = _mastery_from_events(events)
-    classification = classify(score, len(events))
+    classification = classify(score, _observed_count(events))
     topic = db.get(Topic, topic_id)
     if topic is not None and topic.user_id == user_id:
         topic.mastery_score = round(score, 4)
@@ -85,10 +152,43 @@ def recompute_mastery(db: Session, user_id: int, topic_id: int) -> float:
 # ---------------------------------------------------------------------------
 
 
-def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple[date, float]]:
-    """Chronological observed results for one topic (self-ratings and activity excluded)."""
+def _practice_question_map(db: Session, user_id: int) -> dict[int, int]:
+    """Practice interaction id -> question id, so a question asked again counts as one item."""
+    return {
+        row.id: row.question_id
+        for row in db.query(PracticeInteraction.id, PracticeInteraction.question_id).filter(
+            PracticeInteraction.user_id == user_id
+        )
+    }
+
+
+def _item_key(event: LearningEvent, question_of: dict[int, int]) -> str:
+    return _item_key_of(event.id, event.event_key, event.source_type, event.source_id, question_of)
+
+
+def _item_key_of(event_id: int, event_key: str | None, source_type: str | None, source_id: int | None,
+                 question_of: dict[int, int]) -> str:
+    """Identity of the item behind an observed event (P6-07, D15).
+
+    A question asked again (a mock question, or a practice question) is one item, so repeats
+    cannot satisfy the distinct-item rule. Events without a usable key fall back to the event id.
+    """
+    key = event_key or ""
+    if key.startswith("mock_item:"):
+        return f"mock_q:{key.rsplit(':', 1)[1]}"
+    if source_type == "practice_interaction" and source_id in question_of:
+        return f"practice_q:{question_of[source_id]}"
+    return f"event:{event_id}"
+
+
+def gate_observations(db: Session, user_id: int, topic_id: int) -> list[tuple]:
+    """Chronological observed results for one topic: ``(day, value, weight, item_key)``.
+
+    Self-ratings and activity are excluded (``observed_outcomes``).
+    """
+    question_of = _practice_question_map(db, user_id)
     rows = [
-        (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
+        (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date(), _item_key(e, question_of))
         for e in topic_events(db, user_id, topic_id)
     ]
     return observed_outcomes(rows)
@@ -137,21 +237,53 @@ def refresh_gate(db: Session, user_id: int, topic: Topic) -> dict:
     """Recompute the gate and store stage, gate JSON and timestamp on ``topic``."""
     gate = topic_gate(db, user_id, topic)
     topic.mastery_stage = gate["stage"]
+    # P6-09 (D4, D12): display state and method only; confidence and counts are computed on read.
+    topic.mastery_state = gate["state"]
+    topic.mastery_method = gate["method"]
     topic.mastery_gate_json = json.dumps(gate, sort_keys=True)
     topic.mastery_updated_at = utcnow()
     return gate
 
 
-def gates_for_topics(db: Session, user_id: int, topics: list[Topic]) -> dict[int, dict]:
-    """Gate per topic with two queries in total (events and overrides)."""
+def observation_rows(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, list[tuple]]:
+    """Chronological observed results per topic as ``(event_type, value, day, item_key)``, one events query.
+
+    Loads only the observed event types (``observed_outcomes`` drops the others anyway) as column tuples, not ORM
+    rows. Ties on ``created_at`` keep insertion order (``id``), so the order is deterministic.
+    """
+    rows: dict[int, list[tuple]] = {tid: [] for tid in topic_ids}
+    if not topic_ids:
+        return rows
+    question_of = _practice_question_map(db, user_id)
+    found = (
+        db.query(
+            LearningEvent.id, LearningEvent.topic_id, LearningEvent.event_type, LearningEvent.value,
+            LearningEvent.created_at, LearningEvent.event_key, LearningEvent.source_type, LearningEvent.source_id,
+        )
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.topic_id.in_(topic_ids),
+            LearningEvent.event_type.in_(OBSERVED_EVENT_TYPES),
+        )
+        .order_by(LearningEvent.created_at.asc(), LearningEvent.id.asc())
+    )
+    for eid, tid, etype, value, created, event_key, source_type, source_id in found:
+        item = _item_key_of(eid, event_key, source_type, source_id, question_of)
+        rows[tid].append((etype, float(value or 0.0), (created or utcnow()).date(), item))
+    return rows
+
+
+def gates_for_topics(
+    db: Session, user_id: int, topics: list[Topic], *, rows: dict[int, list[tuple]] | None = None,
+) -> dict[int, dict]:
+    """Gate per topic with three queries in total (observed results, practice question map, overrides).
+
+    ``rows`` takes an ``observation_rows`` result that covers these topics, so a caller that already read it skips that query.
+    """
     if not topics:
         return {}
     ids = [t.id for t in topics]
-    rows: dict[int, list[tuple[str, float, date]]] = {tid: [] for tid in ids}
-    for e in subject_events(db, user_id, ids):
-        rows[e.topic_id].append(
-            (e.event_type, float(e.value or 0.0), (e.created_at or utcnow()).date())
-        )
+    rows = observation_rows(db, user_id, ids) if rows is None else rows
     overrides = overrides_for_topics(db, user_id, ids)
     return {
         t.id: evaluate_gate(
@@ -195,55 +327,40 @@ def clear_override(db: Session, user_id: int, topic: Topic) -> dict:
     return refresh_gate(db, user_id, topic)
 
 
-def _mastery_from_events(events: list[LearningEvent]) -> float:
-    """Bayesian-ish 0–1 score from attempts, accuracy, and recency.
+def _observed_count(events: list[LearningEvent]) -> int:
+    return sum(1 for e in events if e.event_type in OBSERVED_EVENT_TYPES)
 
-    - ``quiz`` events carry accuracy (0–1): posterior = prior + (acc − prior)·w.
-    - ``revision`` events carry grade/5: same update, slightly lower weight.
-    - ``session``/``study`` events carry minutes: small positive boost.
-    - ``lab``/``outcome`` completion markers give a fixed bump.
-    - Idle decay pulls the score back toward the prior.
+
+def _mastery_from_events(events: list[LearningEvent]) -> float:
+    """0-1 score from observed results only (P6-10, D13: default applied by the orchestrator,
+    owner not yet decided).
+
+    - ``quiz`` and ``practice`` events carry correctness (0-1): posterior = prior + (value - prior) * 0.45.
+    - ``grade`` events (AI-graded, ``score / 100``) update at ``GRADE_WEIGHT`` (0.6) of that step (D16).
+    - Self-ratings (``revision``), study minutes (``session``/``study``), labs and outcomes never move it.
+    - No idle decay: inactivity changes nothing (ground rule 3).
+    The result is 0.0 with no observed result, the same value an empty topic has always had.
     """
-    if not events:
-        return 0.0
+    return _mastery_from_pairs((e.event_type, e.value) for e in events)
+
+
+def _mastery_from_pairs(pairs) -> float:
+    """``_mastery_from_events`` over ``(event_type, value)`` pairs, so batch readers need no ORM objects."""
     prior = 0.3
     score = prior
-    evidence = 0
-    last = events[-1].created_at or utcnow()
-
-    for e in events:
-        kind = e.event_type
-        v = float(e.value or 0.0)
-        if kind == "quiz":
-            acc = max(0.0, min(1.0, v))
-            score = score + (acc - score) * 0.45
-            evidence += 1
-        elif kind == "revision":
-            g = max(0.0, min(1.0, v))
-            score = score + (g - score) * 0.35
-            evidence += 1
-        elif kind == "session":
-            score = score + 0.03 * min(1.0, v / 25.0)
-            evidence += 1
-        elif kind == "study":
-            score = score + 0.02 * min(1.0, v / 30.0)
-            evidence += 1
-        elif kind in ("lab", "outcome"):
-            score = score + 0.08
-            evidence += 1
-    score = max(0.0, min(1.0, score))
-
-    # Recency decay toward the prior (phrase 71: recency factor).
-    age_days = max(0, (utcnow() - last).total_seconds() / 86400.0)
-    if age_days > DECAY_DAYS:
-        decay = min(0.5, (age_days - DECAY_DAYS) / 60.0)
-        score = score - (score - prior) * decay
-        score = max(0.0, min(1.0, score))
-    return score
+    seen = False
+    for event_type, raw in pairs:
+        if event_type not in OBSERVED_EVENT_TYPES:
+            continue
+        value = max(0.0, min(1.0, float(raw or 0.0)))
+        step = 0.45 * (GRADE_WEIGHT if event_type == "grade" else 1.0)
+        score = score + (value - score) * step
+        seen = True
+    return max(0.0, min(1.0, score)) if seen else 0.0
 
 
 def classify(score: float, evidence: int) -> str:
-    """Weak / strong / unknown with a minimum-evidence guard (phrase 73)."""
+    """Weak / strong / unknown with a minimum observed-evidence guard (phrase 73)."""
     if evidence < MIN_EVIDENCE:
         return "unknown"
     if score < WEAK_MAX:
@@ -253,15 +370,25 @@ def classify(score: float, evidence: int) -> str:
     return "medium"
 
 
-def mastery_by_topic(db: Session, user_id: int, topic_ids: list[int]) -> dict[int, dict]:
-    """``{topic_id: {score, classification, evidence}}`` for many topics."""
+def mastery_by_topic(
+    db: Session, user_id: int, topic_ids: list[int], *, rows: dict[int, list[tuple]] | None = None,
+) -> dict[int, dict]:
+    """``{topic_id: {score, classification, evidence}}`` for many topics.
+
+    One observed-results read for all of them, not every event as ORM rows: the score and the evidence count use
+    observed types only, in the same (created_at, id) order, so the values are unchanged. ``rows`` takes an
+    ``observation_rows`` result for these topics.
+    """
+    rows = observation_rows(db, user_id, topic_ids) if rows is None else rows
     out: dict[int, dict] = {}
     for tid in topic_ids:
-        events = topic_events(db, user_id, tid)
+        pairs = [(etype, value) for etype, value, _day, _item in rows[tid]]
+        score = _mastery_from_pairs(pairs)
+        evidence = len(pairs)
         out[tid] = {
-            "score": round(_mastery_from_events(events), 4),
-            "classification": classify(_mastery_from_events(events), len(events)),
-            "evidence": len(events),
+            "score": round(score, 4),
+            "classification": classify(score, evidence),
+            "evidence": evidence,
         }
     return out
 

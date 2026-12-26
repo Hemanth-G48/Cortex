@@ -27,6 +27,8 @@ def get_forecast(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    """Deprecated (D20): the ``readiness`` value is an unvalidated formula. Use ``GET /api/kb/exam-readiness/{subject_id}``
+    for evidence buckets. This response shape is kept for existing callers."""
     return forecast_service.trajectory(db, current_user.id, subject_id)
 
 

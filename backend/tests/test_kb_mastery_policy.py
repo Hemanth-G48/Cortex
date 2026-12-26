@@ -110,7 +110,9 @@ def test_observed_outcomes_ignore_self_report_and_activity():
         ("quiz", 0.5, D2),
         ("grade", 1.7, D2),      # clamped to 1.0
     ]
-    assert mp.observed_outcomes(rows) == [(D1, 1.0), (D2, 0.5), (D2, 1.0)]
+    # P6-07: observed results now carry (day, value, weight, item_key). Keyless rows get item None,
+    # and a grade counts at weight 0.6 (D16). Only the output shape and the grade weight changed.
+    assert mp.observed_outcomes(rows) == [(D1, 1.0, 1.0, None), (D2, 0.5, 1.0, None), (D2, 1.0, 0.6, None)]
 
 
 def test_observed_score_is_capped_when_evidence_is_thin():

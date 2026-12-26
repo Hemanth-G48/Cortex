@@ -47,6 +47,14 @@ Base = declarative_base()
 # any new column added to a model must be registered here as an ALTER TABLE.
 COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "kb_eval_runs": [("config_json", "TEXT"), ("metrics_json", "TEXT")],
+    # Phase 6 (P6-01): provenance for learner evidence. All nullable; old rows stay NULL
+    # until the P6-03 backfill. Old code ignores these columns.
+    "learning_events": [
+        ("source_type", "VARCHAR(40)"),
+        ("source_id", "INTEGER"),
+        ("evidence_kind", "VARCHAR(16)"),
+        ("event_key", "VARCHAR(120)"),
+    ],
     "notes": [
         ("pinned", "BOOLEAN DEFAULT 0"),
         ("updated_at", "DATETIME"),
@@ -74,6 +82,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # resource/path a roadmap task points at (progress per path).
         ("resource_id", "INTEGER"),
         ("path_id", "INTEGER"),
+        # P6-20: manual-edit marker and missed-day counter (both nullable, additive).
+        ("user_edited_at", "DATETIME"),
+        ("missed_count", "INTEGER DEFAULT 0"),
     ],
     "learning_plans": [
         # Layer-1 source snapshot (Learning Path Planner): the real platform
@@ -266,6 +277,9 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("mastery_stage", "VARCHAR(20) DEFAULT 'not_started'"),
         ("mastery_gate_json", "TEXT"),
         ("mastery_updated_at", "DATETIME"),
+        # P6-09 (additive): six-state label and method; old rows stay NULL until next refresh.
+        ("mastery_state", "VARCHAR(20)"),
+        ("mastery_method", "VARCHAR(20)"),
     ],
     # Phase 9 (Automation, Ideas 81–90): summary staleness + sync adapters
     # are declared in the merged kb_documents / kb_sources entries above.
@@ -361,6 +375,8 @@ def migrate_schema() -> None:
         # embedding space, and spaces are tracked in their own table.
         _allow_one_vector_per_space(conn)
         _ensure_kb_embedding_spaces_table(conn)
+        # P6-02: partial unique index on learning_events(user_id, event_key).
+        _ensure_learning_event_key_index(conn)
 
 
 def _allow_one_vector_per_space(conn) -> None:
@@ -586,6 +602,26 @@ def _ensure_kb_edges_concept_index(conn) -> None:
         return  # table does not exist yet
     conn.execute(
         text("CREATE INDEX IF NOT EXISTS ix_kb_edges_target_concept_id ON kb_edges (target_concept_id)")
+    )
+
+
+def _ensure_learning_event_key_index(conn) -> None:
+    """Idempotently create the partial unique index behind ``log_event(event_key=...)`` (P6-02).
+
+    Only keyed rows are constrained (``WHERE event_key IS NOT NULL``), so legacy rows,
+    which have NULL keys, never conflict. Skips when the table or columns are missing.
+    """
+    try:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(learning_events)")).fetchall()}
+    except Exception:
+        return
+    if not {"user_id", "event_key"}.issubset(cols):
+        return
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_learning_event_key "
+            "ON learning_events (user_id, event_key) WHERE event_key IS NOT NULL"
+        )
     )
 
 

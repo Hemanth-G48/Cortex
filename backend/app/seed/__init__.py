@@ -46,27 +46,34 @@ from app.models import (
     Workout,
     WorkoutSplit,
 )
-def seed_database(db: Session) -> None:
-    user = db.query(User).first()
-    fresh = user is None
-    if not user:
-        seed_full(db)
+def is_fresh_database(db: Session) -> bool:
+    """True only when no user row exists: the one state where demo rows are written.
+
+    Default applied by the orchestrator, owner not yet decided. An existing
+    database never gets seed rows: the seeds would add demo users and catalog
+    rows and backfill the owner's own rows (F3, Phase 6 upgrade check).
+    """
+    return db.query(User).first() is None
+
+
+def seed_database(db: Session, *, fresh: bool | None = None) -> None:
+    """Demo data for an empty database. ``fresh`` is decided once by the caller
+    (the lifespan) before any seed write; when omitted it is read here."""
+    if fresh is None:
+        fresh = is_fresh_database(db)
+    if not fresh:
+        return
+    seed_full(db)
     # SyllabusAI curriculum catalog (idempotent): Institution → Program →
-    # Subject → Unit. Called unconditionally so demo catalog is always present.
+    # Subject → Unit.
     seed_curriculum(db)
     # SyllabusAI materials: idempotent, safe if no curriculum units exist yet.
     parts_demo_materials(db)
-    # SyllabusAI (G1): the single local user is the admin/curator so admin-gated
-    # catalog endpoints are usable out of the box (backfill for existing DBs).
-    if user and db.query(User).count() == 1 and not user.is_admin:
-        user.is_admin = True
-        db.commit()
     seed_rpg_additions(db)
     # Vault demo data seeded only on first boot (like other demo data) so user
     # deletions are never resurrected on restart.
-    if fresh:
-        seed_vault_habits(db)
-        seed_vault_demo(db)
+    seed_vault_habits(db)
+    seed_vault_demo(db)
     # Life Planner demo data (daily logs + events) is append-only: entries are
     # keyed on (date / title) so re-runs never duplicate them.
     seed_life_planner_demo(db)

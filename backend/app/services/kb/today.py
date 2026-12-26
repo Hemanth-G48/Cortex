@@ -13,8 +13,9 @@ existing Phase 4/6 services (daily notes, revision, next-action, sessions).
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -25,21 +26,26 @@ from app.models import (
     Exam,
     JournalEntry,
     KbDocument,
+    LearningEvent,
     PomodoroSession,
     Task,
+    Topic,
 )
 from app.services.analytics import focus_minutes_by_day
-from app.services.kb import utcnow
+from app.services.kb import learner_state, study_priority, utcnow, weekly_review
+from app.services.kb import mastery as mastery_service
 from app.services.kb.daily_notes import get_today
+from app.services.kb.day_window import day_bounds_utc, local_today
+from app.services.kb.mastery_policy import OBSERVED_EVENT_TYPES
 from app.services.kb.next_action import recommend
-from app.services.kb.revision import due_reviews
+from app.services.kb.revision import revision_queue
 
 _DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-
-def _day_bounds(day: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(day, time.min)
-    return start, start + timedelta(days=1)
+# Defaults applied by the orchestrator, owner not yet decided (P6-30). Display limits only; no state changes.
+PRIORITY_TOPICS_LIMIT = 5
+UPCOMING_ASSESSMENT_DAYS = 14
+UPCOMING_ASSESSMENT_LIMIT = 5
 
 
 def _deadline_dict(row: Assignment | Exam | Task) -> dict:
@@ -70,10 +76,127 @@ def _deadline_dict(row: Assignment | Exam | Task) -> dict:
     }
 
 
+def _shared_reads(db: Session, user_id: int) -> tuple[dict, dict, dict]:
+    """Gates, learner states and mastery scores for all of the user's topics, from one observed-results read.
+
+    Every block of the Today payload reads these, so the observed events are loaded once, not once per subject.
+    """
+    topics = db.query(Topic).filter(Topic.user_id == user_id).order_by(Topic.id).all()
+    ids = [t.id for t in topics]
+    rows = mastery_service.observation_rows(db, user_id, ids)
+    gates = mastery_service.gates_for_topics(db, user_id, topics, rows=rows)
+    states = learner_state.user_states(db, user_id, gates=gates)
+    mastery = mastery_service.mastery_by_topic(db, user_id, ids, rows=rows)
+    return gates, states, mastery
+
+
+def _priority_topics(db: Session, user_id: int, states: dict) -> list[dict]:
+    """Top topics by the one study priority order (P6-18). Read-only."""
+    topics = (
+        db.query(Topic)
+        .filter(Topic.user_id == user_id, Topic.status.in_(("pending", "confirmed")))
+        .all()
+    )
+    if not topics:
+        return []
+    scores = study_priority.topic_priorities(db, user_id, topics, states=states)
+    ranked = sorted(topics, key=lambda t: -scores[t.id]["score"])  # stable: ties keep topic id order
+    return [
+        {
+            "topic_id": t.id,
+            "topic_name": t.name,
+            "subject_id": t.subject_id,
+            "score": scores[t.id]["score"],
+            "reason": scores[t.id]["reason"],
+        }
+        for t in ranked[:PRIORITY_TOPICS_LIMIT]
+    ]
+
+
+def _due_revision_items(queue_due: list[dict]) -> list[dict]:
+    """Today's capped revision queue (P6-14), one item per topic. Overflow stays in ``upcoming``."""
+    seen: set[int] = set()
+    out: list[dict] = []
+    for item in queue_due:
+        if item["topic_id"] in seen:
+            continue
+        seen.add(item["topic_id"])
+        out.append({
+            "schedule_id": item["schedule_id"],
+            "topic_id": item["topic_id"],
+            "topic_name": item["topic_name"],
+            "priority": item["priority"],
+            "priority_reason": item["priority_reason"],
+            "overdue_days": item["overdue_days"],
+            "effective_due_date": item["effective_due_date"],
+        })
+    return out
+
+
+def _upcoming_assessments(db: Session, day: date, course_ids: set[int]) -> list[dict]:
+    if not course_ids:
+        return []
+    exams = (
+        db.query(Exam)
+        .filter(
+            Exam.course_id.in_(course_ids),
+            Exam.date >= day,
+            Exam.date <= day + timedelta(days=UPCOMING_ASSESSMENT_DAYS),
+        )
+        .order_by(Exam.date.asc(), Exam.id.asc())
+        .limit(UPCOMING_ASSESSMENT_LIMIT)
+        .all()
+    )
+    return [
+        {
+            "id": e.id,
+            "title": e.title,
+            "course_id": e.course_id,
+            "date": e.date.isoformat(),
+            "days_until": (e.date - day).days,
+        }
+        for e in exams
+    ]
+
+
+def _activity_counts(db: Session, user_id: int, start: datetime, end: datetime) -> dict:
+    """Observed results (practice, quiz, grade) and ``session`` activity events in [start, end)."""
+    rows = (
+        db.query(LearningEvent.event_type, func.count(LearningEvent.id))
+        .filter(
+            LearningEvent.user_id == user_id,
+            LearningEvent.created_at >= start,
+            LearningEvent.created_at < end,
+        )
+        .group_by(LearningEvent.event_type)
+        .all()
+    )
+    counts = dict(rows)
+    return {
+        "observed_results": sum(counts.get(t, 0) for t in OBSERVED_EVENT_TYPES),
+        "sessions": counts.get("session", 0),
+    }
+
+
+def _progress(db: Session, user_id: int, day: date, focus_by_day: dict[str, float]) -> dict:
+    """Today and this calendar week (Monday to Sunday). Display only; never a mastery input."""
+    week_start = day - timedelta(days=day.weekday())
+    week_days = [week_start + timedelta(days=i) for i in range(7)]
+    today_start, today_end = day_bounds_utc(day)  # stored instants are UTC; the day is the owner's local day
+    week_start_dt, _ = day_bounds_utc(week_start)
+    _, week_end_dt = day_bounds_utc(week_days[-1])
+    today = _activity_counts(db, user_id, today_start, today_end)
+    today["focus_minutes"] = focus_by_day.get(day.isoformat(), 0)
+    week = _activity_counts(db, user_id, week_start_dt, week_end_dt)
+    week["focus_minutes"] = sum(focus_by_day.get(d.isoformat(), 0) for d in week_days)
+    return {"today": today, "week": week}
+
+
 def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     """One payload for the Today page (morning plan + evening close)."""
-    day = day or date.today()
-    start, end = _day_bounds(day)
+    day = day or local_today()
+    start, end = day_bounds_utc(day)
+    gates, states, mastery = _shared_reads(db, user_id)
 
     # ── Evening: what happened today ──
     # Focus minutes count COMPLETED pomodoros only (a running timer is not yet
@@ -113,11 +236,13 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
     )
     # Same definition as Analytics (completed Pomodoro + done vault
     # micro-sessions) so Today and Analytics always agree on the day's focus.
-    focus_minutes = focus_minutes_by_day(db, user_id).get(day.isoformat(), 0)
+    focus_by_day = focus_minutes_by_day(db, user_id)
+    focus_minutes = focus_by_day.get(day.isoformat(), 0)
 
     # ── Morning: what to do today ──
-    reviews = due_reviews(db, user_id, on=day)
-    next_actions = recommend(db, user_id, limit=3)
+    queue = revision_queue(db, user_id, on=day, states=states)
+    reviews = queue["due"]
+    next_actions = recommend(db, user_id, limit=3, gates=gates, states=states)
 
     deadline_rows: list[Assignment | Exam | Task] = []
     courses = {
@@ -247,4 +372,10 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
         "review": review,
         "carry_over": carry_over,
         "captured_today_count": len(captured_docs),
+        # P6-30 additive keys (no schema change). Ranking and revision reads are the existing services.
+        "priority_topics": _priority_topics(db, user_id, states),
+        "due_revisions": _due_revision_items(reviews),
+        "upcoming_assessments": _upcoming_assessments(db, day, courses),
+        "weak_areas": weekly_review._weak_topics(db, user_id, mastery=mastery),
+        "progress": _progress(db, user_id, day, focus_by_day),
     }

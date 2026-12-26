@@ -19,6 +19,7 @@ from app.models import Topic
 from app.services import ai_client, ai_fallback
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.mastery import log_event
+from app.services.kb.revision import enter_from_evidence
 from app.services.kb.tutor import retrieve_chunks
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ def grade_answer(
     # model verdict is logged (GAP-04: no demo fallback mastery).
     if used_ai:
         log_event(db, user_id, event_type="grade", topic_id=topic_id, value=result["score"] / 100.0)
+        enter_from_evidence(db, user_id, topic_id)  # first observed result (P6-13)
     db.flush()
     return {"grade": result, "ai_used": used_ai}
 

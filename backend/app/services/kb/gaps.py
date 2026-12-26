@@ -16,8 +16,12 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.models import KbConcept, KbDocument, KbEdge, KbSearchEvent, LearningEvent, Topic, UserMemory
+from app.models import KbConcept, KbDocument, KbEdge, KbSearchEvent, LearningEvent, Topic, TopicConceptLink, UserMemory
+from app.models.kb.topic_concept_link import LINK_PROVENANCE
 from app.services.kb import KbService
+
+# Links that count toward gap scoring. ``name_match`` is a suggestion only (P6-04).
+CONFIRMED_LINK_PROVENANCE = ("manual", "ai")
 
 # Weights for the composite formula (phrase 14). Sum = 1.0.
 W_MEMORY = 0.5
@@ -30,33 +34,93 @@ MAX_MISS_EVIDENCE = 3
 ERROR_ACC = 0.5
 
 
-def _topic_concept_index(db: Session, user_id: int) -> dict[int, list[int]]:
-    """topic_id -> [concept_ids] whose canonical name/alias equals the topic name.
-
-    Built with a name → concept lookup instead of the old O(topics × concepts)
-    double loop (which re-parsed every concept's alias JSON per topic and made
-    the whole-user gap scan quadratic on real vaults).
-    """
-    topics = db.query(Topic).filter(Topic.user_id == user_id).all()
-    if not topics:
-        return {}
-    concepts = db.query(KbConcept).filter(KbConcept.user_id == user_id).all()
-
-    # name (lower) → concept ids. JSON parsed once per concept, not per pair.
+def _name_lookup(db: Session, user_id: int) -> dict[str, list[int]]:
+    """Lower-cased canonical name or alias -> concept ids. Aliases parsed once per concept."""
     lookup: dict[str, list[int]] = {}
-    for c in concepts:
+    for c in db.query(KbConcept).filter(KbConcept.user_id == user_id).all():
         cands = [c.canonical_name or ""] + (KbService.json_loads(c.aliases) or [])
         for n in cands:
             s = str(n).strip().lower()
             if s:
                 lookup.setdefault(s, []).append(c.id)
+    return lookup
 
+
+def _topic_concept_index(db: Session, user_id: int) -> dict[int, list[int]]:
+    """topic_id -> [concept_ids] from user-confirmed links (P6-04).
+
+    ``name_match`` rows are suggestions only: they never feed the gap score,
+    and an unlinked topic is never assigned to a concept (spec §3.2).
+    """
+    rows = (
+        db.query(TopicConceptLink.topic_id, TopicConceptLink.concept_id)
+        .filter(
+            TopicConceptLink.user_id == user_id,
+            TopicConceptLink.provenance.in_(CONFIRMED_LINK_PROVENANCE),
+        )
+        .all()
+    )
     index: dict[int, list[int]] = {}
-    for t in topics:
-        tname = (t.name or "").strip().lower()
-        if tname and tname in lookup:
-            index[t.id] = lookup[tname]
+    for topic_id, concept_id in rows:
+        index.setdefault(topic_id, []).append(concept_id)
     return index
+
+
+def backfill_name_match_links(db: Session, user_id: int) -> int:
+    """Store exact name matches as ``name_match`` suggestions. Returns rows created (P6-04).
+
+    Idempotent: an existing (topic, concept) pair is skipped. Only suggestions are written;
+    they do not change gap scores until a user confirms the link.
+    """
+    topics = db.query(Topic).filter(Topic.user_id == user_id).all()
+    lookup = _name_lookup(db, user_id)
+    existing = {
+        (r.topic_id, r.concept_id)
+        for r in db.query(TopicConceptLink).filter(TopicConceptLink.user_id == user_id)
+    }
+    created = 0
+    for t in topics:
+        for cid in lookup.get((t.name or "").strip().lower(), []):
+            if (t.id, cid) in existing:
+                continue
+            db.add(TopicConceptLink(user_id=user_id, topic_id=t.id, concept_id=cid, provenance="name_match"))
+            existing.add((t.id, cid))
+            created += 1
+    db.flush()
+    return created
+
+
+def link_topic_concept(
+    db: Session,
+    user_id: int,
+    topic_id: int,
+    concept_id: int,
+    *,
+    provenance: str = "manual",
+    confidence: float | None = None,
+) -> TopicConceptLink:
+    """Store a user-owned topic <-> concept link. Idempotent on (user, topic, concept) (P6-04)."""
+    if provenance not in LINK_PROVENANCE:
+        raise ValueError(f"unknown link provenance: {provenance!r}")
+    topic = db.query(Topic).filter(Topic.id == topic_id, Topic.user_id == user_id).first()
+    concept = db.query(KbConcept).filter(KbConcept.id == concept_id, KbConcept.user_id == user_id).first()
+    if topic is None or concept is None:
+        raise ValueError("topic or concept not found for this user")
+    row = (
+        db.query(TopicConceptLink)
+        .filter_by(user_id=user_id, topic_id=topic_id, concept_id=concept_id)
+        .first()
+    )
+    if row is None:
+        row = TopicConceptLink(
+            user_id=user_id, topic_id=topic_id, concept_id=concept_id,
+            provenance=provenance, confidence=confidence,
+        )
+        db.add(row)
+    elif provenance in CONFIRMED_LINK_PROVENANCE:
+        row.provenance = provenance  # a user confirmation upgrades a name_match suggestion
+    db.flush()
+    return row
 
 
 def _error_counts(db: Session, user_id: int, topic_index: dict[int, list[int]]) -> dict[int, int]:

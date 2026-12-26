@@ -89,8 +89,17 @@ class TestRecommend:
         _, topics = _confirmed(client, token)
         user_id = decode_bearer_token(token)["user_id"]
         # Boost topic 0 to strong; topic 1 stays at 0 (weakest).
-        for _ in range(6):
-            log_event(db_session, user_id, event_type="quiz", topic_id=topics[0]["id"], value=1.0)
+        # P6-12: weakness follows the learner state, and six quizzes on one day are only
+        # insufficient evidence. Strong needs 5+ distinct observed items on 2+ days.
+        from datetime import datetime
+
+        from app.models import LearningEvent
+
+        for i in range(6):
+            event = log_event(db_session, user_id, event_type="quiz", topic_id=topics[0]["id"],
+                              value=1.0, event_key=f"mock_item:w{i}:{i}")
+            db_session.query(LearningEvent).filter(LearningEvent.id == event.id).update(
+                {LearningEvent.created_at: datetime(2026, 12, 14 + i % 2, 12, 0, 0)})
         db_session.commit()
         items = client.get("/api/subjects-ai/next-action", headers=_auth(token)).json()["items"]
         assert items[0]["topic_id"] == topics[1]["id"]  # weakest first

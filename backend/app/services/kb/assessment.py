@@ -29,7 +29,9 @@ from app.services.deeptutor.reading_grounding import evidence_key
 from app.services.kb import KbService
 from app.services.kb import adaptive as adaptive_service
 from app.services.kb import practice_review as review_service
+from app.services.kb import revision as revision_service
 from app.services.kb.budget import budget_allows, record_generation
+from app.services.kb.mastery import approved_question_ids
 from app.services.kb.tutor import retrieve_chunks
 
 PENDING, ANSWERED, SUPERSEDED = "pending", "answered", "superseded"
@@ -226,8 +228,16 @@ def grade_interaction(
     if claimed != 1:
         raise HTTPException(409, "This question was already answered.")
 
-    state = adaptive_service.record_answer(db, user_id, row.topic_id, row.tier or "M", verdict.correct)
+    # Server-graded, claim-once evidence: the key makes the single event durable (P6-06).
+    # F1: log_event writes the observed event only while the question is still approved.
+    state = adaptive_service.record_answer(
+        db, user_id, row.topic_id, row.tier or "M", verdict.correct,
+        source_type="practice_interaction", source_id=row.id,
+        event_key=f"practice:{row.id}", evidence_kind="observed", question_id=question.id,
+    )
     review_service.record_graded(db, user_id, question.id, verdict.correct)
+    if approved_question_ids(db, user_id, [question.id]):
+        revision_service.enter_from_evidence(db, user_id, row.topic_id)  # first observed result (P6-13)
     payload = {
         "interaction_id": row.id,
         "status": ANSWERED,

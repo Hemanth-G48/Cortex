@@ -1,0 +1,203 @@
+{
+  "_header": [
+    "P6-00 expected-outcome table for the 11 synthetic learner histories (mission 6.10).",
+    "WRITTEN BEFORE ANY ENGINE CODE EXISTS. Derived from the spec, not from program output.",
+    "Sources: LEARNER_STATE_ARCHITECTURE.md §5 (estimator, proposed, unvalidated) and its state table; D2 gates (n_raw >= 3, n_days >= 2; Learning < 0.40; Developing 0.40-0.60; Proficient 0.60-0.80; Strong >= 0.80 with confidence >= 0.60); mission ground rule 3 (no time-based decay of mastery).",
+    "Formula (§5): w = source_weight * difficulty_weight * 0.5 ** (age_days / 60); source weights mock 1.0, quiz 1.0, practice 0.7; difficulty E 0.8, M 1.0, H 1.2. p_hat = (1 + sum(w*c)) / (2 + sum(w)). confidence = sum(w) / (sum(w) + 3). age_days = whole days before as_of.",
+    "consistent = false when the 3 most recent observed items disagree (a flag, not a score change).",
+    "Compared by the harness: state, n_raw, n_days. p_hat and confidence are informational (they document why the state holds).",
+    "Gap: the spec does not say what state applies when p_hat >= 0.80 and confidence < 0.60. No scenario below relies on it (checked). Scenario S08 comes closest; see its note.",
+    "Recommendation categories (plan §8 measures; default applied by the orchestrator, owner not yet decided): assess = Not assessed or Insufficient evidence; prioritise = Learning or Developing; maintain = Proficient; no_priority = Strong; blocked = dependent whose prerequisite is not yet Proficient (D18).",
+    "Owner-decision labels (plan §14): D2 thresholds, D3 self-ratings not evidence, D6 unanswered formative items not evidence, H1 unanswered mock counts wrong, D15 distinct items, D23/D24 scheduling assumptions. Default applied by the orchestrator, owner not yet decided.",
+    "Pending owner decision D35: ground rule 3 says inactivity changes nothing, but §5 recency weights change p_hat as evidence ages. Default applied by the orchestrator: the §5 recency-weighted estimate is authoritative, so S08 expects Proficient at as_of. Entries with status 'pending owner decision D35' are reported separately by the runner and do not fail the comparison."
+  ],
+  "as_of": "2026-12-01",
+  "scenarios": [
+    {
+      "id": "S01_cold_start",
+      "title": "Cold start (no events)",
+      "mission_item": "Cold start",
+      "topics": {
+        "A": { "state": "Not assessed", "n_raw": 0, "n_days": 0, "recommendation": "assess" }
+      }
+    },
+    {
+      "id": "S02_sparse_evidence",
+      "title": "Sparse evidence: one lucky success plus self-ratings",
+      "mission_item": "Sparse evidence",
+      "topics": {
+        "A": {
+          "state": "Insufficient evidence", "n_raw": 1, "n_days": 1,
+          "p_hat": 0.664, "confidence": 0.246, "consistent": true,
+          "recommendation": "assess",
+          "note": "Three revision self-ratings (grades 4, 4, 5) must NOT count as observed evidence (D3). If they did, n_raw would be 4."
+        }
+      }
+    },
+    {
+      "id": "S03_conflicting_results",
+      "title": "Conflicting assessment results (alternating), one unanswered practice",
+      "mission_item": "Conflicting assessment results",
+      "topics": {
+        "A": {
+          "state": "Developing", "n_raw": 6, "n_days": 6,
+          "p_hat": 0.49, "confidence": 0.64, "consistent": false,
+          "recommendation": "prioritise",
+          "note": "A served practice item left pending writes no evidence (D6), so it is excluded from n_raw."
+        }
+      }
+    },
+    {
+      "id": "S04_consistent_improvement",
+      "title": "Consistent improvement, mixing quiz and practice evidence",
+      "mission_item": "Consistent improvement",
+      "topics": {
+        "A": {
+          "state": "Proficient", "n_raw": 8, "n_days": 8,
+          "p_hat": 0.709, "confidence": 0.664, "consistent": true,
+          "recommendation": "maintain",
+          "note": "Practice items carry weight 0.7 (server-graded source weight, §5)."
+        }
+      }
+    },
+    {
+      "id": "S05_performance_deterioration",
+      "title": "Performance deterioration after an early run of successes",
+      "mission_item": "Performance deterioration",
+      "topics": {
+        "A": {
+          "state": "Learning", "n_raw": 11, "n_days": 11,
+          "p_hat": 0.319, "confidence": 0.742, "consistent": true,
+          "recommendation": "prioritise",
+          "note": "The final unanswered mock item counts as wrong (H1)."
+        }
+      }
+    },
+    {
+      "id": "S06_question_difficulty",
+      "title": "Different question difficulty: E, H and mixed M topics",
+      "mission_item": "Different question difficulty",
+      "topics": {
+        "E": {
+          "state": "Proficient", "n_raw": 4, "n_days": 4,
+          "p_hat": 0.641, "confidence": 0.484, "consistent": false,
+          "recommendation": "maintain"
+        },
+        "H": {
+          "state": "Learning", "n_raw": 4, "n_days": 4,
+          "p_hat": 0.157, "confidence": 0.594, "consistent": true,
+          "recommendation": "prioritise"
+        },
+        "M": {
+          "state": "Developing", "n_raw": 6, "n_days": 6,
+          "p_hat": 0.489, "confidence": 0.635, "consistent": false,
+          "recommendation": "prioritise"
+        }
+      }
+    },
+    {
+      "id": "S07_topic_dependencies",
+      "title": "Topic dependency: prerequisite weak, dependent strong",
+      "mission_item": "Topic dependencies",
+      "topics": {
+        "PRE": {
+          "state": "Learning", "n_raw": 3, "n_days": 3,
+          "p_hat": 0.208, "confidence": 0.484, "consistent": true,
+          "recommendation": "prioritise"
+        },
+        "DEP": {
+          "state": "Strong", "n_raw": 6, "n_days": 6,
+          "p_hat": 0.87, "confidence": 0.654, "consistent": true,
+          "recommendation": "blocked",
+          "note": "State comes from its own evidence. It must not be recommended as a next step while PRE is not Proficient (D18). This is a false recommendation if it is."
+        }
+      },
+      "expected_recommendations": {
+        "recommend_first": ["PRE"],
+        "must_not_recommend": ["DEP"]
+      }
+    },
+    {
+      "id": "S08_missed_study_sessions",
+      "title": "Missed study sessions: last 90 days have no study time and no evidence",
+      "mission_item": "Missed study sessions",
+      "topics": {
+        "A": {
+          "state": "Proficient", "n_raw": 8, "n_days": 8,
+          "p_hat": 0.765, "confidence": 0.429,
+          "p_hat_at_last_evidence": 0.881, "confidence_at_last_evidence": 0.68,
+          "consistent": true,
+          "recommendation": "maintain",
+          "status": "pending owner decision D35",
+          "note": "Expected state follows the recency-weighted estimate in LEARNER_STATE_ARCHITECTURE §5, which the orchestrator set as authoritative (default applied, owner not yet decided). Ground rule 3 (inactivity changes nothing) would give Strong; that alternative is recorded in expected_idle and is not compared. The runner reports a mismatch here as pending, not as a failure."
+        }
+      },
+      "expected_idle": {
+        "state_at_last_evidence": "Strong",
+        "state_at_as_of": "Proficient",
+        "idle_changes_state": true,
+        "rule3_alternative_state_at_as_of": "Strong",
+        "status": "pending owner decision D35"
+      }
+    },
+    {
+      "id": "S09_changing_exam_dates",
+      "title": "Changing exam dates: exam moved from +40 to +12 days",
+      "mission_item": "Changing exam dates",
+      "topics": {
+        "A": {
+          "state": "Proficient", "n_raw": 4, "n_days": 4,
+          "p_hat": 0.647, "confidence": 0.538, "consistent": false,
+          "recommendation": "maintain",
+          "note": "An exam date is not evidence. The state must be the same before and after the move."
+        }
+      },
+      "exam": { "original_offset_days": 40, "moved_offset_days": 12 },
+      "expected_scheduling": {
+        "all_items_on_or_before_moved_exam": true
+      }
+    },
+    {
+      "id": "S10_limited_availability",
+      "title": "Limited availability: 20 minutes on each of four explicit slot days",
+      "mission_item": "Limited availability",
+      "topics": {
+        "A": {
+          "state": "Proficient", "n_raw": 3, "n_days": 3,
+          "p_hat": 0.77, "confidence": 0.44, "consistent": true,
+          "recommendation": "maintain"
+        }
+      },
+      "slots": [
+        { "age": 1, "minutes": 20 },
+        { "age": 2, "minutes": 20 },
+        { "age": 3, "minutes": 20 },
+        { "age": 4, "minutes": 20 }
+      ],
+      "expected_scheduling": {
+        "availability_assumed": false,
+        "max_minutes_per_slot_day": 20,
+        "no_tasks_outside_slots": true
+      }
+    },
+    {
+      "id": "S11_insufficient_history",
+      "title": "Insufficient history: 3 items on one day; 2 items on 2 days",
+      "mission_item": "Insufficient history",
+      "topics": {
+        "A": {
+          "state": "Insufficient evidence", "n_raw": 3, "n_days": 1,
+          "p_hat": 0.799, "confidence": 0.497, "consistent": true,
+          "recommendation": "assess",
+          "note": "n_raw >= 3 but n_days = 1, so the day gate applies."
+        },
+        "B": {
+          "state": "Insufficient evidence", "n_raw": 2, "n_days": 2,
+          "p_hat": 0.747, "confidence": 0.394, "consistent": true,
+          "recommendation": "assess",
+          "note": "n_days >= 2 but n_raw = 2, so the count gate applies."
+        }
+      }
+    }
+  ]
+}

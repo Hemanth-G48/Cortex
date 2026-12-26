@@ -213,7 +213,7 @@ function RecommendTab({ onFlash }: { onFlash?: (msg: string) => void }) {
               <div style={{ fontSize: '0.78rem', fontWeight: 600 }}>{item.title}</div>
               <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{item.reason_text}</div>
             </div>
-            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: meta.color, background: `${meta.color}1a`, padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '0.66rem', fontWeight: 700, color: 'var(--text-primary)', background: `${meta.color}1a`, padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase' }}>
               {item.domain} · {Math.round(item.priority * 100)}%
             </span>
             <div style={{ display: 'flex', gap: '0.3rem' }}>

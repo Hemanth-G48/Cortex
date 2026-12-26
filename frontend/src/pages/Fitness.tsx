@@ -113,8 +113,13 @@ export const Fitness = () => {
 
   // Defect #85 fix: update goal progress.
   const updateGoalProgress = (g: FitnessGoal, current: number) => {
-    // The API replaces the whole goal, so send the stored fields back with the new progress.
-    endpoints.fitness.updateGoal(g.id, { ...g, current: Math.max(0, Math.min(current, g.target)) })
+    // The API replaces the whole goal: refetch so the PUT carries the stored copy, not the page snapshot.
+    endpoints.fitness.goals()
+      .then((rows) => {
+        const fresh = rows.find((x) => x.id === g.id);
+        if (!fresh) throw new Error('goal not found');
+        return endpoints.fitness.updateGoal(g.id, { ...fresh, current: Math.max(0, Math.min(current, g.target)) });
+      })
       .then(load)
       .catch(() => setError('Could not update goal progress'));
   };

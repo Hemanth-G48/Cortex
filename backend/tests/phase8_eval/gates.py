@@ -142,7 +142,10 @@ def evaluate(r: dict) -> list[dict]:
         _crit("seeded same-title, different-date pair flagged", ctx["conflict_pair_flagged"], ctx["conflict_pair_flagged"]),
         _crit("false conflicts on the no-conflict fixture", ctx["false_conflict_items"], ctx["false_conflict_items"] == 0),
         _crit("source-retrieval precision@5 on 30 labelled queries >= 0.90", rt["precision_at_5_mean"], rt["precision_at_5_mean"] >= 0.90,
-              "GET /api/kb/search, hash embedder; keyword matching requires every query term (see diagnostic_single_keyword)"),
+              f"GET /api/kb/search after the production embed step; judge embedder: {rt.get('judge')}; "
+              f"hash {r['retrieval_hash']['precision_at_5_mean']}, fastembed "
+              f"{(r.get('retrieval_fastembed') or {}).get('precision_at_5_mean', 'not loaded offline')}; "
+              f"no-vector diagnostic {rt['precision_at_5_no_vectors_diagnostic']['mean']} (not the production state)"),
     ]))
 
     gates.append(_gate("G2", "recommendations are evidence-backed", [
@@ -198,8 +201,8 @@ def evaluate(r: dict) -> list[dict]:
               None if p6 is None else p6["exit"] == 0,
               "focused files only, listed in section 7 (no full suite)"),
         _crit("weak-topic order equals rank_topics order", to["match"], to["match"],
-              f"route {to['route_order']} vs rank_topics {to['rank_order']}; route sorts by mastery score ascending, "
-              "rank_topics by study priority descending"),
+              f"route {to['route_order']} vs rank_topics {to['rank_order']}; the route and Today's weak list use the "
+              "rank_topics study-priority order (P6-18)"),
         _crit("no new mastery threshold constants (grep test)", sorted(mastery_threshold_names()),
               mastery_threshold_names() == PHASE6_THRESHOLD_NAMES,
               "two MIN_EVIDENCE constants coexist (policy 3, mastery 2); pinned by name, values not compared"),

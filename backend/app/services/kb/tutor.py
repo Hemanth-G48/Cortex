@@ -420,7 +420,11 @@ def _recommendations(db: Session, user_id: int) -> list[dict] | None:
         logger.warning("Tutor recommendations unavailable: %s", exc)
         return None
     return [
-        {"id": i.get("id"), "domain": i.get("domain"), "title": i.get("title"), "reason": i.get("reason")}
+        {
+            "id": i.get("id"), "domain": i.get("domain"), "title": i.get("title"),
+            "action": i.get("action") or i.get("title"), "reason": i.get("reason") or "",
+            "evidence": list(i.get("evidence") or []),
+        }
         for i in items
     ]
 
@@ -479,13 +483,15 @@ def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
         else:
             turn.recommendations = recs
             lines.append("Suggested next (from your recommendations):")
-            lines.extend(f"- {r['title']}: {r['reason']}" for r in recs)
-            # The recommendation service is the source of these lines, so they are evidence for the reply.
-            evidence.extend(
-                {"source": f"recommendation:{r['id']}", "label": f"{r['title']}: {r['reason']}",
-                 "as_of": None, "freshness": None, "confidence": "inferred"}
-                for r in recs
-            )
+            lines.extend(f"- {r['action']}" + (f": {r['reason']}" if r["reason"] else "") for r in recs)
+            # The recommendation list is the source of these lines: each item's own evidence refs back them.
+            for r in recs:
+                refs = r["evidence"] or [{"source": f"recommendation:{r['id']}", "label": r["title"]}]
+                evidence.extend(
+                    {"source": ref.get("source"), "label": ref.get("label"), "as_of": ref.get("as_of"),
+                     "freshness": ref.get("freshness"), "confidence": "inferred"}
+                    for ref in refs
+                )
     turn.data_groups = groups
     turn.data_summary = "\n".join(lines)
     turn.evidence = evidence

@@ -662,7 +662,8 @@ def unsupported_data_claims(answer: str | None, evidence: str) -> list[str]:
     low = (evidence or "").lower()
     flagged = []
     for sentence in _CLAIM_SPLIT_RE.split(answer or ""):
-        claim = _CITE_MARK_RE.sub("", sentence).strip()
+        # A bullet marker is not a sentence start, so strip it before the capitalisation test in named_terms.
+        claim = _LIST_LEAD_RE.sub("", _CITE_MARK_RE.sub("", sentence)).strip()
         if not claim or not _DATA_CLAIM_RE.search(claim):
             continue
         names = [t.rstrip("s") for t in named_terms(claim) if t.rstrip("s") not in _APP_TERMS]

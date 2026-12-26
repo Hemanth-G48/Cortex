@@ -219,9 +219,25 @@ class TestCortexDataAnswers:
 
         out = tutor.tutor_chat(db_session, uid, "What should I study next?")
 
-        assert out["recommendations"] == [{"id": "study:1", "domain": "study",
-                                           "title": "Review linear regression", "reason": "two weak topics"}]
-        assert "Review linear regression: two weak topics" in out["answer"]
+        assert out["recommendations"] == [{"id": "study:1", "domain": "study", "title": "Review linear regression",
+                                           "action": "Review linear regression", "reason": "two weak topics",
+                                           "evidence": []}]
+        assert "- Review linear regression: two weak topics" in out["answer"]
+        # With no evidence on the item, the reply still cites the recommendation it was built from.
+        assert out["evidence"] and out["evidence"][0]["source"] == "recommendation:study:1"
+
+    def test_recommendation_question_with_no_signal_is_an_empty_grounded_list(self, client, db_session, model, notes):
+        """The real W-C service with no subject data: an empty list, not invented suggestions."""
+        token = _signup(client, "bare-user", "bare@test.com")
+        db_session.commit()
+        uid = decode_bearer_token(token)["user_id"]
+        notes["items"] = []
+
+        out = tutor.tutor_chat(db_session, uid, "What should I study next?")
+
+        assert out["recommendations"] == []
+        assert "I have no recommendation grounded in your data right now." in out["answer"]
+        assert model["calls"] == []
 
     def test_recommendation_service_failure_is_reported_unavailable(self, client, db_session, model, notes, monkeypatch):
         from app.services.kb import recommendations

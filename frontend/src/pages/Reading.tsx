@@ -198,6 +198,7 @@ export const Reading = () => {
           <input
             type="file"
             accept=".pdf"
+            aria-label="PDF file to upload"
             onChange={handleChooseFile}
             disabled={uploading}
             style={{ marginBottom: '1.25rem' }}

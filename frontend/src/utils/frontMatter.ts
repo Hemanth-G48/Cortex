@@ -7,3 +7,8 @@ const FRONT_MATTER_RE = /^\s*---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|…|$)/
 export function stripFrontMatter(text: string): string {
   return text.replace(FRONT_MATTER_RE, '').trim();
 }
+
+/** Display only: drop a leading markdown heading marker ("# ", "## ") from a snippet (N-04). */
+export function stripHeadingMarker(text: string): string {
+  return text.replace(/^\s*#{1,6}\s+/, '');
+}

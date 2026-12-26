@@ -550,7 +550,7 @@ export const WeeklyCalendar = ({
               <span
                 style={{
                   fontSize: '0.6rem',
-                  color: '#505050',
+                  color: 'var(--text-muted)',
                   textAlign: 'center',
                   fontFamily: 'monospace',
                   marginTop: 8,

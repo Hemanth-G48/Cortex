@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { KbSearchItem } from '../../services/api';
-import { stripFrontMatter } from '../../utils/frontMatter';
+import { stripFrontMatter, stripHeadingMarker } from '../../utils/frontMatter';
 
 const MARK_RE = /<mark>|<\/mark>/g;
 
@@ -55,7 +55,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
   const page = item.page ?? null;
   const path = item.source_path || item.title || `doc ${item.document_id}`;
   const sources = item.sources?.length ? item.sources : [];
-  const snippetBody = stripFrontMatter(item.snippet);
+  const snippetBody = stripHeadingMarker(stripFrontMatter(item.snippet));
 
   const handleOpen = () => {
     onOpen?.(item);
@@ -95,7 +95,7 @@ export const CitationResultCard = ({ item, query, onOpen, onFeedback }: Props) =
             {item.doc_type}
           </span>
           {sources.map((s) => (
-            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: '#047857', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
+            <span key={s} style={{ fontSize: '0.6rem', background: '#10b98122', color: 'var(--success)', padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase', fontWeight: 700 }}>
               {s}
             </span>
           ))}

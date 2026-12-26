@@ -187,4 +187,14 @@ describe('DS-1 Grades dialogs use the shared Modal', () => {
     await open();
     await expectModalContract(screen.getAllByRole('button', { name: '⚖ Weights' })[0], 'Weighted Categories');
   });
+
+  // F-11: the Add Grade fields were label text with no association, so screen readers got no name.
+  it('p7_h2_add_grade_fields_have_accessible_names', async () => {
+    await open();
+    fireEvent.click(screen.getAllByRole('button', { name: '＋ Grade' })[0]);
+    const modal = screen.getByText('Add Grade', { selector: 'h2' }).closest('.modal') as HTMLElement;
+    expect(within(modal).getByRole('textbox', { name: 'Assignment name' })).toBeTruthy();
+    expect(within(modal).getByRole('spinbutton', { name: 'Points earned' })).toBeTruthy();
+    expect(within(modal).getByRole('spinbutton', { name: 'Points possible' })).toBeTruthy();
+  });
 });

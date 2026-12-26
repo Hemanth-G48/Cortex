@@ -550,6 +550,7 @@ export const Grades = () => {
               value={gradeForm.title}
               onChange={(e) => setGradeForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="e.g. Midterm Exam"
+              aria-label="Assignment name"
               style={{ width: '100%' }}
             />
           </div>
@@ -559,6 +560,7 @@ export const Grades = () => {
               <input
                 type="number"
                 min={0}
+                aria-label="Points earned"
                 value={gradeForm.points_earned}
                 onChange={(e) => setGradeForm((f) => ({ ...f, points_earned: e.target.value }))}
                 style={{ width: '100%', fontWeight: 600 }}
@@ -569,6 +571,7 @@ export const Grades = () => {
               <input
                 type="number"
                 min={0}
+                aria-label="Points possible"
                 value={gradeForm.points_possible}
                 onChange={(e) => setGradeForm((f) => ({ ...f, points_possible: e.target.value }))}
                 style={{ width: '100%', fontWeight: 600 }}
@@ -579,6 +582,7 @@ export const Grades = () => {
             <div style={{ marginBottom: '0.75rem' }}>
               <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Category (optional)</label>
               <select
+                aria-label="Category"
                 value={gradeForm.category_id}
                 onChange={(e) => setGradeForm((f) => ({ ...f, category_id: e.target.value }))}
                 style={{ width: '100%' }}

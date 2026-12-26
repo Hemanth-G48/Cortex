@@ -34,6 +34,13 @@ describe('FN-18 Reading status and upload', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not update this book/);
   });
 
+  // F-11: the bare file input in the upload modal had no accessible name.
+  it('p7_h2_upload_file_input_has_accessible_name', async () => {
+    render(<Reading />);
+    fireEvent.click(await screen.findByRole('button', { name: /New Upload/ }));
+    expect(screen.getByLabelText('PDF file to upload')).toBeTruthy();
+  });
+
   it('p7_reading_upload_button_enabled_with_file', async () => {
     render(<Reading />);
     fireEvent.click(await screen.findByRole('button', { name: /New Upload/ }));

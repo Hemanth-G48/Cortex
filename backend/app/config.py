@@ -351,9 +351,10 @@ class Settings(BaseSettings):
     # Days to keep ai_logs rows (request and response text). 0 keeps everything.
     KB_AI_LOG_RETENTION_DAYS: int = 0
     # When true, AI calls go only to local providers (loopback/private hosts); remote ones are refused.
-    # Scope: also blocks the clip page fetch, arXiv-by-id lookup and Google token refresh.
-    # Not blocked: Google code exchange and PortSwigger login/crawl (explicit user actions only).
-    # Default applied by the orchestrator, owner not yet decided.
+    # Scope: also blocks every other non-model outbound request, including explicit user actions:
+    # clip page fetch, arXiv-by-id, Google sign-in (code exchange, token refresh, data reads),
+    # and PortSwigger sign-in, session check and learning-path crawl. Each returns a local-only result.
+    # Default applied by the orchestrator, owner not yet decided (explicit actions blocked too).
     KB_LOCAL_ONLY: bool = False
 
     # ── Second Brain / Phase 8 (Personalization & Learning Memory, Ideas 71–80) ──

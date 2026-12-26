@@ -101,6 +101,9 @@ def exchange_code(code: str, db: Session) -> dict:
     """Swap the callback code for tokens (Phase 84)."""
     if not is_configured():
         return {"error": "Google OAuth not configured"}
+    # KB_LOCAL_ONLY: no exchange. Raised so the callback shows it on its error page.
+    if outbound.local_only_on():
+        raise RuntimeError("KB_LOCAL_ONLY is on: Google sign-in is not contacted. Turn KB_LOCAL_ONLY off to connect.")
     resp = httpx.post(
         TOKEN_URL,
         data={
@@ -186,6 +189,9 @@ def status(db: Session) -> dict:
 
 def authorized_get(url: str, db: Session, params: dict | None = None, headers: dict | None = None) -> dict | list | None:
     """GET a Google API endpoint with the stored token. Returns None when unauthenticated or when the API returns an error."""
+    # KB_LOCAL_ONLY: no data request. Callers already treat None as "not connected".
+    if outbound.local_only_on():
+        return None
     token = access_token(db)
     if not token:
         return None

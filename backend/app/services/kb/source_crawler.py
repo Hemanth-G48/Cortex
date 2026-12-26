@@ -43,9 +43,12 @@ from app.models.kb.learning_path import (
     RESOURCE_TYPE_LAB,
     RESOURCE_TYPE_READING,
 )
+from app.services import outbound
 from app.services.kb import utcnow
 
 logger = logging.getLogger(__name__)
+
+_LOCAL_ONLY_MSG = "KB_LOCAL_ONLY is on: the learning site is not contacted. Turn KB_LOCAL_ONLY off to crawl."
 
 CRAWL_TIMEOUT = 12.0
 MAX_REDIRECTS = 6
@@ -139,6 +142,10 @@ def fetch_verified(url: str, *, include_body: bool = True, cookies: dict | None 
         "error": None,
         "crawl_status": CRAWL_DISCOVERED,
     }
+    # KB_LOCAL_ONLY: no request. The row stays "discovered" (never crawled) with the reason.
+    if outbound.local_only_on():
+        record["error"] = _LOCAL_ONLY_MSG
+        return record
     try:
         import httpx
 

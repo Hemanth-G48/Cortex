@@ -65,10 +65,13 @@ from app.models.kb.learning_path import (
     CRAWL_HTTP_ERROR,
     CRAWL_NOT_FOUND,
 )
+from app.services import outbound
 from app.services.kb import source_crawler as sc
 from app.services.kb import utcnow
 
 logger = logging.getLogger(__name__)
+
+_LOCAL_ONLY_MSG = "KB_LOCAL_ONLY is on: PortSwigger is not contacted. Turn KB_LOCAL_ONLY off to sign in."
 
 SITE = "https://portswigger.net"
 AUTH0 = "https://login.portswigger.net"
@@ -189,6 +192,9 @@ def _gate_verdict(cookies: dict[str, str]) -> tuple[bool, str]:
     """
     if not cookies:
         return False, "no cookies supplied"
+    # KB_LOCAL_ONLY: no request. An unverified session is not a session.
+    if outbound.local_only_on():
+        return False, _LOCAL_ONLY_MSG
     try:
         import httpx
 
@@ -491,6 +497,9 @@ def _login_httpx(email: str, password: str) -> dict:
     when the cookie jar fails the ``/users`` authentication gate — never
     silently succeeds.
     """
+    # KB_LOCAL_ONLY: no request. The credentials never leave the machine.
+    if outbound.local_only_on():
+        raise AuthError(_LOCAL_ONLY_MSG)
     import httpx
 
     with httpx.Client(
@@ -586,6 +595,9 @@ def login(email: str, password: str) -> dict:
     to authenticate — in-browser for the browser path, via the ``/users``
     gate for the httpx path. Raises ``AuthError`` otherwise.
     """
+    # KB_LOCAL_ONLY: refuse before the browser or the httpx flow starts.
+    if outbound.local_only_on():
+        raise AuthError(_LOCAL_ONLY_MSG)
     errors: list[str] = []
     if _playwright_available():
         try:

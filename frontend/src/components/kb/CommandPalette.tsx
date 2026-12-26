@@ -31,6 +31,7 @@ export const CommandPalette = () => {
   const [loading, setLoading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const closePalette = useCallback(() => setOpen(false), []);
 
@@ -39,6 +40,7 @@ export const CommandPalette = () => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (!openerRef.current) openerRef.current = document.activeElement as HTMLElement | null;
         setOpen((o) => {
           if (!o) window.setTimeout(() => inputRef.current?.focus(), 0);
           return !o;
@@ -48,6 +50,14 @@ export const CommandPalette = () => {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // Focus returns to the element that opened the palette, unless focus has moved elsewhere on close.
+  useEffect(() => {
+    if (open) return;
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (opener && document.activeElement === document.body) opener.focus();
+  }, [open]);
 
   // Debounced global search (phrase 93/97).
   useEffect(() => {

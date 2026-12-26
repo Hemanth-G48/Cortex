@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { endpoints, type ImportCommitResult, type ImportPreviewResult } from '../../services/api';
 
 // GAP-05: preview a CSV, JSON or XLSX bank before anything is saved. Committing is idempotent:
@@ -21,6 +21,24 @@ export function QuestionImportModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(newRequestId());
+  // Captured at mount: the Import trigger. Escape closes; unmount returns focus to the trigger if focus fell to body.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (document.activeElement === document.body) opener?.focus();
+    };
+  }, [opener]);
 
   const pick = (next: File | null) => {
     setFile(next);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
@@ -10,6 +10,7 @@ import { TimetableGrid } from '../components/timetable/TimetableGrid';
 
 export const Schedule = () => {
   const [searchParams] = useSearchParams();
+  const newEventRef = useRef<HTMLButtonElement>(null);
   const [entries, setEntries] = useState<ScheduleEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -133,13 +134,18 @@ export const Schedule = () => {
     <div>
       <Header title="Schedule" />
       <div style={{ marginBottom: '1rem' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>
+        <button ref={newEventRef} type="button" className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>
           {showCreate ? '− Cancel' : '+ New Event'}
         </button>
       </div>
 
       {showCreate && (
-        <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+        <div
+          className="card"
+          style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
+          // Escape closes the inline form and returns focus to its toggle.
+          onKeyDown={(e) => { if (e.key === 'Escape') { setShowCreate(false); newEventRef.current?.focus(); } }}
+        >
           <input aria-label="Event title" placeholder="Event title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <select aria-label="Day of week" value={form.day_of_week} onChange={(e) => setForm({ ...form, day_of_week: Number(e.target.value) })} style={{ width: 'auto' }}>

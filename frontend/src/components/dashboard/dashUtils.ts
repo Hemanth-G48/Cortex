@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { KbRecommendItem, Task, TodayScheduleItem } from '../../services/api';
+import { stateLabel } from '../mastery/stateLabels';
 
 /** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
 export const MAX_ITEMS = 3;
@@ -43,6 +44,22 @@ export const REASON_LABELS: Record<string, string> = {
   concept_gaps: 'concept gap',
   exam_proximity: 'exam soon',
   subject_coverage: 'subject behind',
+};
+
+// Used only when the backend sent no reason_text (an older backend): a line from the reason code and state.
+const derivedReason: Record<string, (label: string | null) => string> = {
+  blocked_by_prerequisite: () => 'Waiting on a prerequisite',
+  blocked_by_deferred_prerequisite: () => 'Waiting on a deferred prerequisite',
+  evidence_below_threshold: (label) => (label ? `${label}: practise to confirm it` : 'Practise to confirm it'),
+  weak_state: (label) => (label ? `${label}: needs practice on recent evidence` : 'Needs practice on recent evidence'),
+  needs_explanation_check: () => 'Covered, but needs a manual check',
+};
+
+/** One line on why a topic is recommended: reason_text, else derived from reason_code and state, else reason. */
+export const recommendationReason = (r: KbRecommendItem): string | null => {
+  if (r.reason_text) return r.reason_text;
+  const derive = r.reason_code ? derivedReason[r.reason_code] : undefined;
+  return derive ? derive(stateLabel(r.state)) : (r.reason ?? null);
 };
 
 export interface NextAction {

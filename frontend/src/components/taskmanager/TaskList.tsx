@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { endpoints } from '../../services/api';
 import type { Task } from '../../services/api';
 import { relativeDate, getPriorityColor } from '../../utils/formatters';
@@ -13,6 +13,7 @@ interface TaskListProps {
 /** Enhanced task list with inline add form and optimistic status toggle */
 export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
   const [showForm, setShowForm] = useState(false);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [subject, setSubject] = useState('');
@@ -79,6 +80,7 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{active.length} pending</span>
         <button
+          ref={addButtonRef}
           className="badge badge-info"
           style={{ cursor: 'pointer', border: 'none', padding: '0.3rem 0.75rem' }}
           onClick={() => setShowForm(!showForm)}
@@ -88,7 +90,12 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
       </div>
 
       {showForm && (
-        <div className="task-add-form" style={{ marginBottom: '1rem' }}>
+        <div
+          className="task-add-form"
+          style={{ marginBottom: '1rem' }}
+          // Escape closes the inline form and returns focus to its toggle.
+          onKeyDown={(e) => { if (e.key === 'Escape') { setShowForm(false); addButtonRef.current?.focus(); } }}
+        >
           <input
             placeholder="Task title…"
             value={title}

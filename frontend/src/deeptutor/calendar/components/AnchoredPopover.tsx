@@ -5,7 +5,7 @@
 
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 export interface Anchor {
@@ -41,6 +41,11 @@ export function AnchoredPopover({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
+  // Captured at mount: what opened the card. Unmount returns focus there if focus fell to body (focus was inside the card).
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => () => {
+    if (document.activeElement === document.body) opener?.focus()
+  }, [opener])
   useLayoutEffect(() => {
     closeRef.current = onClose
   }, [onClose])

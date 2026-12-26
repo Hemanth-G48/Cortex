@@ -11,16 +11,25 @@ preferred session length shapes the suggested duration (phrase 50).
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Exam, Topic, TopicDependency
+from app.models.kb.intel_state import IntelState
+from app.services.kb import utcnow
 from app.services.kb.gaps import _topic_concept_index, concept_gaps
+from app.services.kb.intel_state import fingerprint as evidence_fingerprint
 from app.services.kb.mastery import gates_for_topics
 from app.services.kb.preferences import get_preferences
 from app.services.kb.revision import due_reviews
+
+# Dismissed and accepted recommendations live in intel_states under this kind (report 2.3).
+SUPPRESS_KIND = "recommendation"
+SUPPRESSING_STATUSES = frozenset({"dismissed", "accepted"})
+# Keys added for the unified list (report 2.3). ``recommend()`` drops them so its output is unchanged.
+INTERNAL_KEYS = frozenset({"id", "domain", "facts", "evidence_sources", "exam", "fingerprint"})
 
 # Concept-gap scores above this saturate the normalized gap factor at 1.0.
 GAP_NORM_DENOM = 0.5
@@ -165,6 +174,69 @@ def _exam_days(db: Session, subject_ids: set[int]) -> dict[int, int]:
     return out
 
 
+def _nearest_exams(db: Session, subject_ids: set[int]) -> dict[int, tuple[int, date]]:
+    """subject_id -> (exam id, exam date) of the nearest upcoming exam. Used as evidence and for the fingerprint."""
+    out: dict[int, tuple[int, date]] = {}
+    for subject_id in subject_ids:
+        exam = (
+            db.query(Exam)
+            .filter(Exam.course_id == subject_id, Exam.date >= date.today())
+            .order_by(Exam.date.asc(), Exam.id.asc())
+            .first()
+        )
+        if exam is not None:
+            out[subject_id] = (exam.id, exam.date)
+    return out
+
+
+def _iso(value) -> str | None:
+    if value is None:
+        return None
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
+
+
+def with_fingerprint(item: dict) -> dict:
+    """Set ``item["fingerprint"]`` from the item's stable facts and its evidence stamps.
+
+    ``facts`` holds the decision inputs that must not move day to day (no day counts). ``evidence_sources``
+    is a list of ``[source, as_of]``. A change to either brings a dismissed item back (report 2.3).
+    """
+    # Labels are display text and stay out of the hash; source and stamp decide whether evidence changed.
+    stamps = [[source, stamp] for source, stamp, _label in item["evidence_sources"]]
+    item["fingerprint"] = evidence_fingerprint({"id": item["id"], "facts": item["facts"], "evidence": stamps})
+    return item
+
+
+def suppressing_rows(db: Session, user_id: int) -> dict[str, IntelState]:
+    rows = (
+        db.query(IntelState)
+        .filter(
+            IntelState.user_id == user_id,
+            IntelState.kind == SUPPRESS_KIND,
+            IntelState.status.in_(tuple(SUPPRESSING_STATUSES)),
+        )
+        .all()
+    )
+    return {r.item_key: r for r in rows}
+
+
+def is_suppressed(row: IntelState | None, fp: str, now: datetime) -> bool:
+    """Hidden only while the row matches the current evidence and its reappearance time has not come."""
+    return (
+        row is not None
+        and row.fingerprint == fp
+        and row.reevaluate_after is not None
+        and now < row.reevaluate_after
+    )
+
+
+def apply_suppression(db: Session, user_id: int, items: list[dict], now: datetime | None = None) -> list[dict]:
+    """Drop items whose dismissal or acceptance still holds. A changed fingerprint or a passed time releases them."""
+    rows = suppressing_rows(db, user_id)
+    now = now or utcnow()
+    return [i for i in items if not is_suppressed(rows.get(i["id"]), i["fingerprint"], now)]
+
+
 def recommend(
     db: Session,
     user_id: int,
@@ -173,12 +245,34 @@ def recommend(
     limit: int = 3,
     gates: dict[int, dict] | None = None,
     states: dict[int, list[dict]] | None = None,
+    apply_dismissals: bool = True,
 ) -> list[dict]:
     """Top cross-subject recommendations with explainable reasons (phrase 45).
 
     Optional ``gates`` (must cover the user's topics and their prerequisites) and ``states`` (``user_states``)
     let a caller that already loaded them skip those reads. Output is the same either way.
+    Dismissed or accepted topics are hidden here too, so every surface reads one list (R5).
     """
+    # The Phase 8 keys stay internal: Today and the Phase 6 payloads keep their recorded shape.
+    return [
+        {k: v for k, v in c.items() if k not in INTERNAL_KEYS}
+        for c in ranked_pool(
+            db, user_id, subject_ids, gates=gates, states=states, apply_dismissals=apply_dismissals
+        )[:limit]
+    ]
+
+
+def ranked_pool(
+    db: Session,
+    user_id: int,
+    subject_ids: list[int] | None = None,
+    *,
+    gates: dict[int, dict] | None = None,
+    states: dict[int, list[dict]] | None = None,
+    apply_dismissals: bool = True,
+) -> list[dict]:
+    """Every ranked study candidate, before the limit. ``apply_dismissals=False`` gives the unsuppressed pool
+    (the dismiss route needs it to fingerprint an item that is currently hidden)."""
     q = db.query(Topic).filter(
         Topic.user_id == user_id,
         Topic.status.in_(("pending", "confirmed")),
@@ -203,6 +297,7 @@ def recommend(
     gap_scores = _gap_scores(db, user_id)
     coverage = _subject_coverage(gates, topics)
     exam_days = _exam_days(db, {t.subject_id for t in topics})
+    nearest_exams = _nearest_exams(db, {t.subject_id for t in topics})
     session_mins = get_preferences(db, user_id).get("session_length_mins", 30)
 
     # F2: an open qualitative prerequisite that blocks dependents, and the dependents it releases.
@@ -246,8 +341,26 @@ def recommend(
         if needs_check and not unmet:
             code = REASON_NEEDS_CHECK
             text = _needs_check_text(gate, released[t.id])
-        candidates.append(
-            {
+        exam = nearest_exams.get(t.subject_id)
+        evidence_sources = [
+            ["topics:%d" % t.id, _iso(t.mastery_updated_at), f"{t.name}: {gate['state']} (inferred from evidence)"]
+        ]
+        if exam is not None and days is not None and days <= settings.KB_INTEL_PREP_WINDOW_DAYS:
+            evidence_sources.append(["exams:%d" % exam[0], _iso(exam[1]), f"Exam in {days} day(s)"])
+        item = {
+                "id": f"study:{t.id}",
+                "domain": "study",
+                "facts": {
+                    "state": gate["state"],
+                    "confidence": round(gate["confidence"] or 0.0, 2),
+                    "reason_code": code,
+                    "blocked_by": sorted(unmet),
+                    "due": t.id in due,
+                    "gap": gap_norm > 0,
+                    "exam_id": exam[0] if exam is not None else None,
+                },
+                "evidence_sources": evidence_sources,
+                "exam": {"id": exam[0], "date": _iso(exam[1]), "days": days} if exam is not None else None,
                 "topic_id": t.id,
                 "topic_name": t.name,
                 "subject_id": t.subject_id,
@@ -276,12 +389,14 @@ def recommend(
                     "exam_proximity": round(proximity, 2),
                     "subject_coverage": round(coverage_factor, 2),
                 },
-            }
-        )
+        }
+        candidates.append(with_fingerprint(item))
 
+    if apply_dismissals:
+        candidates = apply_suppression(db, user_id, candidates)
     # Blocked topics sink to the bottom; only ready topics are recommended
     # unless nothing at all is ready (then the first unready is a fallback hint).
     ready_items = [c for c in candidates if c["ready"]]
     pool = ready_items or candidates
     pool.sort(key=lambda c: c["score"], reverse=True)
-    return pool[:limit]
+    return pool

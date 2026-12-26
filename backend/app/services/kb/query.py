@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import KbConcept
-from app.services.kb.budget import record_generation
+from app.services.kb.budget import budget_allows, record_generation
 
 logger = logging.getLogger(__name__)
 
@@ -99,10 +99,13 @@ def _expand_tokens(tokens: list[str], alias_map: dict[str, str]) -> str:
 def _llm_rewrite(db: Session, user_id: int, query: str) -> str | None:
     """Optional LLM query rewrite (phrase 36).
 
-    Budget-capped via ``KB_INFER_DAILY_BUDGET`` and skipped when ``AI_ENABLED``
-    is false. Returns a rewritten query or None (never raises).
+    Metered through the shared interactive cap (``KB_DAILY_GEN_LIMIT``, checked
+    before the call) and skipped when ``AI_ENABLED`` is false. Returns a
+    rewritten query or None (never raises).
     """
     if not settings.AI_ENABLED:
+        return None
+    if not budget_allows(db, user_id):
         return None
     try:
         from app.services.ai_client import generate

@@ -12,7 +12,7 @@ Workspace: `/mnt/DataSSD/projects/cortex/productivity_app`, branch `pre-cleanup-
 RED evidence recorded: phase3b_fixes initially 5 passed/8 failed; phase3b_review_fixes initially 2 passed/8 failed.
 
 ## Python (independent reviewer, clean env)
-- `env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
+- `env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
   → **1788 passed, 1 skipped, 6 deselected, 79 warnings in 411.23s**, exit 0 — exact Phase 0 §10 baseline (literal command without `--ignore` still dies at collection on the known `requirements.txt:49` line-join; pre-existing, unrelated).
 - Golden replay: independent re-run of `capture_golden.py` → **30/30 cases byte-identical** (both md5 `2da89cfd70e5f95721b3a252f63dc298`), `db_counts_end` identical.
 

@@ -1,7 +1,7 @@
 """Capture Python golden baselines for WB2 (assignments/exams/grades/curriculum/enrollment).
 
 Disposable DB only. Writes docs/rust_migration_final/fixtures/python_golden_final2.json.
-Run: env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python docs/rust_migration_final/capture_final2.py
+Run: env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python docs/rust_migration_final/capture_final2.py
 """
 import json, os, sys, tempfile
 from pathlib import Path

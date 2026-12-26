@@ -129,7 +129,7 @@ Points the diagram makes that the code confirms:
 | Edges | 377,193 total, of which 345,884 `DUPLICATE_OF` |
 | Concepts | 10,661 |
 | Database size | 173 MB (`kb_embeddings` 33 MB, `kb_edges` 18 MB plus ~18 MB of its indexes) |
-| Vault root | `/home/hemanth/productivity_app/second_brain/notes` (outside this repository) |
+| Vault root | `<home-path>/productivity_app/second_brain/notes` (outside this repository) |
 
 ## 3. Findings
 
@@ -253,7 +253,7 @@ Priorities: **Critical** = wrong or lost data now; **High** = wrong results or u
 | **L2** | `services/kb/` | 111 modules in one flat package; `KbService` in `__init__.py` is a grab-bag of unrelated helpers. |
 | **L3** | `routers/kb_search.py` | `if len(raw) < 1` after an emptiness check is unreachable. |
 | **L4** | `models/kb/embedding.py` | Column defaults `text-embedding-3-small` / 1536 describe a provider that is not the configured backend. |
-| **L5** | repository | Three `second_brain/` directories (repo root, `backend/`, and the live vault outside the repo). Only the external one is a registered source. It lives inside a second, older checkout of the project at `/home/hemanth/productivity_app` (branch `main`, last commit August), so the active database in this repository indexes notes kept in the other copy. |
+| **L5** | repository | Three `second_brain/` directories (repo root, `backend/`, and the live vault outside the repo). Only the external one is a registered source. It lives inside a second, older checkout of the project at `<home-path>/productivity_app` (branch `main`, last commit August), so the active database in this repository indexes notes kept in the other copy. |
 
 ## 4. Answers to the audit questions
 

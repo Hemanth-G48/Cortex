@@ -6,7 +6,7 @@
 file in the repo; all probes/files under `~/.hermes/cache/scratch/ai_spike/`.
 `backend/student_os.db` **never written** (md5 `d1a3404dd8d43244366bf2e0b9fba07a`,
 181,653,504 B before and after — unchanged). `backend/benchmark_gpu.py` **NOT run**.
-Python probes: `env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python`
+Python probes: `env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python`
 (clean env, per Phase-1 caveat about polluted `PYTHONPATH`). Rust probes: scratch
 crates in scratch dir, CPU execution provider only.
 

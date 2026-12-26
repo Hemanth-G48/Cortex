@@ -3,7 +3,7 @@
 import { launch, goto, sleep, BASE } from './lib.mjs';
 import fs from 'node:fs';
 
-const LOG = '/home/hemanth/.hermes/cache/scratch/cortex/backend.log';
+const LOG = '<home-path>/.hermes/cache/scratch/cortex/backend.log';
 const logLines = () => fs.readFileSync(LOG, 'utf8').split('\n').length;
 const searchLines = () => fs.readFileSync(LOG, 'utf8').split('\n').filter((l) => l.includes('POST /api/search')).length;
 

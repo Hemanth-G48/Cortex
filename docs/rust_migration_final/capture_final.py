@@ -3,7 +3,7 @@
 Extends docs/phase3b/capture_golden.py semantics. Writes
 docs/rust_migration_final/fixtures/python_golden_final1.json.
 Never touches backend/student_os.db. Run:
-  env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python docs/rust_migration_final/capture_final.py
+  env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python docs/rust_migration_final/capture_final.py
 """
 import json, os, sys, tempfile
 from pathlib import Path

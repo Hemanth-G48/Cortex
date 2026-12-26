@@ -9,7 +9,7 @@ read, not executed.
 ## 1. Python suite
 
 Command (literal, clean env):
-`env -i PATH=/usr/bin:/bin HOME=/home/hemanth backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
+`env -i PATH=/usr/bin:/bin HOME=<home-path> backend/.venv/bin/python -m pytest -q --ignore=backend/tests/test_kb_mcp_backlinks.py`
 Run window: `2026-12-13T19:37:57+05:30` → `19:44:53+05:30` (pytest 9.1.1; `pyproject.toml`
 `addopts = "-m 'not live'"`, `testpaths = ["backend/tests"]`).
 

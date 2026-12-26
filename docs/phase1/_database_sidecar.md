@@ -2,7 +2,7 @@
 
 **Scope:** `docs/RUST_MIGRATION_AUDIT.md` §13 claims only (schema drift, row counts, FK violations, baseline behaviour), plus the `kb_jobs.dedup_key` contradiction between §11 (and §5) and §13.
 **Live file:** `backend/student_os.db` (181,653,504 bytes, sha256 `7d798d36…f513a1`, mtime 2026-11-11 15:23:47 +0530 — unchanged before/after; see safety note).
-**Method:** live DB opened `mode=ro` only. All writes on copies under `/home/hemanth/.hermes/cache/scratch/cortex-db-sidecar/exp/` (`fresh.db`, `live_copy.db`, `vacuumed.db`, `dedup_probe.db`). Declared schema from SQLAlchemy `Base.metadata` (app venv, `PYTHONPATH=backend`). `docs/RUST_MIGRATION_AUDIT.md` and the real DB were never modified.
+**Method:** live DB opened `mode=ro` only. All writes on copies under `<home-path>/.hermes/cache/scratch/cortex-db-sidecar/exp/` (`fresh.db`, `live_copy.db`, `vacuumed.db`, `dedup_probe.db`). Declared schema from SQLAlchemy `Base.metadata` (app venv, `PYTHONPATH=backend`). `docs/RUST_MIGRATION_AUDIT.md` and the real DB were never modified.
 **Scripts:** `verify.py`, `verify2.py`, `verify_declared.py`, `verify_baseline.py`, `verify_extra.py`, `verify_table13.py`, `verify_dedup_probe.py` in the scratch dir above; outputs `part*.out`.
 
 ## Verdict summary

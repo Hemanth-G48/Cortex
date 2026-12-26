@@ -36,6 +36,16 @@ def build_rubric(db: Session, user_id: int, topic_id: int | None, question: str)
     return "Cover the main idea of the question; full credit requires the key points of the expected answer."
 
 
+NOTE_NOT_COUNTED = (
+    "Graded by the model, but the question is not an approved bank item: shown as practice feedback, "
+    "not counted as mastery evidence."
+)
+NOTE_COUNTED = (
+    "Free-text answer the learner attached to a topic: counted as one graded result (owner default D16). "
+    "It is not an approved bank item."
+)
+
+
 def grade_answer(
     db: Session,
     user_id: int,
@@ -44,8 +54,14 @@ def grade_answer(
     answer: str,
     *,
     topic_id: int | None = None,
+    counts_as_evidence: bool = False,
 ) -> dict:
-    """Advanced partial-credit grading (phrases 53–55)."""
+    """Advanced partial-credit grading (phrases 53–55).
+
+    FIX_G R4-1: the question here is never an approved bank item (no question id is passed), so the
+    model verdict is evidence only when the caller says the learner attached the answer to a topic
+    (``counts_as_evidence``, default off: fail closed). Feedback is returned either way.
+    """
     rubric = build_rubric(db, user_id, topic_id, question)
     used_ai = False
     result: dict | None = None
@@ -80,11 +96,21 @@ def grade_answer(
     # Persist to learning events (phrase 55) — feeds mastery + progress. The
     # keyword-overlap fallback is not evidence of mastery, so only a graded
     # model verdict is logged (GAP-04: no demo fallback mastery).
-    if used_ai:
-        log_event(db, user_id, event_type="grade", topic_id=topic_id, value=result["score"] / 100.0)
-        enter_from_evidence(db, user_id, topic_id)  # first observed result (P6-13)
+    counted = False
+    if used_ai and counts_as_evidence:
+        counted = log_event(
+            db, user_id, event_type="grade", topic_id=topic_id, value=result["score"] / 100.0,
+        ) is not None
+        if counted:
+            enter_from_evidence(db, user_id, topic_id)  # first observed result (P6-13)
     db.flush()
-    return {"grade": result, "ai_used": used_ai}
+    return {
+        "grade": result,
+        "ai_used": used_ai,
+        "evidence_status": "unverified",
+        "counts_toward_mastery": counted,
+        "evidence_note": NOTE_COUNTED if counted else NOTE_NOT_COUNTED,
+    }
 
 
 __all__ = ["grade_answer", "build_rubric"]

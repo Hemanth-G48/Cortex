@@ -95,9 +95,10 @@ def test_p6_practice_key_is_durable_in_record_answer(db_session):
     """Even without the claim-once guard, a repeated key writes one event."""
     uid = _user(db_session, "durable_user")
     tid = _topic(db_session, uid)
+    question = _question(db_session, uid, tid)  # FIX_G R4-1: an observed event needs an approved bank item
     kwargs = dict(
         source_type="practice_interaction", source_id=42,
-        event_key="practice:42", evidence_kind="observed",
+        event_key="practice:42", evidence_kind="observed", question_id=question.id,
     )
     adaptive_service.record_answer(db_session, uid, tid, "M", True, **kwargs)
     adaptive_service.record_answer(db_session, uid, tid, "M", True, **kwargs)

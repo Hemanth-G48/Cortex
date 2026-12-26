@@ -145,6 +145,10 @@ def answer(db: Session, user_id: int, session_id: int, index: int, answer_text: 
         "misconceptions": result["misconceptions"],
         "action_items": result["action_items"],
         "ai_used": graded["ai_used"],
+        # FIX_G R4-1/R4-2: the question was generated, never approved, so the grade is unverified practice.
+        "evidence_status": graded["evidence_status"],
+        "counts_toward_mastery": graded["counts_toward_mastery"],
+        "evidence_note": graded["evidence_note"],
     }
 
 

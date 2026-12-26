@@ -97,6 +97,11 @@ class Settings(BaseSettings):
     # An automatic refresh runs the whole-vault passes (shared concepts,
     # near-duplicate scan) only when it covers at least this many documents.
     KB_AUTO_REFRESH_GLOBAL_THRESHOLD: int = 25
+    # Startup index backfill (resume interrupted index jobs, queue catch-up refresh)
+    # writes courses, tags, concepts and edges. On an existing database it is off by
+    # default, so a start never rewrites the owner's data. Rebuild the index with
+    # POST /api/kb/admin/backfill. On a fresh database it always runs (no-op there).
+    KB_STARTUP_BACKFILL: bool = False
     # Relevance floor for semantic search: hits with a cosine similarity below
     # this are dropped, so a question the vault cannot answer returns nothing
     # instead of its nearest unrelated notes. Tuned for the default local model

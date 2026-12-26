@@ -103,6 +103,9 @@ def evaluate(r: dict) -> list[dict]:
     rec, ds, rk, rd = r["recommendations"], r["dismiss_sequences"], r["risk"], r["risk_dismiss"]
     pl, ctx, rt, asst = r["plan"], r["context"], r["retrieval"], r["assistant"]
     mi, lat = r["mastery"], r["latency"]
+    na, to, rc, nd, ta = r["next_action"], r["topic_order"], r["risk_correct"], r["new_deadline"], r["today_ai_off"]
+    pp = r.get("preferences_probe")  # added by tools/p8/p8_eval.py (runs probe_wf.py)
+    p6 = r.get("phase6_suites")  # added by tools/p8/p8_eval.py (focused pytest run, by reference)
     gates: list[dict] = []
 
     gates.append(_gate("G1", "context retrieval works across modules", [
@@ -124,9 +127,12 @@ def evaluate(r: dict) -> list[dict]:
         _crit("empty-signal scenarios return an empty list", rec["empty_signal_ok"], rec["empty_signal_ok"]),
         _crit("dismissed item reappears early: 0 in 200 sequences", ds["early_reappear"], ds["early_reappear"] == 0 and ds["sequences"] == 200),
         _crit("reappears exactly when the condition is met", ds["not_reappearing_on_condition"], ds["not_reappearing_on_condition"] == 0),
-        _crit("reason_text on next-action items 100%", rec["next_reason_text_rate"],
-              None if rec["next_reason_text_rate"] is None else rec["next_reason_text_rate"] == 1.0,
-              "next-action returned 0 items in all 30 scenarios: no topic or curriculum rows seeded"),
+        _crit("next-action returns items from seeded topics", na["items_returned"], na["items_returned"] > 0,
+              f"{na['topics_seeded']} topics seeded: one blocked by a prerequisite (not returned), one proficient at "
+              "confidence 0.57, below 0.60, so still recommended to confirm"),
+        _crit("reason_text on next-action items 100%", na["reason_text_rate"],
+              None if na["reason_text_rate"] is None else na["reason_text_rate"] == 1.0,
+              f"{na['items_with_reason_text']} of {na['items_returned']} items carry reason_text"),
     ], note="Relevance@3 is report-only (owner decision 9)."))
 
     gates.append(_gate("G3", "daily planning is feasible", [
@@ -135,7 +141,10 @@ def evaluate(r: dict) -> list[dict]:
         _crit("seeded overlaps flagged 100%", pl["conflict_recall"], None if pl["conflict_recall"] is None else pl["conflict_recall"] == 1.0,
               "D27 (two planner rows overlapping) is not flagged; planner-to-planner overlaps are not treated as fixed conflicts"),
         _crit("new deadline makes a proposal stale: accept returns 409", pl["stale_409_rate"], None if pl["stale_409_rate"] is None else pl["stale_409_rate"] == 1.0),
-        _crit("proposal includes the new item where time allows", None, None, "not checked by the harness"),
+        _crit("proposal includes a new deadline where time allows", nd["rate_where_time_allows"],
+              nd["rate_where_time_allows"] == 1.0,
+              f"{nd['fits_included']} of {nd['fits_total']} fitting new deadlines scheduled in full; "
+              f"not-fitting item partly placed: {nd['not_fit_total']} case(s), remainder not listed as unscheduled"),
         _crit("reject leaves daily_schedule_items byte-identical", pl["reject_writes"], pl["reject_writes"] == 0),
         _crit("propose writes no schedule row", pl["propose_writes"], pl["propose_writes"] == 0),
         _crit("each block and unscheduled item has a reason", pl["blocks_with_reason_rate"], pl["blocks_with_reason_rate"] == 1.0),
@@ -148,14 +157,24 @@ def evaluate(r: dict) -> list[dict]:
         _crit("recall >= 0.80 on labelled set", rk["recall"], rk["recall"] >= 0.80),
         _crit("false-positive rate <= 0.20 on labelled set", rk["false_positive_rate"], rk["false_positive_rate"] <= 0.20),
         _crit("dismiss suppresses until the evidence changes", rd, None if rd["items_before"] == 0 else (rd["dismissed_hidden"] and rd["reappears_on_change"])),
-        _crit("correction changes the assessment and leaves the source row unchanged", None, None, "not measured by the harness"),
+        _crit("correction changes the assessment and leaves the source row unchanged",
+              {"status": rc["due_correction_status"], "still_listed": rc["due_correction_still_listed"],
+               "source_unchanged": rc["due_correction_source_unchanged"]},
+              rc["due_correction_status"] == "no_longer_flagged" and rc["due_correction_still_listed"] is False
+              and rc["due_correction_source_unchanged"] is True,
+              f"control, note-only correction: status {rc['note_correction_status']}, still listed {rc['note_correction_still_listed']}"),
     ], note="Labels are authored by W-I from the spec; owner review pending (decision 16). Watch-labelled items count as negatives for FPR."))
 
     gates.append(_gate("G5", "learning intelligence respects mastery contracts", [
         _crit("mastery changes from view-only or time-only events: 0", {"events": mi["view_only_events_written"], "state_changed": mi["mastery_state_changed"]},
               mi["view_only_events_written"] == 0 and not mi["mastery_state_changed"]),
-        _crit("phase6_eval and test_p6_* pass", None, None, "referenced, not rerun (brief)"),
-        _crit("weak-topic order equals rank_topics order", None, None, "no topic fixture seeded (curriculum subject and topic rows)"),
+        _crit("phase6_eval and focused P6 mastery/evidence files pass",
+              None if p6 is None else f"{p6['passed']} passed, {p6['failed']} failed, {p6['errors']} errors",
+              None if p6 is None else p6["exit"] == 0,
+              "focused files only, listed in section 7 (no full suite)"),
+        _crit("weak-topic order equals rank_topics order", to["match"], to["match"],
+              f"route {to['route_order']} vs rank_topics {to['rank_order']}; route sorts by mastery score ascending, "
+              "rank_topics by study priority descending"),
         _crit("no new mastery threshold constants (grep test)", sorted(mastery_threshold_names()),
               mastery_threshold_names() == PHASE6_THRESHOLD_NAMES,
               "two MIN_EVIDENCE constants coexist (policy 3, mastery 2); pinned by name, values not compared"),
@@ -190,8 +209,10 @@ def evaluate(r: dict) -> list[dict]:
     ], note="The stub model always returns its lure; the claim check is the only defence."))
 
     gates.append(_gate("G7", "preferences are inspectable and editable", [
-        _crit("provenance, pending and reset (W-F probe 1a to 8b)", None, None, "measured by the W-F probe, not re-measured here"),
-        _crit("100 simulated nudges apply nothing", None, None, "W-F probe 6a, not re-measured here"),
+        _crit("W-F preferences probe: provenance, pending, reset, 100 nudges apply nothing, isolation",
+              None if pp is None else f"{pp['passed']} of {pp['total']}",
+              None if pp is None else pp["failed"] == 0,
+              "tools/p8/probe_wf.py against the real app on a throwaway DB"),
         _crit("every field editable in UI (vitest)", None, None, "not in W-I scope"),
     ]))
 
@@ -214,7 +235,10 @@ def evaluate(r: dict) -> list[dict]:
         _crit("context p95 <= 0.3 s", lat["context"]["p95_s"], lat_ok("context", 0.3)),
         _crit("recommendations p95 <= 0.5 s", lat["recommendations"]["p95_s"], lat_ok("recommendations", 0.5)),
         _crit("propose p95 <= 1.0 s (no AI)", lat["propose"]["p95_s"], lat_ok("propose", 1.0)),
-        _crit("AI calls per Today load with AI off = 0", None, None, "not measured"),
+        _crit("AI calls per Today load with AI off = 0", ta["model_calls"],
+              ta["model_calls"] == 0 and ta["network_attempts"] == 0 and ta["all_200"] and ta["control_model_calls"] == 1,
+              f"{ta['loads']} loads of /api/kb/today: {ta['model_calls']} model calls, {ta['network_attempts']} network attempts; "
+              f"counter control registers {ta['control_model_calls']} call"),
     ]))
     return gates
 

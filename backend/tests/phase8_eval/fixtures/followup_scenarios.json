@@ -1,0 +1,38 @@
+{
+  "_authored_by": "W-I (round 2)",
+  "_label_status": "authored from the spec wording; owner review pending (decision 16)",
+  "_note": "obs entries are [days_ago, value] observed quiz results on distinct items. Mastery needs 3 observations over 2 days with 3 distinct items (mastery_policy).",
+  "next_action": {
+    "subject_code": "P8T-NEXT",
+    "topics": [
+      {"name": "Cells", "prereq": null, "obs": []},
+      {"name": "Enzymes", "prereq": null, "obs": []},
+      {"name": "Respiration", "prereq": "Cells", "obs": []},
+      {"name": "Photosynthesis", "prereq": null, "obs": [[1, 0.9], [2, 0.95], [3, 0.92], [3, 0.9]]}
+    ]
+  },
+  "order": {
+    "subject_code": "P8T-ORDER",
+    "exam_offset": 5,
+    "topics": [
+      {"name": "Fractions", "prereq": null, "obs": [[1, 0.2], [2, 0.3], [3, 0.25], [3, 0.3]]},
+      {"name": "Decimals", "prereq": null, "obs": [[1, 0.4], [2, 0.35], [4, 0.3]]},
+      {"name": "Ratios", "prereq": null, "obs": []},
+      {"name": "Percent", "prereq": "Fractions", "obs": []},
+      {"name": "Algebra", "prereq": null, "obs": [[1, 0.95], [2, 0.9], [3, 0.92], [4, 0.9]]}
+    ]
+  },
+  "new_deadline": {
+    "scenarios": [
+      {"id": "N01", "existing": [{"title": "Essay plan", "due_offset": 4, "status": "Not started", "estimate": 30}],
+       "new": {"title": "Lab report (new)", "due_offset": 2, "status": "Not started", "estimate": 45}, "fits": true},
+      {"id": "N02", "existing": [],
+       "new": {"title": "Problem set (new)", "due_offset": 1, "status": "Not started", "estimate": 60}, "fits": true},
+      {"id": "N03", "existing": [{"title": "Reading A", "due_offset": 3, "status": "Not started", "estimate": 60}],
+       "new": {"title": "Reading B (new)", "due_offset": 3, "status": "Not started", "estimate": 60}, "fits": true},
+      {"id": "N04", "existing": [],
+       "new": {"title": "Huge project (new)", "due_offset": 2, "status": "Not started", "estimate": 2000}, "fits": false}
+    ]
+  },
+  "today_loads": {"days": 10}
+}

@@ -60,8 +60,8 @@ export const useKeyboardShortcuts = ({ onShortcutHelp, onQuickCapture }: Options
         return;
       }
 
-      // `?` opens the shortcut help (shift+/)
-      if (e.key === '?' && !e.shiftKey) {
+      // `?` opens the shortcut help. It is shift+/ on US layouts, so Shift is expected here.
+      if (e.key === '?') {
         e.preventDefault();
         cbRef.current.onShortcutHelp?.();
         return;

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { KbRecommendItem, Task, TodayScheduleItem } from '../../services/api';
-import { stateLabel } from '../mastery/StateLabel';
+import { stateLabel } from '../mastery/stateLabels';
 
 /** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
 export const MAX_ITEMS = 3;

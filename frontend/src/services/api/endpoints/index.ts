@@ -29,7 +29,8 @@ import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSu
 import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, TutorTranscriptResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
-import type { BackupRestoreResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
+import type { BackupRestoreResult, DayPlanResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
+import type { IntelContextBundle, IntelDayPlanProposal, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskItem, IntelRiskList, IntelStateResult } from '../types/intel'
 
 // ----- API endpoint helpers -----
 export const endpoints = {
@@ -1330,6 +1331,31 @@ export const endpoints = {
       complete: (topicId: number, index: number) =>
         api.post<{ ok: boolean; outcomes: TopicOutcome[] }>(`/subjects/topics/${topicId}/outcomes/${index}/complete`),
     },
+  },
+  // ----- Phase 8 Intelligence (W-A contracts; routes are filled by W-B..W-F) -----
+  intel: {
+    context: () => api.get<IntelContextBundle>('/kb/context'),
+    recommendations: (limit = 5) => api.get<IntelRecommendationList>(`/kb/recommendations?limit=${limit}`),
+    recommendationDismiss: (itemId: string) =>
+      api.post<IntelStateResult>(`/kb/recommendations/${encodeURIComponent(itemId)}/dismiss`),
+    recommendationRestore: (itemId: string) =>
+      api.post<IntelStateResult>(`/kb/recommendations/${encodeURIComponent(itemId)}/restore`),
+    recommendNext: (limit = 5) => api.get<{ items: IntelRecommendationItem[] }>(`/kb/recommend/next?limit=${limit}`),
+    risk: () => api.get<IntelRiskList>('/kb/risk'),
+    riskDismiss: (itemId: string) => api.post<IntelStateResult>(`/kb/risk/${encodeURIComponent(itemId)}/dismiss`),
+    riskCorrect: (itemId: string, body: { note: string; due_date?: string }) =>
+      api.post<IntelRiskItem>(`/kb/risk/${encodeURIComponent(itemId)}/correct`, body),
+    planPropose: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/propose?date=${date}`),
+    planProposal: (date: string) => api.get<IntelDayPlanProposal>(`/day/plan/proposal?date=${date}`),
+    planAccept: (date: string) => api.post<DayPlanResult>(`/day/plan/accept?date=${date}`),
+    planReject: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/reject?date=${date}`),
+    preferences: () => api.get<IntelPreferenceView>('/users/me/preferences'),
+    preferenceReset: (field: string) =>
+      api.post<IntelPreferenceView>(`/users/me/preferences/${encodeURIComponent(field)}/reset`),
+    inferenceAccept: (key: string) =>
+      api.post<IntelPreferenceView>(`/users/me/preferences/inferences/${encodeURIComponent(key)}/accept`),
+    inferenceReject: (key: string) =>
+      api.post<IntelPreferenceView>(`/users/me/preferences/inferences/${encodeURIComponent(key)}/reject`),
   },
 };
 

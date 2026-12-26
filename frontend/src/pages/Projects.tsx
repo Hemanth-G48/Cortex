@@ -1,10 +1,11 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import { confirmDelete } from '../utils/confirm';
 import { SkeletonCard } from '../components/shared/Skeleton';
 import { EmptyState } from '../components/shared/EmptyState';
+import { useInlineFormEscape } from '../hooks/useInlineFormEscape';
 import type { Project, ProjectSummary } from '../services/api';
 
 export const Projects = () => {
@@ -12,6 +13,8 @@ export const Projects = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const newProjectRef = useRef<HTMLButtonElement>(null);
+  useInlineFormEscape(showForm, () => setShowForm(false), newProjectRef);
   const [editing, setEditing] = useState<Project | null>(null);
   const [form, setForm] = useState({ name: '', description: '', status: 'Not started', deadline: '' });
   const [summaries, setSummaries] = useState<Record<string, ProjectSummary>>({});
@@ -76,7 +79,7 @@ export const Projects = () => {
     <div>
       <Header title="Project Planner" />
       <div style={{ marginBottom: '1rem' }}>
-        <button type="button" className="btn btn-primary" onClick={openCreate}>+ New Project</button>
+        <button ref={newProjectRef} type="button" className="btn btn-primary" onClick={openCreate}>+ New Project</button>
       </div>
 
       {showForm && (

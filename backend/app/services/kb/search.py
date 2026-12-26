@@ -14,6 +14,7 @@ Every retriever is user-scoped and returns the unified result shape
 from __future__ import annotations
 
 import contextvars
+import itertools
 import logging
 import re
 import time
@@ -380,6 +381,27 @@ def rrf_fuse(
     return sorted(fused.values(), key=lambda e: -e["score"])
 
 
+# Keyword fallback for multi-word queries (P8 W-M). The strict AND query runs first. Only when it returns
+# fewer hits than the pool, a second query adds chunks that hold at least ceil(n/2) of the n query terms.
+# Those hits are appended after the AND hits, so an AND match always ranks first. A full OR fallback was
+# measured and rejected: it turns off-topic refusals into results (PHASE8_REPORT.md section 6, W-M).
+_KW_MIN_MATCH_MAX_TERMS = 8
+
+
+def _min_match_expression(query: str) -> str:
+    """FTS expression for "at least ceil(n/2) of the n query terms".
+
+    Empty for quoted, grouped or operator queries, single words and more than 8 terms: those keep the strict query.
+    """
+    if any(ch in query for ch in '"()') or re.search(r"\b(AND|OR)\b", query):
+        return ""
+    terms = list(dict.fromkeys(fts.tokenize_query(query)))
+    if not 2 <= len(terms) <= _KW_MIN_MATCH_MAX_TERMS:
+        return ""
+    k = (len(terms) + 1) // 2
+    return " OR ".join(" AND ".join(c) for c in itertools.combinations(terms, k))
+
+
 class KbSearcher:
     """Single entry point for every retrieval mode."""
 
@@ -402,6 +424,11 @@ class KbSearcher:
                 # may not have run for in-memory/test engines).
                 fts.ensure_fts_schema_for(conn)
                 hits = backend.search(conn, self.user_id, query, limit=limit)
+                expr = _min_match_expression(query)
+                if expr and len(hits) < limit:
+                    seen = {h["chunk_id"] for h in hits}
+                    extra = backend.search(conn, self.user_id, expr, limit=limit)
+                    hits = (hits + [h for h in extra if h["chunk_id"] not in seen])[:limit]
         except Exception as exc:  # noqa: BLE001 — index may not exist yet
             logger.warning("FTS search failed (%s); returning empty", exc)
             hits = []

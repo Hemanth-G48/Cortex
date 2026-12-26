@@ -74,15 +74,15 @@ async def lifespan(app: FastAPI):
         # schedule day, brain dump, assignment taxonomy) — live app only, so
         # test isolation is preserved (tests call seed_database directly).
         seed_student_planar(db, fresh=fresh)
-        # Second Brain (Phase 1): resume jobs interrupted by a restart (Idea 10,
-        # phrase 95). Idempotent — safe on every boot; skipped under pytest so
-        # tests never touch the app's SQLite file.
-        if "pytest" not in sys.modules:
+        # Second Brain index backfill: resume jobs interrupted by a restart (Idea 10,
+        # phrase 95), then queue a refresh for notes whose tags or graph links are
+        # out of date. It writes courses, tags, concepts and edges, so on an
+        # existing database it runs only with KB_STARTUP_BACKFILL (default off).
+        # A fresh database has no index to rebuild, so it keeps running there.
+        if fresh or settings.KB_STARTUP_BACKFILL:
             from app.services.kb import jobs, lifecycle
 
             jobs.resume_interrupted_jobs()
-            # Then queue a refresh for notes whose tags or graph links are
-            # still out of date and that no resumed job covers.
             lifecycle.schedule_pending()
     finally:
         db.close()

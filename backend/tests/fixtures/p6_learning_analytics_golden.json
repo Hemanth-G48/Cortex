@@ -450,23 +450,23 @@
           {
             "insufficient_evidence": 0,
             "prerequisite_gaps": 2,
-            "strong": 1,
+            "strong": 0,
             "subject_id": 1,
+            "weak": 6
+          },
+          {
+            "insufficient_evidence": 0,
+            "prerequisite_gaps": 3,
+            "strong": 0,
+            "subject_id": 2,
             "weak": 5
           },
           {
             "insufficient_evidence": 0,
             "prerequisite_gaps": 3,
-            "strong": 1,
-            "subject_id": 2,
-            "weak": 4
-          },
-          {
-            "insufficient_evidence": 0,
-            "prerequisite_gaps": 3,
-            "strong": 2,
+            "strong": 0,
             "subject_id": 3,
-            "weak": 3
+            "weak": 5
           }
         ]
       },
@@ -482,20 +482,20 @@
         "definition": "Count of this user's topics in each learner state (six-state label, P6-09), computed from observed evidence only. Current, not windowed.",
         "unit": "topics",
         "value": {
-          "developing": 14,
+          "developing": 19,
           "insufficient_evidence": 0,
-          "learning": 5,
+          "learning": 3,
           "not_assessed": 0,
-          "proficient": 4,
-          "strong": 1
+          "proficient": 2,
+          "strong": 0
         }
       },
       "weak_topic_distribution": {
         "definition": "Count of topics in the learning and developing states (the weak readiness buckets, P6-27).",
         "unit": "topics",
         "value": {
-          "developing": 14,
-          "learning": 5
+          "developing": 19,
+          "learning": 3
         }
       }
     },
@@ -510,8 +510,8 @@
           "n_days": 23,
           "n_raw": 29,
           "name": "S0 T4",
-          "reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
-          "state": "strong",
+          "reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.67, confidence 0.88: proficient.",
+          "state": "proficient",
           "topic_id": 5,
           "unmet_prerequisites": 1
         },
@@ -519,38 +519,37 @@
           "n_days": 24,
           "n_raw": 30,
           "name": "S0 T7",
-          "reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
-          "state": "developing",
+          "reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+          "state": "learning",
           "topic_id": 8,
           "unmet_prerequisites": 1
         }
       ],
-      "strong": [
-        {
-          "n_days": 23,
-          "n_raw": 26,
-          "name": "S0 T1",
-          "reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
-          "state": "proficient",
-          "topic_id": 2,
-          "unmet_prerequisites": 0
-        }
-      ],
+      "strong": [],
       "weak": [
         {
           "n_days": 26,
           "n_raw": 27,
           "name": "S0 T0",
-          "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+          "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
           "state": "developing",
           "topic_id": 1,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 23,
+          "n_raw": 26,
+          "name": "S0 T1",
+          "reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.58, confidence 0.86: developing.",
+          "state": "developing",
+          "topic_id": 2,
           "unmet_prerequisites": 0
         },
         {
           "n_days": 25,
           "n_raw": 30,
           "name": "S0 T2",
-          "reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+          "reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.53, confidence 0.88: developing.",
           "state": "developing",
           "topic_id": 3,
           "unmet_prerequisites": 0
@@ -559,7 +558,7 @@
           "n_days": 21,
           "n_raw": 25,
           "name": "S0 T3",
-          "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+          "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
           "state": "learning",
           "topic_id": 4,
           "unmet_prerequisites": 0
@@ -568,8 +567,8 @@
           "n_days": 22,
           "n_raw": 28,
           "name": "S0 T5",
-          "reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
-          "state": "learning",
+          "reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.41, confidence 0.88: developing.",
+          "state": "developing",
           "topic_id": 6,
           "unmet_prerequisites": 0
         },
@@ -577,7 +576,7 @@
           "n_days": 27,
           "n_raw": 28,
           "name": "S0 T6",
-          "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+          "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.52, confidence 0.87: developing.",
           "state": "developing",
           "topic_id": 7,
           "unmet_prerequisites": 0
@@ -591,7 +590,7 @@
           "n_days": 24,
           "n_raw": 27,
           "name": "S1 T1",
-          "reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+          "reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.51, confidence 0.87: developing.",
           "state": "developing",
           "topic_id": 10,
           "unmet_prerequisites": 1
@@ -600,7 +599,7 @@
           "n_days": 24,
           "n_raw": 28,
           "name": "S1 T4",
-          "reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+          "reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.46, confidence 0.86: developing.",
           "state": "developing",
           "topic_id": 13,
           "unmet_prerequisites": 1
@@ -609,29 +608,28 @@
           "n_days": 20,
           "n_raw": 25,
           "name": "S1 T7",
-          "reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+          "reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.49, confidence 0.86: developing.",
           "state": "developing",
           "topic_id": 16,
           "unmet_prerequisites": 1
         }
       ],
-      "strong": [
+      "strong": [],
+      "weak": [
         {
           "n_days": 21,
           "n_raw": 25,
           "name": "S1 T0",
-          "reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
-          "state": "proficient",
+          "reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.52, confidence 0.83: developing.",
+          "state": "developing",
           "topic_id": 9,
           "unmet_prerequisites": 0
-        }
-      ],
-      "weak": [
+        },
         {
           "n_days": 23,
           "n_raw": 28,
           "name": "S1 T2",
-          "reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+          "reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
           "state": "developing",
           "topic_id": 11,
           "unmet_prerequisites": 0
@@ -640,8 +638,8 @@
           "n_days": 24,
           "n_raw": 25,
           "name": "S1 T3",
-          "reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
-          "state": "learning",
+          "reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.48, confidence 0.83: developing.",
+          "state": "developing",
           "topic_id": 12,
           "unmet_prerequisites": 0
         },
@@ -649,7 +647,7 @@
           "n_days": 32,
           "n_raw": 35,
           "name": "S1 T5",
-          "reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+          "reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.55, confidence 0.88: developing.",
           "state": "developing",
           "topic_id": 14,
           "unmet_prerequisites": 0
@@ -658,8 +656,8 @@
           "n_days": 22,
           "n_raw": 25,
           "name": "S1 T6",
-          "reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
-          "state": "learning",
+          "reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.46, confidence 0.85: developing.",
+          "state": "developing",
           "topic_id": 15,
           "unmet_prerequisites": 0
         }
@@ -672,7 +670,7 @@
           "n_days": 19,
           "n_raw": 24,
           "name": "S2 T1",
-          "reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+          "reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.55, confidence 0.85: developing.",
           "state": "developing",
           "topic_id": 18,
           "unmet_prerequisites": 1
@@ -681,8 +679,8 @@
           "n_days": 20,
           "n_raw": 22,
           "name": "S2 T4",
-          "reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
-          "state": "developing",
+          "reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.63, confidence 0.85: proficient.",
+          "state": "proficient",
           "topic_id": 21,
           "unmet_prerequisites": 1
         },
@@ -690,47 +688,37 @@
           "n_days": 22,
           "n_raw": 26,
           "name": "S2 T7",
-          "reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+          "reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.45, confidence 0.85: developing.",
           "state": "developing",
           "topic_id": 24,
           "unmet_prerequisites": 1
         }
       ],
-      "strong": [
-        {
-          "n_days": 25,
-          "n_raw": 25,
-          "name": "S2 T2",
-          "reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
-          "state": "proficient",
-          "topic_id": 19,
-          "unmet_prerequisites": 0
-        },
-        {
-          "n_days": 22,
-          "n_raw": 30,
-          "name": "S2 T6",
-          "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
-          "state": "proficient",
-          "topic_id": 23,
-          "unmet_prerequisites": 0
-        }
-      ],
+      "strong": [],
       "weak": [
         {
           "n_days": 29,
           "n_raw": 32,
           "name": "S2 T0",
-          "reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+          "reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.53, confidence 0.87: developing.",
           "state": "developing",
           "topic_id": 17,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 25,
+          "n_raw": 25,
+          "name": "S2 T2",
+          "reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.57, confidence 0.84: developing.",
+          "state": "developing",
+          "topic_id": 19,
           "unmet_prerequisites": 0
         },
         {
           "n_days": 26,
           "n_raw": 31,
           "name": "S2 T3",
-          "reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+          "reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.51, confidence 0.87: developing.",
           "state": "developing",
           "topic_id": 20,
           "unmet_prerequisites": 0
@@ -739,9 +727,18 @@
           "n_days": 22,
           "n_raw": 23,
           "name": "S2 T5",
-          "reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+          "reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.34, confidence 0.83: learning.",
           "state": "learning",
           "topic_id": 22,
+          "unmet_prerequisites": 0
+        },
+        {
+          "n_days": 22,
+          "n_raw": 30,
+          "name": "S2 T6",
+          "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
+          "state": "developing",
+          "topic_id": 23,
           "unmet_prerequisites": 0
         }
       ]
@@ -763,7 +760,7 @@
         "retention": 0.9685,
         "stage": "completed",
         "state": "developing",
-        "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+        "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
         "topic_id": 1
       },
       {
@@ -779,8 +776,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": null,
         "stage": "practice",
-        "state": "proficient",
-        "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
+        "state": "developing",
+        "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.58, confidence 0.86: developing.",
         "topic_id": 2
       },
       {
@@ -797,7 +794,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+        "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.53, confidence 0.88: developing.",
         "topic_id": 3
       },
       {
@@ -810,11 +807,11 @@
         "n_items": 19,
         "n_raw": 25,
         "next_review": "2026-01-25",
-        "reason": "Score 0.33 is below the 0.90 gate.",
+        "reason": "Score 0.37 is below the 0.90 gate.",
         "retention": null,
         "stage": "practice",
         "state": "learning",
-        "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+        "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
         "topic_id": 4
       },
       {
@@ -830,8 +827,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": 0.6407,
         "stage": "practice",
-        "state": "strong",
-        "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
+        "state": "proficient",
+        "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.67, confidence 0.88: proficient.",
         "topic_id": 5
       },
       {
@@ -847,8 +844,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": null,
         "stage": "practice",
-        "state": "learning",
-        "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
+        "state": "developing",
+        "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.41, confidence 0.88: developing.",
         "topic_id": 6
       },
       {
@@ -861,11 +858,11 @@
         "n_items": 22,
         "n_raw": 28,
         "next_review": "2026-02-10",
-        "reason": "Score 0.54 is below the 0.90 gate.",
+        "reason": "Score 0.52 is below the 0.90 gate.",
         "retention": 0.9279,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+        "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.52, confidence 0.87: developing.",
         "topic_id": 7
       },
       {
@@ -881,8 +878,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": null,
         "stage": "practice",
-        "state": "developing",
-        "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
+        "state": "learning",
+        "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
         "topic_id": 8
       }
     ],
@@ -897,11 +894,11 @@
         "n_items": 17,
         "n_raw": 25,
         "next_review": null,
-        "reason": "Score 0.62 is below the 0.90 gate.",
+        "reason": "Score 0.52 is below the 0.90 gate.",
         "retention": null,
         "stage": "practice",
-        "state": "proficient",
-        "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
+        "state": "developing",
+        "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.52, confidence 0.83: developing.",
         "topic_id": 9
       },
       {
@@ -918,7 +915,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+        "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.51, confidence 0.87: developing.",
         "topic_id": 10
       },
       {
@@ -935,7 +932,7 @@
         "retention": 0.8583,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+        "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
         "topic_id": 11
       },
       {
@@ -948,11 +945,11 @@
         "n_items": 17,
         "n_raw": 25,
         "next_review": null,
-        "reason": "Score 0.39 is below the 0.90 gate.",
+        "reason": "Score 0.48 is below the 0.90 gate.",
         "retention": null,
         "stage": "practice",
-        "state": "learning",
-        "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
+        "state": "developing",
+        "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.48, confidence 0.83: developing.",
         "topic_id": 12
       },
       {
@@ -969,7 +966,7 @@
         "retention": 0.8792,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+        "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.46, confidence 0.86: developing.",
         "topic_id": 13
       },
       {
@@ -986,7 +983,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+        "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.55, confidence 0.88: developing.",
         "topic_id": 14
       },
       {
@@ -999,11 +996,11 @@
         "n_items": 17,
         "n_raw": 25,
         "next_review": null,
-        "reason": "Score 0.37 is below the 0.90 gate.",
+        "reason": "Score 0.46 is below the 0.90 gate.",
         "retention": null,
         "stage": "practice",
-        "state": "learning",
-        "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+        "state": "developing",
+        "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.46, confidence 0.85: developing.",
         "topic_id": 15
       },
       {
@@ -1020,7 +1017,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+        "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.49, confidence 0.86: developing.",
         "topic_id": 16
       }
     ],
@@ -1035,11 +1032,11 @@
         "n_items": 21,
         "n_raw": 32,
         "next_review": "2026-03-17",
-        "reason": "Score 0.49 is below the 0.90 gate.",
+        "reason": "Score 0.53 is below the 0.90 gate.",
         "retention": 0.9201,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+        "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.53, confidence 0.87: developing.",
         "topic_id": 17
       },
       {
@@ -1056,7 +1053,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+        "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.55, confidence 0.85: developing.",
         "topic_id": 18
       },
       {
@@ -1072,8 +1069,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": 0.8264,
         "stage": "practice",
-        "state": "proficient",
-        "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
+        "state": "developing",
+        "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.57, confidence 0.84: developing.",
         "topic_id": 19
       },
       {
@@ -1086,11 +1083,11 @@
         "n_items": 24,
         "n_raw": 31,
         "next_review": "2026-01-22",
-        "reason": "Score 0.56 is below the 0.90 gate.",
+        "reason": "Score 0.51 is below the 0.90 gate.",
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+        "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.51, confidence 0.87: developing.",
         "topic_id": 20
       },
       {
@@ -1106,8 +1103,8 @@
         "reason": "Qualitative objective: needs an explanation check or a manual override.",
         "retention": null,
         "stage": "practice",
-        "state": "developing",
-        "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
+        "state": "proficient",
+        "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.63, confidence 0.85: proficient.",
         "topic_id": 21
       },
       {
@@ -1124,7 +1121,7 @@
         "retention": null,
         "stage": "practice",
         "state": "learning",
-        "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+        "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.34, confidence 0.83: learning.",
         "topic_id": 22
       },
       {
@@ -1137,11 +1134,11 @@
         "n_items": 18,
         "n_raw": 30,
         "next_review": "2026-02-08",
-        "reason": "Score 0.67 is below the 0.90 gate.",
+        "reason": "Score 0.50 is below the 0.90 gate.",
         "retention": 0.7037,
         "stage": "practice",
-        "state": "proficient",
-        "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
+        "state": "developing",
+        "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
         "topic_id": 23
       },
       {
@@ -1158,7 +1155,7 @@
         "retention": null,
         "stage": "practice",
         "state": "developing",
-        "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+        "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.45, confidence 0.85: developing.",
         "topic_id": 24
       }
     ]
@@ -1178,7 +1175,7 @@
       "retention": 0.9685,
       "stage": "completed",
       "state": "developing",
-      "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+      "state_reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
       "topic_id": 1
     },
     "10": {
@@ -1195,7 +1192,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+      "state_reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.51, confidence 0.87: developing.",
       "topic_id": 10
     },
     "11": {
@@ -1212,7 +1209,7 @@
       "retention": 0.8583,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+      "state_reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
       "topic_id": 11
     },
     "12": {
@@ -1225,11 +1222,11 @@
       "n_items": 17,
       "n_raw": 25,
       "next_review": null,
-      "reason": "Score 0.39 is below the 0.90 gate.",
+      "reason": "Score 0.48 is below the 0.90 gate.",
       "retention": null,
       "stage": "practice",
-      "state": "learning",
-      "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
+      "state": "developing",
+      "state_reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.48, confidence 0.83: developing.",
       "topic_id": 12
     },
     "13": {
@@ -1246,7 +1243,7 @@
       "retention": 0.8792,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+      "state_reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.46, confidence 0.86: developing.",
       "topic_id": 13
     },
     "14": {
@@ -1263,7 +1260,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+      "state_reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.55, confidence 0.88: developing.",
       "topic_id": 14
     },
     "15": {
@@ -1276,11 +1273,11 @@
       "n_items": 17,
       "n_raw": 25,
       "next_review": null,
-      "reason": "Score 0.37 is below the 0.90 gate.",
+      "reason": "Score 0.46 is below the 0.90 gate.",
       "retention": null,
       "stage": "practice",
-      "state": "learning",
-      "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+      "state": "developing",
+      "state_reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.46, confidence 0.85: developing.",
       "topic_id": 15
     },
     "16": {
@@ -1297,7 +1294,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+      "state_reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.49, confidence 0.86: developing.",
       "topic_id": 16
     },
     "17": {
@@ -1310,11 +1307,11 @@
       "n_items": 21,
       "n_raw": 32,
       "next_review": "2026-03-17",
-      "reason": "Score 0.49 is below the 0.90 gate.",
+      "reason": "Score 0.53 is below the 0.90 gate.",
       "retention": 0.9201,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+      "state_reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.53, confidence 0.87: developing.",
       "topic_id": 17
     },
     "18": {
@@ -1331,7 +1328,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+      "state_reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.55, confidence 0.85: developing.",
       "topic_id": 18
     },
     "19": {
@@ -1347,8 +1344,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": 0.8264,
       "stage": "practice",
-      "state": "proficient",
-      "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
+      "state": "developing",
+      "state_reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.57, confidence 0.84: developing.",
       "topic_id": 19
     },
     "2": {
@@ -1364,8 +1361,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": null,
       "stage": "practice",
-      "state": "proficient",
-      "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
+      "state": "developing",
+      "state_reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.58, confidence 0.86: developing.",
       "topic_id": 2
     },
     "20": {
@@ -1378,11 +1375,11 @@
       "n_items": 24,
       "n_raw": 31,
       "next_review": "2026-01-22",
-      "reason": "Score 0.56 is below the 0.90 gate.",
+      "reason": "Score 0.51 is below the 0.90 gate.",
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+      "state_reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.51, confidence 0.87: developing.",
       "topic_id": 20
     },
     "21": {
@@ -1398,8 +1395,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": null,
       "stage": "practice",
-      "state": "developing",
-      "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
+      "state": "proficient",
+      "state_reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.63, confidence 0.85: proficient.",
       "topic_id": 21
     },
     "22": {
@@ -1416,7 +1413,7 @@
       "retention": null,
       "stage": "practice",
       "state": "learning",
-      "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+      "state_reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.34, confidence 0.83: learning.",
       "topic_id": 22
     },
     "23": {
@@ -1429,11 +1426,11 @@
       "n_items": 18,
       "n_raw": 30,
       "next_review": "2026-02-08",
-      "reason": "Score 0.67 is below the 0.90 gate.",
+      "reason": "Score 0.50 is below the 0.90 gate.",
       "retention": 0.7037,
       "stage": "practice",
-      "state": "proficient",
-      "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
+      "state": "developing",
+      "state_reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
       "topic_id": 23
     },
     "24": {
@@ -1450,7 +1447,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+      "state_reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.45, confidence 0.85: developing.",
       "topic_id": 24
     },
     "3": {
@@ -1467,7 +1464,7 @@
       "retention": null,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+      "state_reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.53, confidence 0.88: developing.",
       "topic_id": 3
     },
     "4": {
@@ -1480,11 +1477,11 @@
       "n_items": 19,
       "n_raw": 25,
       "next_review": "2026-01-25",
-      "reason": "Score 0.33 is below the 0.90 gate.",
+      "reason": "Score 0.37 is below the 0.90 gate.",
       "retention": null,
       "stage": "practice",
       "state": "learning",
-      "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+      "state_reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
       "topic_id": 4
     },
     "5": {
@@ -1500,8 +1497,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": 0.6407,
       "stage": "practice",
-      "state": "strong",
-      "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
+      "state": "proficient",
+      "state_reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.67, confidence 0.88: proficient.",
       "topic_id": 5
     },
     "6": {
@@ -1517,8 +1514,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": null,
       "stage": "practice",
-      "state": "learning",
-      "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
+      "state": "developing",
+      "state_reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.41, confidence 0.88: developing.",
       "topic_id": 6
     },
     "7": {
@@ -1531,11 +1528,11 @@
       "n_items": 22,
       "n_raw": 28,
       "next_review": "2026-02-10",
-      "reason": "Score 0.54 is below the 0.90 gate.",
+      "reason": "Score 0.52 is below the 0.90 gate.",
       "retention": 0.9279,
       "stage": "practice",
       "state": "developing",
-      "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+      "state_reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.52, confidence 0.87: developing.",
       "topic_id": 7
     },
     "8": {
@@ -1551,8 +1548,8 @@
       "reason": "Qualitative objective: needs an explanation check or a manual override.",
       "retention": null,
       "stage": "practice",
-      "state": "developing",
-      "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
+      "state": "learning",
+      "state_reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
       "topic_id": 8
     },
     "9": {
@@ -1565,11 +1562,11 @@
       "n_items": 17,
       "n_raw": 25,
       "next_review": null,
-      "reason": "Score 0.62 is below the 0.90 gate.",
+      "reason": "Score 0.52 is below the 0.90 gate.",
       "retention": null,
       "stage": "practice",
-      "state": "proficient",
-      "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
+      "state": "developing",
+      "state_reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.52, confidence 0.83: developing.",
       "topic_id": 9
     }
   }

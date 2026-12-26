@@ -8,8 +8,8 @@
             "n_days": 23,
             "n_raw": 29,
             "name": "S0 T4",
-            "reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.83, confidence 0.88: strong.",
-            "state": "strong",
+            "reason": "29 observed result(s) on 23 day(s) from 23 item(s); score 0.67, confidence 0.88: proficient.",
+            "state": "proficient",
             "topic_id": 5,
             "unmet_prerequisites": 1
           },
@@ -17,38 +17,37 @@
             "n_days": 24,
             "n_raw": 30,
             "name": "S0 T7",
-            "reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.44, confidence 0.85: developing.",
-            "state": "developing",
+            "reason": "30 observed result(s) on 24 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
+            "state": "learning",
             "topic_id": 8,
             "unmet_prerequisites": 1
           }
         ],
-        "strong": [
-          {
-            "n_days": 23,
-            "n_raw": 26,
-            "name": "S0 T1",
-            "reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.73, confidence 0.86: proficient.",
-            "state": "proficient",
-            "topic_id": 2,
-            "unmet_prerequisites": 0
-          }
-        ],
+        "strong": [],
         "weak": [
           {
             "n_days": 26,
             "n_raw": 27,
             "name": "S0 T0",
-            "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+            "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
             "state": "developing",
             "topic_id": 1,
+            "unmet_prerequisites": 0
+          },
+          {
+            "n_days": 23,
+            "n_raw": 26,
+            "name": "S0 T1",
+            "reason": "26 observed result(s) on 23 day(s) from 21 item(s); score 0.58, confidence 0.86: developing.",
+            "state": "developing",
+            "topic_id": 2,
             "unmet_prerequisites": 0
           },
           {
             "n_days": 25,
             "n_raw": 30,
             "name": "S0 T2",
-            "reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.42, confidence 0.88: developing.",
+            "reason": "30 observed result(s) on 25 day(s) from 23 item(s); score 0.53, confidence 0.88: developing.",
             "state": "developing",
             "topic_id": 3,
             "unmet_prerequisites": 0
@@ -57,7 +56,7 @@
             "n_days": 21,
             "n_raw": 25,
             "name": "S0 T3",
-            "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+            "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
             "state": "learning",
             "topic_id": 4,
             "unmet_prerequisites": 0
@@ -66,8 +65,8 @@
             "n_days": 22,
             "n_raw": 28,
             "name": "S0 T5",
-            "reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.35, confidence 0.88: learning.",
-            "state": "learning",
+            "reason": "28 observed result(s) on 22 day(s) from 22 item(s); score 0.41, confidence 0.88: developing.",
+            "state": "developing",
             "topic_id": 6,
             "unmet_prerequisites": 0
           },
@@ -75,7 +74,7 @@
             "n_days": 27,
             "n_raw": 28,
             "name": "S0 T6",
-            "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+            "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.52, confidence 0.87: developing.",
             "state": "developing",
             "topic_id": 7,
             "unmet_prerequisites": 0
@@ -92,8 +91,8 @@
         {
           "name": "S0 T7",
           "overdue_days": 0,
-          "priority": 0.4083,
-          "reason": "state developing, 1 unmet prerequisite, exam in 10 days",
+          "priority": 0.4833,
+          "reason": "state learning, 1 unmet prerequisite, exam in 10 days",
           "topic_id": 8
         },
         {
@@ -111,18 +110,18 @@
           "topic_id": 4
         },
         {
+          "name": "S0 T1",
+          "overdue_days": 36,
+          "priority": 0.6417,
+          "reason": "overdue 36 days, state developing, exam in 10 days",
+          "topic_id": 2
+        },
+        {
           "name": "S0 T6",
           "overdue_days": 20,
           "priority": 0.6417,
           "reason": "overdue 20 days, state developing, exam in 10 days",
           "topic_id": 7
-        },
-        {
-          "name": "S0 T1",
-          "overdue_days": 36,
-          "priority": 0.5417,
-          "reason": "overdue 36 days, state proficient, exam in 10 days",
-          "topic_id": 2
         }
       ],
       "subject_id": 1,
@@ -137,7 +136,7 @@
             "n_days": 24,
             "n_raw": 27,
             "name": "S1 T1",
-            "reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.50, confidence 0.87: developing.",
+            "reason": "27 observed result(s) on 24 day(s) from 20 item(s); score 0.51, confidence 0.87: developing.",
             "state": "developing",
             "topic_id": 10,
             "unmet_prerequisites": 1
@@ -146,7 +145,7 @@
             "n_days": 24,
             "n_raw": 28,
             "name": "S1 T4",
-            "reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.55, confidence 0.86: developing.",
+            "reason": "28 observed result(s) on 24 day(s) from 19 item(s); score 0.46, confidence 0.86: developing.",
             "state": "developing",
             "topic_id": 13,
             "unmet_prerequisites": 1
@@ -155,29 +154,28 @@
             "n_days": 20,
             "n_raw": 25,
             "name": "S1 T7",
-            "reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.46, confidence 0.86: developing.",
+            "reason": "25 observed result(s) on 20 day(s) from 21 item(s); score 0.49, confidence 0.86: developing.",
             "state": "developing",
             "topic_id": 16,
             "unmet_prerequisites": 1
           }
         ],
-        "strong": [
+        "strong": [],
+        "weak": [
           {
             "n_days": 21,
             "n_raw": 25,
             "name": "S1 T0",
-            "reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.62, confidence 0.83: proficient.",
-            "state": "proficient",
+            "reason": "25 observed result(s) on 21 day(s) from 17 item(s); score 0.52, confidence 0.83: developing.",
+            "state": "developing",
             "topic_id": 9,
             "unmet_prerequisites": 0
-          }
-        ],
-        "weak": [
+          },
           {
             "n_days": 23,
             "n_raw": 28,
             "name": "S1 T2",
-            "reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.48, confidence 0.85: developing.",
+            "reason": "28 observed result(s) on 23 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
             "state": "developing",
             "topic_id": 11,
             "unmet_prerequisites": 0
@@ -186,8 +184,8 @@
             "n_days": 24,
             "n_raw": 25,
             "name": "S1 T3",
-            "reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.39, confidence 0.83: learning.",
-            "state": "learning",
+            "reason": "25 observed result(s) on 24 day(s) from 17 item(s); score 0.48, confidence 0.83: developing.",
+            "state": "developing",
             "topic_id": 12,
             "unmet_prerequisites": 0
           },
@@ -195,7 +193,7 @@
             "n_days": 32,
             "n_raw": 35,
             "name": "S1 T5",
-            "reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.59, confidence 0.88: developing.",
+            "reason": "35 observed result(s) on 32 day(s) from 24 item(s); score 0.55, confidence 0.88: developing.",
             "state": "developing",
             "topic_id": 14,
             "unmet_prerequisites": 0
@@ -204,8 +202,8 @@
             "n_days": 22,
             "n_raw": 25,
             "name": "S1 T6",
-            "reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.37, confidence 0.85: learning.",
-            "state": "learning",
+            "reason": "25 observed result(s) on 22 day(s) from 17 item(s); score 0.46, confidence 0.85: developing.",
+            "state": "developing",
             "topic_id": 15,
             "unmet_prerequisites": 0
           }
@@ -253,7 +251,7 @@
             "n_days": 19,
             "n_raw": 24,
             "name": "S2 T1",
-            "reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.54, confidence 0.85: developing.",
+            "reason": "24 observed result(s) on 19 day(s) from 18 item(s); score 0.55, confidence 0.85: developing.",
             "state": "developing",
             "topic_id": 18,
             "unmet_prerequisites": 1
@@ -262,8 +260,8 @@
             "n_days": 20,
             "n_raw": 22,
             "name": "S2 T4",
-            "reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.53, confidence 0.85: developing.",
-            "state": "developing",
+            "reason": "22 observed result(s) on 20 day(s) from 18 item(s); score 0.63, confidence 0.85: proficient.",
+            "state": "proficient",
             "topic_id": 21,
             "unmet_prerequisites": 1
           },
@@ -271,47 +269,37 @@
             "n_days": 22,
             "n_raw": 26,
             "name": "S2 T7",
-            "reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.43, confidence 0.85: developing.",
+            "reason": "26 observed result(s) on 22 day(s) from 17 item(s); score 0.45, confidence 0.85: developing.",
             "state": "developing",
             "topic_id": 24,
             "unmet_prerequisites": 1
           }
         ],
-        "strong": [
-          {
-            "n_days": 25,
-            "n_raw": 25,
-            "name": "S2 T2",
-            "reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.62, confidence 0.84: proficient.",
-            "state": "proficient",
-            "topic_id": 19,
-            "unmet_prerequisites": 0
-          },
-          {
-            "n_days": 22,
-            "n_raw": 30,
-            "name": "S2 T6",
-            "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.67, confidence 0.85: proficient.",
-            "state": "proficient",
-            "topic_id": 23,
-            "unmet_prerequisites": 0
-          }
-        ],
+        "strong": [],
         "weak": [
           {
             "n_days": 29,
             "n_raw": 32,
             "name": "S2 T0",
-            "reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.49, confidence 0.87: developing.",
+            "reason": "32 observed result(s) on 29 day(s) from 21 item(s); score 0.53, confidence 0.87: developing.",
             "state": "developing",
             "topic_id": 17,
+            "unmet_prerequisites": 0
+          },
+          {
+            "n_days": 25,
+            "n_raw": 25,
+            "name": "S2 T2",
+            "reason": "25 observed result(s) on 25 day(s) from 16 item(s); score 0.57, confidence 0.84: developing.",
+            "state": "developing",
+            "topic_id": 19,
             "unmet_prerequisites": 0
           },
           {
             "n_days": 26,
             "n_raw": 31,
             "name": "S2 T3",
-            "reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.56, confidence 0.87: developing.",
+            "reason": "31 observed result(s) on 26 day(s) from 24 item(s); score 0.51, confidence 0.87: developing.",
             "state": "developing",
             "topic_id": 20,
             "unmet_prerequisites": 0
@@ -320,9 +308,18 @@
             "n_days": 22,
             "n_raw": 23,
             "name": "S2 T5",
-            "reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.35, confidence 0.83: learning.",
+            "reason": "23 observed result(s) on 22 day(s) from 17 item(s); score 0.34, confidence 0.83: learning.",
             "state": "learning",
             "topic_id": 22,
+            "unmet_prerequisites": 0
+          },
+          {
+            "n_days": 22,
+            "n_raw": 30,
+            "name": "S2 T6",
+            "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
+            "state": "developing",
+            "topic_id": 23,
             "unmet_prerequisites": 0
           }
         ]
@@ -353,8 +350,8 @@
         {
           "name": "S2 T6",
           "overdue_days": 22,
-          "priority": 0.375,
-          "reason": "overdue 22 days, state proficient",
+          "priority": 0.475,
+          "reason": "overdue 22 days, state developing",
           "topic_id": 23
         }
       ],
@@ -372,8 +369,8 @@
       {
         "effective_due_date": "2026-03-02",
         "overdue_days": 0,
-        "priority": 0.4083,
-        "priority_reason": "state developing, 1 unmet prerequisite, exam in 10 days",
+        "priority": 0.4833,
+        "priority_reason": "state learning, 1 unmet prerequisite, exam in 10 days",
         "schedule_id": 6,
         "topic_id": 8,
         "topic_name": "S0 T7"
@@ -407,6 +404,15 @@
       },
       {
         "effective_due_date": "2026-03-02",
+        "overdue_days": 36,
+        "priority": 0.6417,
+        "priority_reason": "overdue 36 days, state developing, exam in 10 days",
+        "schedule_id": 2,
+        "topic_id": 2,
+        "topic_name": "S0 T1"
+      },
+      {
+        "effective_due_date": "2026-03-02",
         "overdue_days": 20,
         "priority": 0.6417,
         "priority_reason": "overdue 20 days, state developing, exam in 10 days",
@@ -422,15 +428,6 @@
         "schedule_id": 15,
         "topic_id": 22,
         "topic_name": "S2 T5"
-      },
-      {
-        "effective_due_date": "2026-03-02",
-        "overdue_days": 36,
-        "priority": 0.5417,
-        "priority_reason": "overdue 36 days, state proficient, exam in 10 days",
-        "schedule_id": 2,
-        "topic_id": 2,
-        "topic_name": "S0 T1"
       },
       {
         "effective_due_date": "2026-03-02",
@@ -462,8 +459,8 @@
       {
         "effective_due_date": "2026-03-02",
         "overdue_days": 22,
-        "priority": 0.375,
-        "priority_reason": "overdue 22 days, state proficient",
+        "priority": 0.475,
+        "priority_reason": "overdue 22 days, state developing",
         "schedule_id": 16,
         "topic_id": 23,
         "topic_name": "S2 T6"
@@ -580,30 +577,30 @@
             "cleared": false,
             "cleared_by": null,
             "missing": [
-              "accuracy of 0.90 (now 0.33)"
+              "accuracy of 0.90 (now 0.37)"
             ],
             "n_days": 21,
             "n_raw": 25,
-            "reason": "Score 0.33 is below the 0.90 gate.",
-            "score": 0.3343,
+            "reason": "Score 0.37 is below the 0.90 gate.",
+            "score": 0.3676,
             "threshold": 0.9
           },
           "gate_cleared": false,
           "next_action": "practice",
           "override": null,
           "ready": true,
-          "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+          "reason": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
           "reason_code": "weak_state",
-          "reason_text": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.33, confidence 0.86: learning.",
+          "reason_text": "25 observed result(s) on 21 day(s) from 19 item(s); score 0.37, confidence 0.86: learning.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,
             "exam_proximity": 0.0,
             "readiness": 1.0,
-            "subject_coverage": 0.75,
+            "subject_coverage": 0.88,
             "weakness": 0.96
           },
-          "score": 0.6665,
+          "score": 0.679,
           "session_length_mins": 30,
           "stage": "practice",
           "state": "learning",
@@ -621,25 +618,25 @@
             "n_days": 26,
             "n_raw": 27,
             "reason": "Learner marked this objective as mastered.",
-            "score": 0.5157,
+            "score": 0.5128,
             "threshold": 0.9
           },
           "gate_cleared": true,
           "next_action": "complete",
           "override": "master",
           "ready": true,
-          "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+          "reason": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
           "reason_code": "weak_state",
-          "reason_text": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.52, confidence 0.84: developing.",
+          "reason_text": "27 observed result(s) on 26 day(s) from 17 item(s); score 0.51, confidence 0.84: developing.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,
             "exam_proximity": 0.0,
             "readiness": 1.0,
-            "subject_coverage": 0.75,
+            "subject_coverage": 0.88,
             "weakness": 0.62
           },
-          "score": 0.5981,
+          "score": 0.6106,
           "session_length_mins": 30,
           "stage": "completed",
           "state": "developing",
@@ -649,41 +646,41 @@
         },
         {
           "blocked_by": [],
-          "confidence": 0.8696,
+          "confidence": 0.8515,
           "gate": {
             "cleared": false,
             "cleared_by": null,
             "missing": [
-              "accuracy of 0.90 (now 0.54)"
+              "accuracy of 0.90 (now 0.50)"
             ],
-            "n_days": 27,
-            "n_raw": 28,
-            "reason": "Score 0.54 is below the 0.90 gate.",
-            "score": 0.545,
+            "n_days": 22,
+            "n_raw": 30,
+            "reason": "Score 0.50 is below the 0.90 gate.",
+            "score": 0.5037,
             "threshold": 0.9
           },
           "gate_cleared": false,
           "next_action": "practice",
           "override": null,
           "ready": true,
-          "reason": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+          "reason": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
           "reason_code": "weak_state",
-          "reason_text": "28 observed result(s) on 27 day(s) from 22 item(s); score 0.54, confidence 0.87: developing.",
+          "reason_text": "30 observed result(s) on 22 day(s) from 18 item(s); score 0.50, confidence 0.85: developing.",
           "reasons": {
             "concept_gaps": 0.0,
             "due_reviews": 1.0,
             "exam_proximity": 0.0,
             "readiness": 1.0,
-            "subject_coverage": 0.75,
+            "subject_coverage": 0.88,
             "weakness": 0.61
           },
-          "score": 0.5976,
+          "score": 0.6105,
           "session_length_mins": 30,
           "stage": "practice",
           "state": "developing",
-          "subject_id": 1,
-          "topic_id": 7,
-          "topic_name": "S0 T6"
+          "subject_id": 3,
+          "topic_id": 23,
+          "topic_name": "S2 T6"
         }
       ],
       "reviews_due": [
@@ -695,8 +692,8 @@
           "interval_days": 29,
           "interval_scale": 1.0,
           "overdue_days": 0,
-          "priority": 0.4083,
-          "priority_reason": "state developing, 1 unmet prerequisite, exam in 10 days",
+          "priority": 0.4833,
+          "priority_reason": "state learning, 1 unmet prerequisite, exam in 10 days",
           "repetitions": 0,
           "reschedule_reason": null,
           "schedule_id": 6,
@@ -761,6 +758,24 @@
         },
         {
           "desired_retention": 0.9,
+          "due_date": "2026-01-25",
+          "ease": 2.5,
+          "effective_due_date": "2026-03-02",
+          "interval_days": 15,
+          "interval_scale": 1.0,
+          "overdue_days": 36,
+          "priority": 0.6417,
+          "priority_reason": "overdue 36 days, state developing, exam in 10 days",
+          "repetitions": 0,
+          "reschedule_reason": "overdue 36 days, past the 14 day cutoff: re-spaced",
+          "schedule_id": 2,
+          "strategy_preset": null,
+          "subject_id": 1,
+          "topic_id": 2,
+          "topic_name": "S0 T1"
+        },
+        {
+          "desired_retention": 0.9,
           "due_date": "2026-02-10",
           "ease": 2.5,
           "effective_due_date": "2026-03-02",
@@ -794,24 +809,6 @@
           "subject_id": 3,
           "topic_id": 22,
           "topic_name": "S2 T5"
-        },
-        {
-          "desired_retention": 0.9,
-          "due_date": "2026-01-25",
-          "ease": 2.5,
-          "effective_due_date": "2026-03-02",
-          "interval_days": 15,
-          "interval_scale": 1.0,
-          "overdue_days": 36,
-          "priority": 0.5417,
-          "priority_reason": "overdue 36 days, state proficient, exam in 10 days",
-          "repetitions": 0,
-          "reschedule_reason": "overdue 36 days, past the 14 day cutoff: re-spaced",
-          "schedule_id": 2,
-          "strategy_preset": null,
-          "subject_id": 1,
-          "topic_id": 2,
-          "topic_name": "S0 T1"
         },
         {
           "desired_retention": 0.9,
@@ -875,8 +872,8 @@
           "interval_days": 5,
           "interval_scale": 1.0,
           "overdue_days": 22,
-          "priority": 0.375,
-          "priority_reason": "overdue 22 days, state proficient",
+          "priority": 0.475,
+          "priority_reason": "overdue 22 days, state developing",
           "repetitions": 0,
           "reschedule_reason": "overdue 22 days, past the 14 day cutoff: re-spaced",
           "schedule_id": 16,
@@ -923,25 +920,25 @@
         "topic_name": "S0 T6"
       },
       {
-        "reason": "state learning, exam in 10 days",
-        "score": 0.5518,
+        "reason": "state learning, waiting on 1 prerequisite, review due, exam in 10 days",
+        "score": 0.4966,
         "subject_id": 1,
-        "topic_id": 6,
-        "topic_name": "S0 T5"
+        "topic_id": 8,
+        "topic_name": "S0 T7"
       },
       {
-        "reason": "state learning, blocks 1 later topic",
-        "score": 0.465,
-        "subject_id": 2,
-        "topic_id": 15,
-        "topic_name": "S1 T6"
+        "reason": "state developing, review due, exam in 10 days",
+        "score": 0.4763,
+        "subject_id": 1,
+        "topic_id": 2,
+        "topic_name": "S0 T1"
       },
       {
-        "reason": "state learning, blocks 1 later topic",
-        "score": 0.4633,
-        "subject_id": 2,
-        "topic_id": 12,
-        "topic_name": "S1 T3"
+        "reason": "state developing, review due, exam in 10 days",
+        "score": 0.4535,
+        "subject_id": 1,
+        "topic_id": 1,
+        "topic_name": "S0 T0"
       }
     ],
     "progress": {

@@ -77,8 +77,13 @@ NEXT_ACTION_BY_STAGE: dict[str, str] = {
 }
 OVERRIDE_ACTIONS: tuple[str, ...] = ("master", "defer")
 
-# Recency weights for the most recent observed results (oldest -> newest).
-_RECENCY_WEIGHTS: tuple[float, ...] = (0.5, 0.7, 0.85, 0.95, 1.0)
+# F3 (FIX_E D11 option 2; default applied by the orchestrator, owner not yet decided): the score reads the last
+# ten observed results, weighted by a linear ramp from 0.5 (oldest) to 1.0 (newest). Was: last five, weights
+# (0.5, 0.7, 0.85, 0.95, 1.0). The ramp endpoints are a choice, not validated.
+_RECENCY_WINDOW = 10
+_RECENCY_WEIGHTS: tuple[float, ...] = tuple(
+    0.5 + 0.5 * i / (_RECENCY_WINDOW - 1) for i in range(_RECENCY_WINDOW)
+)
 # Score cannot exceed this with very few results, so one answer cannot clear a gate.
 _CONFIDENCE_CAP: dict[int, float] = {1: 0.5, 2: 0.8}
 
@@ -107,7 +112,7 @@ def observed_outcomes(rows: Iterable[tuple]) -> list[tuple[date, float, float, o
 
 
 def observed_score(values: Sequence[float], weights: Sequence[float] | None = None) -> float:
-    """Recency-weighted accuracy over the last five observed results, capped when thin.
+    """Recency-weighted accuracy over the last ``_RECENCY_WINDOW`` observed results, capped when thin.
 
     ``weights`` (one per value, default 1.0) scale each result's recency weight.
     """

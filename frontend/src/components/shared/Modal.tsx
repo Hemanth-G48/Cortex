@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
@@ -27,7 +27,9 @@ export const Modal = ({ title, onClose, children, className }: ModalProps) => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
+  // Layout effect: the Escape listener must exist in the same commit that puts the dialog in the DOM.
+  // A passive effect can run later, so an Escape in that gap was lost (DS-1).
+  useLayoutEffect(() => {
     const previous = opener;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

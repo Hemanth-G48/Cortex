@@ -52,7 +52,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
     return error ? (
       <div>
         <p role="alert">{error}</p>
-        <button type="button" onClick={() => void load()}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
           Retry
         </button>
       </div>
@@ -107,6 +107,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
               {t.override ? (
                 <button
                   type="button"
+                  className="btn btn-ghost btn-sm"
                   disabled={busyTopic === t.topic_id}
                   onClick={() => act(t.topic_id, () => endpoints.kb.mastery.clearOverride(t.topic_id))}
                 >
@@ -117,6 +118,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
                   {!t.gate.cleared && (
                     <button
                       type="button"
+                      className="btn btn-ghost btn-sm"
                       disabled={busyTopic === t.topic_id}
                       onClick={() =>
                         act(t.topic_id, () =>
@@ -132,6 +134,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
                   )}
                   <button
                     type="button"
+                    className="btn btn-ghost btn-sm"
                     disabled={busyTopic === t.topic_id}
                     onClick={() =>
                       act(t.topic_id, () =>

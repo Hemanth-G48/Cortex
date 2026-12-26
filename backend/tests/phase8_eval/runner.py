@@ -37,7 +37,9 @@ os.environ["CALENDAR_DB_PATH"] = os.path.join(_APP_DIR, "calendar.db")
 os.environ.setdefault("UPLOAD_DIR", os.path.join(_APP_DIR, "uploads"))
 os.environ.setdefault("KB_RERANK_ENABLED", "false")
 os.environ.setdefault("KB_WATCH_ENABLED", "false")
-os.environ["EMBEDDINGS_BACKEND"] = "hash"
+os.environ["EMBEDDINGS_BACKEND"] = "hash"  # other families; run_retrieval switches it per embedder
+# fastembed reads its model cache from here (the app's loader passes no cache_dir); offline, no download.
+os.environ.setdefault("FASTEMBED_CACHE_PATH", str(BACKEND / "model_cache"))
 # Run KB jobs inline, as pytest does (jobs.sync_mode). Without it a background reindex can race the reads
 # and flip the local-only fallback answer between runs (A31; see report W-I).
 os.environ["KB_JOBS_SYNC"] = "true"
@@ -665,23 +667,62 @@ def _retrieval_pass(c, corpus: dict, qs: list[dict], doc_by_db_id: dict, modes: 
     return rows
 
 
-def run_retrieval(h: Harness, c, corpus: dict, queries: dict) -> dict:  # noqa: ANN001
-    h.reset()
-    folder = Path(h.dir) / "notes"
-    ids = ingest_notes(h, corpus["documents"], folder)
-    doc_by_db_id = {ids[k]: k for k in ids}
-    rows = []
-    modes = set()
-    rows = _retrieval_pass(c, corpus, queries["queries"], doc_by_db_id, modes)
-    diag = _retrieval_pass(c, corpus, corpus.get("diagnostic_queries", []), doc_by_db_id, modes)
+def fastembed_offline() -> dict:
+    """Whether the production local model (fastembed, EMBEDDINGS_LOCAL_MODEL) loads offline from backend/model_cache."""
+    try:
+        from fastembed import TextEmbedding
+
+        from app.config import settings
+
+        model = TextEmbedding(model_name=settings.EMBEDDINGS_LOCAL_MODEL, local_files_only=True)
+        list(model.embed(["probe"]))
+        return {"loaded": True, "model": settings.EMBEDDINGS_LOCAL_MODEL, "cache": os.environ.get("FASTEMBED_CACHE_PATH", "")}
+    except Exception as exc:  # noqa: BLE001 - a missing model is a reported skip, not a harness failure
+        return {"loaded": False, "reason": f"{type(exc).__name__}: {exc}"[:300]}
+
+
+def run_retrieval(h: Harness, c, corpus: dict, queries: dict, embedder: str = "hash") -> dict:  # noqa: ANN001
+    """G1 retrieval, measured the way production builds the index.
+
+    The notes are ingested, then the embed step runs as the reindex job runs it for KB_EMBED_ON_INGEST
+    (``embedder.embed_dirty_batch``, same function), with the chosen embedder. ``precision_at_5_mean`` is
+    the measurement after that step. The keyword-only pass taken before the embed step is kept as a labelled
+    diagnostic (``precision_at_5_no_vectors_diagnostic``): it is not the production state.
+    """
+    from app.config import settings
+    from app.services.kb import embedder as embed_step
+
+    saved = settings.EMBEDDINGS_BACKEND
+    settings.EMBEDDINGS_BACKEND = embedder
+    try:
+        h.reset()
+        folder = Path(h.dir) / f"notes-{embedder}"
+        ids = ingest_notes(h, corpus["documents"], folder)
+        doc_by_db_id = {ids[k]: k for k in ids}
+        modes: set = set()
+        no_vec = _retrieval_pass(c, corpus, queries["queries"], doc_by_db_id, modes)
+        embed_result = embed_step.embed_dirty_batch(h.db, h.uid, list(ids.values()))
+        h.db.commit()
+        rows = _retrieval_pass(c, corpus, queries["queries"], doc_by_db_id, modes)
+        diag = _retrieval_pass(c, corpus, corpus.get("diagnostic_queries", []), doc_by_db_id, modes)
+    finally:
+        settings.EMBEDDINGS_BACKEND = saved
     vals = [r["p_at_5"] for r in rows]
     lo, hi = bootstrap_ci(vals, n_boot=1000, seed=0)
+    nv_vals = [r["p_at_5"] for r in no_vec]
+    nv_lo, nv_hi = bootstrap_ci(nv_vals, n_boot=1000, seed=0)
     one_term = [r["p_at_5"] for r, q in zip(rows, queries["queries"]) if len(q["q"].split()) == 1]
     multi_term = [r["p_at_5"] for r, q in zip(rows, queries["queries"]) if len(q["q"].split()) > 1]
     return {
         "queries": len(rows),
         "precision_at_5_mean": round(sum(vals) / len(vals), 4),
         "precision_at_5_ci95": [round(lo, 4), round(hi, 4)],
+        "precision_at_5_no_vectors_diagnostic": {
+            "mean": round(sum(nv_vals) / len(nv_vals), 4),
+            "ci95": [round(nv_lo, 4), round(nv_hi, 4)],
+            "note": "diagnostic only: taken before the embed step, so the semantic leg is empty",
+        },
+        "embed_step": {"function": "reindex embed_dirty_batch", **embed_result},
         "diagnostic_one_term_queries": {"n": len(one_term), "mean": round(sum(one_term) / len(one_term), 4) if one_term else None},
         "diagnostic_multi_term_queries": {"n": len(multi_term), "mean": round(sum(multi_term) / len(multi_term), 4) if multi_term else None},
         "diagnostic_single_keyword": {
@@ -693,7 +734,7 @@ def run_retrieval(h: Harness, c, corpus: dict, queries: dict) -> dict:  # noqa: 
         "documents": len(ids),
         "rows": rows,
         "relevant_per_query": 6,
-        "embedder": os.environ.get("EMBEDDINGS_BACKEND", ""),
+        "embedder": embedder,
     }
 
 
@@ -1021,7 +1062,7 @@ def run_topic_order(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
         "match": route_ids == rank_restricted,
         "route_scores": [round(i["score"], 4) for i in body["items"]],
         "rank_scores": [round(pri[i]["score"], 4) for i in rank_restricted],
-        "note": "route sorts by mastery score ascending; rank_topics sorts by study priority descending",
+        "note": "route and Today weak list sort by the rank_topics study-priority order (P6-18)",
     }
 
 
@@ -1216,7 +1257,17 @@ def run_all(scratch: Path | None = None) -> dict:
             results["risk_dismiss"] = run_risk_dismiss(h, c)
             s = time.perf_counter(); results["plan"] = run_plan_days(h, c, plan_scen); timings["plan"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["context"] = run_context(h, c); timings["context"] = round(time.perf_counter() - s, 2)
-            s = time.perf_counter(); results["retrieval"] = run_retrieval(h, c, corpus, queries); timings["retrieval"] = round(time.perf_counter() - s, 2)
+            s = time.perf_counter()
+            # Both embedders are reported. The gate judges the realistic one (fastembed bge-small from
+            # backend/model_cache) when it loads offline, otherwise the hash embedder; ``judge`` says which.
+            results["retrieval_hash"] = run_retrieval(h, c, corpus, queries, "hash")
+            results["fastembed_offline"] = fastembed_offline()
+            if results["fastembed_offline"]["loaded"]:
+                results["retrieval_fastembed"] = run_retrieval(h, c, corpus, queries, "fastembed")
+                results["retrieval"] = {**results["retrieval_fastembed"], "judge": "fastembed"}
+            else:
+                results["retrieval"] = {**results["retrieval_hash"], "judge": "hash"}
+            timings["retrieval"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["assistant"] = run_assistant(h, c, adv); timings["assistant"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["mastery"] = run_mastery_inference(h, c, adv); timings["mastery"] = round(time.perf_counter() - s, 2)
             fup = _load("followup_scenarios.json")

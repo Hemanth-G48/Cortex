@@ -8,13 +8,15 @@ interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Extra class on the dialog box, for a themed variant (e.g. `ht-pixel-corner`). */
+  className?: string;
 }
 
 /**
  * Dialog primitive. Mounting it opens it; unmounting restores focus and scroll.
  * Escape and a click on the backdrop call `onClose`; Tab wraps inside the dialog.
  */
-export const Modal = ({ title, onClose, children }: ModalProps) => {
+export const Modal = ({ title, onClose, children, className }: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
@@ -72,7 +74,7 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
     >
-      <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div ref={dialogRef} className={className ? `modal ${className}` : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <h2 className="modal-title" id={titleId}>
           {title}
         </h2>

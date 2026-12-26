@@ -219,11 +219,15 @@ def test_recommendation_contract_requires_evidence_and_estimate_flag():
 def test_context_bundle_contract_has_every_source_group():
     empty = ContextSection(status="empty")
     sources = ContextSources(
-        assignments=empty, mastery=empty, activity=empty, notes=empty,
-        preferences=empty, history=empty, memory=empty, plan=empty,
+        assignments=empty, courses=empty, academic=empty, tasks=empty, mastery=empty, activity=empty,
+        notes=empty, preferences=empty, history=empty, memory=empty, plan=empty,
     )
     dumped = ContextBundle(sources=sources, existing_key="kept").model_dump()
-    assert set(dumped["sources"]) == {"assignments", "mastery", "activity", "notes", "preferences", "history", "memory", "plan"}
+    # Eleven groups: the eight frozen keys plus courses, academic and tasks (P8 W-A2).
+    assert set(dumped["sources"]) == {
+        "assignments", "courses", "academic", "tasks", "mastery", "activity",
+        "notes", "preferences", "history", "memory", "plan",
+    }
     assert dumped["existing_key"] == "kept"  # existing bundle keys survive
 
 
@@ -234,3 +238,14 @@ def test_phase8_settings_have_section5_defaults():
     assert s.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS == 7
     assert s.KB_INTEL_DEADLINE_WINDOW_DAYS == 3
     assert s.KB_INTEL_PREP_WINDOW_DAYS == 14
+
+
+def test_daily_schedule_response_exposes_locked_default_false():
+    from datetime import date as _date
+
+    from app.schemas.daily_schedule import DailyScheduleItemResponse
+
+    base = dict(id=1, date=_date(2027, 1, 2), time_range="09:00-10:00", activity="Read")
+    assert DailyScheduleItemResponse(**base).locked is False
+    assert DailyScheduleItemResponse(**base, locked=True).locked is True
+

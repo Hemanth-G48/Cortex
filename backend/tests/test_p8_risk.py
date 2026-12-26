@@ -318,3 +318,30 @@ class TestRouter:
             json={"due_date": ctx.today.isoformat()}, headers={AUTH: f"Bearer {ctx.token}"},
         )
         assert resp.status_code == 422
+
+
+class TestFreshnessFromUpdatedAt:
+    """Assignment freshness comes from its updated_at column (P8 W-A2). NULL means unknown."""
+
+    def test_risk_freshness_follows_updated_at(self, client, db_session):
+        from app.services.kb import utcnow
+
+        ctx = new_ctx(client, db_session, 303)
+        a_id = ctx.assignment("Lab report", 2)
+        db_session.commit()
+        headers = {AUTH: f"Bearer {ctx.token}"}
+        row = db_session.get(Assignment, a_id)
+
+        def freshness() -> str:
+            return client.get("/api/kb/risk", headers=headers).json()["items"][0]["freshness"]
+
+        row.updated_at = None  # a row from before the column
+        db_session.commit()
+        assert freshness() == "unknown"
+        row.updated_at = utcnow()
+        db_session.commit()
+        assert freshness() == "fresh"
+        row.updated_at = utcnow() - timedelta(days=60)
+        db_session.commit()
+        assert freshness() == "stale"
+

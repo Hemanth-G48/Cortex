@@ -318,3 +318,19 @@ def test_ai_budget_exhausted_or_no_provider_never_calls_model(client, db_session
     resp = client.post(f"/api/day/plan/propose?date={DAY}", headers=_auth(token))
     assert resp.status_code == 200, resp.text
     assert resp.json()["blocks"]
+
+
+def test_proposal_is_current_until_the_inputs_change(client, db_session, monkeypatch):
+    _no_ai(monkeypatch)
+    token = _signup(client)
+    uid = _uid(db_session)
+    _seed_mixed(db_session, uid)
+    client.post(f"/api/day/plan/propose?date={DAY}", headers=_auth(token))
+    got = client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token)).json()
+    assert got["is_current"] is True
+
+    db_session.add(Task(user_id=uid, title="Late addition", priority_tag="High", due_date=PLAN_DATE, status="Not started"))
+    db_session.flush()
+    got = client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token)).json()
+    assert got["is_current"] is False  # stored fingerprint no longer matches the current inputs
+

@@ -35,6 +35,11 @@ describe('theme token contrast (F-09)', () => {
     expect(contrast(token('on-success'), token('success-teal'))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('the empty-state link uses the text-safe accent on dark surfaces (4.45:1 with --accent)', () => {
+    expect(css).toMatch(/\.empty-message a\s*\{[^}]*color:\s*var\(--accent-text\)/);
+    expect(contrast(token('accent-text'), token('bg-hover'))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('the primary button and completed button use the on-fill tokens', () => {
     expect(css).toMatch(/\.btn-primary\s*\{[^}]*color:\s*var\(--on-accent\)/);
     expect(css).toMatch(/\.btn-complete\.done\s*\{[^}]*color:\s*var\(--on-success\)/);

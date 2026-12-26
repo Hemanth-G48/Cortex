@@ -37,6 +37,13 @@ describe('pickNextAction', () => {
     });
   });
 
+  it('shows the backend reason_text for a ready study recommendation', () => {
+    const text = 'Learning at confidence 0.42, below 0.90: practise to confirm it.';
+    expect(pick({ studyItems: [{ ...study(true), reason: 'Score 0.42.', reason_text: text }] })).toMatchObject({
+      kind: 'study', reason: text,
+    });
+  });
+
   it('falls back to a task due today, then the next undone block', () => {
     expect(pick({ tasks: [task(3, TODAY)] })).toMatchObject({ kind: 'due-task', reason: 'due today' });
     expect(pick({ schedule: [block(true, '09:00-10:00'), block(false, '14:00-15:00')] })).toMatchObject({

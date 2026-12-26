@@ -7,6 +7,12 @@ into free time around the weekly timetable, one-off events, and blocks the
 owner already made. The AI may only pick from the gathered list — it can
 never invent work or clashing times.
 
+Phase 8 (P8-03): ``plan_day(mode="propose")`` stores the plan as a proposal
+in ``intel_states`` and writes no schedule row. ``accept_plan`` applies that
+proposal only when its input fingerprint still matches (otherwise 409 at the
+route). ``reject_plan`` writes nothing to ``daily_schedule_items``. Rows the
+owner edited or locked, and done rows, are never replaced by any path.
+
 Evening: ``review_day`` summarises the day's schedule rows plus completed
 pomodoro minutes and stores one ``DayReview`` row whose ``next_focus``
 carries into tomorrow's plan.
@@ -19,8 +25,9 @@ Two ideas only (no code copied): DeepTutor's learning-journal pattern
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -33,10 +40,13 @@ from app.models import (
     ScheduleEvent,
     Task,
 )
+from app.schemas.intel import DayPlanProposal
 from app.services import ai_client
 from app.services.deeptutor.calendar.recurrence import parse_instant, zone
 from app.services.deeptutor.calendar.store import get_calendar_store
+from app.services.kb import intel_state
 from app.services.kb.budget import budget_allows, record_generation
+from app.services.kb.plan_feasibility import assess, fmt
 from app.services.kb.revision import due_reviews
 from app.services.schedule_catalog import parse_time_range
 
@@ -45,13 +55,14 @@ _DAY_START = 8 * 60
 _DAY_END = 22 * 60
 _GAP_MINUTES = 10
 _MAX_ITEMS = 8
+# shortcut: one planner block is 15-120 minutes; longer work is not split across days yet
+_MIN_BLOCK_MINUTES = 15
+_MAX_BLOCK_MINUTES = 120
 
 _DEFAULT_MINUTES = {"task": 45, "assignment": 60, "exam": 60, "review": 30}
 _PRIORITY_RANK = {"High": 0, "Medium": 1, "Low": 2}
 
-
-def _fmt(minutes: int) -> str:
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+PROPOSAL_KIND = "plan_proposal"  # intel_states kind; item_key is day:YYYY-MM-DD
 
 
 def _owner_tzid() -> str:
@@ -79,6 +90,15 @@ def _parse_key(key: str) -> tuple[str, int] | None:
         return prefix, int(raw)
     except ValueError:
         return None
+
+
+def _block_minutes(raw: object) -> int:
+    """A planner block's length: the estimate, clamped to 15-120 minutes."""
+    try:
+        minutes = int(raw)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        minutes = _DEFAULT_MINUTES["assignment"]
+    return max(_MIN_BLOCK_MINUTES, min(_MAX_BLOCK_MINUTES, minutes))
 
 
 # ---------------------------------------------------------------------------
@@ -159,7 +179,7 @@ def _gather_candidates(db: Session, user_id: int, day: date) -> list[dict]:
                     "title": a.title,
                     "due_date": a.due_date,
                     "priority": None,
-                    "minutes": a.time_estimate or _DEFAULT_MINUTES["assignment"],
+                    "minutes": _block_minutes(a.time_estimate or _DEFAULT_MINUTES["assignment"]),
                     "_group": _group(a.due_date),
                 }
             )
@@ -292,12 +312,30 @@ def _ai_order(
     return None
 
 
+def _order(
+    db: Session, user_id: int, day: date, candidates: list[dict]
+) -> tuple[list[dict], bool]:
+    """AI order when the provider and the plan budget allow it, else rule order."""
+    if ai_client.ai_available() and budget_allows(db, user_id):
+        ordered = _ai_order(db, user_id, candidates, _latest_next_focus(db, user_id, day))
+        if ordered is not None:
+            return ordered, True
+    return candidates, False
+
+
 # ---------------------------------------------------------------------------
-# Placement (plain code — the AI never sets times)
+# Busy time, planner rows, inputs
 # ---------------------------------------------------------------------------
 
 
-def _busy_intervals(db: Session, user_id: int, day: date) -> list[tuple[int, int]]:
+def _busy_intervals(
+    db: Session, user_id: int, day: date, exclude_ids: list[int] | tuple = ()
+) -> list[tuple[int, int]]:
+    """Minutes the day is not free: timetable, calendar events, owner blocks.
+
+    ``exclude_ids`` drops planner rows that a proposal would replace, so the
+    proposal sees the time they would free.
+    """
     busy: list[tuple[int, int]] = []
     weekday = day.weekday()
     for ev in (
@@ -338,28 +376,99 @@ def _busy_intervals(db: Session, user_id: int, day: date) -> list[tuple[int, int
         hi = min(end_dt.replace(tzinfo=None), end_bound)
         if hi > lo:
             busy.append((lo.hour * 60 + lo.minute, hi.hour * 60 + hi.minute))
-    for item in (
-        db.query(DailyScheduleItem)
-        .filter(DailyScheduleItem.user_id == user_id, DailyScheduleItem.date == day)
-        .all()
-    ):
+    owner_rows = db.query(DailyScheduleItem).filter(
+        DailyScheduleItem.user_id == user_id, DailyScheduleItem.date == day
+    )
+    if exclude_ids:
+        owner_rows = owner_rows.filter(DailyScheduleItem.id.notin_(list(exclude_ids)))
+    for item in owner_rows.all():
         parsed = parse_time_range(item.time_range)
         if parsed is not None:
             busy.append(parsed)
     return busy
 
 
-def _place(
-    ordered: list[dict], busy: list[tuple[int, int]], day: date
-) -> tuple[list[tuple[dict, str]], list[dict]]:
-    """Place ordered items into free gaps. Returns (placed, unscheduled)."""
-    cursor = _DAY_START
+def _replaceable(db: Session, user_id: int, day: date) -> list[DailyScheduleItem]:
+    """Planner rows a new plan may replace: undone and not locked by an edit."""
+    return (
+        db.query(DailyScheduleItem)
+        .filter(
+            DailyScheduleItem.user_id == user_id,
+            DailyScheduleItem.date == day,
+            DailyScheduleItem.source_type.isnot(None),
+            DailyScheduleItem.done.is_(False),
+            DailyScheduleItem.locked.isnot(True),
+        )
+        .all()
+    )
+
+
+def _kept_rows(db: Session, user_id: int, day: date) -> list[DailyScheduleItem]:
+    """Planner rows a new plan keeps: done, or locked by an edit."""
+    return (
+        db.query(DailyScheduleItem)
+        .filter(
+            DailyScheduleItem.user_id == user_id,
+            DailyScheduleItem.date == day,
+            DailyScheduleItem.source_type.isnot(None),
+            or_(DailyScheduleItem.done.is_(True), DailyScheduleItem.locked.is_(True)),
+        )
+        .all()
+    )
+
+
+def _inputs(db: Session, user_id: int, day: date) -> dict:
+    """Everything a plan depends on. No model call, no write."""
+    replace = _replaceable(db, user_id, day)
+    kept = _kept_rows(db, user_id, day)
+    return {
+        "candidates": _gather_candidates(db, user_id, day),
+        "busy": _busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace]),
+        "replace_ids": [r.id for r in replace],
+        "replace": [(r.id, r.activity, r.source_type, r.source_id, r.time_range) for r in replace],
+        "kept": [(r.id, r.source_type, r.source_id, r.time_range, bool(r.locked)) for r in kept],
+        "kept_keys": {f"{r.source_type}:{r.source_id}" for r in kept},
+    }
+
+
+def _fingerprint(day: date, inputs: dict) -> str:
+    """Changes when a deadline, a finished task, an edit or a busy block changes."""
+    return intel_state.fingerprint(
+        {
+            "day": day.isoformat(),
+            "candidates": [
+                [c["key"], c["minutes"], c["due_date"].isoformat() if c["due_date"] else None,
+                 c["priority"], c["title"]]
+                for c in inputs["candidates"]
+            ],
+            "busy": sorted(inputs["busy"]),
+            "replace": inputs["replace"],
+            "kept": inputs["kept"],
+        }
+    )
+
+
+# ---------------------------------------------------------------------------
+# Placement (plain code — the AI never sets times)
+# ---------------------------------------------------------------------------
+
+
+def _window(day: date) -> tuple[int, int]:
+    """The free-time window: the day start (or now, for today) to the day end."""
+    start = _DAY_START
     if day == date.today():
         now = datetime.now()
         rounded = now.hour * 60 + ((now.minute + 14) // 15) * 15
-        cursor = max(cursor, rounded)
+        start = max(start, rounded)
+    return start, _DAY_END
 
-    placed: list[tuple[dict, str]] = []
+
+def _place(
+    ordered: list[dict], busy: list[tuple[int, int]], day: date
+) -> tuple[list[tuple[dict, int, int]], list[dict]]:
+    """Place ordered items into free gaps. Returns (placed as (candidate, start, end), unscheduled)."""
+    cursor = _window(day)[0]
+    placed: list[tuple[dict, int, int]] = []
     unscheduled: list[dict] = []
     spans = sorted(busy)
     for candidate in ordered:
@@ -379,11 +488,51 @@ def _place(
         if end > _DAY_END:
             unscheduled.append(candidate)
             continue
-        placed.append((candidate, f"{_fmt(start)}-{_fmt(end)}"))
+        placed.append((candidate, start, end))
         spans.append((start, end))
         spans.sort()
         cursor = end + _GAP_MINUTES
     return placed, unscheduled
+
+
+def _reason(candidate: dict, day: date) -> str:
+    """Why this block is in the plan, in words the owner can check."""
+    if candidate["source_type"] == "review":
+        return "Topics due for review"
+    due = candidate["due_date"]
+    if candidate["source_type"] == "exam":
+        return f"Exam on {due.isoformat()}, {(due - day).days} days away"
+    if due is None:
+        base = "No deadline"
+    elif due < day:
+        base = f"Overdue since {due.isoformat()}"
+    elif due == day:
+        base = "Due today"
+    else:
+        base = f"Due {due.isoformat()}, {(due - day).days} days away"
+    if candidate["priority"]:
+        base += f"; {candidate['priority']} priority"
+    return base
+
+
+def _outcome(day: date, inputs: dict, ordered: list[dict]) -> dict:
+    """Place the ordered items around the busy time and assess the result."""
+    todo = [c for c in ordered if c["key"] not in inputs["kept_keys"]]
+    placed, unscheduled = _place(todo, inputs["busy"], day)
+    feasibility = assess(
+        window=_window(day),
+        fixed=[(s, e, "Fixed time") for s, e in inputs["busy"]],
+        placed=[(s, e, c["title"]) for c, s, e in placed],
+        unscheduled=[(c["title"], c["minutes"]) for c in unscheduled],
+    )
+    return {"placed": placed, "unscheduled": unscheduled, "feasibility": feasibility}
+
+
+def _unscheduled_reason(candidate: dict) -> str:
+    return (
+        f"No free {candidate['minutes']}-minute gap before {fmt(_DAY_END)} "
+        "after timetable, events and kept blocks"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -403,92 +552,242 @@ def _row_payload(item: DailyScheduleItem) -> dict:
     }
 
 
-def plan_day(db: Session, user_id: int, day: date | None = None) -> dict:
-    """Build (or rebuild) the planner blocks for ``day``.
+def _result(day: date, ai_used: bool, scheduled: list[dict], unscheduled: list[dict], feasibility: dict) -> dict:
+    return {
+        "date": day.isoformat(),
+        "ai_used": ai_used,
+        "scheduled": scheduled,
+        "unscheduled": unscheduled,
+        "feasibility": feasibility,
+    }
 
-    Re-planning deletes only that day's undone planner rows; the owner's
-    rows and done rows are never touched, and a key already present on a
-    done row is not added again.
-    """
-    day = day or date.today()
 
-    # Clear stale undone planner rows first so busy-time sees only kept rows.
-    stale = (
+def _proposal_key(day: date) -> str:
+    return f"day:{day.isoformat()}"
+
+
+def _public(payload: dict) -> dict:
+    """The proposal as the API shows it (``ai_used`` stays internal)."""
+    return {k: v for k, v in payload.items() if k != "ai_used"}
+
+
+def _delete_planner_rows(db: Session, user_id: int, ids: list[int]) -> None:
+    """Delete planner rows by id, re-checking that they are still undone and unlocked."""
+    if not ids:
+        return
+    rows = (
         db.query(DailyScheduleItem)
         .filter(
             DailyScheduleItem.user_id == user_id,
-            DailyScheduleItem.date == day,
-            DailyScheduleItem.source_type.isnot(None),
+            DailyScheduleItem.id.in_(ids),
             DailyScheduleItem.done.is_(False),
+            DailyScheduleItem.locked.isnot(True),
         )
         .all()
     )
-    for row in stale:
+    for row in rows:
         db.delete(row)
     db.flush()
 
-    done_keys = {
-        f"{r.source_type}:{r.source_id}"
-        for r in db.query(DailyScheduleItem)
-        .filter(
-            DailyScheduleItem.user_id == user_id,
-            DailyScheduleItem.date == day,
-            DailyScheduleItem.done.is_(True),
-            DailyScheduleItem.source_type.isnot(None),
+
+def _proposal_payload(day: date, inputs: dict, out: dict, ai_used: bool, fingerprint: str) -> dict:
+    blocks = [
+        {
+            "activity": c["title"],
+            "time_range": f"{fmt(s)}-{fmt(e)}",
+            "source_type": c["source_type"],
+            "source_id": c["source_id"],
+            "minutes": e - s,
+            "reason": _reason(c, day),
+            "locked": False,
+        }
+        for c, s, e in out["placed"]
+    ]
+    removed = []
+    for _id, activity, source_type, source_id, time_range in inputs["replace"]:
+        parsed = parse_time_range(time_range)
+        removed.append(
+            {
+                "activity": activity,
+                "time_range": time_range,
+                "source_type": source_type,
+                "source_id": source_id,
+                "minutes": parsed[1] - parsed[0] if parsed else 0,
+                "reason": "Replaced by the new plan",
+                "locked": False,
+            }
         )
-        .all()
-    }
+    model = DayPlanProposal(
+        date=day,
+        status="proposed",
+        blocks=blocks,
+        unscheduled=[
+            {"label": c["title"], "minutes": c["minutes"], "reason": _unscheduled_reason(c)}
+            for c in out["unscheduled"]
+        ],
+        feasibility=out["feasibility"],
+        diff={
+            "added": blocks,
+            "removed": removed,
+            "kept_locked": sum(1 for kept in inputs["kept"] if kept[4]),
+        },
+        input_fingerprint=fingerprint,
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    return {**model.model_dump(mode="json"), "ai_used": ai_used}
 
-    candidates = _gather_candidates(db, user_id, day)
-    next_focus = _latest_next_focus(db, user_id, day)
 
-    ordered = None
-    ai_used = False
-    if ai_client.ai_available() and budget_allows(db, user_id):
-        ordered = _ai_order(db, user_id, candidates, next_focus)
-        ai_used = ordered is not None
-    if ordered is None:
-        ordered = candidates
+def plan_day(db: Session, user_id: int, day: date | None = None, mode: str = "apply") -> dict:
+    """Build the planner blocks for ``day``.
 
-    # Never add a key twice: drop anything already done today.
-    ordered = [c for c in ordered if c["key"] not in done_keys]
+    ``mode="apply"`` replaces the undone, unlocked planner rows of ``day``.
+    ``mode="propose"`` stores the same plan as a proposal and writes no schedule row.
+    Done rows, locked rows, and owner-created rows are never replaced.
+    """
+    if mode not in ("apply", "propose"):
+        raise ValueError(f"unknown plan mode: {mode}")
+    day = day or date.today()
+    inputs = _inputs(db, user_id, day)
+    ordered, ai_used = _order(db, user_id, day, inputs["candidates"])
+    out = _outcome(day, inputs, ordered)
 
-    busy = _busy_intervals(db, user_id, day)
-    placed, unscheduled = _place(ordered, busy, day)
+    if mode == "propose":
+        payload = _proposal_payload(day, inputs, out, ai_used, _fingerprint(day, inputs))
+        intel_state.put_state(
+            db,
+            user_id,
+            PROPOSAL_KIND,
+            _proposal_key(day),
+            status="proposed",
+            fingerprint=payload["input_fingerprint"],
+            payload=payload,
+        )
+        db.commit()
+        return _public(payload)
 
-    created: list[DailyScheduleItem] = []
-    for candidate, time_range in placed:
+    _delete_planner_rows(db, user_id, inputs["replace_ids"])
+    created: list[tuple[DailyScheduleItem, dict]] = []
+    for candidate, start, end in out["placed"]:
         row = DailyScheduleItem(
             user_id=user_id,
             date=day,
-            time_range=time_range,
+            time_range=f"{fmt(start)}-{fmt(end)}",
             activity=candidate["title"],
             category="Study Time",
             source_type=candidate["source_type"],
             source_id=candidate["source_id"],
             done=False,
+            locked=False,
         )
         db.add(row)
-        created.append(row)
+        created.append((row, candidate))
+    intel_state.delete_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))  # a newer plan supersedes it
     db.commit()
-    for row in created:
+    for row, _candidate in created:
         db.refresh(row)
-
-    return {
-        "date": day.isoformat(),
-        "ai_used": ai_used,
-        "scheduled": [_row_payload(r) for r in created],
-        "unscheduled": [
+    return _result(
+        day,
+        ai_used,
+        [{**_row_payload(row), "reason": _reason(candidate, day)} for row, candidate in created],
+        [
             {
                 "key": c["key"],
                 "source_type": c["source_type"],
                 "source_id": c["source_id"],
                 "title": c["title"],
                 "minutes": c["minutes"],
+                "label": c["title"],
+                "reason": _unscheduled_reason(c),
             }
-            for c in unscheduled
+            for c in out["unscheduled"]
         ],
-    }
+        out["feasibility"],
+    )
+
+
+def get_proposal(db: Session, user_id: int, day: date | None = None) -> dict | None:
+    """The stored proposal for ``day`` (any status), or None."""
+    day = day or date.today()
+    row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
+    payload = intel_state.payload_of(row) if row is not None else None
+    return None if payload is None else _public(payload)
+
+
+def accept_plan(db: Session, user_id: int, day: date | None = None) -> dict:
+    """Apply the pending proposal for ``day``.
+
+    Raises ``ValueError`` when no proposal is pending, or when the inputs
+    changed since it was proposed (the route turns both into 409).
+    """
+    day = day or date.today()
+    row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
+    payload = intel_state.payload_of(row) if row is not None else None
+    if row is None or payload is None or row.status != "proposed":
+        raise ValueError("There is no proposed plan for this day")
+    inputs = _inputs(db, user_id, day)
+    if _fingerprint(day, inputs) != row.fingerprint:
+        raise ValueError("Inputs changed since this plan was proposed; propose again")
+
+    _delete_planner_rows(db, user_id, inputs["replace_ids"])
+    created: list[tuple[DailyScheduleItem, str]] = []
+    for block in payload["blocks"]:
+        item = DailyScheduleItem(
+            user_id=user_id,
+            date=day,
+            time_range=block["time_range"],
+            activity=block["activity"],
+            category="Study Time",
+            source_type=block["source_type"],
+            source_id=block["source_id"],
+            done=False,
+            locked=False,
+        )
+        db.add(item)
+        created.append((item, block["reason"]))
+    payload["status"] = "applied"
+    intel_state.put_state(
+        db,
+        user_id,
+        PROPOSAL_KIND,
+        _proposal_key(day),
+        status="applied",
+        fingerprint=row.fingerprint,
+        payload=payload,
+    )
+    db.commit()
+    for item, _reason_text in created:
+        db.refresh(item)
+    return _result(
+        day,
+        bool(payload.get("ai_used")),
+        [{**_row_payload(item), "reason": why} for item, why in created],
+        payload["unscheduled"],
+        payload["feasibility"],
+    )
+
+
+def reject_plan(db: Session, user_id: int, day: date | None = None) -> dict:
+    """Drop the pending proposal for ``day``. Writes no schedule row.
+
+    Raises ``ValueError`` when no proposal is pending.
+    """
+    day = day or date.today()
+    row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
+    payload = intel_state.payload_of(row) if row is not None else None
+    if row is None or payload is None or row.status != "proposed":
+        raise ValueError("There is no proposed plan for this day")
+    payload["status"] = "rejected"
+    intel_state.put_state(
+        db,
+        user_id,
+        PROPOSAL_KIND,
+        _proposal_key(day),
+        status="rejected",
+        fingerprint=row.fingerprint,
+        payload=payload,
+    )
+    db.commit()
+    return _public(payload)
 
 
 def _review_payload(row: DayReview) -> dict:

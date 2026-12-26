@@ -31,4 +31,6 @@ class DailyScheduleItem(Base):
     # Task status captured when this block completes its task, so unticking
     # restores it exactly instead of forcing "Not started".
     source_prev_status = Column(String(50), nullable=True)
+    # Phase 8 (P8-03): a locked row is never deleted or overwritten by the planner.
+    locked = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())

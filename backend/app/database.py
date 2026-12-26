@@ -111,6 +111,8 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "user_preferences": [
         # Audit defect #58: pomodoro break length persisted with the profile.
         ("pomodoro_break_mins", "INTEGER DEFAULT 5"),
+        # Phase 8 (P8-07): per-field provenance; NULL = stored before tracking.
+        ("provenance_json", "TEXT"),
     ],
     "assignments": [
         ("google_id", "VARCHAR(100)"),
@@ -201,6 +203,8 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("source_type", "VARCHAR(20)"),
         ("source_id", "INTEGER"),
         ("source_prev_status", "VARCHAR(50)"),
+        # Phase 8 (P8-03): locked rows survive re-planning. Old rows read as unlocked.
+        ("locked", "BOOLEAN DEFAULT 0"),
     ],
     # Second Brain (Phase 1): columns added after the tables first shipped.
     "kb_embeddings": [

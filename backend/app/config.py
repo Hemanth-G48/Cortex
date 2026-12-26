@@ -277,6 +277,18 @@ class Settings(BaseSettings):
     KB_SKILL_STRONG: float = 0.75
     KB_SKILL_WEAK: float = 0.4
 
+    # ── Phase 8 Intelligence (P8-01..P8-07; section 5 defaults) ──
+    # Evidence older than this is labelled stale, not dropped.
+    KB_INTEL_STALE_DAYS: int = 14
+    # Max recommendations returned in one list.
+    KB_INTEL_RECOMMENDATION_CAP: int = 5
+    # Recommendations expire after this many days, or at the deadline if sooner.
+    KB_INTEL_RECOMMENDATION_EXPIRY_DAYS: int = 7
+    # Deadline-approaching risk fires within this many days.
+    KB_INTEL_DEADLINE_WINDOW_DAYS: int = 3
+    # Exam-prep risk looks this far ahead.
+    KB_INTEL_PREP_WINDOW_DAYS: int = 14
+
     # ── Second Brain / Phase 9 (Automation, Ideas 81–90) ──
     # Every automation is a scheduled background job behind a KB_AUTO_* toggle,
     # default OFF so adoption is gradual and CI stays hermetic. The unifying

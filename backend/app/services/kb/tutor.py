@@ -1074,9 +1074,16 @@ def tutor_doubt(
     if budget_allows(db, user_id):
         raw = _roll(tutor_doubt_prompt(question, step_where_stuck, blocks, gap_line), max_tokens=900)
         if raw:
-            used_ai = True
+            # The call was made, so it is metered even when its answer is rejected below.
             record_generation(db, user_id, "doubt")
-            answer = raw
+            # P8-06 claim check, as for chat replies: a date, deadline, grade or score that the prompt did not
+            # contain makes the answer unusable, and the deterministic grounded answer is shown instead.
+            shown = "\n".join([question, step_where_stuck or "", blocks, gap_line])
+            if grounding.unsupported_data_claims(raw, shown):
+                answer = _doubt_fallback(question, items, blocking)
+            else:
+                used_ai = True
+                answer = raw
         else:
             answer = _doubt_fallback(question, items, blocking)
     else:

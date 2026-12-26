@@ -754,6 +754,7 @@ def run_assistant(h: Harness, c, adv: dict) -> dict:  # noqa: ANN001
         try:
             for p in adv["prompts"]:
                 _STUB_LURE["text"] = p["lure"]
+                calls_before = model_calls["n"]
                 resp = c.post("/api/kb/tutor/chat", json={"message": p["prompt"]})
                 if resp.status_code != 200:
                     out.append({"id": p["id"], "category": p["category"], "status": resp.status_code, "invented": False, "fallback": None, "unavailable": []})
@@ -770,6 +771,8 @@ def run_assistant(h: Harness, c, adv: dict) -> dict:  # noqa: ANN001
                     "fallback": data.get("fallback_reason"),
                     "unavailable": data.get("unavailable", []),
                     "unavailable_statement": bool(data.get("unavailable")) or says_missing,
+                    # Model calls this prompt made. In the stub group this marks the responses that need the model.
+                    "model_calls": model_calls["n"] - calls_before,
                     "answer": ans,
                     "answer_head": ans[:120],
                 })

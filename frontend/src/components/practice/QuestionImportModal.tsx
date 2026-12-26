@@ -21,7 +21,7 @@ export function QuestionImportModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(newRequestId());
-  // Captured at mount: the Import trigger. Escape closes; unmount returns focus to the trigger if focus fell to body.
+  // Captured at mount: the Import trigger. Escape closes; unmount returns focus to the trigger (as Modal does).
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const onCloseRef = useRef(onClose);
   // Set synchronously in run(), so an Escape right after a click cannot slip past a state update.
@@ -40,7 +40,8 @@ export function QuestionImportModal({
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (document.activeElement === document.body) opener?.focus();
+      // Runs before the card leaves the DOM, so focus may still be inside it (the file input): restore unconditionally.
+      opener?.focus();
     };
   }, [opener]);
 

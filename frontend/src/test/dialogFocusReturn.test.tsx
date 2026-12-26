@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../components/shared/Toast';
 import { HtHabitModal } from '../components/habittracker/HtHabitModal';
 import { ShortcutModal } from '../components/ShortcutModal';
+import { Modal } from '../components/shared/Modal';
 import { CommandPalette } from '../components/kb/CommandPalette';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
 import { AnchoredPopover } from '../deeptutor/calendar/components/AnchoredPopover';
@@ -112,6 +113,42 @@ describe('dialog focus return', () => {
     const { trigger, dialog } = openFromTrigger('Import questions');
     await dialog;
     await closeWithEscape('Import questions');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('QuestionImportModal: Escape from inside the file input closes it and returns focus to the trigger', async () => {
+    render(
+      <Harness>
+        {(close) => <QuestionImportModal topicId={1} onImported={() => {}} onClose={close} />}
+      </Harness>,
+    );
+    const { trigger, dialog } = openFromTrigger('Import questions');
+    await dialog;
+    // Focus is inside the card (the file input); the keydown is dispatched to that focused element.
+    const file = screen.getByLabelText('Question file');
+    file.focus();
+    expect(file).toHaveFocus();
+    fireEvent.keyDown(file, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Import questions' })).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Modal: Escape from inside a text input closes it and returns focus to the trigger', async () => {
+    render(
+      <Harness>
+        {(close) => (
+          <Modal title="Probe dialog" onClose={close}>
+            <input aria-label="Probe field" />
+          </Modal>
+        )}
+      </Harness>,
+    );
+    const { trigger, dialog } = openFromTrigger('Probe dialog');
+    await dialog;
+    const field = screen.getByLabelText('Probe field');
+    field.focus();
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Probe dialog' })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
   });
 

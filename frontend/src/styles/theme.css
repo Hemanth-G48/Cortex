@@ -1153,6 +1153,10 @@ input::placeholder, textarea::placeholder {
   max-width: 300px;
 }
 
+/* --accent is 4.3-4.7:1 on the dark surfaces; the text accent clears 4.5:1 (F-09). */
+.empty-message a { color: var(--accent-text); }
+.empty-message a:hover { color: var(--accent-hover); }
+
 .empty-action { margin-top: 1rem; }
 
 /* ── Toast notifications ── */

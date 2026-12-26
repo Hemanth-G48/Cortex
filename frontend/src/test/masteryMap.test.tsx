@@ -122,4 +122,11 @@ describe('MasteryMap', () => {
 
     expect(await screen.findByText(/no topics/i)).toBeInTheDocument();
   });
+
+  it('gives the Defer and Mark mastered buttons the shared button style', async () => {
+    vi.mocked(endpoints.kb.mastery.overview).mockResolvedValue(overviewPayload as never);
+    render(<MasteryMap subjectId={7} />);
+    await screen.findAllByRole('button', { name: 'Defer' });
+    for (const b of screen.getAllByRole('button', { name: /^(Defer|Mark mastered)$/ })) expect(b).toHaveClass('btn');
+  });
 });

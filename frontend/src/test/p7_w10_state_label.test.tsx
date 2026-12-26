@@ -61,6 +61,25 @@ describe('State labels on Today and the subject mastery map (P6-INT-2)', () => {
     expect(screen.getByText(REASON)).toBeInTheDocument();
   });
 
+  it('shows reason_text over reason on a Today next action', async () => {
+    vi.mocked(endpoints.kb.today.overview).mockResolvedValue({
+      date: '2026-12-25', day_name: 'Friday',
+      morning: {
+        reviews_due: [], schedule: [], deadlines: [], captured_documents: [],
+        next_actions: [{
+          topic_id: 7, topic_name: 'Derivatives', subject_id: 1, score: 0.6, ready: true, blocked_by: [],
+          session_length_mins: 25, reasons: {}, state: 'learning', confidence: 0.5, reason: REASON,
+          reason_text: 'Learning at confidence 0.50, below 0.90: practise to confirm it.',
+        }],
+      },
+      evening: { focus_minutes: 0, pomodoros: [], journal: [], daily: {} as never },
+      review: null, carry_over: null, captured_today_count: 0,
+    } as never);
+    render(<MemoryRouter><Today /></MemoryRouter>);
+    expect(await screen.findByText('Learning at confidence 0.50, below 0.90: practise to confirm it.')).toBeInTheDocument();
+    expect(screen.queryByText(REASON)).not.toBeInTheDocument();
+  });
+
   it('p7_state_label_shows_reason_in_subject_mastery_map: each objective shows its state and reason', async () => {
     vi.mocked(endpoints.kb.mastery.overview).mockResolvedValue({
       items: [{

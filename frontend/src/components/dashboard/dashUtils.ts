@@ -88,7 +88,7 @@ export const pickNextAction = ({ tasks, studyItems, schedule, todayIso, nowHM }:
     return {
       kind: 'study',
       title: study.topic_name,
-      reason: reasons.length ? reasons.join(', ') : 'recommended for you',
+      reason: study.reason_text ?? study.reason ?? (reasons.length ? reasons.join(', ') : 'recommended for you'),
       meta: `${study.session_length_mins} min session`,
       cta: { label: 'Start studying', to: `/practice?topic=${study.topic_id}` },
     };

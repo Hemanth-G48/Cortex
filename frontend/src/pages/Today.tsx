@@ -231,7 +231,7 @@ export const Today = () => {
               {/* P6-INT-2: the six-state label and its reason, under the topic it describes. */}
               {a.state && (
                 <div style={{ padding: '0 0 0.4rem 1.6rem' }}>
-                  <StateLabel state={a.state} reason={a.reason} />
+                  <StateLabel state={a.state} reason={a.reason_text ?? a.reason} />
                 </div>
               )}
               </Fragment>

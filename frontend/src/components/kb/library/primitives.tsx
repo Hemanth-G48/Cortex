@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 export function Chip({ label, color }: { label: string; color: string }) {
   return (
@@ -73,6 +73,10 @@ export function Modal({ title, onClose, children, large, style, locked }: ModalP
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   const isLocked = useRef(locked);
+  // Captured in render: a child with autoFocus takes focus before this component's effects run.
+  const [opener] = useState<HTMLElement | null>(() =>
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
 
   useEffect(() => {
     close.current = onClose;
@@ -80,7 +84,6 @@ export function Modal({ title, onClose, children, large, style, locked }: ModalP
   });
 
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -113,7 +116,7 @@ export function Modal({ title, onClose, children, large, style, locked }: ModalP
       document.removeEventListener('keydown', onKeyDown);
       opener?.focus();
     };
-  }, []);
+  }, [opener]);
 
   return (
     <div className="modal-overlay" onClick={() => !locked && onClose()}>

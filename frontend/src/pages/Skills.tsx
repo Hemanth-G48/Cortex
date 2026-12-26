@@ -50,6 +50,7 @@ export const Skills = () => {
   };
 
   const downloadExport = async (fmt: 'markdown' | 'json') => {
+    if (busy) return;
     setExportFormat(fmt);
     setBusy(true);
     setError(null);
@@ -101,10 +102,10 @@ export const Skills = () => {
           {busy ? 'Mapping…' : '🗺 Map subject'}
         </button>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.4rem' }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('markdown')} disabled={busy}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('markdown')} aria-disabled={busy}>
             ⬇ Markdown
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('json')} disabled={busy}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('json')} aria-disabled={busy}>
             ⬇ JSON
           </button>
         </div>

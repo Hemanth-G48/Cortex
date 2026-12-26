@@ -875,6 +875,8 @@ export interface KbRecommendItem {
   state?: KbLearnerState;
   confidence?: number;
   reason?: string;
+  /** The full reason sentence the backend shows for this recommendation (preferred over `reason`). */
+  reason_text?: string;
 }
 
 export interface KbConnectSuggestion {

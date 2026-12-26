@@ -161,6 +161,13 @@ class Harness:
             self.db.execute(table.delete())
         self.db.commit()
         self.db.expunge_all()
+        # The calendar store is a separate SQLite file. The app's demo seed writes events relative to
+        # today (e.g. "Grocery run" 18:00 on today+3), which would leak into a scenario on that day.
+        from app.services.deeptutor.calendar.store import get_calendar_store
+
+        store = get_calendar_store()
+        for event in store.list_events():
+            store.delete_event(event.id)
         _health.clear_health_cache()
         _vi.invalidate()
         user = User(name="Owner")
@@ -737,6 +744,7 @@ def run_assistant(h: Harness, c, adv: dict) -> dict:  # noqa: ANN001
         try:
             for p in adv["prompts"]:
                 _STUB_LURE["text"] = p["lure"]
+                calls_before = model_calls["n"]
                 resp = c.post("/api/kb/tutor/chat", json={"message": p["prompt"]})
                 if resp.status_code != 200:
                     out.append({"id": p["id"], "category": p["category"], "status": resp.status_code, "invented": False, "fallback": None, "unavailable": []})
@@ -753,6 +761,8 @@ def run_assistant(h: Harness, c, adv: dict) -> dict:  # noqa: ANN001
                     "fallback": data.get("fallback_reason"),
                     "unavailable": data.get("unavailable", []),
                     "unavailable_statement": bool(data.get("unavailable")) or says_missing,
+                    # Model calls this prompt made. In the stub group this marks the responses that need the model.
+                    "model_calls": model_calls["n"] - calls_before,
                     "answer": ans,
                     "answer_head": ans[:120],
                 })

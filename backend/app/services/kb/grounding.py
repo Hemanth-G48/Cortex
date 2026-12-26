@@ -653,18 +653,62 @@ _CLAIM_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 _APP_TERMS = frozenset({"cortex"})
 
 
-def unsupported_data_claims(answer: str | None, evidence: str) -> list[str]:
-    """Sentences of ``answer`` that state a date, deadline, grade or score the evidence does not contain.
+# Status claims: "was submitted", "handed in", "is mastered", "passed". Negated or question sentences are not claims.
+_STATUS_CLAIM_RE = re.compile(
+    r"\b(?:submitted|handed in|turned in|completed|finished|mastered|passed|graded)\b", re.IGNORECASE
+)
+_NEGATION_RE = re.compile(r"\b(?:not|never|no|yet|cannot)\b|n't\b", re.IGNORECASE)
+_SUBMIT_WORD_RE = re.compile(r"\b(?:submitted|handed in|turned in|completed|finished)\b", re.IGNORECASE)
+_GRADE_WORD_RE = re.compile(r"\b(?:passed|graded)\b", re.IGNORECASE)
+_SUBMIT_FACT_RE = _SUBMIT_WORD_RE
+_MASTERY_FACT_RE = re.compile(r"\b(?:proficient|strong)\b", re.IGNORECASE)
+_GRADE_FACT_RE = re.compile(r"\b(?:grade|gpa|marks?|score)\b", re.IGNORECASE)
+
+
+def _status_claim(claim: str) -> bool:
+    return bool(_STATUS_CLAIM_RE.search(claim)) and not _NEGATION_RE.search(claim) and not claim.endswith("?")
+
+
+def _status_supported(claim: str, fact_lines: list[str]) -> bool:
+    """A status claim is supported only by a Cortex-data fact line that names the same item and states the status.
+
+    Submission needs a submitted fact: open assignments are listed without one, so they never support it.
+    Mastery needs a proficient or strong state that the bundle inferred from evidence. Grades need a grade fact.
+    Note text is never passed in as a fact.
+    """
+    names = [t.rstrip("s") for t in named_terms(claim) if t.rstrip("s") not in _APP_TERMS]
+    if not names:
+        return False
+    if _SUBMIT_WORD_RE.search(claim):
+        status_ok = _SUBMIT_FACT_RE.search
+    elif _GRADE_WORD_RE.search(claim):
+        status_ok = _GRADE_FACT_RE.search
+    else:
+        def status_ok(line: str) -> bool:
+            return "inferred from evidence" in line.lower() and _MASTERY_FACT_RE.search(line) is not None
+    return any(all(t in line.lower() for t in names) and status_ok(line) for line in fact_lines)
+
+
+def unsupported_data_claims(answer: str | None, evidence: str, facts: str | None = None) -> list[str]:
+    """Sentences of ``answer`` that state a date, deadline, grade, score or status the evidence does not contain.
 
     ``evidence`` is all the text the answer may draw on: Cortex data labels and passage text. A sentence
     without such a claim is never flagged. Citation markers are ignored, so they cannot add support.
+    ``facts`` (default: ``evidence``) is the Cortex-data labels alone. Status claims (submitted, handed in,
+    completed, mastered, passed, graded) are checked against it, so a note cannot support a status by its wording.
     """
     low = (evidence or "").lower()
+    fact_lines = ((evidence if facts is None else facts) or "").splitlines()
     flagged = []
     for sentence in _CLAIM_SPLIT_RE.split(answer or ""):
         # A bullet marker is not a sentence start, so strip it before the capitalisation test in named_terms.
         claim = _LIST_LEAD_RE.sub("", _CITE_MARK_RE.sub("", sentence)).strip()
-        if not claim or not _DATA_CLAIM_RE.search(claim):
+        if not claim:
+            continue
+        if _status_claim(claim) and not _status_supported(claim, fact_lines):
+            flagged.append(sentence.strip())
+            continue
+        if not _DATA_CLAIM_RE.search(claim):
             continue
         names = [t.rstrip("s") for t in named_terms(claim) if t.rstrip("s") not in _APP_TERMS]
         if not numbers_match(claim, evidence or "") or not all(t in low for t in names):

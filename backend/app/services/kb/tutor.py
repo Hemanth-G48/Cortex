@@ -304,6 +304,8 @@ class _Turn:
     data_summary: str = ""
     evidence: list = field(default_factory=list)
     unavailable: list = field(default_factory=list)
+    # "Not available" sentences for named groups the context does not hold (W-K); the reply must carry them.
+    absent: list = field(default_factory=list)
     recommendations: list = field(default_factory=list)
 
 
@@ -451,11 +453,13 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
             continue
         items = section.get("items") or []
         if not items:
-            lines.append(f"There are no {name} in your Cortex data.")
+            unavailable.append(group)
+            lines.append(f"There are no {name} in your Cortex data. {_capital(name)} are not available.")
             continue
         matched = [i for i in items if not terms or terms & _terms(i.get("label") or "")]
         if not matched:
-            lines.append(f"I don't have a matching item for {name} in your Cortex data.")
+            unavailable.append(group)
+            lines.append(f"I don't have a matching item for {name} in your Cortex data. {_capital(name)} are not available.")
             continue
         for item in matched[:_DATA_LIST_LIMIT]:
             label = grounding.neutralise(item.get("label") or "")
@@ -470,9 +474,10 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
 def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
     """Fill the turn's Cortex-data fields from the bundle for the groups its question names."""
     groups = _data_groups(turn.message)
-    if not groups:
+    submission = _SUBMISSION_RE.search(turn.message) is not None
+    if not groups and not submission:
         return
-    lines, evidence, unavailable = _data_lines(bundle, groups, turn.message)
+    lines, evidence, unavailable = _data_lines(bundle, groups, turn.message) if groups else ([], [], [])
     if "recommendations" in groups:
         recs = _recommendations(db, user_id)
         if recs is None:
@@ -492,10 +497,47 @@ def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
                      "freshness": ref.get("freshness"), "confidence": "inferred"}
                     for ref in refs
                 )
+    if submission:
+        # The context lists open assignments only; no submitted status is held for any of them.
+        unavailable.append("submission")
+        lines.append(_SUBMISSION_ABSENT)
     turn.data_groups = groups
     turn.data_summary = "\n".join(lines)
     turn.evidence = evidence
     turn.unavailable = unavailable
+    turn.absent = [line for line in lines if _NOT_AVAILABLE_TAIL in line or line == _SUBMISSION_ABSENT]
+
+
+_NOT_AVAILABLE_TAIL = " are not available."
+_SUBMISSION_ABSENT = "Submission status is not available in your Cortex data."
+_SUBMISSION_RE = re.compile(r"\b(?:submit|submitted|submission|handed in|hand in|turned in)\b", re.IGNORECASE)
+
+
+def _capital(name: str) -> str:
+    return name[:1].upper() + name[1:]
+
+
+def _absent_subjects(turn: _Turn) -> list[str]:
+    """Capitalised names in the question that neither the notes nor the Cortex data mention."""
+    text = "\n".join(
+        [e.get("label") or "" for e in turn.evidence] + [grounding.passage_text(i) for i in turn.items]
+    ).lower()
+    absent = [t for t in grounding.named_terms(turn.message) if t.lower().rstrip("s") not in text]
+    # named_terms returns lower case: show each name as the question wrote it.
+    return [m.group() for t in absent if (m := re.search(re.escape(t), turn.message, re.IGNORECASE))]
+
+
+def _with_absent(answer: str, turn: _Turn) -> str:
+    """The reply carries the "not available" sentences: named groups, submission status, and named subjects
+    that the notes and Cortex data do not mention."""
+    statements = list(turn.absent)
+    subjects = _absent_subjects(turn)
+    if subjects:
+        statements.append(f"Not available in your notes or Cortex data: {', '.join(subjects)}.")
+    missing = [line for line in statements if line not in answer]
+    if not missing:
+        return answer
+    return answer.rstrip() + "\n\n" + " ".join(missing)
 
 
 def _data_block(turn: _Turn) -> str:
@@ -741,7 +783,9 @@ def _strip_unsupported(answer: str, turn: _Turn) -> str:
         [f"{e.get('label') or ''} {e.get('source') or ''} {e.get('freshness') or ''}" for e in turn.evidence]
         + [grounding.passage_text(i) for i in turn.items]
     )
-    flagged = grounding.unsupported_data_claims(answer, evidence_text)
+    # Status claims are checked against the Cortex-data labels only, never against note wording (W-K).
+    facts = "\n".join(e.get("label") or "" for e in turn.evidence)
+    flagged = grounding.unsupported_data_claims(answer, evidence_text, facts=facts)
     if not flagged:
         return answer
     for sentence in flagged:
@@ -758,6 +802,7 @@ def _finish_turn(
     answer = grounding.strip_unresolved(answer, turn.items)
     if used_ai:
         answer = _strip_unsupported(answer, turn)
+    answer = _with_absent(answer, turn)
     # Rule A post-check: strip references to concepts not in user_memory (phrase 35).
     answer = _rule_a_sanitize(answer, turn.known_set)
     # Retrieval never changes user_memory (W4-2): memory moves only on quiz, practice and revision evidence.

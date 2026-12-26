@@ -81,4 +81,12 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
       for (const s of SURFACES)
         expect(chipRatio(t, 'var(--success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
+
+  // N-08: the "+ click to add" hint in empty week cells used #505050 on #1e1e1e (2.07:1).
+  it('N-08: empty-cell "+ click to add" hint uses the muted-text token', () => {
+    expect(src('../components/rpg/WeeklyCalendar.tsx')).not.toContain('#505050');
+    for (const [name, t] of themes)
+      for (const s of SURFACES)
+        expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
 });

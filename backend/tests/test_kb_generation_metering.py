@@ -84,6 +84,19 @@ def test_query_rewrite_records_generation(db_session, uid, monkeypatch):
     assert _kinds(db_session, uid) == ["rewrite"]
 
 
+def test_query_rewrite_makes_no_model_call_when_budget_spent(db_session, uid, monkeypatch):
+    from app.services.kb import query
+
+    monkeypatch.setattr(settings, "KB_DAILY_GEN_LIMIT", 0)
+    calls: list[tuple] = []
+    monkeypatch.setattr(
+        "app.services.ai_client.generate", lambda *a, **k: calls.append(a) or "machine learning"
+    )
+    assert query._llm_rewrite(db_session, uid, "ML") is None
+    assert calls == [], "a spent daily cap must stop the rewrite before any model call"
+    assert _kinds(db_session, uid) == []
+
+
 def test_tag_proposal_records_generation(db_session, uid, monkeypatch):
     from app.services.kb import tagger
 

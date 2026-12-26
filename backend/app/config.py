@@ -101,6 +101,7 @@ class Settings(BaseSettings):
     # writes courses, tags, concepts and edges. On an existing database it is off by
     # default, so a start never rewrites the owner's data. Rebuild the index with
     # POST /api/kb/admin/backfill. On a fresh database it always runs (no-op there).
+    # Default applied by the orchestrator, owner not yet decided.
     KB_STARTUP_BACKFILL: bool = False
     # Relevance floor for semantic search: hits with a cosine similarity below
     # this are dropped, so a question the vault cannot answer returns nothing

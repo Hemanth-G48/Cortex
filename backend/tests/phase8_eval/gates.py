@@ -128,7 +128,8 @@ def evaluate(r: dict) -> list[dict]:
         _crit("dismissed item reappears early: 0 in 200 sequences", ds["early_reappear"], ds["early_reappear"] == 0 and ds["sequences"] == 200),
         _crit("reappears exactly when the condition is met", ds["not_reappearing_on_condition"], ds["not_reappearing_on_condition"] == 0),
         _crit("next-action returns items from seeded topics", na["items_returned"], na["items_returned"] > 0,
-              f"{na['topics_seeded']} topics seeded, one blocked by a prerequisite, one covered"),
+              f"{na['topics_seeded']} topics seeded: one blocked by a prerequisite (not returned), one proficient at "
+              "confidence 0.57, below 0.60, so still recommended to confirm"),
         _crit("reason_text on next-action items 100%", na["reason_text_rate"],
               None if na["reason_text_rate"] is None else na["reason_text_rate"] == 1.0,
               f"{na['items_with_reason_text']} of {na['items_returned']} items carry reason_text"),

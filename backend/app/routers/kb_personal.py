@@ -361,7 +361,7 @@ def recommend_next(
     db: Session = Depends(get_db),
 ):
     # One source (R5): the unified list, topics only, with the legacy topic keys kept.
-    items = recommendations_service.next_items(db, current_user.id, limit=limit)
+    items = recommendations_service.next_items(db, current_user.id, limit=limit, commit_impressions=True)
     return {"items": items}
 
 

@@ -26,7 +26,7 @@ def list_recommendations(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    return rec_service.list_recommendations(db, current_user.id, limit=limit)
+    return rec_service.list_recommendations(db, current_user.id, limit=limit, commit_impressions=True)
 
 
 class RecommendationFeedbackRequest(BaseModel):

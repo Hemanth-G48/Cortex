@@ -5,13 +5,20 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import DayReview, User
-from app.services.day_plan import _review_payload, plan_day, review_day
+from app.services.day_plan import (
+    _review_payload,
+    accept_plan,
+    get_proposal,
+    plan_day,
+    reject_plan,
+    review_day,
+)
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api/day", tags=["day"])
@@ -25,6 +32,55 @@ def post_plan(
 ) -> dict:
     """Plan ``day`` (default today): gather candidates, place blocks."""
     return plan_day(db, current_user.id, day)
+
+
+@router.post("/plan/propose")
+def post_plan_propose(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Propose a plan for ``day``. Writes no schedule row until accepted."""
+    return plan_day(db, current_user.id, day, mode="propose")
+
+
+@router.get("/plan/proposal")
+def get_plan_proposal(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """The stored proposal for ``day``, or 404."""
+    proposal = get_proposal(db, current_user.id, day)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="No plan proposal for this day")
+    return proposal
+
+
+@router.post("/plan/accept")
+def post_plan_accept(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Apply the pending proposal. 409 when none is pending or the inputs changed since it was proposed."""
+    try:
+        return accept_plan(db, current_user.id, day)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.post("/plan/reject")
+def post_plan_reject(
+    day: date | None = Query(default=None, alias="date"),
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Drop the pending proposal and keep the schedule as it is. 409 when none is pending."""
+    try:
+        return reject_plan(db, current_user.id, day)
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
 
 
 @router.post("/review")

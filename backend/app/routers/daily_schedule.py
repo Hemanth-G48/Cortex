@@ -125,6 +125,8 @@ def update_schedule(
     update_data = data.model_dump(exclude_unset=True)
     for key, val in update_data.items():
         setattr(item, key, val)
+    # P8-03: an owner edit locks the row, so a re-plan never replaces it.
+    item.locked = True
 
     db.commit()
     db.refresh(item)

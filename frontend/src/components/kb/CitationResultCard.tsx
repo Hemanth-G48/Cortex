@@ -39,7 +39,7 @@ function HighlightedSnippet({ snippet }: { snippet: string }) {
     <>
       {parts.map((p, i) =>
         p.hit ? (
-          <mark key={i} style={{ background: 'rgba(245, 158, 11, 0.35)', borderRadius: 3, padding: '0 0.1rem' }}>
+          <mark key={i} style={{ background: '#fcd34d', color: '#111827', borderRadius: 3, padding: '0 0.1rem' }}>
             {p.text}
           </mark>
         ) : (

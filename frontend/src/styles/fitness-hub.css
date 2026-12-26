@@ -178,7 +178,7 @@
 }
 
 .fh-nav-link:hover { background: var(--bg-hover); color: var(--text-primary); }
-.fh-nav-link.active { background: var(--accent-muted); color: var(--accent); }
+.fh-nav-link.active { background: var(--accent-muted); color: var(--accent-text); }
 .fh-nav-link .fh-nav-icon { font-size: 0.85rem; width: 1rem; text-align: center; }
 
 /* Weight goal (Phase 66) */
@@ -796,7 +796,7 @@
 }
 
 .fh-tab:hover { color: var(--text-primary); }
-.fh-tab.active { background: var(--accent); color: #fff; }
+.fh-tab.active { background: var(--accent); color: var(--on-accent); }
 
 /* ── Empty states (Phases 62, 86, 96) ── */
 .fh-empty {

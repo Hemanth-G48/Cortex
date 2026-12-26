@@ -209,7 +209,7 @@ export const Quiz = () => {
               borderRadius: 8,
               marginBottom: '1rem',
               background: '#ef444422',
-              color: '#ef4444',
+              color: '#f87171',
               fontSize: '0.85rem',
             }}
           >

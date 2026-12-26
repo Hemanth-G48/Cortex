@@ -77,7 +77,7 @@ export const PerformanceWidget = ({ date, overdueTasks, overdueLastWeek, streakG
       <div style={{ display: 'flex', gap: 10 }}>
         <span
           style={{
-            background: 'var(--habit-red)',
+            background: '#b91c1c',
             color: '#fff',
             borderRadius: 6,
             padding: '6px 10px',

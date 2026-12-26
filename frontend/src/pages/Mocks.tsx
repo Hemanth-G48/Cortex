@@ -264,7 +264,7 @@ export const Mocks = () => {
         >
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{questions.length} questions</span>
           <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>⏱ {fmtClock(remainingSecs)}</span>
-          <span style={{ fontSize: '0.72rem', color: over ? '#ef4444' : 'var(--text-secondary)' }}>
+          <span style={{ fontSize: '0.72rem', color: over ? '#f87171' : 'var(--text-secondary)' }}>
             {over ? (busy ? '⏱ time is up — submitting…' : '⛔ time is up — auto-submitting') : `${answered}/${questions.length} answered`}
           </span>
           <button type="button" className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy} style={{ marginLeft: 'auto' }}>
@@ -341,7 +341,7 @@ export const Mocks = () => {
       </p>
 
       {error && (
-        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}

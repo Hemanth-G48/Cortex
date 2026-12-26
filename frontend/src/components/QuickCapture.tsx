@@ -123,6 +123,7 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
             value={title}
             onChange={(e) => { setTitle(e.target.value); if (error) setError(''); }}
             onKeyDown={handleKey}
+            aria-label="Assignment name"
             placeholder="Assignment name…"
             list="quick-capture-subjects"
           />
@@ -134,7 +135,7 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
           </datalist>
 
           <div className="quick-capture-row">
-            <select value={courseId} onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : '')}>
+            <select aria-label="Course" value={courseId} onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : '')}>
               <option value="">Course…</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -142,7 +143,7 @@ export const QuickCapture = ({ open, onOpenChange }: Props) => {
                 </option>
               ))}
             </select>
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <input type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
 
           {error && (

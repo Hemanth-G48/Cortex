@@ -179,7 +179,7 @@ export const Analytics = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.5rem', flexWrap: 'wrap' }}>
             <h2 className="widget-title" style={{ margin: 0 }}>📈 Grade Trend</h2>
             {gpaData && gpaData.courses.length > 0 && (
-              <select value={trendCourse ?? ''} onChange={(e) => setTrendCourse(Number(e.target.value))} style={{ width: 'auto', fontSize: '0.7rem', padding: '0.25rem 0.4rem' }}>
+              <select aria-label="Grade trend course" value={trendCourse ?? ''} onChange={(e) => setTrendCourse(Number(e.target.value))} style={{ width: 'auto', fontSize: '0.7rem', padding: '0.25rem 0.4rem' }}>
                 {gpaData.courses.map((c) => (
                   <option key={c.course_id} value={c.course_id}>{c.title}</option>
                 ))}

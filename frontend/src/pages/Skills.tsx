@@ -82,7 +82,7 @@ export const Skills = () => {
       </p>
 
       {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#ef4444', fontSize: '0.85rem' }}>
+        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
           {error}
         </div>
       )}
@@ -90,7 +90,7 @@ export const Skills = () => {
       {/* Actions */}
       <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
         <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Map a confirmed subject’s topics → skills:</span>
-        <select value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ minWidth: 220 }}>
+        <select aria-label="Subject to map to skills" value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ minWidth: 220 }}>
           {subjects.map((s) => (
             <option key={s.id} value={s.curriculum_subject_id ?? s.id}>
               {s.parsed?.title ?? `Subject #${s.id}`}

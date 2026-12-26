@@ -37,7 +37,7 @@ function SourceCard({ source: s, busy, syncStatus, actions }: SourceCardProps) {
     <div className="card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong>{s.name}</strong>
-        <Chip label={s.enabled ? 'enabled' : 'disabled'} color={s.enabled ? '#10b981' : '#6b7280'} />
+        <Chip label={s.enabled ? 'enabled' : 'disabled'} color={s.enabled ? '#10b981' : '#9ca3af'} />
       </div>
       <code style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
         {s.root_path}

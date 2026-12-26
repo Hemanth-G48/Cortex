@@ -155,6 +155,7 @@ export const Reading = () => {
             className="form-input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            aria-label="Book title"
             placeholder="Book title"
             onKeyDown={(e) => e.key === 'Enter' && void handleAdd()}
             style={{ width: '100%', marginBottom: '0.75rem' }}
@@ -164,12 +165,14 @@ export const Reading = () => {
             className="form-input"
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
+            aria-label="Author name"
             placeholder="Author name"
             style={{ width: '100%', marginBottom: '0.75rem' }}
           />
           <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Category</label>
           <select
             className="form-input"
+            aria-label="Book category"
             value={category}
             onChange={(e) => setCategory(e.target.value as 'reading' | 'finished' | 'want')}
             style={{ width: '100%', marginBottom: '1.25rem' }}

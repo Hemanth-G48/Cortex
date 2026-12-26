@@ -81,15 +81,15 @@ export const Projects = () => {
       {showForm && (
         <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <h3 style={{ margin: 0 }}>{editing ? 'Edit Project' : 'New Project'}</h3>
-          <input placeholder="Project name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <input aria-label="Project name" placeholder="Project name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <input aria-label="Project description" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ width: 'auto' }}>
+            <select aria-label="Project status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ width: 'auto' }}>
               <option>Not started</option>
               <option>In progress</option>
               <option>Completed</option>
             </select>
-            <input type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} style={{ width: 180 }} />
+            <input type="date" aria-label="Project deadline" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} style={{ width: 180 }} />
             <button type="button" className="btn btn-primary" onClick={() => void handleSave()} disabled={!form.name.trim()}>
               {editing ? 'Save Changes' : 'Create'}
             </button>

@@ -158,6 +158,7 @@ export const HabitLogs = () => {
         <div style={{ marginBottom: 16 }}>
           <label className="vault-muted" style={{ display: 'block', marginBottom: 6 }}>Habit</label>
           <select
+            aria-label="Select habit"
             value={selectedId ?? ''}
             onChange={(e) => {
               setEditing(null);

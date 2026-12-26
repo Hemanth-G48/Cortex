@@ -61,16 +61,18 @@ export const VaultDashboard = () => {
   const [error, setError] = useState<string | null>(null);
 
   // The Projects page links here with ?project=<id>: open that project's drill-down once.
+  // Wait for the page to finish loading: projects arrive before the sections above them render,
+  // and a drill-down opened early gets scrolled into view and then pushed off-screen.
   const projectParam = searchParams.get('project');
   const openedFromParam = useRef(false);
   useEffect(() => {
-    if (openedFromParam.current || !projectParam) return;
+    if (loading || openedFromParam.current || !projectParam) return;
     const match = projects.find((p) => String(p.id) === projectParam);
     if (match) {
       openedFromParam.current = true;
       setDrillProject(match);
     }
-  }, [projects, projectParam]);
+  }, [loading, projects, projectParam]);
 
   // Persist tab changes to URL + localStorage.
   const changeTab = useCallback((tab: string) => {

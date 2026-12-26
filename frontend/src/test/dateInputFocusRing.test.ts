@@ -11,4 +11,13 @@ describe('date input focus ring (F-17)', () => {
     const css = readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
     expect(css).toMatch(/input\[type="date"\]:focus-visible\s*\{[^}]*outline:\s*2px solid/);
   });
+
+  // F-17 residual: the last stop of a native date input (its picker button) leaves the host without
+  // :focus-visible, so the ring must also apply while focus is anywhere inside the input.
+  it('theme.css draws the ring while focus is inside a date input (focus-within)', () => {
+    // A variable path keeps Vite from rewriting the URL (see the test above).
+    const rel = '../styles/theme.css';
+    const css = readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
+    expect(css).toMatch(/input\[type="date"\]:focus-within\s*\{[^}]*outline:\s*2px solid/);
+  });
 });

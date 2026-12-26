@@ -168,6 +168,7 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
         <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{statusIcon} {statusLabel}</span>
       </div>
       <textarea
+        aria-label="Brain dump notes"
         value={content}
         onChange={handleChange}
         disabled={loadFailed}

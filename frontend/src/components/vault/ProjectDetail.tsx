@@ -21,8 +21,11 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
   }, [projectId]);
 
   // The vault page appends this panel after every section, so open it in view and load its tasks.
+  // window.scrollTo rather than scrollIntoView: scrollIntoView moves the keyboard Tab start point
+  // into the panel, so the first Tab after load skipped the skip link (F-10).
   useEffect(() => {
-    rootRef.current?.scrollIntoView({ block: 'start' });
+    const root = rootRef.current;
+    if (root) window.scrollTo({ top: window.scrollY + root.getBoundingClientRect().top });
     load();
   }, [projectId, load]);
 
@@ -69,6 +72,7 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
         <input
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
+          aria-label="New task title"
           placeholder="New task title"
           style={{
             flex: 1, background: 'var(--vault-bg-main)', border: '1px solid var(--vault-border)',

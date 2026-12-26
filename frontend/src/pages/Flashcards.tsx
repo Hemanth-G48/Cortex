@@ -626,6 +626,7 @@ export const Flashcards = () => {
           <input
             value={deckName}
             onChange={(e) => setDeckName(e.target.value)}
+            aria-label="New deck name"
             placeholder="e.g. Biology Chapter 3"
             onKeyDown={(e) => e.key === 'Enter' && void handleAddDeck()}
             style={{ width: '100%', marginBottom: '1.25rem' }}

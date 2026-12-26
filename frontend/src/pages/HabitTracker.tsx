@@ -25,6 +25,8 @@ export const onHabitChange = (cb: () => void): (() => void) => {
 
 export const HabitTracker = () => {
   const [habits, setHabits] = useState<Habit[]>([]);
+  // Habits already logged today (from /habits/today): their "Log Today" button shows done and cannot repost.
+  const [loggedToday, setLoggedToday] = useState<Set<number>>(new Set());
   // Defect #45: today's vault focus (next-action engine output) boosts the
   // habits that align with what the Second Brain says to work on now.
   const [todayOverview, setTodayOverview] = useState<TodayOverview | null>(null);
@@ -46,6 +48,9 @@ export const HabitTracker = () => {
       .overview()
       .then(setTodayOverview)
       .catch(() => setTodayOverview(null));
+    endpoints.habits.today()
+      .then((items) => setLoggedToday(new Set(items.filter((i) => i.log_today).map((i) => i.id))))
+      .catch(() => setLoggedToday(new Set()));
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -56,6 +61,7 @@ export const HabitTracker = () => {
   const { toast } = useToast();
 
   const handleLog = (habitId: number) => {
+    if (loggedToday.has(habitId)) return;
     endpoints.habits.logToday(habitId).then(() => {
       load();
       // Defect #77 fix: tell the Vault dashboard heatmap about the new log.
@@ -175,7 +181,14 @@ export const HabitTracker = () => {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.75rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Best: {h.longest_streak}d</span>
-              <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none' }} onClick={() => handleLog(h.id)}>✓ Log Today</button>
+              <button
+                className="badge badge-success"
+                style={{ cursor: loggedToday.has(h.id) ? 'default' : 'pointer', border: 'none', opacity: loggedToday.has(h.id) ? 0.6 : 1 }}
+                disabled={loggedToday.has(h.id)}
+                onClick={() => handleLog(h.id)}
+              >
+                {loggedToday.has(h.id) ? '✓ Logged today' : '✓ Log Today'}
+              </button>
             </div>
           </div>
         ))}

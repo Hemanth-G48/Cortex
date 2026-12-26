@@ -18,6 +18,7 @@ vi.mock('../services/api', () => ({
         { id: 1, name: 'Gym', type: 'good', current_streak: 10, longest_streak: 10, created_at: null, sort_order: 1 },
         { id: 2, name: 'Reading', type: 'good', current_streak: 0, longest_streak: 30, created_at: null, sort_order: 2 },
       ]),
+      today: vi.fn().mockResolvedValue([]),
       logToday: vi.fn().mockResolvedValue({ ok: true }),
       delete: vi.fn().mockResolvedValue({ ok: true }),
       create: vi.fn().mockResolvedValue({}),

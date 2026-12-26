@@ -13,7 +13,7 @@ from app.services import ai_client, day_plan
 from app.services.kb.plan_feasibility import assess, find_conflicts, free_minutes
 
 PLAN_DAY = date(2027, 3, 15)  # a Monday, safely in the future
-WINDOW = (day_plan._DAY_START, day_plan._DAY_END)
+WINDOW = (day_plan.DAY_START, day_plan.DAY_END)
 AUTH = "Authorization"
 
 

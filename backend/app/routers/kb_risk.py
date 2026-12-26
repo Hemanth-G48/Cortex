@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.schemas.intel import IntelStateResult
+from app.schemas.intel import IntelStateResult, RiskCorrectionResult, RiskList
 from app.services.kb import deadline_risk
 from app.services.users import current_user
 
@@ -35,11 +35,11 @@ class RiskCorrectBody(BaseModel):
         return self
 
 
-@router.get("/risk", response_model=deadline_risk.RiskListOut)
+@router.get("/risk", response_model=RiskList)
 def list_risk(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> deadline_risk.RiskListOut:
+) -> RiskList:
     return deadline_risk.list_risks(db, current_user.id)
 
 
@@ -57,13 +57,13 @@ def dismiss_risk(
     return result
 
 
-@router.post("/risk/{item_id}/correct", response_model=deadline_risk.RiskCorrectionResult)
+@router.post("/risk/{item_id}/correct", response_model=RiskCorrectionResult)
 def correct_risk(
     item_id: str,
     body: RiskCorrectBody,
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> deadline_risk.RiskCorrectionResult:
+) -> RiskCorrectionResult:
     try:
         result = deadline_risk.correct(
             db, current_user.id, item_id,

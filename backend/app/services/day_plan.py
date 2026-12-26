@@ -51,8 +51,8 @@ from app.services.kb.revision import due_reviews
 from app.services.schedule_catalog import parse_time_range
 
 # shortcut: fixed day window 08:00-22:00 (90% of days fit; make configurable later)
-_DAY_START = 8 * 60
-_DAY_END = 22 * 60
+DAY_START = 8 * 60
+DAY_END = 22 * 60
 _GAP_MINUTES = 10
 _MAX_ITEMS = 8
 # shortcut: one planner block is 15-120 minutes; longer work is not split across days yet
@@ -328,7 +328,7 @@ def _order(
 # ---------------------------------------------------------------------------
 
 
-def _busy_intervals(
+def busy_intervals(
     db: Session, user_id: int, day: date, exclude_ids: list[int] | tuple = ()
 ) -> list[tuple[int, int]]:
     """Minutes the day is not free: timetable, calendar events, owner blocks.
@@ -423,7 +423,7 @@ def _inputs(db: Session, user_id: int, day: date) -> dict:
     kept = _kept_rows(db, user_id, day)
     return {
         "candidates": _gather_candidates(db, user_id, day),
-        "busy": _busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace]),
+        "busy": busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace]),
         "replace_ids": [r.id for r in replace],
         "replace": [(r.id, r.activity, r.source_type, r.source_id, r.time_range) for r in replace],
         "kept": [(r.id, r.source_type, r.source_id, r.time_range, bool(r.locked)) for r in kept],
@@ -455,12 +455,12 @@ def _fingerprint(day: date, inputs: dict) -> str:
 
 def _window(day: date) -> tuple[int, int]:
     """The free-time window: the day start (or now, for today) to the day end."""
-    start = _DAY_START
+    start = DAY_START
     if day == date.today():
         now = datetime.now()
         rounded = now.hour * 60 + ((now.minute + 14) // 15) * 15
         start = max(start, rounded)
-    return start, _DAY_END
+    return start, DAY_END
 
 
 def _place(
@@ -476,7 +476,7 @@ def _place(
         start = cursor
         while True:
             end = start + minutes
-            if end > _DAY_END:
+            if end > DAY_END:
                 break
             conflict = next(
                 (b for b in spans if start < b[1] and b[0] < end), None
@@ -485,7 +485,7 @@ def _place(
                 break
             start = conflict[1] + _GAP_MINUTES
         end = start + minutes
-        if end > _DAY_END:
+        if end > DAY_END:
             unscheduled.append(candidate)
             continue
         placed.append((candidate, start, end))
@@ -530,7 +530,7 @@ def _outcome(day: date, inputs: dict, ordered: list[dict]) -> dict:
 
 def _unscheduled_reason(candidate: dict) -> str:
     return (
-        f"No free {candidate['minutes']}-minute gap before {fmt(_DAY_END)} "
+        f"No free {candidate['minutes']}-minute gap before {fmt(DAY_END)} "
         "after timetable, events and kept blocks"
     )
 
@@ -706,11 +706,17 @@ def plan_day(db: Session, user_id: int, day: date | None = None, mode: str = "ap
 
 
 def get_proposal(db: Session, user_id: int, day: date | None = None) -> dict | None:
-    """The stored proposal for ``day`` (any status), or None."""
+    """The stored proposal for ``day`` (any status), or None.
+
+    ``is_current`` is true while the stored input fingerprint still matches the current inputs.
+    """
     day = day or date.today()
     row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
     payload = intel_state.payload_of(row) if row is not None else None
-    return None if payload is None else _public(payload)
+    if payload is None:
+        return None
+    current = _fingerprint(day, _inputs(db, user_id, day))
+    return {**_public(payload), "is_current": payload["input_fingerprint"] == current}
 
 
 def accept_plan(db: Session, user_id: int, day: date | None = None) -> dict:

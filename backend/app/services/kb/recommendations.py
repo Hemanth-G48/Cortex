@@ -48,6 +48,8 @@ logger = logging.getLogger(__name__)
 
 # Domain labels (phrase 62). ``deadline`` is the Phase 8 addition (report 2.3).
 DOMAINS = ("study", "revisit", "read", "practice")
+# Emitted domains that a preference switch covers under an older group name (W-A2).
+PREF_GROUP = {"project": "study", "workload": "deadline"}
 # Confidence multiplier when any evidence is stale. Shortcut: a fixed halving, owner to calibrate.
 STALE_CONFIDENCE_FACTOR = 0.5
 # Fixed per-source confidences for candidates without a stored gate. Shortcut: owner to calibrate.
@@ -354,7 +356,7 @@ def _workload_candidates(db: Session, user_id: int, assignments, refs: dict, tod
     return [
         {
             "id": f"deadline:workload:{today.isoformat()}",
-            "domain": "deadline",
+            "domain": "workload",
             "target": f"workload:{today.isoformat()}",
             "title": f"Work due in the next {days} days",
             "action": f"Re-plan the next {days} days",
@@ -376,7 +378,7 @@ def _workload_candidates(db: Session, user_id: int, assignments, refs: dict, tod
 
 
 def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
-    """Unfinished projects from the context's task group. Shown as study work, with the project kind in facts."""
+    """Unfinished projects from the context's task group. Domain ``project``; ids stay ``study:project:<id>``."""
     ids = [int(i["source"].split(":", 1)[1]) for i in sources["tasks"]["items"] if i["source"].startswith("projects:")]
     if not ids:
         return []
@@ -393,7 +395,7 @@ def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
         out.append(
             {
                 "id": f"study:project:{p.id}",
-                "domain": "study",
+                "domain": "project",
                 "target": source,
                 "title": p.name,
                 "action": f"Continue {p.name}",
@@ -548,7 +550,8 @@ def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
         if view["provenance"]["recommendation_domains_off"]["source"] == "explicit"
         else set()
     )
-    items = [i for i in _all_items(db, user_id, date.today()) if i["domain"] not in off]
+    # Preference switches are the four learning groups. A project belongs to "study" and a workload to "deadline".
+    items = [i for i in _all_items(db, user_id, date.today()) if PREF_GROUP.get(i["domain"], i["domain"]) not in off]
     items = next_action_service.apply_suppression(db, user_id, items, now)
     minutes = view["values"]["session_length_mins"]
     ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS

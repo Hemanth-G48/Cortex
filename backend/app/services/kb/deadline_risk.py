@@ -20,9 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from typing import Literal
 
-from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -32,6 +30,7 @@ from app.models.kb.intel_state import IntelState
 from app.schemas.intel import (
     IntelStateResult,
     Prediction,
+    RiskCorrectionResult,
     RiskFact,
     RiskFactor,
     RiskItem,
@@ -52,24 +51,8 @@ UNREALISTIC_METHOD = "plan-feasibility-v1"
 # Labels whose value is a pure day count. They change every day without any new evidence, so they
 # are left out of the fingerprint. Otherwise a dismissal would lapse at midnight.
 VOLATILE_LABELS = frozenset({"Days remaining", "Days overdue", "Days until exam", "Days overdue for review"})
-# Owner day window for free time (planner's window, day_plan._DAY_START / _DAY_END).
-_WINDOW = (day_plan._DAY_START, day_plan._DAY_END)
-
-
-class RiskItemOut(RiskItem):
-    """RiskItem plus the tier. Local adapter: the shared schema has no tier field yet (see the log)."""
-
-    tier: Literal["risk", "watch"]
-
-
-class RiskListOut(RiskList):
-    items: list[RiskItemOut]
-
-
-class RiskCorrectionResult(BaseModel):
-    saved: bool
-    status: Literal["active", "no_longer_flagged"]
-    item: RiskItemOut | None
+# Owner day window for free time (planner's window, day_plan.DAY_START / DAY_END).
+_WINDOW = (day_plan.DAY_START, day_plan.DAY_END)
 
 
 @dataclass
@@ -88,7 +71,7 @@ class _Draft:
 
 @dataclass
 class _Assessed:
-    item: RiskItemOut
+    item: RiskItem
     fingerprint: str
     until: datetime | None
     suppressed: bool
@@ -154,7 +137,7 @@ def _effective_due(a: Assignment, fix: dict) -> date:
     return date.fromisoformat(fix["due_date"]) if fix.get("due_date") else a.due_date
 
 
-def _deadline_drafts(db: Session, user_id: int, today: date, corr: dict[str, dict]) -> list[_Draft]:
+def _deadline_drafts(db: Session, user_id: int, today: date, now: datetime, corr: dict[str, dict]) -> list[_Draft]:
     drafts: list[_Draft] = []
     for a in _open_assignments(db, user_id):
         target = f"assignment:{a.id}"
@@ -177,20 +160,20 @@ def _deadline_drafts(db: Session, user_id: int, today: date, corr: dict[str, dic
                 kind="deadline_overdue", target=target, title=f"Overdue: {a.title}",
                 facts=facts + [_fact("Days overdue", -days, source)],
                 factors=[_factor("days_overdue", -days, source)],
-                prediction=None, confidence=1.0, freshness="unknown", until=None,
+                prediction=None, confidence=1.0, freshness=_freshness(a.updated_at, now), until=None,
             ))
         else:
             drafts.append(_Draft(
                 kind="deadline_approaching", target=target, title=f"Due in {days} day(s): {a.title}",
                 facts=facts + [_fact("Days remaining", days, source)],
                 factors=[_factor("days_remaining", days, source)],
-                prediction=None, confidence=1.0, freshness="unknown",
+                prediction=None, confidence=1.0, freshness=_freshness(a.updated_at, now),
                 until=datetime.combine(due + timedelta(days=1), time.min),
             ))
     return drafts
 
 
-def _unrealistic_drafts(db: Session, user_id: int, today: date, corr: dict[str, dict]) -> list[_Draft]:
+def _unrealistic_drafts(db: Session, user_id: int, today: date, now: datetime, corr: dict[str, dict]) -> list[_Draft]:
     """Planned time before a deadline is below the estimated need. Needs a time estimate and a plan."""
     drafts: list[_Draft] = []
     for a in _open_assignments(db, user_id):
@@ -224,7 +207,7 @@ def _unrealistic_drafts(db: Session, user_id: int, today: date, corr: dict[str, 
         free = 0
         for offset in range(days + 1):
             day = today + timedelta(days=offset)
-            busy = day_plan._busy_intervals(db, user_id, day)
+            busy = day_plan.busy_intervals(db, user_id, day)
             free += plan_feasibility.assess(window=_WINDOW, fixed=[(s, e, "busy") for s, e in busy], placed=[], unscheduled=[])["available_minutes"]
         row_ids = ",".join(str(r.id) for r in planned_rows)
         facts = [
@@ -245,7 +228,7 @@ def _unrealistic_drafts(db: Session, user_id: int, today: date, corr: dict[str, 
                 ),
                 method_id=UNREALISTIC_METHOD,
             ),
-            confidence=confidence_for(len(planned_rows)), freshness="unknown",
+            confidence=confidence_for(len(planned_rows)), freshness=_freshness(a.updated_at, now),
             until=datetime.combine(due + timedelta(days=1), time.min),
         ))
     return drafts
@@ -347,8 +330,8 @@ def _assess(db: Session, user_id: int, *, today: date | None = None, now: dateti
     now = now or utcnow()
     corr = _corrections(db, user_id)
     drafts = (
-        _deadline_drafts(db, user_id, today, corr)
-        + _unrealistic_drafts(db, user_id, today, corr)
+        _deadline_drafts(db, user_id, today, now, corr)
+        + _unrealistic_drafts(db, user_id, today, now, corr)
         + _prep_drafts(db, user_id, today, now)
         + _revision_drafts(db, user_id, today)
     )
@@ -364,7 +347,7 @@ def _assess(db: Session, user_id: int, *, today: date | None = None, now: dateti
             and (row.reevaluate_after is None or now < row.reevaluate_after)
         )
         tier = "risk" if d.kind in GATED_KINDS and not d.insufficient else "watch"
-        item = RiskItemOut(
+        item = RiskItem(
             id=item_id, kind=d.kind, target=d.target, title=d.title,
             factors=d.factors, evidence=d.facts, prediction=d.prediction,
             confidence=max(0.0, min(1.0, d.confidence)), freshness=d.freshness,
@@ -375,10 +358,10 @@ def _assess(db: Session, user_id: int, *, today: date | None = None, now: dateti
     return out
 
 
-def list_risks(db: Session, user_id: int, *, today: date | None = None, now: datetime | None = None) -> RiskListOut:
+def list_risks(db: Session, user_id: int, *, today: date | None = None, now: datetime | None = None) -> RiskList:
     """Risks not suppressed by a dismissal. Read-only."""
     shown = [a.item for a in _assess(db, user_id, today=today, now=now) if not a.suppressed]
-    return RiskListOut(items=shown, total=len(shown), as_of=(now or utcnow()))
+    return RiskList(items=shown, total=len(shown), as_of=(now or utcnow()))
 
 
 def _find(db: Session, user_id: int, item_id: str, *, today: date | None, now: datetime | None) -> _Assessed | None:
@@ -436,8 +419,6 @@ __all__ = [
     "GATED_KINDS",
     "KIND_ORDER",
     "PREDICTION_KINDS",
-    "RiskItemOut",
-    "RiskListOut",
     "RiskCorrectionResult",
     "list_risks",
     "dismiss",

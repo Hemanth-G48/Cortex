@@ -18,6 +18,7 @@ class Course(Base):
     google_id = Column(String(100), nullable=True)
     # SyllabusAI G12: optional link to a catalog subject (enrichment only).
     curriculum_subject_id = Column(Integer, ForeignKey("curriculum_subjects.id"), nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL
     # Origin of the course row: manual | classroom | kb_tag | kb_folder.
     source_type = Column(String(20), default="manual")
     # Set when derived from a Second Brain `course:*` tag (Course ↔ KbTag).

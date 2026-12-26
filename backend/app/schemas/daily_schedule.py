@@ -39,6 +39,8 @@ class DailyScheduleItemResponse(DailyScheduleItemBase):
     source_type: Optional[str] = None
     source_id: Optional[int] = None
     created_at: Optional[datetime] = None
+    # P8 W-A2: a user edit or an applied proposal locks the row; re-planning never deletes it.
+    locked: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

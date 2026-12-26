@@ -76,6 +76,7 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # frontmatter (description / status / color keys).
         ("description", "TEXT"),
         ("color", "VARCHAR(50)"),
+        ("updated_at", "DATETIME"),  # P8 W-A2: freshness; NULL = unknown, never backfilled
     ],
     "learning_tasks": [
         # Layer-1 source references (Learning Path Planner): which discovered
@@ -120,6 +121,7 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         ("type_color", "VARCHAR(20)"),
         ("time_estimate", "INTEGER"),
         ("file_url", "VARCHAR(500)"),
+        ("updated_at", "DATETIME"),  # P8 W-A2: freshness; NULL = unknown, never backfilled
     ],
     # Learning journal: owner-corrected reviews carry what was learned;
     # `edited` marks rows the model must never overwrite.
@@ -192,6 +194,7 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     "tasks": [
         ("project_id", "INTEGER"),
         ("priority_quadrant", "VARCHAR(30)"),
+        ("updated_at", "DATETIME"),  # P8 W-A2: freshness; NULL = unknown, never backfilled
     ],
     "schedule_events": [
         ("event_type", "VARCHAR(50)"),
@@ -271,6 +274,7 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
     # Phase 6 (Idea 51, phrase 1): study plans gained an owner.
     "study_plans": [
         ("user_id", "INTEGER"),
+        ("updated_at", "DATETIME"),  # P8 W-A2: freshness; NULL = unknown, never backfilled
     ],
     # Phase 6 (Idea 58, phrase 75): mastery on topics, recomputed on writes.
     "topics": [
@@ -341,6 +345,10 @@ COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
         # F2: no default on purpose, so rows created before this column stay NULL (unknown), not "ai".
         ("generation_source", "VARCHAR(20)"),
     ],
+    # Phase 8 (P8 W-A2): nullable updated_at for freshness. Additive; old rows stay NULL.
+    "exams": [("updated_at", "DATETIME")],
+    "projects": [("updated_at", "DATETIME")],
+    "grades": [("updated_at", "DATETIME")],
 }
 
 

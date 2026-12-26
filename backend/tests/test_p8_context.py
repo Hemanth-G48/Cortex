@@ -11,6 +11,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 import pytest
+from sqlalchemy import text
 
 from app.models import (
     Assignment,
@@ -215,14 +216,28 @@ class TestFreshness:
         assert history["freshness"] == "stale"  # one stale item makes the section stale
 
     def test_item_without_a_timestamp_is_unknown_not_fresh(self, client, db_session):
-        """Assignment rows carry no timestamp: freshness is unknown, never fresh."""
+        """A row from before the updated_at column (NULL) has unknown freshness, never fresh (P8 W-A2)."""
         uid = _uid(_signup(client))
         course = _course(db_session, uid)
-        db_session.add(Assignment(course_id=course.id, title="Essay", due_date=date.today() + timedelta(days=2)))
+        row = Assignment(course_id=course.id, title="Essay", due_date=date.today() + timedelta(days=2))
+        db_session.add(row)
+        db_session.commit()
+        # The ORM default would stamp a new row, so NULL is written directly, as an old row would have it.
+        db_session.execute(text("UPDATE assignments SET updated_at = NULL WHERE id = :id"), {"id": row.id})
         db_session.commit()
         item = context_service.build_bundle(db_session, uid)["sources"]["assignments"]["items"][0]
         assert item["as_of"] is None
         assert item["freshness"] == "unknown"
+
+    def test_new_write_gets_updated_at_and_is_fresh(self, client, db_session):
+        """A row written through the ORM now carries its timestamp, so its freshness is known (P8 W-A2)."""
+        uid = _uid(_signup(client))
+        course = _course(db_session, uid)
+        db_session.add(Assignment(course_id=course.id, title="Lab", due_date=date.today() + timedelta(days=2)))
+        db_session.commit()
+        item = context_service.build_bundle(db_session, uid)["sources"]["assignments"]["items"][0]
+        assert item["as_of"] is not None
+        assert item["freshness"] == "fresh"
 
     def test_stale_item_is_counted_in_the_prompt_block(self, client, db_session, monkeypatch):
         uid = _uid(_signup(client))

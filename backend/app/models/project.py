@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Boolean, Date, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Boolean, Date, ForeignKey, DateTime, func
 
 from app.database import Base
 
@@ -12,6 +12,7 @@ class Project(Base):
     description = Column(Text, nullable=True)
     status = Column(String(50), default="Not started")
     deadline = Column(Date, nullable=True)
+    updated_at = Column(DateTime, nullable=True, default=func.now(), onupdate=func.now())  # P8 W-A2: freshness; old rows NULL
 
 
 class ProjectTask(Base):

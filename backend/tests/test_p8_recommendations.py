@@ -102,7 +102,9 @@ class TestPayload:
             assert all(e["source"] and e["label"] for e in item["evidence"]), item["id"]
             assert item["reason"].startswith("because"), item["id"]
             assert item["reason_text"], item["id"]
-            assert item["id"].startswith(item["domain"] + ":"), item["id"]
+            # Ids keep their namespace (P8 W-A2): a project is study:project:<id>, a workload is deadline:workload:<date>.
+        id_namespace = {"project": "study", "workload": "deadline"}.get(item["domain"], item["domain"])
+        assert item["id"].startswith(id_namespace + ":"), item["id"]
 
     def test_expiry_is_seven_days_or_the_deadline_when_sooner(self, client, db_session):
         token, _ = self._busy_user(client, db_session)
@@ -134,7 +136,8 @@ class TestPayload:
     def test_unfinished_project_is_listed_as_study_work(self, client, db_session):
         token, _ = self._busy_user(client, db_session)
         project = next(i for i in _list(client, token) if i["title"] == "Thesis")
-        assert project["domain"] == "study"
+        assert project["domain"] == "project"
+        assert project["id"].startswith("study:project:")  # the id namespace is unchanged
         assert "1 open task" in project["reason"]
 
 

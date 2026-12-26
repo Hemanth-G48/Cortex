@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
+import { LearningAnalyticsPanel } from '../components/analytics/LearningAnalyticsPanel';
 import { StudyHeatmap } from '../components/analytics/StudyHeatmap';
 import { TimeTrackerBars } from '../components/analytics/TimeTrackerBars';
 import { GradeTrendChart } from '../components/grades/GradeTrendChart';
@@ -138,6 +139,11 @@ export const Analytics = () => {
   return (
     <div className="fade-in">
       <Header title="Analytics" />
+
+      {/* P6-INT-3: learning analytics with definitions on hover and focus. */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <LearningAnalyticsPanel />
+      </div>
 
       {error && (
         <div className="card" style={{ marginBottom: '1.5rem', borderColor: 'var(--danger)' }}>

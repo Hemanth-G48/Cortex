@@ -12,6 +12,9 @@ import { EnrollmentBadge } from '../components/dashboard/EnrollmentBadge';
 import { TodayCaptures } from '../components/kb/TodayCaptures';
 import { DashSection, type DashItem } from '../components/dashboard/DashSection';
 import { NextBestAction } from '../components/dashboard/NextBestAction';
+import { ExamReadinessCard } from '../components/dashboard/ExamReadinessCard';
+import { DailyLoopSections } from '../components/today/DailyLoopSections';
+import { useExamReadiness } from '../hooks/useExamReadiness';
 import { byPriorityThenDue, dueInfo, pickNextAction, toneStyle } from '../components/dashboard/dashUtils';
 import type { Task } from '../services/api';
 
@@ -54,6 +57,7 @@ export const Dashboard = () => {
   const { profile } = useProfile();
   const data = useDashboardData();
   const { layout, move, setHidden, reset } = useDashboardLayout();
+  const readiness = useExamReadiness();
   const { tasks, assignments, exams, today, weekly, summary, habits } = data;
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -325,6 +329,25 @@ export const Dashboard = () => {
         loading={actionState.loading && !action}
         incomplete={actionState.anyFailed}
       />
+
+      {/* ── 2b. Exam readiness (DASH-4, P6-INT-1): buckets only; a short notice when it cannot be shown ── */}
+      {readiness.status === 'ok' && readiness.data && <ExamReadinessCard data={readiness.data} />}
+      {readiness.status === 'error' && (
+        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>Exam readiness unavailable.</p>
+      )}
+      {readiness.status === 'empty' && (
+        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>Exam readiness: not enough observed results yet.</p>
+      )}
+
+      {/* ── 2c. Daily loop (P6-INT-4): from the Today payload already loaded here; no extra request ── */}
+      {today.status === 'ok' && today.data && (
+        <div style={{ marginBottom: '1rem' }}>
+          <DailyLoopSections
+            data={today.data}
+            excludeWeakTopicIds={(weekly.data?.weak_topics ?? []).map((w) => w.topic_id)}
+          />
+        </div>
+      )}
 
       {/* ── 3. Overviews ────────────────────────────────────────────────── */}
       <div className="dashboard-grid-2col">

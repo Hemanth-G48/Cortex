@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/layout/Header';
+import { ScheduleProposalPanel } from '../components/learning/ScheduleProposalPanel';
 import { confirmDelete } from '../utils/confirm';
 import { endpoints } from '../services/api';
 import type {
@@ -426,6 +427,10 @@ export const LearningPlanner = () => {
         instruction: scheduleMode === 'ai_instruction' ? instruction.trim() || null : null,
       });
       setSchedule(res.schedule);
+      if (res.schedule.proposed) {
+        setNotice('🗓️ Proposed a new schedule. Nothing changes until you accept it.');
+        return;
+      }
       const d = res.schedule.stats.days;
       setNotice(
         res.schedule.engine === 'ai'
@@ -987,6 +992,13 @@ export const LearningPlanner = () => {
                         </span>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* P6-INT-5 (P6-21): a regenerated schedule waits here; nothing changes until accepted. */}
+                {schedule?.proposed && active && (
+                  <div style={{ marginTop: '0.55rem' }}>
+                    <ScheduleProposalPanel planId={active.id} proposal={schedule.proposed} onSchedule={setSchedule} />
                   </div>
                 )}
 

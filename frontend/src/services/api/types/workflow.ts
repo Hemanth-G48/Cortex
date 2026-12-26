@@ -1,7 +1,7 @@
 // Today / Triage / Backup / Weekly Review / Focus / Health Audit / Micro-session types.
 // Extracted from services/api.ts (F8 split).
 
-import type { KbDailyNotes, KbDerivedGoal, KbDocumentStatus, KbGoalItem, KbMissingNoteSuggestion, KbOutdatedNote, KbQualityItem, KbRecommendItem, KbReflection } from './kb'
+import type { KbDailyNotes, KbDerivedGoal, KbDocumentStatus, KbDueRevisionItem, KbGoalItem, KbMissingNoteSuggestion, KbOutdatedNote, KbPriorityTopic, KbProgressWindow, KbQualityItem, KbRecommendItem, KbReflection, KbUpcomingAssessment } from './kb'
 import type { LearningTask } from './learning'
 
 export interface TodayReviewDue {
@@ -98,6 +98,12 @@ export interface TodayOverview {
   review: DayReview | null;
   carry_over: string | null;
   captured_today_count: number;
+  // P6-30 daily-loop keys: additive, absent on older backends.
+  priority_topics?: KbPriorityTopic[];
+  due_revisions?: KbDueRevisionItem[];
+  upcoming_assessments?: KbUpcomingAssessment[];
+  weak_areas?: { topic_id: number; topic_name: string; subject_id: number; score: number; classification: string }[];
+  progress?: { today: KbProgressWindow; week: KbProgressWindow };
 }
 
 export interface TriageCategorizeProposal {

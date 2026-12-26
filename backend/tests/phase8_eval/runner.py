@@ -38,6 +38,9 @@ os.environ.setdefault("UPLOAD_DIR", os.path.join(_APP_DIR, "uploads"))
 os.environ.setdefault("KB_RERANK_ENABLED", "false")
 os.environ.setdefault("KB_WATCH_ENABLED", "false")
 os.environ["EMBEDDINGS_BACKEND"] = "hash"
+# Run KB jobs inline, as pytest does (jobs.sync_mode). Without it a background reindex can race the reads
+# and flip the local-only fallback answer between runs (A31; see report W-I).
+os.environ["KB_JOBS_SYNC"] = "true"
 
 import atexit  # noqa: E402
 

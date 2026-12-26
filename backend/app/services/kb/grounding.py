@@ -204,6 +204,13 @@ def content_words(text: str | None) -> set[str]:
 SUPPORT_LEX_MIN = 0.10  # lexical only (no real model): share of the claim's content words in the best two sentences
 SUPPORT_LEX_STRONG = 0.60  # with a real model: this much word coverage is enough on its own
 SUPPORT_SEM_MIN = 0.72  # cosine of the claim with its best matching sentence (or two adjacent ones); real model only. Raised from 0.70 (cite-tighten3): highest value at which union calibration keep stays >= 0.93
+# Round 4: a claim can be true of its block and still answer another question. With a real model the question must be
+# close to one sentence of the cited block (QUESTION_SEM_MIN); without one it must share a content word with the block.
+# Floor 0.60: far-domain irrelevant citations score 0.34-0.48 and are all rejected. Valid answers, including keyword and
+# paraphrased questions on the corpus, score 0.62 and up, so none is dropped. Close-domain irrelevant citations score
+# 0.61-0.80 and mostly pass: a question-to-block floor cannot separate them from valid answers. Owner decision pending;
+# default applied by the orchestrator, owner not yet decided (see R4_CITE_IMPLEMENTATION.md).
+QUESTION_SEM_MIN = 0.60
 
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
 _TABLE_RULE_RE = re.compile(r"^[\s|:\-]+$")
@@ -387,19 +394,38 @@ def leans_elsewhere(words: set[str], index: int, items: list[dict]) -> bool:
     return len(rare) >= DISTINCT_MIN_TERMS and len(rare) > len(words & own)
 
 
-def supported(pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
-    """For each (claim, block number): does that block support the claim?
+def answers_question(question: str | None, pairs: list[tuple[str, int]], items: list[dict]) -> list[bool]:
+    """For each (claim, block number): does the cited block address the question? True for all when no question.
+
+    Round 4: the support rules judge the claim against its block only, so a claim that is true of the block but
+    about another subject (the round-3 probe's fuel-tank claim for a workshop question) passed. With a real
+    model the question must be close to one sentence of the block (QUESTION_SEM_MIN); without one it must share
+    a content word with the block. A question with no content words is not judged.
+    """
+    if not question or not pairs or not content_words(question):
+        return [True] * len(pairs)
+    qsem = semantic_scores([(question, n) for _, n in pairs], items)
+    if qsem is None:
+        qwords = content_words(question)
+        return [bool(qwords & content_words(passage_text(items[n - 1]))) for _, n in pairs]
+    return [s >= QUESTION_SEM_MIN for s in qsem]
+
+
+def supported(pairs: list[tuple[str, int]], items: list[dict], question: str | None = None) -> list[bool]:
+    """For each (claim, block number): does that block support the claim, and does it address the question?
 
     First the claim's numbers and named terms must all be in the block (details_match), and it must not lean on
     words that belong to another retrieved block (leans_elsewhere). Then, with a real embedding model: the claim must be close to one sentence of the block (SUPPORT_SEM_MIN),
     or share most of its words with the block's best sentences (SUPPORT_LEX_STRONG). Without one the
     lexical share alone decides (SUPPORT_LEX_MIN): it is the weakest rule here and lets a claim through
     on a few shared words, so it is documented as the conservative-by-name, permissive-in-fact fallback.
+    With ``question`` the block must also address it (answers_question); without one that rule is skipped.
     """
     sem = semantic_scores(pairs, items) if pairs else None
+    relevant = answers_question(question, pairs, items)
     flags = []
     for i, (claim, n) in enumerate(pairs):
-        if not details_match(claim, items[n - 1]) or leans_elsewhere(content_words(claim), n - 1, items):
+        if not relevant[i] or not details_match(claim, items[n - 1]) or leans_elsewhere(content_words(claim), n - 1, items):
             flags.append(False)
             continue
         lexical = support(content_words(claim), items[n - 1])
@@ -450,10 +476,10 @@ def cited_pairs(answer: str, items: list[dict]) -> list[tuple[str, int]]:
     return pairs
 
 
-def supported_numbers(answer: str, items: list[dict]) -> list[int]:
-    """Block numbers that a cited sentence names and that support the sentence (citefix)."""
+def supported_numbers(answer: str, items: list[dict], question: str | None = None) -> list[int]:
+    """Block numbers that a cited sentence names and that support the sentence (citefix), and address ``question``."""
     pairs = cited_pairs(answer, items)
-    flags = supported(pairs, items) if pairs else []
+    flags = supported(pairs, items, question) if pairs else []
     return sorted({n for (_, n), ok in zip(pairs, flags) if ok})
 
 

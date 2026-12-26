@@ -186,9 +186,41 @@ class TestNearDuplicateSourcesCollapse:
 
         result = tutor.tutor_chat(db_session, user_id, "what is gradient descent")
 
-        assert [s["document_id"] for s in result["sources"]] == [canonical, other]
+        # Round 4 (hash embedder): block 2 ("Backprop applies the chain rule.") shares no word with the question, so it
+        # does not address "what is gradient descent" and is not a citation. Only the canonical note is cited.
+        assert [s["document_id"] for s in result["sources"]] == [canonical]
         assert copy not in [s["document_id"] for s in result["sources"]]
         assert len(result["retrieved"]) == 3, "every retrieved block stays inspectable"
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="round 4, fastembed: 'Backprop applies the chain rule.' scores 0.49 against 'what is gradient descent', "
+               "below QUESTION_SEM_MIN 0.60, so block 2 is dropped. Original expectation kept; owner decision pending.",
+    )
+    def test_retrieved_list_and_citations_follow_the_collapse_fastembed(self, db_session, user_id, gradient_group,
+                                                                        allow_budget, monkeypatch):
+        from app.config import settings
+        from app.services.kb import embedding_space as spaces
+
+        monkeypatch.setattr(settings, "EMBEDDINGS_BACKEND", "fastembed")
+        if spaces.configured().provider != spaces.FASTEMBED_PROVIDER:
+            pytest.skip("the local fastembed model is not configured")
+        try:
+            spaces.embed(spaces.configured(), ["warm up"])
+        except spaces.EmbeddingUnavailable as exc:
+            pytest.skip(f"fastembed model unavailable offline: {exc}")
+
+        canonical, copy, other = gradient_group
+        ranked = [_hit(canonical, 1, "Gradient descent steps against the loss."),
+                  _hit(copy, 2, "Gradient descent steps against the loss, lecture copy."),
+                  _hit(other, 3, "Backprop applies the chain rule.")]
+        monkeypatch.setattr(tutor, "retrieve_chunks", lambda db, uid, q, limit=None: ranked)
+        monkeypatch.setattr(ai_client, "ai_available", lambda: True)
+        monkeypatch.setattr(ai_client, "generate", lambda *a, **k: "Gradient descent steps against the loss [1]. Backprop applies the chain rule [2].")
+
+        result = tutor.tutor_chat(db_session, user_id, "what is gradient descent")
+
+        assert [s["document_id"] for s in result["sources"]] == [canonical, other]
 
     def test_chain_of_duplicates_resolves_to_the_end(self, db_session, user_id):
         a, b, c = (_doc(db_session, user_id, t) for t in ("a", "b", "c"))

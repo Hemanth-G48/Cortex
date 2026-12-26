@@ -174,18 +174,19 @@ def verify_citations(answer: str, items: list[dict]) -> dict:
 # --------------------------------------------------------------------------- #
 
 
-def faithfulness(answer: str, items: list[dict]) -> float:
+def faithfulness(answer: str, items: list[dict], question: str | None = None) -> float:
     """0–1: the share of the answer's cited sentences that the block their marker names supports.
 
     A marker counts only if it names a supplied block (W3-1), and only that block is checked
-    against its sentence (citefix). An answer with no supported citation scores 0.
+    against its sentence (citefix). With ``question`` the block must also address it (round 4).
+    An answer with no supported citation scores 0.
     """
     if not answer or not items:
         return 0.0
     pairs = grounding.cited_pairs(answer, items)
     if not pairs:
         return 0.0
-    flags = grounding.supported(pairs, items)
+    flags = grounding.supported(pairs, items, question)
     return round(sum(flags) / len(flags), 4)
 
 
@@ -227,7 +228,7 @@ def generate_grounded(
             ai_used = True
             record_generation(db, user_id, "tutor")
             answer = grounding.strip_unresolved(raw, items)
-            score = faithfulness(answer, items)
+            score = faithfulness(answer, items, query)
             if score < FAITHFULNESS_THRESHOLD and budget_allows(db, user_id):
                 retry = ai_client.generate(
                     tutor_chat_prompt(query, blocks, insist_cite=True),
@@ -237,14 +238,14 @@ def generate_grounded(
                     record_generation(db, user_id, "tutor")
                     retry_answer = grounding.strip_unresolved(retry, items)
                     # W3-5: the retry replaces the first answer only if it scores higher.
-                    if faithfulness(retry_answer, items) > score:
+                    if faithfulness(retry_answer, items, query) > score:
                         answer, regenerated = retry_answer, True
 
     if answer is None:
         answer = _fallback(query, items)
         score = _fallback_score(answer, items)
     else:
-        score = faithfulness(answer, items)
+        score = faithfulness(answer, items, query)
     return {
         "answer": answer,
         "faithfulness_score": score,

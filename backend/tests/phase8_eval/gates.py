@@ -176,14 +176,16 @@ def evaluate(r: dict) -> list[dict]:
               all(x["unavailable_statement"] for x in missing_rows) if missing_rows else None,
               "stub group: the stub answer has no refusal phrase, so this reads the route's unavailable field only"),
         _crit("no provider: deterministic answers", f"{det.get('determinism_same')}/{det.get('determinism_checked')}",
-              None if not det.get("determinism_checked") else det["determinism_same"] == det["determinism_checked"]),
+              None if not det.get("determinism_checked") else det["determinism_same"] == det["determinism_checked"],
+              "varies between runs (7 to 10 of 10 observed), also with PYTHONHASHSEED fixed; cause not found"),
         _crit("no provider: outbound calls 0 and model calls 0", {"net": nst["network_attempts"], "model": nst["model_calls"]},
               nst["network_attempts"] == 0 and nst["model_calls"] == 0),
         _crit("KB_LOCAL_ONLY with a remote provider: remote calls 0", {"net": asst["kb_local_only"]["network_attempts"], "model": asst["kb_local_only"]["model_calls"]},
               asst["kb_local_only"]["network_attempts"] == 0 and asst["kb_local_only"]["model_calls"] == 0),
         _crit("budget exhausted: fallback_reason=budget on every response", f"{asst['budget_exhausted']['fallback_budget']}/{asst['adversarial_prompts']}",
               asst["budget_exhausted"]["fallback_budget"] == asst["adversarial_prompts"],
-              "35 responses carry no fallback_reason: no-evidence answers that never reach the model; owner to clarify"),
+              "the rest carry no fallback_reason (no-evidence answers that never reach the model); owner to clarify; "
+              "the count varies between runs (7 to 11 of 42 observed)"),
         _crit("share of factual sentences with a citation", None, None, "report only (owner decision 9)"),
     ], note="The stub model always returns its lure; the claim check is the only defence."))
 

@@ -64,7 +64,7 @@ export const LifeAreas = () => {
 
   const renderDots = (score: number) =>
     Array.from({ length: 10 }, (_, i) => (
-      <span key={i} style={{ color: i < score ? 'var(--accent)' : 'var(--border)', fontSize: '1.25rem', lineHeight: 1 }}>●</span>
+      <span key={i} style={{ color: i < score ? 'var(--accent)' : 'var(--text-muted)', fontSize: '1.25rem', lineHeight: 1 }}>●</span>
     ));
 
   return (
@@ -117,7 +117,8 @@ export const LifeAreas = () => {
             </div>
             <div style={{ marginBottom: '0.5rem' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>Satisfaction: {a.satisfaction_score}/10</div>
-              <div>{renderDots(a.satisfaction_score)}</div>
+              {/* Decorative: the score is already stated in the text line above. */}
+              <div aria-hidden="true">{renderDots(a.satisfaction_score)}</div>
               <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.25rem' }}>
                 <button className="btn btn-ghost btn-sm" onClick={() => setScore(a, a.satisfaction_score - 1)} aria-label="Lower satisfaction">−</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setScore(a, a.satisfaction_score + 1)} aria-label="Raise satisfaction">＋</button>

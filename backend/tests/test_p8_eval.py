@@ -122,6 +122,13 @@ def test_risk_output_has_no_forbidden_wording(results: dict):
     assert results["risk"]["forbidden_wording_count"] == 0
 
 
+def test_watch_labels_show_as_watch_never_as_risk(results: dict):
+    watch_rows = [r for r in results["risk"]["scenarios"] if r["label"] == "watch"]
+    assert watch_rows
+    assert all(r["predicted_watch"] for r in watch_rows)
+    assert not any(r["predicted_risk"] for r in watch_rows)
+
+
 def test_dismissed_risk_stays_hidden_until_evidence_changes(results: dict):
     rd = results["risk_dismiss"]
     assert rd["items_before"] >= 1

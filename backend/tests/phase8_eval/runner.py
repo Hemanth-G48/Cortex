@@ -199,9 +199,21 @@ def seed_assignments(h: Harness, items: list[dict], course_title: str = "Cortex 
 
 
 def seed_exams(h: Harness, items: list[dict]) -> None:
-    from app.models import Course, Exam
+    """Exams need a course linked to a curriculum subject; the risk service ignores others (deadline_risk._prep_drafts)."""
+    from app.models import Course, CurriculumCourse, CurriculumSubject, Exam, Institution
 
-    course = Course(title="Exam Course", user_id=h.uid, status="Not started")
+    subject = h.db.query(CurriculumSubject).filter_by(code="P8EVAL-1").first()
+    if subject is None:
+        inst = Institution(name="P8 Eval Institution", short_name="p8eval")
+        h.db.add(inst)
+        h.db.flush()
+        program = CurriculumCourse(institution_id=inst.id, name="P8 Eval Programme", code="P8EVAL")
+        h.db.add(program)
+        h.db.flush()
+        subject = CurriculumSubject(program_id=program.id, name="Exam Subject", code="P8EVAL-1")
+        h.db.add(subject)
+        h.db.flush()
+    course = Course(title="Exam Course", user_id=h.uid, status="Not started", curriculum_subject_id=subject.id)
     h.db.add(course)
     h.db.flush()
     for it in items:

@@ -410,7 +410,7 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     record_generation(db, user_id, "tutor")
     answer = grounding.strip_unresolved(raw, turn.items)
     # Post-generation citation check — regenerate once if missing (phrase 7).
-    if not _cited(answer, turn.items) and budget_allows(db, user_id):
+    if not _cited(answer, turn.items, turn.message) and budget_allows(db, user_id):
         retry = _roll(_turn_prompt(turn, insist_cite=True), system=TUTOR_SYSTEM_RULE)
         if retry:
             answer = grounding.strip_unresolved(retry, turn.items)
@@ -418,17 +418,18 @@ def _chat_answer(db: Session, user_id: int, turn: _Turn) -> tuple[str, bool]:
     return answer, True
 
 
-def _supported_numbers(answer: str, items: list[dict]) -> list[int]:
+def _supported_numbers(answer: str, items: list[dict], question: str | None = None) -> list[int]:
     """Block numbers a marker names where that block supports the sentence it cites (citefix).
 
-    A marker on an unrelated block, or on no retrieved block, cites nothing.
+    A marker on an unrelated block, or on no retrieved block, cites nothing. With ``question`` (round 4) the
+    cited block must also address the question.
     """
-    return grounding.supported_numbers(answer, items)
+    return grounding.supported_numbers(answer, items, question)
 
 
-def _cited(answer: str, items: list[dict]) -> bool:
+def _cited(answer: str, items: list[dict], question: str | None = None) -> bool:
     """True when the answer carries a supported citation to a retrieved block (W3-1, citefix)."""
-    return bool(_supported_numbers(answer, items))
+    return bool(_supported_numbers(answer, items, question))
 
 
 def _page_boundaries(db: Session, document_id: int) -> list[tuple[int, int]]:
@@ -465,9 +466,9 @@ def _answer_pages(db: Session, answer: str, items: list[dict]) -> dict[int, int]
     return pages
 
 
-def _cited_sources(db: Session, answer: str, items: list[dict]) -> list[dict]:
+def _cited_sources(db: Session, answer: str, items: list[dict], question: str | None = None) -> list[dict]:
     """The cited blocks, each with the page of its citing sentence (sync and stream done)."""
-    numbers = _supported_numbers(answer, items)
+    numbers = _supported_numbers(answer, items, question)
     pages = _answer_pages(db, answer, items)
     sources = _sources_dict([items[n - 1] for n in numbers])
     for entry, n in zip(sources, numbers):
@@ -539,7 +540,9 @@ def _finish_turn(
 
     # Sources are the blocks the answer cites; every retrieved block stays inspectable (W3-2).
     # A cited block's page comes from the answer sentence that cites it (verification 00).
-    sources = _cited_sources(db, answer, turn.items)
+    # Round 4: the question check applies to model answers only; the deterministic fallback keeps its old rule.
+    question = turn.message if used_ai else None
+    sources = _cited_sources(db, answer, turn.items, question)
     save_message(db, user_id, turn.session, "user", turn.message, mode=mode)
     save_message(db, user_id, turn.session, "assistant", answer, sources=sources, mode=mode, state=state)
     # Phase 10 (Rule A, Idea 100): meter every tutor turn into ai_logs.
@@ -564,7 +567,7 @@ def _finish_turn(
         "retrieved": _sources_dict(turn.retrieved),
         "empty_retrieval": False,
         "ai_used": used_ai,
-        "cited": _cited(answer, turn.items),
+        "cited": _cited(answer, turn.items, question),
         # X-CITE: cited blocks that disagree; the answer is returned unchanged (see grounding.conflicts).
         "conflicts": grounding.conflicts(answer, turn.items),
         "reason": reason,

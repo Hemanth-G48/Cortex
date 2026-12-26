@@ -189,12 +189,13 @@ def test_state_store_round_trip(db_session):
     assert store.delete_state(db_session, 1, "risk", "risk:deadline_overdue:a1") is False
 
 
-def test_risk_stub_returns_valid_empty_contract(client):
+def test_risk_route_returns_valid_contract(client):
+    # W-D changed this from a stub that always returned []. The seeded owner has real overdue
+    # assignments, so the expectation is now the contract itself, not an empty list.
     resp = client.get("/api/kb/risk")
     assert resp.status_code == 200
     parsed = RiskList.model_validate(resp.json())  # the contract, not just any JSON
-    assert parsed.items == []
-    assert parsed.total == 0
+    assert parsed.total == len(parsed.items)
 
 
 def test_risk_stub_is_in_openapi(client):

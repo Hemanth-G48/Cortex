@@ -11,6 +11,7 @@ from app.schemas.habit import (
     HabitLogCreate, HabitLogResponse, HabitLogReorder, HabitLogUpdate,
 )
 from app.services.habit_xp import GOOD, BAD, record_log
+from app.services.users import owner_id_for
 
 router = APIRouter(prefix="/api", tags=["habits"])
 
@@ -97,7 +98,9 @@ def get_habit(habit_id: int, db: Session = Depends(get_db)):
 
 @router.post("/habits", response_model=HabitResponse)
 def create_habit(data: HabitCreate, db: Session = Depends(get_db)):
-    habit = Habit(**data.model_dump())
+    payload = data.model_dump()
+    payload["user_id"] = owner_id_for(payload["user_id"], db)
+    habit = Habit(**payload)
     db.add(habit)
     db.commit()
     db.refresh(habit)
@@ -109,7 +112,10 @@ def update_habit(habit_id: int, data: HabitCreate, db: Session = Depends(get_db)
     habit = db.query(Habit).filter(Habit.id == habit_id).first()
     if not habit:
         raise HTTPException(404, "Habit not found")
-    for key, val in data.model_dump().items():
+    payload = data.model_dump()
+    if payload["user_id"] is None:  # not sent: keep the habit's owner
+        del payload["user_id"]
+    for key, val in payload.items():
         setattr(habit, key, val)
     db.commit()
     db.refresh(habit)

@@ -37,7 +37,8 @@ describe('Goals (P7 W6)', () => {
     const update = vi.spyOn(endpoints.goals, 'update').mockResolvedValue({} as never);
     renderGoals();
     fireEvent.click(await screen.findByLabelText('Increase progress'));
-    await waitFor(() => expect(update).toHaveBeenCalledWith(7, { progress_percentage: 100 }));
+    // The API replaces the whole goal: the stored fields travel with the new percentage.
+    await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ progress_percentage: 100, title: 'Read more', quarter: 'Q1', year: 2026 })));
   });
 
   it('p7_goal_year_not_nan', async () => {

@@ -10,6 +10,7 @@ from app.schemas.project import (
     ProjectCreate, ProjectResponse,
     ProjectTaskCreate, ProjectTaskResponse, ProjectTaskUpdate,
 )
+from app.services.users import owner_id_for
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -21,7 +22,9 @@ def list_projects(db: Session = Depends(get_db)):
 
 @router.post("/projects", response_model=ProjectResponse)
 def create_project(data: ProjectCreate, db: Session = Depends(get_db)):
-    project = Project(**data.model_dump())
+    payload = data.model_dump()
+    payload["user_id"] = owner_id_for(payload["user_id"], db)
+    project = Project(**payload)
     db.add(project)
     db.commit()
     db.refresh(project)
@@ -33,7 +36,10 @@ def update_project(project_id: int, data: ProjectCreate, db: Session = Depends(g
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(404, "Project not found")
-    for key, val in data.model_dump().items():
+    payload = data.model_dump()
+    if payload["user_id"] is None:  # not sent: keep the project's owner
+        del payload["user_id"]
+    for key, val in payload.items():
         setattr(project, key, val)
     db.commit()
     db.refresh(project)

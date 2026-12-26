@@ -19,7 +19,8 @@ class LifeAreaBase(BaseModel):
 
 
 class LifeAreaCreate(LifeAreaBase):
-    user_id: int
+    # Optional: the router fills in the single local owner when it is omitted.
+    user_id: Optional[int] = None
 
 
 class LifeAreaUpdate(BaseModel):

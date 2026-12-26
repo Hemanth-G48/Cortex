@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import LifeArea, Goal
 from app.schemas.life_area import LifeAreaCreate, LifeAreaUpdate, LifeAreaResponse
+from app.services.users import owner_id_for
 from app.schemas.note import GoalResponse
 
 router = APIRouter(prefix="/api", tags=["life-areas"])
@@ -18,7 +19,9 @@ def list_life_areas(db: Session = Depends(get_db)):
 
 @router.post("/life-areas", response_model=LifeAreaResponse)
 def create_life_area(data: LifeAreaCreate, db: Session = Depends(get_db)):
-    area = LifeArea(**data.model_dump())
+    payload = data.model_dump()
+    payload["user_id"] = owner_id_for(payload["user_id"], db)
+    area = LifeArea(**payload)
     db.add(area)
     db.commit()
     db.refresh(area)

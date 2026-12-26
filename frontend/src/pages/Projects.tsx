@@ -56,6 +56,7 @@ export const Projects = () => {
         description: form.description || null,
         status: form.status,
         deadline: form.deadline || null,
+        user_id: 1,
       };
       if (editing) await endpoints.projects.update(editing.id, payload);
       else await endpoints.projects.create(payload);

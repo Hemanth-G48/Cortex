@@ -77,7 +77,7 @@ export const HabitTracker = () => {
   const handleCreate = async () => {
     if (!name.trim()) return;
     try {
-      await endpoints.habits.create({ name: name.trim(), description: description || null, frequency });
+      await endpoints.habits.create({ name: name.trim(), description: description || null, frequency, user_id: 1 });
       setName('');
       setDescription('');
       setFrequency('daily');

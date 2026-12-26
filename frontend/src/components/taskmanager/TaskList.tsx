@@ -4,6 +4,7 @@ import type { Task } from '../../services/api';
 import { relativeDate, getPriorityColor } from '../../utils/formatters';
 import { confirmDelete } from '../../utils/confirm';
 import { setTaskDragData } from '../../deeptutor/calendar/taskDrag';
+import { useInlineFormEscape } from '../../hooks/useInlineFormEscape';
 
 interface TaskListProps {
   tasks: Task[];
@@ -14,6 +15,7 @@ interface TaskListProps {
 export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
   const [showForm, setShowForm] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  useInlineFormEscape(showForm, () => setShowForm(false), addButtonRef);
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [subject, setSubject] = useState('');
@@ -93,8 +95,6 @@ export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
         <div
           className="task-add-form"
           style={{ marginBottom: '1rem' }}
-          // Escape closes the inline form and returns focus to its toggle.
-          onKeyDown={(e) => { if (e.key === 'Escape') { setShowForm(false); addButtonRef.current?.focus(); } }}
         >
           <input
             placeholder="Task title…"

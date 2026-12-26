@@ -7,6 +7,7 @@ import { EmptyState } from '../components/shared/EmptyState';
 import { SkeletonTable } from '../components/shared/Skeleton';
 import type { Course, ScheduleEvent } from '../services/api';
 import { TimetableGrid } from '../components/timetable/TimetableGrid';
+import { useInlineFormEscape } from '../hooks/useInlineFormEscape';
 
 export const Schedule = () => {
   const [searchParams] = useSearchParams();
@@ -15,6 +16,7 @@ export const Schedule = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  useInlineFormEscape(showCreate, () => setShowCreate(false), newEventRef);
   const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState({ title: '', day_of_week: 1, start_time: '09:00', end_time: '10:00', event_type: 'class', location: '' });
   // Defect #59: course blocks are colour-coded from their vault course/domain
@@ -143,8 +145,6 @@ export const Schedule = () => {
         <div
           className="card"
           style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
-          // Escape closes the inline form and returns focus to its toggle.
-          onKeyDown={(e) => { if (e.key === 'Escape') { setShowCreate(false); newEventRef.current?.focus(); } }}
         >
           <input aria-label="Event title" placeholder="Event title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>

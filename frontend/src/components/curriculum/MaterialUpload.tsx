@@ -39,6 +39,18 @@ export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUpload
       .catch(() => undefined);
   }, [subjectId]);
 
+  // The PUT replaces the whole course, so send the stored copy fetched now (not the mount-time
+  // snapshot) with only the link changed. The list is refreshed after, so the next change compares
+  // against current data.
+  const putCourseLink = async (id: number, link: number | null) => {
+    try {
+      const fresh = await endpoints.courses.get(id);
+      await endpoints.courses.update(id, { ...fresh, curriculum_subject_id: link });
+    } finally {
+      await endpoints.courses.list().then(setCourses).catch(() => undefined);
+    }
+  };
+
   const linkCourse = async (courseId: number | '') => {
     if (!subjectId || linking) return;
     setLinking(true);
@@ -47,20 +59,14 @@ export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUpload
         // Unlink the previously linked course (set FK to null).
         const prev = courses.find((c) => c.curriculum_subject_id === subjectId);
         if (prev) {
-          await endpoints.courses.update(prev.id, {
-            ...prev,
-            curriculum_subject_id: null,
-          });
+          await putCourseLink(prev.id, null);
           toast('Unlinked from course', 'success');
         }
         return;
       }
       const course = courses.find((c) => c.id === courseId);
       if (!course) return;
-      await endpoints.courses.update(courseId, {
-        ...course,
-        curriculum_subject_id: subjectId,
-      });
+      await putCourseLink(courseId, subjectId);
       toast('Linked to course', 'success');
     } catch {
       toast('Could not update course link', 'error');

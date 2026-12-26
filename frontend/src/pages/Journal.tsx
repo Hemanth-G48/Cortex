@@ -84,9 +84,10 @@ export const Journal = () => {
     if (editingId === null || !editContent.trim()) return;
     setSaveError(null);
     try {
-      // The API replaces the whole entry (date is required), so send the stored fields back.
-      const entry = entries.find((x) => x.id === editingId);
-      await endpoints.journal.update(editingId, { ...entry, content: editContent });
+      // The API replaces the whole entry (date is required): refetch so the PUT carries the stored copy.
+      const fresh = (await endpoints.journal.list()).find((x) => x.id === editingId);
+      if (!fresh) throw new Error('entry not found');
+      await endpoints.journal.update(editingId, { ...fresh, content: editContent });
       setEditingId(null);
       load();
     } catch {

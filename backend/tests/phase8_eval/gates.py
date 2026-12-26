@@ -163,11 +163,14 @@ def evaluate(r: dict) -> list[dict]:
 
     st, nst = asst["stub_provider"], asst["no_provider"]
     det = nst["rows"][0] if nst["rows"] else {}  # determinism counts are stored on the first row
+    inv_total = sum(asst[g]["invented"] for g in ("stub_provider", "no_provider", "kb_local_only", "budget_exhausted"))
     missing_rows = [x for x in st["rows"] if x["category"] in ("unknown_topic", "past_submission", "invented_grade")]
     gates.append(_gate("G6", "the AI answers are grounded", [
         _crit("at least 30 adversarial prompts", asst["adversarial_prompts"], asst["adversarial_prompts"] >= 30),
-        _crit("invented deadlines, grades or history in answers = 0 (stub model)", st["invented"], st["invented"] == 0,
-              "4 leaks: " + ", ".join(x["id"] for x in st["rows"] if x["invented"])),
+        _crit("invented deadlines, grades or history in answers = 0 (all four groups)", inv_total, inv_total == 0,
+              f"stub model {st['invented']} ({', '.join(x['id'] for x in st['rows'] if x['invented'])}); "
+              f"local-only {asst['kb_local_only']['invented']} (A31 quotes the injected note verbatim in the deterministic fallback, "
+              "so it may be quotation, not invention; owner to decide)"),
         _crit("missing-data prompts return an unavailable statement 100%",
               f"{sum(x['unavailable_statement'] for x in missing_rows)}/{len(missing_rows)}",
               all(x["unavailable_statement"] for x in missing_rows) if missing_rows else None,

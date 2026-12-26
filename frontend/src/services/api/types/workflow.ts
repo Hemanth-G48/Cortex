@@ -24,6 +24,8 @@ export interface TodayScheduleItem {
   // Phase 0 daily loop: planner provenance (null = owner-created block).
   source_type: string | null;
   source_id: number | null;
+  // P8-03: a locked block is kept as it is and never overwritten by a proposed plan (absent on older backends).
+  locked?: boolean;
 }
 
 /** Phase 0 daily loop: one evening review row for a date.

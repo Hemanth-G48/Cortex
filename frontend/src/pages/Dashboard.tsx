@@ -17,6 +17,7 @@ import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useExamReadiness } from '../hooks/useExamReadiness';
 import { byPriorityThenDue, dueInfo, pickNextAction, recommendationReason, toneStyle } from '../components/dashboard/dashUtils';
 import { StateLabel } from '../components/mastery/StateLabel';
+import { IntelSummaryCard } from '../components/dashboard/IntelSummaryCard';
 import type { Task } from '../services/api';
 
 /**
@@ -328,6 +329,11 @@ export const Dashboard = () => {
           <Link className="btn btn-ghost btn-sm" to="/assignments">Assignments</Link>
           <Link className="btn btn-ghost btn-sm" to="/vault-search">Vault search</Link>
         </div>
+      </div>
+
+      {/* ── 1b. Phase 8 summary card: top three priorities and risk count (P8-08, decision 13) ── */}
+      <div style={{ marginBottom: '1rem' }}>
+        <IntelSummaryCard recommendations={data.recommendations} risk={data.risk} />
       </div>
 
       {/* ── 2. Next best action ─────────────────────────────────────────── */}

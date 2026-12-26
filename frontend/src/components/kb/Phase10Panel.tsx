@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { endpoints, type KbAgentRun, type KbForecast, type KbMemoryTimeline, type KbObservabilityPayload, type KbRecommendationItem, type KbReflection } from '../../services/api';
+import { endpoints, type IntelRecommendationItem, type KbAgentRun, type KbForecast, type KbMemoryTimeline, type KbObservabilityPayload, type KbReflection } from '../../services/api';
+import { useRecommendations } from '../../hooks/useIntel';
 
 type Tab = 'agents' | 'recommend' | 'memory' | 'reflect' | 'forecast' | 'observe';
 
@@ -167,36 +168,32 @@ function AgentsTab({ onFlash }: { onFlash?: (msg: string) => void }) {
 /* Idea 97 — recommendations                                           */
 /* ------------------------------------------------------------------ */
 function RecommendTab({ onFlash }: { onFlash?: (msg: string) => void }) {
-  const [items, setItems] = useState<KbRecommendationItem[]>([]);
-  const [busy, setBusy] = useState(false);
+  // Same list as Today and NextUpCard (R5): one source, useRecommendations.
+  const rec = useRecommendations(10);
+  const items = rec.data ?? [];
 
-  const load = useCallback(async () => {
-    setBusy(true);
+  const accept = async (item: IntelRecommendationItem) => {
     try {
-      const res = await endpoints.kb.recommendations.list(10);
-      setItems(res.items ?? []);
-    } catch {
-      setItems([]);
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const feedback = async (item: KbRecommendationItem, action: 'accept' | 'skip') => {
-    try {
-      await endpoints.kb.recommendations.feedback(item.id, action);
-      onFlash?.(`${action === 'accept' ? 'Accepted' : 'Skipped'} “${item.title}” ✓`);
-      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      await endpoints.kb.recommendations.feedback(item.id, 'accept');
+      onFlash?.(`Accepted “${item.title}” ✓`);
+      rec.reload();
     } catch (e) {
       onFlash?.(`Feedback failed: ${(e as Error).message}`);
     }
   };
 
-  if (busy && items.length === 0) return <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Loading recommendations…</p>;
+  // Dismiss is persisted server-side; an error is shown in the tab (rec.actionError).
+  const dismiss = (item: IntelRecommendationItem) => {
+    void rec.dismiss(item).then(() => onFlash?.(`Dismissed “${item.title}”`));
+  };
+
+  if (rec.status === 'loading' && items.length === 0) return <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Loading recommendations…</p>;
+  if (rec.status === 'error' && items.length === 0)
+    return (
+      <p style={{ fontSize: '0.78rem', color: 'var(--danger)' }}>
+        Could not load recommendations. <button type="button" className="btn btn-sm btn-ghost" onClick={rec.reload}>Retry</button>
+      </p>
+    );
   if (items.length === 0)
     return (
       <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
@@ -206,6 +203,7 @@ function RecommendTab({ onFlash }: { onFlash?: (msg: string) => void }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+      {rec.actionError && <p role="alert" style={{ fontSize: '0.74rem', color: 'var(--danger)', margin: 0 }}>{rec.actionError}</p>}
       {items.map((item) => {
         const meta = DOMAIN_META[item.domain] ?? { icon: '✨', color: '#6b7280' };
         return (
@@ -213,14 +211,14 @@ function RecommendTab({ onFlash }: { onFlash?: (msg: string) => void }) {
             <span style={{ fontSize: '1rem' }}>{meta.icon}</span>
             <div style={{ flex: 1, minWidth: 160 }}>
               <div style={{ fontSize: '0.78rem', fontWeight: 600 }}>{item.title}</div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{item.reason}</div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{item.reason_text}</div>
             </div>
             <span style={{ fontSize: '0.66rem', fontWeight: 700, color: meta.color, background: `${meta.color}1a`, padding: '0.1rem 0.45rem', borderRadius: 999, textTransform: 'uppercase' }}>
-              {item.domain} · {fmt(item.score, 2)}
+              {item.domain} · {Math.round(item.priority * 100)}%
             </span>
             <div style={{ display: 'flex', gap: '0.3rem' }}>
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void feedback(item, 'accept')}>✓ Accept</button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => void feedback(item, 'skip')}>✕</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void accept(item)}>✓ Accept</button>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Dismiss ${item.title}`} onClick={() => dismiss(item)}>✕</button>
             </div>
           </div>
         );

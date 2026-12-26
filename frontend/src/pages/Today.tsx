@@ -4,6 +4,11 @@ import { Header } from '../components/layout/Header';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
 import { StateLabel } from '../components/mastery/StateLabel';
 import { DailyLoopSections } from '../components/today/DailyLoopSections';
+import { PrioritiesSection } from '../components/today/PrioritiesSection';
+import { RiskSection } from '../components/today/RiskSection';
+import { DayPlanSection } from '../components/today/DayPlanSection';
+import { LearningProgressSection } from '../components/today/LearningProgressSection';
+import { InsightsSection } from '../components/today/InsightsSection';
 import { useToast } from '../hooks/useToast';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
@@ -179,6 +184,10 @@ export const Today = () => {
           excludeDueTopicIds={(morning?.reviews_due ?? []).map((r) => r.topic_id)}
         />
 
+        {/* ── Today's priorities and academic risk (P8-08) ── */}
+        <PrioritiesSection />
+        <RiskSection />
+
         {/* ── Morning review ── */}
         <div className="card" style={styles.card}>
           <h3 style={styles.title}>🌅 Morning review</h3>
@@ -325,6 +334,11 @@ export const Today = () => {
                 <span style={{ flex: 1, textDecoration: s.done ? 'line-through' : 'none', opacity: s.done ? 0.6 : 1 }}>
                   {s.activity}
                 </span>
+                {s.locked && (
+                  <span data-testid={`locked-${s.id}`} style={{ ...styles.chip, background: 'var(--info-muted)', color: 'var(--info)' }} title="Locked: kept as it is when a plan is proposed">
+                    Locked
+                  </span>
+                )}
               </div>
             ))
           )}
@@ -344,6 +358,9 @@ export const Today = () => {
             ))
           )}
         </div>
+
+        {/* ── Daily planning: propose, preview, accept or reject (P8-03) ── */}
+        <DayPlanSection key={data.date} date={data.date} onApplied={() => void load()} />
 
         {/* ── Evening close ── */}
         <div className="card" style={styles.card}>
@@ -421,6 +438,10 @@ export const Today = () => {
 
         {/* ── Learning journal ── */}
         {data && <LearningJournalCard today={data.date} />}
+
+        {/* ── Learning progress, weak topics and contextual insights (P8-05, P8-06) ── */}
+        <LearningProgressSection next={data.morning.next_actions} />
+        <InsightsSection />
       </div>}
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1.25rem' }}>

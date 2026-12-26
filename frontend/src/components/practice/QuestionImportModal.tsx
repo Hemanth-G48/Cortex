@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { endpoints, type ImportCommitResult, type ImportPreviewResult } from '../../services/api';
 
 // GAP-05: preview a CSV, JSON or XLSX bank before anything is saved. Committing is idempotent:
@@ -24,14 +24,18 @@ export function QuestionImportModal({
   // Captured at mount: the Import trigger. Escape closes; unmount returns focus to the trigger if focus fell to body.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const onCloseRef = useRef(onClose);
+  // Set synchronously in run(), so an Escape right after a click cannot slip past a state update.
+  const busyRef = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
+  // Layout effect: the listener is attached in the same commit that shows the dialog (see Modal.tsx).
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+      // An upload or commit in flight keeps the dialog open: closing would hide its result.
+      if (e.key === 'Escape' && !busyRef.current) onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => {
@@ -48,6 +52,7 @@ export function QuestionImportModal({
   };
 
   const run = async (action: () => Promise<void>) => {
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -55,6 +60,7 @@ export function QuestionImportModal({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };

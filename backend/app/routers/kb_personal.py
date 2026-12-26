@@ -55,6 +55,13 @@ class PreferencesRequest(BaseModel):
     pomodoro_break_mins: int | None = None
     explanation_style: str | None = Field(default=None, max_length=20)
     onboarding_completed: bool | None = None
+    # Planning and recommendation fields (P8-07). Validated and clamped by the service.
+    work_start: str | None = Field(default=None, max_length=5)
+    work_end: str | None = Field(default=None, max_length=5)
+    max_daily_study_minutes: int | None = None
+    workload_tolerance: str | None = Field(default=None, max_length=10)
+    planning_mode: str | None = Field(default=None, max_length=10)
+    recommendation_domains_off: list[str] | None = Field(default=None, max_length=10)
 
 
 @router.get("/users/me/preferences")
@@ -62,7 +69,8 @@ def get_my_preferences(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    return preferences_service.get_preferences(db, current_user.id)
+    """Flat values, plus ``values``, ``provenance`` (per-field source) and ``pending`` suggestions."""
+    return preferences_service.preference_view(db, current_user.id)
 
 
 @router.put("/users/me/preferences")
@@ -71,11 +79,53 @@ def update_my_preferences(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    profile = preferences_service.upsert_preferences(
+    view = preferences_service.upsert_preferences(
         db, current_user.id, body.model_dump(exclude_none=True)
     )
     db.commit()
-    return profile
+    return view
+
+
+@router.post("/users/me/preferences/{field}/reset")
+def reset_my_preference(
+    field: str,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        view = preferences_service.reset_field(db, current_user.id, field)
+    except KeyError:
+        raise HTTPException(404, f"Unknown preference: {field}")
+    db.commit()
+    return view
+
+
+@router.post("/users/me/preferences/inferences/{key}/accept")
+def accept_preference_inference(
+    key: str,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        view = preferences_service.accept_inference(db, current_user.id, key)
+    except LookupError:
+        raise HTTPException(404, "No pending suggestion for that preference")
+    db.commit()
+    return view
+
+
+@router.post("/users/me/preferences/inferences/{key}/reject")
+def reject_preference_inference(
+    key: str,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        view = preferences_service.reject_inference(db, current_user.id, key)
+    except LookupError:
+        raise HTTPException(404, "No pending suggestion for that preference")
+    db.commit()
+    return view
 
 
 class NudgeRequest(BaseModel):
@@ -88,6 +138,7 @@ def nudge_preferences(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    """Suggest a preference change from feedback. Nothing is applied until accepted."""
     result = preferences_service.nudge_for_feedback(db, current_user.id, body.feedback)
     db.commit()
     return result

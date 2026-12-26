@@ -271,10 +271,17 @@ class TestAcceptanceAndCompletion:
         db_session.commit()
         target = f"deadline:assignments:{essay.id}"
         client.post(f"/api/kb/recommendations/{target}/feedback", json={"action": "accept"}, headers=_auth(token))
-        assert rec_service.outcome_counts(db_session, uid) == {"accepted": 1, "completed": 0, "dismissed": 0}
+        # No list was served here, so nothing is shown and the shown-based rates have no denominator.
+        assert rec_service.outcome_counts(db_session, uid) == {
+            "shown": 0, "accepted": 1, "completed": 0, "dismissed": 0,
+            "acceptance_rate": None, "dismissal_rate": None, "completion_rate": 0.0,
+        }
         essay.status = "Completed"
         db_session.commit()
-        assert rec_service.outcome_counts(db_session, uid) == {"accepted": 1, "completed": 1, "dismissed": 0}
+        assert rec_service.outcome_counts(db_session, uid) == {
+            "shown": 0, "accepted": 1, "completed": 1, "dismissed": 0,
+            "acceptance_rate": None, "dismissal_rate": None, "completion_rate": 1.0,
+        }
         assert target not in _ids(_list(client, token))
 
 

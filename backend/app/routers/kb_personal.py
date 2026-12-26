@@ -34,6 +34,7 @@ from app.services.kb import memory as memory_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import outdated as outdated_service
 from app.services.kb import preferences as preferences_service
+from app.services.kb import recommendations as recommendations_service
 from app.services.kb import suggestions as suggestions_service
 from app.services.users import current_user
 
@@ -359,7 +360,8 @@ def recommend_next(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    items = next_action_service.recommend(db, current_user.id, limit=limit)
+    # One source (R5): the unified list, topics only, with the legacy topic keys kept.
+    items = recommendations_service.next_items(db, current_user.id, limit=limit, commit_impressions=True)
     return {"items": items}
 
 

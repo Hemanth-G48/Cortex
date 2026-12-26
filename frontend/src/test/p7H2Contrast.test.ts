@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+// Vitest turns every CSS import into an empty string, so read the files directly (same as p7DesignTokens).
+// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
+import { readFileSync } from 'node:fs';
+
+const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
+// Theme blocks live in the themes/ files as well as theme.css (same four files as p7DesignTokens).
+const themeCss = [
+  '../styles/theme.css',
+  '../themes/rpg-theme.css',
+  '../themes/cyberpunk-theme.css',
+  '../themes/curriculum-theme.css',
+]
+  .map((f) => read(f))
+  .join('\n')
+  .replace(/\/\*[\s\S]*?\*\//g, '');
+
+type Tokens = Record<string, string>;
+const tokenBlocks = [...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+  ([, sel, body]): [string, Tokens] => [
+    sel.split(';').pop()!.trim(),
+    Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])),
+  ],
+);
+const root = tokenBlocks.filter(([sel]) => sel === ':root').reduce<Tokens>((acc, [, t]) => ({ ...acc, ...t }), {});
+// Every theme: the root tokens with its [data-theme] overrides on top.
+const themes: [string, Tokens][] = [
+  [':root', root],
+  ...tokenBlocks
+    .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
+    .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
+];
+
+const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const lum = (rgb: number[]) => {
+  const [r, g, b] = rgb.map(lin);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: number[], b: number[]) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * Contrast of a text colour (hex or var(--token)) drawn on a surface (hex or var(--token)),
+ * with an optional #RRGGBBaa tint painted behind the text, as the components do.
+ */
+const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
+  const resolve = (v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
+  const base = hex(resolve(surface));
+  let bg = base;
+  if (tint) {
+    const a = parseInt(tint.slice(7, 9), 16) / 255;
+    bg = hex(tint.slice(0, 7)).map((c, i) => Math.round(c * a + base[i] * (1 - a)));
+  }
+  return ratio(hex(resolve(text)), bg);
+};
+
+const SURFACES = ['var(--bg-primary)', 'var(--bg-card)', 'var(--bg-hover)'];
+const src = (rel: string) => read(rel);
+
+describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () => {
+  it('finds every theme token set', () => {
+    expect(themes.length).toBeGreaterThanOrEqual(8);
+  });
+
+  // N-06: pending tag chips (DocumentTagsEditor) and the tag warnings (LibraryModals) used #b45309 (2.75:1).
+  it('N-06: pending tag chip and modal warnings use a token that reaches 4.5:1', () => {
+    expect(src('../components/kb/library/DocumentTagsEditor.tsx')).not.toContain('#b45309');
+    expect(src('../components/kb/library/LibraryModals.tsx')).not.toContain('#b45309');
+    for (const [name, t] of themes)
+      for (const s of SURFACES)
+        expect(chipRatio(t, 'var(--warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  });
+});

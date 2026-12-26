@@ -126,7 +126,7 @@ export function DocumentTagsEditor({
                 gap: '0.3rem',
                 fontSize: '0.72rem',
                 background: '#f59e0b22',
-                color: '#b45309',
+                color: 'var(--warning)',
                 padding: '0.15rem 0.55rem',
                 borderRadius: 999,
               }}

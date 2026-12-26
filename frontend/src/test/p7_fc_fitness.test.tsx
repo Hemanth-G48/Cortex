@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Fitness } from '../pages/Fitness';
 import { endpoints } from '../services/api';
@@ -58,5 +58,19 @@ describe('Fitness load state and local dates (phase 7, F-C)', () => {
     fireEvent.click(await screen.findByRole('button', { name: '+ Log Workout' }));
     const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
     expect(dateInput.value).toBe('2026-12-25');
+  });
+
+  it('goal progress update refetches the goal so a concurrent edit is not reverted', async () => {
+    const stale = { id: 5, name: 'Run', target: 10, unit: 'km', current: 2 };
+    vi.mocked(endpoints.fitness.goals)
+      .mockResolvedValueOnce([stale] as never)
+      .mockResolvedValue([{ ...stale, name: 'Run EDITED' }] as never);
+    vi.mocked(endpoints.fitness.updateGoal).mockResolvedValue({} as never);
+    renderPage();
+
+    fireEvent.click(await screen.findByLabelText('Increase progress'));
+    await waitFor(() =>
+      expect(endpoints.fitness.updateGoal).toHaveBeenCalledWith(5, expect.objectContaining({ name: 'Run EDITED', current: 3 })),
+    );
   });
 });

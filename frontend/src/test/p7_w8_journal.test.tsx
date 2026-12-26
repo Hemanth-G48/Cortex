@@ -32,4 +32,20 @@ describe('W8 accessibility: Journal mood chips', () => {
     expect(screen.getByRole('button', { name: 'sad' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'happy' })).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('edit save refetches the entry so a concurrent change to other fields is not reverted', async () => {
+    const stale = { id: 4, date: '2026-12-26', content: 'old', mood: 'happy', tags: '', user_id: 1 };
+    vi.mocked(endpoints.journal.list)
+      .mockResolvedValueOnce([stale] as never)
+      .mockResolvedValue([{ ...stale, tags: 'edited-elsewhere' }] as never);
+    vi.mocked(endpoints.journal.update).mockResolvedValue({} as never);
+    render(<Journal />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByDisplayValue('old'), { target: { value: 'new' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(endpoints.journal.update).toHaveBeenCalledWith(4, expect.objectContaining({ content: 'new', tags: 'edited-elsewhere' })),
+    );
+  });
 });

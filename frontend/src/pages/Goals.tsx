@@ -84,8 +84,13 @@ export const Goals = () => {
   // Defect #49 fix: inline progress update.
   const setProgress = (g: Goal, pct: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-    // The API replaces the whole goal, so send the stored fields back with the new progress.
-    endpoints.goals.update(g.id, { ...g, progress_percentage: clamped })
+    // The API replaces the whole goal: refetch so the PUT carries the stored copy, not the page snapshot.
+    endpoints.goals.list()
+      .then((rows) => {
+        const fresh = rows.find((x) => x.id === g.id);
+        if (!fresh) throw new Error('goal not found');
+        return endpoints.goals.update(g.id, { ...fresh, progress_percentage: clamped });
+      })
       .then(load)
       .catch(() => setError('Could not update progress'));
   };

@@ -10,7 +10,7 @@ export interface Source<T> {
 }
 
 /** One request with its own status, so a failure is never read as "empty". */
-function useSource<T>(fetcher: () => Promise<T>): Source<T> {
+export function useSource<T>(fetcher: () => Promise<T>): Source<T> {
   const [state, setState] = useState<{ data: T | null; status: SourceStatus }>({ data: null, status: 'loading' });
   const fetchRef = useRef(fetcher);
   fetchRef.current = fetcher;
@@ -47,4 +47,7 @@ export const useDashboardData = () => ({
   weekly: useSource(() => endpoints.kb.weeklyReview.overview()),
   summary: useSource(() => endpoints.analytics.summary()),
   habits: useSource(() => endpoints.habits.today()),
+  // Phase 8 summary card (P8-08): the same recommendation and risk reads Today uses, one request each.
+  recommendations: useSource(() => Promise.resolve().then(() => endpoints.intel.recommendations(3).then((r) => r.items))),
+  risk: useSource(() => Promise.resolve().then(() => endpoints.intel.risk())),
 });

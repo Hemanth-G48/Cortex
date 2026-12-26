@@ -45,6 +45,12 @@ const DOMAINS = [
 const SESSION_LENGTHS = [15, 25, 30, 45, 60, 90, 120];
 const BREAK_LENGTHS = [5, 10, 15, 20, 30, 60];
 
+/** Local date and time for a backend timestamp (W-F gap: updated_at was not shown). */
+const formatUpdatedAt = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+};
+
 const SOURCE_TEXT: Record<IntelPreferenceProvenance['source'], string> = {
   default: 'Default',
   explicit: 'Set by you',
@@ -228,6 +234,9 @@ export const LearningPreferences = () => {
     return (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
         <span>{SOURCE_TEXT[source]}</span>
+        {view.provenance[field]?.updated_at && (
+          <span data-testid={`updated-${field}`}>Updated {formatUpdatedAt(view.provenance[field].updated_at as string)}</span>
+        )}
         {(source === 'explicit' || source === 'unknown') && (
           <button type="button" className="btn btn-sm btn-ghost" disabled={busy}
             onClick={() => void run(() => endpoints.intel.preferenceReset(field), `Reset ${field} to its default.`)}>

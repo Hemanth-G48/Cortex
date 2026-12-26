@@ -136,6 +136,37 @@ def test_dismissed_risk_stays_hidden_until_evidence_changes(results: dict):
     assert rd["reappears_on_change"] is True
 
 
+def test_next_action_returns_items_with_reason_text(results: dict):
+    na = results["next_action"]
+    assert na["items_returned"] > 0
+    assert na["reason_text_rate"] == 1.0
+
+
+def test_risk_correction_is_effective_and_leaves_source_rows(results: dict):
+    rc = results["risk_correct"]
+    assert rc["due_correction_http"] == 200
+    assert rc["due_correction_status"] == "no_longer_flagged"
+    assert rc["due_correction_still_listed"] is False
+    assert rc["due_correction_source_unchanged"] is True
+    # control: a note-only correction keeps the item listed (the route does not drop items on any correction)
+    assert rc["note_correction_still_listed"] is True
+    assert rc["note_correction_source_unchanged"] is True
+
+
+def test_new_deadline_is_scheduled_where_time_allows(results: dict):
+    nd = results["new_deadline"]
+    assert nd["fits_total"] > 0
+    assert nd["fits_included"] == nd["fits_total"]
+
+
+def test_today_load_with_ai_off_makes_no_model_or_network_calls(results: dict):
+    ta = results["today_ai_off"]
+    assert ta["all_200"] is True
+    assert ta["model_calls"] == 0
+    assert ta["network_attempts"] == 0
+    assert ta["control_model_calls"] == 1  # the counter registers a call when one is made
+
+
 # ---- Gate 5: learning intelligence -------------------------------------------------
 
 

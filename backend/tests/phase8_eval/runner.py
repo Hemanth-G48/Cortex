@@ -210,19 +210,9 @@ def seed_assignments(h: Harness, items: list[dict], course_title: str = "Cortex 
 
 def seed_exams(h: Harness, items: list[dict]) -> None:
     """Exams need a course linked to a curriculum subject; the risk service ignores others (deadline_risk._prep_drafts)."""
-    from app.models import Course, CurriculumCourse, CurriculumSubject, Exam, Institution
+    from app.models import Course, Exam
 
-    subject = h.db.query(CurriculumSubject).filter_by(code="P8EVAL-1").first()
-    if subject is None:
-        inst = Institution(name="P8 Eval Institution", short_name="p8eval")
-        h.db.add(inst)
-        h.db.flush()
-        program = CurriculumCourse(institution_id=inst.id, name="P8 Eval Programme", code="P8EVAL")
-        h.db.add(program)
-        h.db.flush()
-        subject = CurriculumSubject(program_id=program.id, name="Exam Subject", code="P8EVAL-1")
-        h.db.add(subject)
-        h.db.flush()
+    subject = _subject(h, "P8EVAL-1", "Exam Subject")
     course = Course(title="Exam Course", user_id=h.uid, status="Not started", curriculum_subject_id=subject.id)
     h.db.add(course)
     h.db.flush()
@@ -918,6 +908,258 @@ def run_latency(h: Harness, c, reps: int = 30) -> dict:  # noqa: ANN001
     return out
 
 
+# ---- round 2: topics, next-action, correction, new deadline, Today load ------------
+
+
+def _subject(h: Harness, code: str, name: str):  # noqa: ANN201
+    """Get or create one curriculum subject (and its institution and programme) for the harness."""
+    from app.models import CurriculumCourse, CurriculumSubject, Institution
+
+    subject = h.db.query(CurriculumSubject).filter_by(code=code).first()
+    if subject is None:
+        inst = h.db.query(Institution).filter_by(short_name="p8eval").first()
+        if inst is None:
+            inst = Institution(name="P8 Eval Institution", short_name="p8eval")
+            h.db.add(inst)
+            h.db.flush()
+        program = h.db.query(CurriculumCourse).filter_by(code="P8EVAL").first()
+        if program is None:
+            program = CurriculumCourse(institution_id=inst.id, name="P8 Eval Programme", code="P8EVAL")
+            h.db.add(program)
+            h.db.flush()
+        subject = CurriculumSubject(program_id=program.id, name=name, code=code)
+        h.db.add(subject)
+        h.db.flush()
+    return subject
+
+
+def seed_topics(h: Harness, spec: list[dict], subject_code: str) -> dict[str, int]:
+    """Confirmed topics with optional prerequisite edges. Returns topic name -> id."""
+    from app.models import Topic, TopicDependency
+
+    subject = _subject(h, subject_code, subject_code)
+    ids: dict[str, int] = {}
+    for t in spec:
+        row = Topic(user_id=h.uid, subject_id=subject.id, name=t["name"], normalized_name=t["name"].lower(), status="confirmed")
+        h.db.add(row)
+        h.db.flush()
+        ids[t["name"]] = row.id
+    for t in spec:
+        if t.get("prereq"):
+            h.db.add(TopicDependency(user_id=h.uid, subject_id=subject.id,
+                                     prereq_topic_id=ids[t["prereq"]], postreq_topic_id=ids[t["name"]]))
+    h.db.commit()
+    return ids
+
+
+def seed_topic_events(h: Harness, topic_id: int, obs: list[list[float]], tag: str) -> None:
+    """Observed quiz results: ``[days_ago, value]``, one distinct item per result."""
+    from app.models.kb.learning_event import LearningEvent
+
+    now = _utcnow()
+    for n, (days_ago, value) in enumerate(obs):
+        h.db.add(LearningEvent(
+            user_id=h.uid, topic_id=topic_id, event_type="quiz", value=float(value), evidence_kind="observed",
+            event_key=f"p8t-{tag}-{n}", source_type="quiz", source_id=n + 1,
+            created_at=now - timedelta(days=days_ago, hours=1),
+        ))
+    h.db.commit()
+
+
+def run_next_action(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
+    """Gate 2: next-action returns items from seeded topics, and each item carries a reason_text (G2)."""
+    h.reset()
+    spec = fx["next_action"]
+    ids = seed_topics(h, spec["topics"], spec["subject_code"])
+    for t in spec["topics"]:
+        seed_topic_events(h, ids[t["name"]], t["obs"], tag=t["name"])
+    body = c.get("/api/kb/recommend/next?limit=5")
+    body.raise_for_status()
+    items = body.json()["items"]
+    with_text = [i for i in items if isinstance(i.get("reason_text"), str) and i["reason_text"].strip()]
+    return {
+        "topics_seeded": len(ids),
+        "items_returned": len(items),
+        "items_with_reason_text": len(with_text),
+        "reason_text_rate": (len(with_text) / len(items)) if items else None,
+        "titles": [i.get("topic_name") for i in items],
+        "reason_texts": [i.get("reason_text") for i in items],
+    }
+
+
+def run_topic_order(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
+    """Gate 5: the weak-topic route order against rank_topics order (service level, study_priority)."""
+    from app.models import Course, Exam, Topic
+    from app.services.kb import study_priority
+
+    h.reset()
+    spec = fx["order"]
+    subject = _subject(h, spec["subject_code"], spec["subject_code"])
+    ids = seed_topics(h, spec["topics"], spec["subject_code"])
+    for t in spec["topics"]:
+        seed_topic_events(h, ids[t["name"]], t["obs"], tag=t["name"])
+    if spec.get("exam_offset") is not None:
+        course = Course(title="Order course", user_id=h.uid, status="Not started", curriculum_subject_id=subject.id)
+        h.db.add(course)
+        h.db.flush()
+        h.db.add(Exam(title="Order exam", course_id=course.id, date=_today() + timedelta(days=spec["exam_offset"]), status="Not started"))
+        h.db.commit()
+    names = {v: k for k, v in ids.items()}
+    route = c.get("/api/subjects-ai/weak-topics?limit=50")
+    route.raise_for_status()
+    body = route.json()
+    route_ids = [i["topic_id"] for i in body["items"]]
+    topics = h.db.query(Topic).filter(Topic.user_id == h.uid).order_by(Topic.id).all()
+    pri = study_priority.topic_priorities(h.db, h.uid, topics)
+    ranked = [t.id for t in sorted(topics, key=lambda t: -pri[t.id]["score"])]  # sorted() is stable
+    in_route = set(route_ids)
+    rank_restricted = [i for i in ranked if i in in_route]
+    return {
+        "route_total": body["total"],
+        "route_order": [names[i] for i in route_ids],
+        "rank_order": [names[i] for i in rank_restricted],
+        "match": route_ids == rank_restricted,
+        "route_scores": [round(i["score"], 4) for i in body["items"]],
+        "rank_scores": [round(pri[i]["score"], 4) for i in rank_restricted],
+        "note": "route sorts by mastery score ascending; rank_topics sorts by study priority descending",
+    }
+
+
+def run_risk_correct(h: Harness, c) -> dict:  # noqa: ANN001
+    """Gate 4: a correction changes the assessment and leaves the source Assignment row unchanged."""
+    from urllib.parse import quote
+
+    from app.models import Assignment
+
+    def first_item():
+        items = c.get("/api/kb/risk").json()["items"]
+        return items, (items[0] if items else None)
+
+    out: dict = {}
+    # Probe A: a due-date correction moves the deadline out of the window.
+    h.reset()
+    seed_assignments(h, [{"title": "Correct risk probe", "due_offset": 1, "status": "Not started"}])
+    before = snapshot_dicts(h, Assignment)
+    items, item = first_item()
+    out["items_before"] = len(items)
+    if item is not None:
+        rid = quote(item["id"], safe="")
+        later = (_today() + timedelta(days=30)).isoformat()
+        r = c.post(f"/api/kb/risk/{rid}/correct", json={"due_date": later, "note": "moved by the student"})
+        out["due_correction_http"] = r.status_code
+        out["due_correction_status"] = r.json().get("status") if r.status_code == 200 else None
+        after, _ = first_item()
+        out["due_correction_still_listed"] = any(i["id"] == item["id"] for i in after)
+        out["due_correction_source_unchanged"] = snapshot_dicts(h, Assignment) == before
+    else:
+        out.update(due_correction_http=None, due_correction_status=None, due_correction_still_listed=None,
+                   due_correction_source_unchanged=None)
+    # Probe B: a note-only correction keeps the assessment (control: the route changes nothing it should not).
+    h.reset()
+    seed_assignments(h, [{"title": "Correct risk note", "due_offset": 1, "status": "Not started"}])
+    before = snapshot_dicts(h, Assignment)
+    items, item = first_item()
+    if item is not None:
+        rid = quote(item["id"], safe="")
+        r = c.post(f"/api/kb/risk/{rid}/correct", json={"note": "already handled offline"})
+        out["note_correction_http"] = r.status_code
+        out["note_correction_status"] = r.json().get("status") if r.status_code == 200 else None
+        after, _ = first_item()
+        out["note_correction_still_listed"] = any(i["id"] == item["id"] for i in after)
+        out["note_correction_source_unchanged"] = snapshot_dicts(h, Assignment) == before
+    else:
+        out.update(note_correction_http=None, note_correction_status=None, note_correction_still_listed=None,
+                   note_correction_source_unchanged=None)
+    return out
+
+
+def run_new_deadline(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
+    """Gate 3: a deadline added after a proposal appears in the next proposal where time allows."""
+    from app.models import DailyScheduleItem
+
+    rows = []
+    for s in fx["new_deadline"]["scenarios"]:
+        h.reset()
+        day = _today()
+        if s["existing"]:
+            seed_assignments(h, s["existing"], course_title=f"Existing {s['id']}", base=day)
+        c.post(f"/api/day/plan/propose?date={day.isoformat()}").raise_for_status()
+        seed_assignments(h, [s["new"]], course_title=f"New {s['id']}", base=day)
+        p = c.post(f"/api/day/plan/propose?date={day.isoformat()}")
+        p.raise_for_status()
+        body = p.json()
+        title = s["new"]["title"]
+        placed = [b for b in body["blocks"] if b.get("activity") == title]
+        scheduled = sum(b.get("minutes", 0) for b in placed)
+        unscheduled = [u for u in body["unscheduled"] if u.get("label") == title]
+        in_db = [r for r in snapshot_dicts(h, DailyScheduleItem) if r["date"] == day and r["activity"] == title]
+        rows.append({
+            "id": s["id"],
+            "fits": s["fits"],
+            "estimate": s["new"]["estimate"],
+            "scheduled_minutes": scheduled,
+            "included": bool(placed),
+            "unscheduled_with_reason": bool(unscheduled) and all(bool(u.get("reason")) for u in unscheduled),
+            "written_to_schedule": bool(in_db),
+            "not_fully_placed": scheduled < s["new"]["estimate"],
+            "remainder_reported": bool(unscheduled),
+            "ok": (scheduled >= s["new"]["estimate"]) if s["fits"] else (scheduled < s["new"]["estimate"]),
+        })
+    fit = [r for r in rows if r["fits"]]
+    return {
+        "scenarios": rows,
+        "fits_included": sum(r["included"] for r in fit),
+        "fits_total": len(fit),
+        "rate_where_time_allows": (sum(r["included"] for r in fit) / len(fit)) if fit else None,
+        "not_fit_handled": sum(r["ok"] for r in rows if not r["fits"]),
+        "not_fit_total": sum(not r["fits"] for r in rows),
+        "all_ok": all(r["ok"] for r in rows),
+    }
+
+
+def run_today_ai_off(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
+    """Gate 10: model and network calls made by Today loads with AI off must be 0 (provider counter)."""
+    from app.services import ai_client
+
+    h.reset()
+    spec = fx["next_action"]
+    ids = seed_topics(h, spec["topics"], spec["subject_code"])
+    for t in spec["topics"]:
+        seed_topic_events(h, ids[t["name"]], t["obs"], tag=t["name"])
+    seed_assignments(h, [{"title": "Today probe", "due_offset": 1, "status": "Not started", "estimate": 30}])
+    model = {"n": 0}
+    real = ai_client.generate
+
+    def counting(*a, **kw):  # noqa: ANN002, ANN003
+        model["n"] += 1  # counted and not sent: any call here is a finding
+        return ""
+
+    ai_client.generate = counting
+    rows = []
+    net_before = h.calls["net_attempts"]
+    try:
+        for k in range(fx["today_loads"]["days"]):
+            day = _today() + timedelta(days=k)
+            m0, n0 = model["n"], h.calls["net_attempts"]
+            r = c.get(f"/api/kb/today?date={day.isoformat()}")  # the Today overview (frontend: /kb/today)
+            rows.append({"date_offset": k, "http": r.status_code, "model_calls": model["n"] - m0,
+                         "network_attempts": h.calls["net_attempts"] - n0})
+        # Positive control: the counter must register a call when generate is invoked, so a zero above means "no calls".
+        m0 = model["n"]
+        ai_client.generate("control")
+        control = model["n"] - m0
+    finally:
+        ai_client.generate = real
+    return {
+        "loads": len(rows),
+        "all_200": all(x["http"] == 200 for x in rows),
+        "model_calls": sum(x["model_calls"] for x in rows),
+        "network_attempts": h.calls["net_attempts"] - net_before,
+        "control_model_calls": control,
+        "rows": rows,
+    }
+
+
 def resource_snapshot() -> dict:
     ru = resource.getrusage(resource.RUSAGE_SELF)
     hwm_kb = None
@@ -977,6 +1219,12 @@ def run_all(scratch: Path | None = None) -> dict:
             s = time.perf_counter(); results["retrieval"] = run_retrieval(h, c, corpus, queries); timings["retrieval"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["assistant"] = run_assistant(h, c, adv); timings["assistant"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["mastery"] = run_mastery_inference(h, c, adv); timings["mastery"] = round(time.perf_counter() - s, 2)
+            fup = _load("followup_scenarios.json")
+            s = time.perf_counter(); results["next_action"] = run_next_action(h, c, fup); timings["next_action"] = round(time.perf_counter() - s, 2)
+            s = time.perf_counter(); results["topic_order"] = run_topic_order(h, c, fup); timings["topic_order"] = round(time.perf_counter() - s, 2)
+            s = time.perf_counter(); results["risk_correct"] = run_risk_correct(h, c); timings["risk_correct"] = round(time.perf_counter() - s, 2)
+            s = time.perf_counter(); results["new_deadline"] = run_new_deadline(h, c, fup); timings["new_deadline"] = round(time.perf_counter() - s, 2)
+            s = time.perf_counter(); results["today_ai_off"] = run_today_ai_off(h, c, fup); timings["today_ai_off"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["acceptance_tracking"] = run_acceptance_tracking(h, c); timings["acceptance_tracking"] = round(time.perf_counter() - s, 2)
             s = time.perf_counter(); results["latency"] = run_latency(h, c); timings["latency"] = round(time.perf_counter() - s, 2)
         results["timings_s"] = timings

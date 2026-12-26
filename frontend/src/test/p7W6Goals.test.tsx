@@ -51,4 +51,14 @@ describe('Goals (P7 W6)', () => {
     expect(screen.getByText('Create Goal')).toBeDisabled();
     expect(create).not.toHaveBeenCalled();
   });
+
+  it('progress update refetches the goal so a concurrent title edit is not reverted', async () => {
+    mockGoals(95);
+    const fresh = { ...goal(95), title: 'Read more EDITED' };
+    vi.spyOn(endpoints.goals, 'list').mockResolvedValueOnce([goal(95)] as never).mockResolvedValue([fresh] as never);
+    const update = vi.spyOn(endpoints.goals, 'update').mockResolvedValue({} as never);
+    renderGoals();
+    fireEvent.click(await screen.findByLabelText('Increase progress'));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Read more EDITED', progress_percentage: 100 })));
+  });
 });

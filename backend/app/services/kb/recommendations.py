@@ -16,6 +16,7 @@ Note titles are untrusted text; they are shown as labels and never executed.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import date, datetime, time, timedelta
 
@@ -40,7 +41,7 @@ from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
 from app.services.kb import utcnow
-from app.services.kb.intel_state import delete_state, payload_of, put_state
+from app.services.kb.intel_state import delete_state, get_state, payload_of, put_state
 from app.services.kb.mastery import gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import preference_view
 
@@ -539,10 +540,9 @@ def _payload(item: dict, now: datetime, prefs_minutes: int, ttl_days: int) -> di
     return out
 
 
-def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
-    """The single recommendation list: dismissals, the domain preference, the cap and expiry all applied."""
+def _ranked(db: Session, user_id: int, *, cap: int | None) -> list[dict]:
+    """Ranked payloads after dismissals, the domain preference and expiry. ``cap=None`` keeps them all."""
     now = utcnow()
-    cap = min(limit, settings.KB_INTEL_RECOMMENDATION_CAP)
     view = preference_view(db, user_id)
     # Only a domain the user switched off explicitly is honoured; inferred or unknown values are not applied.
     off = (
@@ -557,10 +557,77 @@ def list_recommendations(db: Session, user_id: int, *, limit: int = 5) -> dict:
     ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS
     payloads = [p for p in (_payload(i, now, minutes, ttl) for i in items) if p is not None]
     payloads.sort(key=lambda p: (-p["priority"], p["id"]))
-    payloads = payloads[:cap]
+    return payloads if cap is None else payloads[:cap]
+
+
+def list_recommendations(db: Session, user_id: int, *, limit: int = 5, commit_impressions: bool = False) -> dict:
+    """The single recommendation list: dismissals, the domain preference, the cap and expiry all applied.
+
+    Serving it logs an impression per item (once per fingerprint and day). ``commit_impressions`` persists that
+    now; a GET route passes True, a caller mid-turn does not.
+    """
+    payloads = _ranked(db, user_id, cap=min(limit, settings.KB_INTEL_RECOMMENDATION_CAP))
     for rank, p in enumerate(payloads, start=1):
         p["rank"] = rank
+    record_impressions(db, user_id, payloads, commit=commit_impressions)
     return {"items": payloads, "total": len(payloads), "weights": settings.kb_recommendation_weights}
+
+
+def next_items(db: Session, user_id: int, *, limit: int = 1, commit_impressions: bool = False) -> list[dict]:
+    """GET /api/kb/recommend/next, derived from the unified list (R5).
+
+    Only topic items come back: the card reads ``ready``, ``blocked_by`` and ``reasons``, which only a topic has.
+    A topic keeps every key ``next_action.recommend`` returned (its values win), and the unified fields are added
+    to it, so existing clients read the same values as before.
+    """
+    topics = {
+        f"study:{rec['topic_id']}": rec
+        for rec in next_action_service.ranked_pool(db, user_id, apply_dismissals=True)
+    }
+    out: list[dict] = []
+    for item in _ranked(db, user_id, cap=None):
+        rec = topics.get(item["id"])
+        if rec is None:
+            continue
+        legacy = {k: v for k, v in rec.items() if k not in next_action_service.INTERNAL_KEYS}
+        out.append({**{k: v for k, v in item.items() if k not in legacy}, **legacy})
+        if len(out) == limit:
+            break
+    for rank, row in enumerate(out, start=1):
+        row["rank"] = rank
+    record_impressions(db, user_id, out, commit=commit_impressions)
+    return out
+
+
+IMPRESSION_KIND = "impression"
+
+
+def _impression_key(item_id: str, fingerprint: str, day: str) -> str:
+    return hashlib.sha256(f"{item_id}|{fingerprint}|{day}".encode("utf-8")).hexdigest()
+
+
+def record_impressions(
+    db: Session, user_id: int, items: list[dict], *, day: date | None = None, commit: bool = False
+) -> int:
+    """Log that these items were served: one row per item, fingerprint and day. Repeat reads add nothing.
+
+    Flushes only unless ``commit`` is set: a caller mid-turn (the tutor) keeps its own transaction boundary, and a
+    GET route asks for ``commit`` so its impressions persist. Returns the number of new rows.
+    """
+    day_str = (day or date.today()).isoformat()
+    written = 0
+    for item in items:
+        key = _impression_key(item["id"], item["fingerprint"], day_str)
+        if get_state(db, user_id, IMPRESSION_KIND, key) is not None:
+            continue
+        put_state(
+            db, user_id, IMPRESSION_KIND, key,
+            status="shown", fingerprint=item["fingerprint"], payload={"item": item["id"], "day": day_str},
+        )
+        written += 1
+    if written and commit:
+        db.commit()
+    return written
 
 
 # --------------------------------------------------------------------------- #
@@ -651,13 +718,25 @@ def record_feedback(db: Session, user_id: int, item_id: str, action: str) -> dic
     return {"ok": True, "item_id": item_id, "action": action}
 
 
+def _rate(part: int, whole: int) -> float | None:
+    return round(part / whole, 4) if whole else None
+
+
 def outcome_counts(db: Session, user_id: int) -> dict:
-    """Accepted, completed and dismissed counts for P8-09.
+    """Counts and rates for P8-09.
+
+    ``shown`` is the number of distinct items served at least once (impression rows). ``acceptance_rate`` and
+    ``dismissal_rate`` divide by ``shown``, and their numerators count shown items only, so they stay in [0, 1].
+    ``completion_rate`` is completed over accepted. A rate is None while its denominator is 0.
 
     Completion is derived, not stored: an accepted item counts as completed when a source it was built from
-    is now completed (assignment, task, project) or its topic is covered and cleared. Impressions are not
-    tracked, so acceptance and completion rates over shown items cannot be computed yet (report, not done).
+    is now completed (assignment, task, project) or its topic is covered and cleared.
     """
+    shown = {
+        (payload_of(r) or {}).get("item")
+        for r in db.query(IntelState).filter(IntelState.user_id == user_id, IntelState.kind == IMPRESSION_KIND)
+    }
+    shown.discard(None)
     rows = (
         db.query(IntelState)
         .filter(IntelState.user_id == user_id, IntelState.kind == next_action_service.SUPPRESS_KIND)
@@ -666,7 +745,17 @@ def outcome_counts(db: Session, user_id: int) -> dict:
     accepted = [r for r in rows if r.status == "accepted"]
     dismissed = [r for r in rows if r.status == "dismissed"]
     completed = sum(1 for row in accepted if _resolved(db, user_id, (payload_of(row) or {}).get("evidence", [])))
-    return {"accepted": len(accepted), "completed": completed, "dismissed": len(dismissed)}
+    shown_accepted = sum(1 for r in accepted if r.item_key in shown)
+    shown_dismissed = sum(1 for r in dismissed if r.item_key in shown)
+    return {
+        "shown": len(shown),
+        "accepted": len(accepted),
+        "completed": completed,
+        "dismissed": len(dismissed),
+        "acceptance_rate": _rate(shown_accepted, len(shown)),
+        "dismissal_rate": _rate(shown_dismissed, len(shown)),
+        "completion_rate": _rate(completed, len(accepted)),
+    }
 
 
 def _resolved(db: Session, user_id: int, sources: list[str]) -> bool:

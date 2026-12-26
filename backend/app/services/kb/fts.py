@@ -15,10 +15,12 @@ from __future__ import annotations
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 from app.config import settings
 from app.services.kb.retirement import RETIRED_STATUSES
@@ -45,6 +47,33 @@ STOPWORDS = frozenset(
     "only own same this that these those it its he she they them their his "
     "her our my your me him us you what which who whom whose".split()
 )
+
+
+def _engine_of(bind: Engine | Connection) -> Engine:
+    """The engine behind ``bind``: the key for the per-engine bookkeeping below."""
+    return bind.engine if isinstance(bind, Connection) else bind
+
+
+@contextmanager
+def _read_conn(bind: Engine | Connection) -> Iterator[Connection]:
+    """Connection for a read. A ``Connection`` is the caller's own: nothing is checked out or returned,
+    so a write the caller still has pending on it is neither rolled back nor committed here.
+    """
+    if isinstance(bind, Connection):
+        yield bind
+    else:
+        with bind.connect() as conn:
+            yield conn
+
+
+@contextmanager
+def _write_conn(bind: Engine | Connection) -> Iterator[Connection]:
+    """Transaction for DDL or a rebuild. On a ``Connection`` the caller owns the commit."""
+    if isinstance(bind, Connection):
+        yield bind
+    else:
+        with bind.begin() as conn:
+            yield conn
 
 
 class FtsBackend(ABC):
@@ -75,8 +104,8 @@ class SQLiteFtsBackend(FtsBackend):
     def ensure_schema(self, engine: Engine) -> None:
         _ensure_fts_ddl(engine)
 
-    def rebuild(self, engine: Engine) -> int:
-        with engine.begin() as conn:
+    def rebuild(self, engine: Engine | Connection) -> int:
+        with _write_conn(engine) as conn:
             conn.execute(text("DELETE FROM kb_fts"))
             conn.execute(
                 text(
@@ -117,7 +146,7 @@ class SQLiteFtsBackend(FtsBackend):
             LIMIT :limit
             """
         )
-        with engine.connect() as conn:
+        with _read_conn(engine) as conn:
             rows = conn.execute(
                 sql, {"q": fts_query, "uid": user_id, "limit": limit}
             ).fetchall()
@@ -163,7 +192,7 @@ def _ensure_fts_ddl(engine: Engine) -> None:
     Called by ``ensure_schema`` (startup) and lazily by ``ensure_fts_schema``
     so tests that swap in an in-memory engine still get a working index.
     """
-    with engine.begin() as conn:
+    with _write_conn(engine) as conn:
         # A stale kb_fts from an older schema (e.g. created before the seq
         # column was added) breaks triggers/queries. Detect and recreate it.
         cols = {
@@ -367,8 +396,8 @@ __all__ = [
 ]
 
 
-def ensure_fts_schema_for(engine: Engine) -> None:
-    """Ensure the FTS schema exists on the given engine, if enabled.
+def ensure_fts_schema_for(bind: Engine | Connection) -> None:
+    """Ensure the FTS schema exists on the given engine or connection, if enabled.
 
     Used by ``KbSearcher`` so retrieval self-heals when a session is bound to
     an engine (e.g. an in-memory test engine) that never ran the startup hook.
@@ -379,13 +408,14 @@ def ensure_fts_schema_for(engine: Engine) -> None:
     """
     if not settings.KB_FTS_ENABLED:
         return
-    if id(engine) not in _initialized_engines:
-        get_fts_backend().ensure_schema(engine)
-        _initialized_engines.add(id(engine))
-    _heal_drift(engine)
+    key = id(_engine_of(bind))
+    if key not in _initialized_engines:
+        get_fts_backend().ensure_schema(bind)
+        _initialized_engines.add(key)
+    _heal_drift(bind)
 
 
-def _heal_drift(engine: Engine) -> None:
+def _heal_drift(bind: Engine | Connection) -> None:
     """Reconcile the FTS index + triggers with ``kb_chunks``.
 
     Handles three divergences cheaply:
@@ -397,8 +427,9 @@ def _heal_drift(engine: Engine) -> None:
     Only "has rows or not" is decided, so existence probes replace the full row
     counts that used to run on every search.
     """
+    key = id(_engine_of(bind))
     try:
-        with engine.connect() as conn:
+        with _read_conn(bind) as conn:
             trigger_ok = conn.execute(
                 text(
                     "SELECT count(*) FROM sqlite_master "
@@ -412,15 +443,15 @@ def _heal_drift(engine: Engine) -> None:
             # triggers AND orphaned stale kb_fts rows that will collide with
             # fresh chunk rowids. Re-create the DDL, then clear stale rows by
             # rebuilding from the (possibly empty) chunk table.
-            _initialized_engines.discard(id(engine))
-            get_fts_backend().ensure_schema(engine)
-            get_fts_backend().rebuild(engine)
-            _initialized_engines.add(id(engine))
+            _initialized_engines.discard(key)
+            get_fts_backend().ensure_schema(bind)
+            get_fts_backend().rebuild(bind)
+            _initialized_engines.add(key)
             return
         if not fts_has_rows and chunks_exist:
-            get_fts_backend().rebuild(engine)
+            get_fts_backend().rebuild(bind)
         elif fts_has_rows and not chunks_exist:
-            with engine.begin() as conn:
+            with _write_conn(bind) as conn:
                 conn.execute(text("DELETE FROM kb_fts"))
     except Exception as exc:  # noqa: BLE001 — never fail retrieval on heal
         logger.warning("FTS drift heal skipped (%s)", exc)

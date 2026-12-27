@@ -437,7 +437,7 @@ def _store(db: Session, plan: LearningPlan, schedule: dict, missed_ids: list[int
     return current
 
 
-_MARK_KEYS = ("pinned", "rescheduled_from", "missed_count", "reason")
+_MARK_KEYS = ("pinned", "rescheduled_from", "missed_count", "reason", "due")
 
 
 def accept_proposal(db: Session, plan: LearningPlan) -> dict:
@@ -600,6 +600,10 @@ def _build_schedule(
             rescheduled_from=placed[t.id].isoformat(), missed_count=(t.missed_count or 0) + 1,
             reason=f"missed on {placed[t.id].isoformat()}, placed again; {marks[t.id]['reason']}",
         )
+    # F4: a session for a topic whose exam is inside the window is due on that exam's date.
+    for t in todo:
+        if study_priority.in_exam_window(priorities[t.id]):
+            marks[t.id]["due"] = priorities[t.id]["exam_date"]
 
     engine = "deterministic"
     slots: list[str] = []

@@ -20,6 +20,8 @@ from app.services.kb import KbService, utcnow
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.dependencies import topological_order
 from app.services.kb import learner_state, study_priority
+from app.services.kb.day_window import local_today
+from app.services.kb.forecast import next_exam
 from app.services.prompts import study_plan_prompt
 
 DEFAULT_HOURS_PER_DAY = 2.0
@@ -162,10 +164,12 @@ def generate_study_plan(
 
 
 def _exam_for(db: Session, profile: SubjectProfile, exam_id: int | None) -> Exam | None:
+    """The explicit exam, else the same resolver the readiness and priority code uses (F4), else None."""
     if exam_id is None:
-        return None
-    exam = db.get(Exam, exam_id)
-    return exam
+        if profile.curriculum_subject_id is None:
+            return None
+        return next_exam(db, profile.user_id, profile.curriculum_subject_id)
+    return db.get(Exam, exam_id)
 
 
 def _exam_date(db: Session, profile: SubjectProfile, exam: Exam | None) -> date:
@@ -180,7 +184,8 @@ def _exam_date(db: Session, profile: SubjectProfile, exam: Exam | None) -> date:
                     return datetime.strptime(token, "%Y-%m-%d").date()
                 except ValueError:
                     continue
-    return date.today() + timedelta(days=14)
+    # Estimate only: no exam row and no syllabus deadline. exam_id stays None in the prep result.
+    return local_today() + timedelta(days=14)
 
 
 def _topic_weight(topic: Topic, states: dict[int, dict]) -> float:
@@ -209,7 +214,7 @@ def generate_exam_prep(
     subject_id = profile.curriculum_subject_id
     exam = _exam_for(db, profile, exam_id)
     target = _exam_date(db, profile, exam)
-    today = date.today()
+    today = local_today()
     days_left = max(1, (target - today).days)
     if days_left > 365:
         days_left = 365

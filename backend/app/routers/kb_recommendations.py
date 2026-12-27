@@ -29,6 +29,15 @@ def list_recommendations(
     return rec_service.list_recommendations(db, current_user.id, limit=limit, commit_impressions=True)
 
 
+@router.get("/recommendations/dismissed")
+def list_dismissed_recommendations(
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    items = rec_service.dismissed(db, current_user.id)
+    return {"items": items, "total": len(items)}
+
+
 class RecommendationFeedbackRequest(BaseModel):
     action: str = Field(pattern="^(accept|skip)$")
 

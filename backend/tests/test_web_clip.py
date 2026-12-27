@@ -1001,6 +1001,27 @@ class TestClipApi:
         assert items[0]["document_id"] == stored.id
         assert items[0]["source_url"] == "https://example.com/article"
 
+    def test_confirm_runs_fts_on_the_request_connection(self, client, db_session, net, monkeypatch):
+        # W-L(1): the FTS self-heal must get the request session's connection, not the pooled engine.
+        from sqlalchemy.engine import Connection
+
+        seen: list[type] = []
+        real_ensure = web_clip.fts.ensure_fts_schema_for
+
+        def spy(bind):
+            seen.append(type(bind))
+            return real_ensure(bind)
+
+        monkeypatch.setattr(web_clip.fts, "ensure_fts_schema_for", spy)
+        net(FakeResolver({"example.com": [PUBLIC_IP]}), FakeTransport([html_response(), html_response()]))
+        monkeypatch.setattr(web_clip, "embed_after_ingest", lambda db, uid, ids: {})
+        monkeypatch.setattr(web_clip.lifecycle, "schedule_refresh", lambda *a, **k: None)
+
+        preview = client.post("/api/kb/clips/preview", json={"url": "https://example.com/article"}).json()
+        resp = client.post("/api/kb/clips/confirm", json=_confirm_body(preview))
+        assert resp.status_code == 200, resp.text
+        assert seen and all(issubclass(t, Connection) for t in seen), seen
+
     @pytest.mark.parametrize(
         "refetched_body",
         [

@@ -20,6 +20,7 @@ import hashlib
 import logging
 from datetime import date, datetime, time, timedelta
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -41,7 +42,7 @@ from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
 from app.services.kb import utcnow
-from app.services.kb.intel_state import delete_state, get_state, payload_of, put_state
+from app.services.kb.intel_state import add_state_if_absent, delete_state, payload_of, put_state
 from app.services.kb.mastery import WEAK_LIST_STATES, gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import preference_view
 
@@ -611,18 +612,24 @@ def record_impressions(
     GET route asks for ``commit`` so its impressions persist. Returns the number of new rows.
     """
     day_str = (day or date.today()).isoformat()
-    written = 0
-    for item in items:
-        key = _impression_key(item["id"], item["fingerprint"], day_str)
-        if get_state(db, user_id, IMPRESSION_KIND, key) is not None:
-            continue
-        put_state(
-            db, user_id, IMPRESSION_KIND, key,
-            status="shown", fingerprint=item["fingerprint"], payload={"item": item["id"], "day": day_str},
-        )
-        written += 1
-    if written and commit:
-        db.commit()
+    try:
+        written = 0
+        for item in items:
+            key = _impression_key(item["id"], item["fingerprint"], day_str)
+            written += add_state_if_absent(
+                db, user_id, IMPRESSION_KIND, key,
+                status="shown", fingerprint=item["fingerprint"], payload={"item": item["id"], "day": day_str},
+            )
+        if written and commit:
+            db.commit()
+    except SQLAlchemyError:
+        # Best-effort: a GET route must still serve its list. Only a route that owns the transaction (commit) may
+        # roll back; a mid-turn caller keeps its own transaction and sees the error.
+        if not commit:
+            raise
+        db.rollback()
+        logger.warning("recommendation impressions not logged for user %s", user_id, exc_info=True)
+        return 0
     return written
 
 
@@ -678,6 +685,31 @@ def restore(db: Session, user_id: int, item_id: str) -> dict:
         "fingerprint": None,
         "reevaluate_after": None,
     }
+
+
+def dismissed(db: Session, user_id: int, now: datetime | None = None) -> list[dict]:
+    """Dismissals that still hide a current item, by the list's own rule (status, fingerprint, time).
+
+    Lets the owner restore an item after a reload. The item's title and reevaluation condition come
+    from the current candidate, so the list shows exactly what the list endpoint hides.
+    """
+    now = now or utcnow()
+    rows = next_action_service.suppressing_rows(db, user_id)
+    out = []
+    for item in _all_items(db, user_id, date.today()):
+        row = rows.get(item["id"])
+        if row is None or row.status != "dismissed" or not next_action_service.is_suppressed(row, item["fingerprint"], now):
+            continue
+        out.append({
+            "id": item["id"],
+            "title": item["title"],
+            "domain": item["domain"],
+            "dismissed_at": _iso(row.updated_at),
+            "reevaluate_after": _iso(row.reevaluate_after),
+            "reevaluate_when": "deadline_passed" if item.get("deadline") is not None else "evidence_changed",
+        })
+    out.sort(key=lambda d: d["dismissed_at"] or "", reverse=True)
+    return out
 
 
 def _state_result(row: IntelState) -> dict:
@@ -777,6 +809,7 @@ def _resolved(db: Session, user_id: int, sources: list[str]) -> bool:
 __all__ = [
     "candidates",
     "dismiss",
+    "dismissed",
     "list_recommendations",
     "outcome_counts",
     "record_feedback",

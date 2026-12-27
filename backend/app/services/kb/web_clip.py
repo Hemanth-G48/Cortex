@@ -1100,11 +1100,11 @@ def confirm_clip(
     word_count = len(content.split())
     reading_time = max(1, round(word_count / 200 * 60)) if word_count else None
 
-    # Ensure the FTS sync triggers exist before chunks are inserted, without
-    # doing it inside the ingest transaction (SQLite DDL opens its own
-    # connection; see pipeline.re_chunk). Best-effort: keyword search self-heals.
+    # Ensure the FTS sync triggers exist before chunks are inserted. Runs on the
+    # session's own connection (W-L), so no pooled connection rolls back pending writes.
+    # Best-effort: keyword search self-heals.
     try:
-        fts.ensure_fts_schema_for(db.bind)
+        fts.ensure_fts_schema_for(db.connection())
     except Exception:  # noqa: BLE001 — semantic search still works
         logger.warning("Could not ensure the FTS schema before a clip", exc_info=True)
 

@@ -1,32 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Badge, Button } from '../../design/ui';
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX } from '../../design/icons';
 import type { Quiz as QuizModel, QuizAttemptResult } from '../../services/api';
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+import { ChoiceList, letterOf } from '../practice/ChoiceList';
+import { Notice } from '../practice/Notice';
+import { useDrillKeys } from '../practice/useDrillKeys';
+import '../practice/practice.css';
 
 interface QuizProps {
   quiz: QuizModel;
   onSubmit: (answers: (number | null)[]) => Promise<QuizAttemptResult | null>;
   onExit: () => void;
   onRetry?: () => void;
+  /** Resume an unfinished run (the Practice hub keeps it across a tab change). */
+  resume?: QuizProgress;
+  /** Called whenever the learner moves or answers, so the caller can keep the run. */
+  onProgress?: (progress: QuizProgress) => void;
 }
 
-/** Full quiz flow: question navigation, selection, results with explanations (plan Phase 66). */
-export const Quiz = ({ quiz, onSubmit, onExit, onRetry }: QuizProps) => {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(() => quiz.questions.map(() => null));
+export interface QuizProgress {
+  answers: (number | null)[];
+  index: number;
+}
+
+const bar = (ratio: number) => ({ '--pr-w': `${ratio * 100}%` }) as CSSProperties;
+
+/** Full quiz flow: question navigation, selection, results with explanations (plan Phase 66). Keys: 1-9 choose, Enter next/submit. */
+export const Quiz = ({ quiz, onSubmit, onExit, onRetry, resume, onProgress }: QuizProps) => {
+  const [index, setIndex] = useState(resume?.index ?? 0);
+  const [answers, setAnswers] = useState<(number | null)[]>(() => resume?.answers ?? quiz.questions.map(() => null));
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<QuizAttemptResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const questions = quiz.questions;
   const total = questions.length;
   const answered = answers.filter((a) => a !== null).length;
   const allAnswered = answered === total;
+  const q = questions[index];
+  useEffect(() => { if (!result) onProgress?.({ answers, index }); }, [answers, index, result, onProgress]);
+
+  const choose = (oi: number) => setAnswers((prev) => prev.map((a, i) => (i === index ? oi : a)));
 
   const submit = async () => {
+    if (!allAnswered || submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
       const r = await onSubmit(answers);
       if (r) setResult(r);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not submit this quiz.');
     } finally {
       setSubmitting(false);
     }
@@ -38,194 +62,82 @@ export const Quiz = ({ quiz, onSubmit, onExit, onRetry }: QuizProps) => {
     setIndex(0);
   };
 
+  useDrillKeys({
+    enabled: !result && !!q,
+    onChoose: (i) => { if (q && i < q.options.length) choose(i); },
+    onSubmit: () => {
+      if (allAnswered && index === total - 1) void submit();
+      else setIndex((i) => Math.min(total - 1, i + 1));
+    },
+  });
+
   // ── Results view ──
   if (result) {
     const pct = result.percentage;
-    const color = pct >= 80 ? 'var(--success)' : pct >= 50 ? 'var(--warning)' : 'var(--danger)';
-    const verdict = pct >= 80 ? 'Excellent!' : pct >= 50 ? 'Good effort' : 'Keep practicing';
+    const tone = pct >= 80 ? 'success' : pct >= 50 ? 'warning' : 'danger';
+    const verdict = pct >= 80 ? 'Excellent' : pct >= 50 ? 'Good effort' : 'Keep practicing';
     return (
-      <div className="card" style={{ borderColor: color }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem', color }}>{verdict}</div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              You scored {result.score} / {result.total}
-            </div>
+      <div className="pr-card">
+        <div className="pr-session-head">
+          <div className="pr-grow">
+            <p className="pr-card-title">{verdict}</p>
+            <p className="pr-small">You scored {result.score} / {result.total}</p>
           </div>
-          <div
-            role="img"
-            aria-label={`Score ${Math.round(pct)} percent`}
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 800,
-              fontSize: '1.05rem',
-              color,
-              background: `${color}1a`,
-              border: `3px solid ${color}`,
-            }}
-          >
-            {Math.round(pct)}%
-          </div>
+          <Badge tone={tone}><span role="img" aria-label={`Score ${Math.round(pct)} percent`}>{Math.round(pct)}%</span></Badge>
         </div>
-
-        <div style={{ marginTop: '1.25rem', display: 'grid', gap: '0.6rem' }}>
-          {questions.map((q, qi) => {
+        <ol className="pr-list">
+          {questions.map((qq, qi) => {
             const item = result.results.find((r) => r.question_index === qi);
             const ok = item?.correct ?? false;
             return (
-              <div
-                key={qi}
-                style={{
-                  border: `1px solid ${ok ? 'var(--success)' : 'var(--danger)'}`,
-                  borderRadius: 'var(--radius)',
-                  padding: '0.7rem 0.9rem',
-                  background: ok ? 'var(--success-muted, transparent)' : 'var(--danger-muted, transparent)',
-                }}
-              >
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.3rem' }}>
-                  {ok ? '✅' : '❌'} Q{qi + 1}. {q.question}
-                </div>
+              <li key={qi} className={`pr-result ${ok ? 'is-correct' : 'is-wrong'}`}>
+                <p className="pr-verdict">
+                  {ok ? <CircleCheck size={18} aria-hidden="true" /> : <CircleX size={18} aria-hidden="true" />}
+                  <span><span className="ds-sr-only">{ok ? 'Correct. ' : 'Incorrect. '}</span>Q{qi + 1}. {qq.question}</span>
+                </p>
                 {!ok && item && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                    Correct answer: <strong>{LETTERS[item.correct_index]} — {q.options[item.correct_index]}</strong>
-                  </div>
+                  <p className="pr-small">Correct answer: <strong>{letterOf(item.correct_index)} — {qq.options[item.correct_index]}</strong></p>
                 )}
-                {item?.explanation && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>{item.explanation}</div>
-                )}
-                {item?.evidence && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                    Source: <q>{item.evidence}</q>
-                  </div>
-                )}
-              </div>
+                {item?.explanation && <p className="pr-small pr-muted">{item.explanation}</p>}
+                {item?.evidence && <p className="pr-small pr-muted">Source: <q>{item.evidence}</q></p>}
+              </li>
             );
           })}
-        </div>
-
+        </ol>
         {!!result.xp_awarded && (
-          <div
-            role="status"
-            aria-label={`Earned ${result.xp_awarded} XP`}
-            style={{
-              marginTop: '1rem',
-              padding: '0.6rem 0.9rem',
-              borderRadius: 'var(--radius)',
-              background: 'var(--success-muted, rgba(52,211,153,0.12))',
-              border: '1px solid var(--success)',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-            }}
-          >
-            ⚡ +{result.xp_awarded} XP earned for passing!
-          </div>
+          <Notice tone="info" role="status"><span aria-label={`Earned ${result.xp_awarded} XP`}>+{result.xp_awarded} XP earned for passing</span></Notice>
         )}
-
-        <div className="modal-actions" style={{ marginTop: '1.25rem' }}>
-          <button type="button" className="btn btn-ghost" onClick={onExit}>Close</button>
-          <button type="button" className="btn btn-primary" onClick={retry}>↺ Retake</button>
-          {onRetry && (
-            <button type="button" className="btn btn-ghost" onClick={onRetry}>✨ New questions</button>
-          )}
+        <div className="pr-row">
+          <Button onClick={onExit}>Close</Button>
+          <Button variant="primary" onClick={retry}>Retake</Button>
+          {onRetry && <Button onClick={onRetry}>New questions</Button>}
         </div>
       </div>
     );
   }
 
   // ── Question view ──
-  const q = questions[index];
   return (
-    <div className="card">
-      {/* Progress */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Question {index + 1} of {total}</span>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{answered} / {total} answered</span>
+    <div className="pr-card">
+      <div className="pr-session-head">
+        <span className="pr-small">Question {index + 1} of {total}</span>
+        <span className="pr-small pr-spacer">{answered} / {total} answered</span>
       </div>
-      <div style={{ height: 6, borderRadius: 3, overflow: 'hidden', background: 'var(--bg-hover)', marginBottom: '1.25rem' }}>
-        <div style={{ height: '100%', width: `${((index + 1) / total) * 100}%`, background: 'var(--accent)', borderRadius: 3, transition: 'width 0.3s ease' }} />
+      <div className="pr-bar" role="progressbar" aria-label="Quiz progress" aria-valuemin={1} aria-valuemax={total} aria-valuenow={index + 1}>
+        <span style={bar((index + 1) / total)} />
       </div>
-
-      <h3 style={{ fontSize: '1rem', fontWeight: 700, lineHeight: 1.5, marginBottom: '1.25rem' }}>{q.question}</h3>
-
-      <div
-        role="radiogroup"
-        aria-label="Answer options"
-        onKeyDown={(e) => {
-          // Arrow keys move the selection (a11y Phase 93); Enter/Space handled natively.
-          if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-            e.preventDefault();
-            setAnswers((prev) => prev.map((a, i) => (i === index ? Math.min(q.options.length - 1, (a ?? -1) + 1) : a)));
-          } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-            e.preventDefault();
-            setAnswers((prev) => prev.map((a, i) => (i === index ? Math.max(0, (a ?? q.options.length) - 1) : a)));
-          }
-        }}
-        style={{ display: 'grid', gap: '0.55rem' }}
-      >
-        {q.options.map((opt, oi) => {
-          const selected = answers[index] === oi;
-          return (
-            <button
-              key={oi}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={`Option ${LETTERS[oi] ?? oi + 1}: ${opt}`}
-              onClick={() => setAnswers((prev) => prev.map((a, i) => (i === index ? oi : a)))}
-              style={{
-                textAlign: 'left',
-                padding: '0.7rem 0.9rem',
-                borderRadius: 'var(--radius)',
-                border: `1px solid ${selected ? 'var(--accent)' : 'var(--border)'}`,
-                background: selected ? 'var(--accent-muted, transparent)' : 'var(--bg-hover)',
-                cursor: 'pointer',
-                color: 'var(--text-primary)',
-                fontSize: '0.88rem',
-                display: 'flex',
-                gap: '0.6rem',
-                alignItems: 'flex-start',
-                transition: 'border-color 0.15s ease, background 0.15s ease',
-              }}
-            >
-              <span style={{ fontWeight: 800, color: selected ? 'var(--accent)' : 'var(--text-muted)' }}>
-                {LETTERS[oi] ?? oi + 1}
-              </span>
-              <span>{opt}</span>
-            </button>
-          );
-        })}
+      <h3 className="pr-q-text is-large">{q.question}</h3>
+      <ChoiceList radio options={q.options} selected={answers[index]} onSelect={choose} label="Answer options" />
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <div className="pr-row">
+        <Button leadingIcon={<ChevronLeft size={16} />} onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>Previous</Button>
+        <Button trailingIcon={<ChevronRight size={16} />} onClick={() => setIndex((i) => Math.min(total - 1, i + 1))} disabled={index === total - 1}>Next</Button>
+        <Button variant="primary" className="pr-spacer" onClick={() => void submit()} disabled={!allAnswered || submitting}>{submitting ? 'Submitting…' : 'Submit quiz'}</Button>
       </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.6rem', marginTop: '1.25rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
-          <button type="button" className="btn btn-ghost" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-            ← Prev
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}
-            disabled={index === total - 1}
-          >
-            Next →
-          </button>
-        </div>
-        <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={!allAnswered || submitting}>
-          {submitting ? 'Submitting…' : `Submit Quiz`}
-        </button>
-      </div>
-      {!allAnswered && (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
-          Answer all {total} questions to submit.
-        </p>
+      {!allAnswered ? (
+        <p className="pr-hint">Answer all {total} questions to submit. Keys: <kbd className="pr-kbd">1</kbd>–<kbd className="pr-kbd">{Math.max(q.options.length, 1)}</kbd> choose · <kbd className="pr-kbd">Enter</kbd> next</p>
+      ) : (
+        <p className="pr-hint">All answered. <kbd className="pr-kbd">Enter</kbd> on the last question submits.</p>
       )}
     </div>
   );

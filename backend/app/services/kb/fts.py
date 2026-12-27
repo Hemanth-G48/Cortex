@@ -419,8 +419,9 @@ def _heal_drift(bind: Engine | Connection) -> None:
     """Reconcile the FTS index + triggers with ``kb_chunks``.
 
     Handles three divergences cheaply:
-    - The sync trigger is missing (e.g. a ``drop_all``/``create_all`` in tests
-      dropped ``kb_chunks`` and took its triggers with it) → re-run the DDL.
+    - The FTS table or its sync trigger is missing (a ``drop_all``/``create_all``
+      in tests took the triggers with ``kb_chunks``; a rollback of the caller's
+      transaction takes the table, which was created inside it) → re-run the DDL.
     - ``kb_chunks`` has rows but ``kb_fts`` is empty → full rebuild.
     - ``kb_fts`` has stale rows but ``kb_chunks`` is empty (table reset) → clear.
 
@@ -430,19 +431,22 @@ def _heal_drift(bind: Engine | Connection) -> None:
     key = id(_engine_of(bind))
     try:
         with _read_conn(bind) as conn:
-            trigger_ok = conn.execute(
-                text(
-                    "SELECT count(*) FROM sqlite_master "
-                    "WHERE type='trigger' AND name='kb_fts_ai'"
+            # One catalog read for both objects: the table and the trigger are
+            # created together and must both be present for the index to work.
+            present = {
+                row[0]
+                for row in conn.execute(
+                    text("SELECT name FROM sqlite_master WHERE name IN ('kb_fts', 'kb_fts_ai')")
                 )
-            ).scalar()
-            fts_has_rows = bool(conn.execute(text("SELECT EXISTS(SELECT 1 FROM kb_fts)")).scalar())
+            }
+            ddl_ok = {"kb_fts", "kb_fts_ai"} <= present
+            fts_has_rows = ddl_ok and bool(conn.execute(text("SELECT EXISTS(SELECT 1 FROM kb_fts)")).scalar())
             chunks_exist = bool(conn.execute(text("SELECT EXISTS(SELECT 1 FROM kb_chunks)")).scalar())
-        if not trigger_ok:
-            # The chunk table was reset (e.g. test drop_all), which dropped the
-            # triggers AND orphaned stale kb_fts rows that will collide with
-            # fresh chunk rowids. Re-create the DDL, then clear stale rows by
-            # rebuilding from the (possibly empty) chunk table.
+        if not ddl_ok:
+            # The index DDL is gone (test drop_all, or a rollback of the transaction
+            # that first ran it). Stale kb_fts rows would collide with fresh chunk
+            # rowids. Re-create the DDL, then clear stale rows by rebuilding from
+            # the (possibly empty) chunk table.
             _initialized_engines.discard(key)
             get_fts_backend().ensure_schema(bind)
             get_fts_backend().rebuild(bind)

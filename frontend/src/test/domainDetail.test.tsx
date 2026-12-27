@@ -124,10 +124,10 @@ describe('DomainDetail (folder-derived domain page)', () => {
 
   it('opens the domain from its folder — documents listed with zero gap/LLM calls', async () => {
     renderDomain();
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
 
     // Breadcrumb links back to the owning course.
-    expect(screen.getByRole('link', { name: /Cybersecurity/ })).toHaveAttribute('href', '/courses/1');
+    expect(screen.getByRole('link', { name: 'Cybersecurity' })).toHaveAttribute('href', '/courses/1');
     // Documents come straight from the folder (no manual assignment).
     expect(screen.getByText('SQL Injection')).toBeInTheDocument();
     expect(screen.getByText('XSS')).toBeInTheDocument();
@@ -149,9 +149,9 @@ describe('DomainDetail (folder-derived domain page)', () => {
     });
 
     renderDomain();
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('domain-gap-analysis-panel')).toBeInTheDocument());
 
     // The GET returned the saved snapshot — no recompute POST.
@@ -160,10 +160,10 @@ describe('DomainDetail (folder-derived domain page)', () => {
     expect(screen.getByTestId('domain-gaps-cached-notice')).toBeInTheDocument();
     expect(screen.getByText(/saved analysis from/)).toBeInTheDocument();
     // Actionable engine renders.
-    expect(screen.getByText(/Learn This Next/)).toBeInTheDocument();
-    expect(screen.getByText(/Your Strengths/)).toBeInTheDocument();
+    expect(screen.getByText(/Learn this next/)).toBeInTheDocument();
+    expect(screen.getByText(/Your strengths/)).toBeInTheDocument();
     expect(screen.getByText(/CSRF/)).toBeInTheDocument();
-    expect(screen.getByText(/Knowledge Gaps/)).toBeInTheDocument();
+    expect(screen.getByText(/Knowledge gaps/)).toBeInTheDocument();
   });
 
   it('warns when new notes landed in the folder since the saved analysis', async () => {
@@ -175,12 +175,12 @@ describe('DomainDetail (folder-derived domain page)', () => {
     });
 
     renderDomain();
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('domain-gaps-cached-notice')).toBeInTheDocument());
 
     const notice = screen.getByTestId('domain-gaps-cached-notice');
-    expect(notice.className).toContain('notice-warning');
+    expect(notice.className).toContain('is-warning');
     expect(screen.getByText(/3 new notes/)).toBeInTheDocument();
     expect(screen.getByText(/were added to this folder since/)).toBeInTheDocument();
   });
@@ -200,8 +200,8 @@ describe('DomainDetail (folder-derived domain page)', () => {
     });
 
     renderDomain();
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('domain-gap-analysis-panel')).toBeInTheDocument());
     expect(screen.getByTestId('domain-gaps-cached-notice')).toBeInTheDocument();
 
@@ -225,26 +225,27 @@ describe('DomainDetail (folder-derived domain page)', () => {
     } as unknown as KbDomainGapsResponse);
 
     renderDomain();
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('domain-gap-analysis-panel')).toBeInTheDocument());
 
     // Empty-state text renders instead of a crash.
     expect(screen.getByText('Gap analysis complete.')).toBeInTheDocument();
-    expect(screen.getByText(/Your Strengths \(0\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Knowledge Gaps \(0\)/)).toBeInTheDocument();
-    expect(screen.queryByText(/Learn This Next/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Recommended Learning Path/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Your strengths \(0\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Knowledge gaps \(0\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/Learn this next/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Recommended learning path/)).not.toBeInTheDocument();
   });
 
   it('shows an API error with a retry instead of a blank page', async () => {
     vi.mocked(endpoints.kb.folders.get).mockRejectedValueOnce(new Error('API 500: boom'));
 
     renderDomain();
-    await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
+    // The shared ErrorState replaces the raw "API 500" text; the failure still is not a blank page.
+    await waitFor(() => expect(screen.getByText("Couldn't load this domain")).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: /📂 Web Security/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
   });
 });

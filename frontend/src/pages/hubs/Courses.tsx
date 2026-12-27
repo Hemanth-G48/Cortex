@@ -1,12 +1,11 @@
 import { Hub } from '../../app/Hub';
 import { definePanels, named } from '../../app/hubPanels';
 
-// Hub stub (C1): every tab renders its existing page, so each old URL works from day one.
-// Owner E1 replaces a panel with its migrated, header-less component and clears `legacy`.
+// E1: the three tab panels are header-less; the hub's Page renders the one h1 and the header actions.
 const panels = definePanels([
-  { id: 'courses', load: named(() => import('../Courses'), 'Courses') },
-  { id: 'timetable', load: named(() => import('../Schedule'), 'Schedule') },
-  { id: 'grades', load: named(() => import('../Grades'), 'Grades') },
+  { id: 'courses', load: named(() => import('../Courses'), 'Courses'), legacy: false },
+  { id: 'timetable', load: named(() => import('../Schedule'), 'Schedule'), legacy: false },
+  { id: 'grades', load: named(() => import('../Grades'), 'Grades'), legacy: false },
 ]);
 
 export const CoursesHub = () => <Hub id="courses" panels={panels} />;

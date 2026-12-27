@@ -5,7 +5,7 @@ import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { QuestCentreLifeArea } from '../../services/api';
 import { QcProgress } from './Progress';
-import { XP_KEYS } from './qcData';
+
 import './quest-centre.css';
 
 interface Props {

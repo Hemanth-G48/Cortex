@@ -78,7 +78,7 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
                     {cat.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
                 </Field>
-                <Field label="Desired retention" help={`${RETENTION_MIN.toFixed(2)} to ${RETENTION_MAX.toFixed(2)}`}>
+                <Field label="Desired retention" help="Choose from 0.7 up to 0.99">
                   <Input type="number" step="0.01" min={RETENTION_MIN} max={RETENTION_MAX} value={activeRetention} onChange={(e) => setRetention(e.target.value)} />
                 </Field>
                 <Button variant="primary" loading={save.isPending} onClick={() => void onSave()}>Save strategy</Button>

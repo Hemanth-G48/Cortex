@@ -98,7 +98,7 @@ const UnitView = () => {
     />
   );
 
-  if (!Number.isFinite(unitId) || (unit.status === 'error' && unit.error?.status === 404)) {
+  if (unit.status === 'error' && unit.error?.status === 404) {
     return (
       <Page title="Unit" breadcrumb={breadcrumb}>
         <EmptyState

@@ -29,13 +29,14 @@ describe('PERF-3 SubjectWorkspace topics filter', () => {
         <Routes><Route path="/subjects/:id" element={<SubjectWorkspace />} /></Routes>
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: /Topics/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Topics/ }));
     await waitFor(() => expect(endpoints.subjects.topics.list).toHaveBeenCalledTimes(1));
-    fireEvent.click(await screen.findByRole('button', { name: 'pending' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pending' }));
     await waitFor(() => expect(endpoints.subjects.topics.list).toHaveBeenCalledWith(7, 'pending'));
     await new Promise((r) => setTimeout(r, 50));
     // One click on a filter chip = exactly one more topics request.
     expect(endpoints.subjects.topics.list).toHaveBeenCalledTimes(2);
-    expect(endpoints.subjects.timeBudget).toHaveBeenCalledTimes(2);
+    // Pacing is per profile, not per filter: one time-budget request however often the filter changes.
+    expect(endpoints.subjects.timeBudget).toHaveBeenCalledTimes(1);
   });
 });

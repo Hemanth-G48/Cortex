@@ -14,14 +14,13 @@ export const useUnit = (unitId: number, query: string, page: number): {
   subject: UseRequestResult<Subject>;
   materials: UseRequestResult<MaterialListResponse>;
 } => {
-  const valid = Number.isFinite(unitId);
-  const unit = useRequest<CurriculumUnit>(['curriculum', 'unit', unitId], () => endpoints.curriculum.unit(unitId), { enabled: valid });
+  const unit = useRequest<CurriculumUnit>(['curriculum', 'unit', unitId], () => endpoints.curriculum.unit(unitId));
   const subjectId = unit.data?.subject_id;
   const subject = useRequest<Subject>(['curriculum', 'subject', subjectId ?? null], () => endpoints.curriculum.subject(subjectId as number), { enabled: subjectId != null });
   const materials = useRequest<MaterialListResponse>(
     ['materials', unitId, query, page],
     () => endpoints.materials.list(unitId, query || undefined, page, MATERIALS_PAGE_SIZE),
-    { enabled: valid, keepPreviousData: true },
+    { keepPreviousData: true },
   );
   return { unit, subject, materials };
 };

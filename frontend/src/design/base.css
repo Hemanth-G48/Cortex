@@ -111,3 +111,12 @@ body {
   gap: var(--ds-space-2);
   flex-wrap: wrap;
 }
+
+/* A wrapper that shows a theme next to the page: <div className="ds-theme-scope" data-theme="dark" data-accent="indigo"> */
+.ds-theme-scope {
+  background: var(--ds-bg);
+  color: var(--ds-text);
+  color-scheme: inherit;
+}
+[data-theme='dark'].ds-theme-scope { color-scheme: dark; }
+[data-theme='light'].ds-theme-scope { color-scheme: light; }

@@ -18,6 +18,7 @@ const PLACED_ROUTES = new Set([
   '/book-gaps/:bookId',
   '/complete-profile',
   '/kb',
+  '/design-system', // Stage B dev reference for the design layer: deliberately not in the navigation
 ]);
 
 const renderNav = (initialPath = '/', isAdmin = true) => {

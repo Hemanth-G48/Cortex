@@ -8,6 +8,8 @@
      <html data-theme-pref='light'|'dark'|'system'>  the user's choice; 'system' follows prefers-color-scheme
      <html data-accent='indigo|blue|teal|green|rose|amber'>  curated accent (indigo default)
    :root with no attribute is light, so a page without JS is still readable.
+   Scopes: the selectors are [data-theme='dark'] / [data-theme='light'] (not :root-only) so a wrapper element can
+   show the other theme next to the page (the /design-system reference). Put data-theme AND data-accent on it.
 
    No hex outside this file in the new layer. Contrast of every text/background pair is asserted by
    src/test/designTokens.test.ts (4.5:1 text, 3:1 UI).
@@ -116,38 +118,44 @@
 
 /* ── Accent sets: primary fill / hover / pressed / subtle / on-primary. Light values here, dark below. ── */
 :root,
-:root[data-accent='indigo'] {
+:root[data-accent='indigo'],
+[data-theme='light'][data-accent='indigo'] {
   --ds-primary: #4f46e5;
   --ds-primary-hover: #4338ca;
   --ds-primary-active: #3730a3;
   --ds-primary-subtle: #eae9fc;
   --ds-on-primary: #ffffff;
 }
-:root[data-accent='blue'] {
+:root[data-accent='blue'],
+[data-theme='light'][data-accent='blue'] {
   --ds-primary: #1d5fd1;
   --ds-primary-hover: #194fb0;
   --ds-primary-active: #143f8f;
   --ds-primary-subtle: #e4ecf9;
 }
-:root[data-accent='teal'] {
+:root[data-accent='teal'],
+[data-theme='light'][data-accent='teal'] {
   --ds-primary: #0b6e68;
   --ds-primary-hover: #095c57;
   --ds-primary-active: #074a46;
   --ds-primary-subtle: #e0eeed;
 }
-:root[data-accent='green'] {
+:root[data-accent='green'],
+[data-theme='light'][data-accent='green'] {
   --ds-primary: #17703a;
   --ds-primary-hover: #125c2f;
   --ds-primary-active: #0e4824;
   --ds-primary-subtle: #e3eee7;
 }
-:root[data-accent='rose'] {
+:root[data-accent='rose'],
+[data-theme='light'][data-accent='rose'] {
   --ds-primary: #c0264f;
   --ds-primary-hover: #a31f43;
   --ds-primary-active: #861936;
   --ds-primary-subtle: #f8e5eb;
 }
-:root[data-accent='amber'] {
+:root[data-accent='amber'],
+[data-theme='light'][data-accent='amber'] {
   --ds-primary: #8f5200;
   --ds-primary-hover: #774400;
   --ds-primary-active: #5f3600;
@@ -155,7 +163,8 @@
 }
 
 /* ── LIGHT (default) ── */
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
   --ds-bg: #f6f7f9;
@@ -213,7 +222,7 @@
 }
 
 /* ── DARK: a designed ladder (cool charcoal, lifted surfaces, softer accents), not an inversion ── */
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
 
   --ds-bg: #0f1114;
@@ -270,39 +279,39 @@
   --ds-shadow-xl: 0 28px 56px -12px rgba(0, 0, 0, 0.7);
 }
 
-:root[data-theme='dark'],
-:root[data-theme='dark'][data-accent='indigo'] {
+[data-theme='dark'],
+[data-theme='dark'][data-accent='indigo'] {
   --ds-primary: #8b87f5;
   --ds-primary-hover: #a09df8;
   --ds-primary-active: #b5b3fa;
   --ds-primary-subtle: #242637;
   --ds-on-primary: #0b0d10;
 }
-:root[data-theme='dark'][data-accent='blue'] {
+[data-theme='dark'][data-accent='blue'] {
   --ds-primary: #6aa3f8;
   --ds-primary-hover: #86b6fa;
   --ds-primary-active: #a1c8fb;
   --ds-primary-subtle: #202a37;
 }
-:root[data-theme='dark'][data-accent='teal'] {
+[data-theme='dark'][data-accent='teal'] {
   --ds-primary: #3cc4b6;
   --ds-primary-hover: #5cd0c4;
   --ds-primary-active: #7bdbd1;
   --ds-primary-subtle: #1b2e2f;
 }
-:root[data-theme='dark'][data-accent='green'] {
+[data-theme='dark'][data-accent='green'] {
   --ds-primary: #4cc77a;
   --ds-primary-hover: #6bd393;
   --ds-primary-active: #8adeab;
   --ds-primary-subtle: #1c2e28;
 }
-:root[data-theme='dark'][data-accent='rose'] {
+[data-theme='dark'][data-accent='rose'] {
   --ds-primary: #f2698f;
   --ds-primary-hover: #f587a5;
   --ds-primary-active: #f8a5bb;
   --ds-primary-subtle: #30232b;
 }
-:root[data-theme='dark'][data-accent='amber'] {
+[data-theme='dark'][data-accent='amber'] {
   --ds-primary: #e8a53a;
   --ds-primary-hover: #eebb62;
   --ds-primary-active: #f3cc86;

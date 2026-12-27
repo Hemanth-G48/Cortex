@@ -30,6 +30,7 @@ export {
   RefreshCw,
   Search,
   Sun,
+  Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react';

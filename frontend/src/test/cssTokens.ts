@@ -21,16 +21,17 @@ export const ACCENT_IDS = ['indigo', 'blue', 'teal', 'green', 'rose', 'amber'] a
 const matches = (selector: string, mode: Mode, accent: string): number => {
   let best = -1;
   for (const part of selector.split(',').map((p) => p.trim())) {
-    const m = part.match(/^:root((?:\[[^\]]+\])*)$/);
-    if (!m) continue;
-    const attrs = [...m[1].matchAll(/\[data-([\w-]+)='([\w-]+)'\]/g)];
+    const m = part.match(/^(:root)?((?:\[[^\]]+\])*)$/);
+    if (!m || (!m[1] && !m[2])) continue;
+    const attrs = [...m[2].matchAll(/\[data-([\w-]+)='([\w-]+)'\]/g)];
     let ok = true;
     for (const [, k, v] of attrs) {
       if (k === 'theme' && v !== mode) ok = false;
       else if (k === 'accent' && v !== accent) ok = false;
       else if (k !== 'theme' && k !== 'accent') ok = false;
     }
-    if (ok) best = Math.max(best, attrs.length);
+    // real specificity: :root and each attribute selector count as one class-level selector
+    if (ok) best = Math.max(best, attrs.length + (m[1] ? 1 : 0));
   }
   return best;
 };

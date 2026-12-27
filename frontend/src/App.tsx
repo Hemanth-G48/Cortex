@@ -20,6 +20,7 @@ import { isChunkLoadError } from './utils/chunkErrors';
 // named exports, hence the `then((m) => ({ default: m.X }))` mapper.
 // Module-scope lazy is deliberate — a lazy created inside a component body
 // (e.g. via useState) breaks React's Suspense resolution.
+const DesignSystem = lazy(() => import('./pages/DesignSystem').then((m) => ({ default: m.DesignSystem })));
 const Dashboard = lazy(() => import('./pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Courses = lazy(() => import('./pages/Courses').then((m) => ({ default: m.Courses })));
 const CourseDetail = lazy(() => import('./pages/CourseDetail').then((m) => ({ default: m.CourseDetail })));
@@ -223,6 +224,8 @@ function AppShell() {
               <Route path="/subjects/:id" element={<Subject />} />
               <Route path="/units/:id" element={<Unit />} />
               <Route path="/admin" element={<Admin />} />
+              {/* Dev reference for the design layer: not in the navigation (Stage B) */}
+              <Route path="/design-system" element={<DesignSystem />} />
               <Route path="/complete-profile" element={<CompleteProfile />} />
             </Routes>
           </Suspense>

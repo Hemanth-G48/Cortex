@@ -156,13 +156,20 @@ export const StudyPlans = () => {
 
   return (
     <div className="sp">
-      <p className="sp-status" role="status">
-        {aiChecking
-          ? 'Checking whether AI is available…'
-          : aiOnline
-            ? <>AI is on <Badge tone="success" icon={false}>{health.data?.model}</Badge> Generated plans are saved.</>
-            : 'AI is offline. A sample plan will be generated and will not be saved.'}
-      </p>
+      <div className="sp-topline">
+        <p className="sp-status" role="status">
+          {aiChecking
+            ? 'Checking whether AI is available…'
+            : aiOnline
+              ? <>AI is on <Badge tone="success" icon={false}>{health.data?.model}</Badge> Generated plans are saved.</>
+              : 'AI is offline. A sample plan will be generated and will not be saved.'}
+        </p>
+        <nav aria-label="Related pages" className="sp-related">
+          <span>Put it on your schedule:</span>
+          <Link to="/calendar">Calendar</Link>
+          <Link to="/tasks">Tasks</Link>
+        </nav>
+      </div>
 
       {sample && (
         <section className="sp-preview" aria-label="Sample plan preview">
@@ -206,12 +213,6 @@ export const StudyPlans = () => {
                     );
                   })}
                 </ul>
-              </nav>
-              <nav aria-label="Related pages">
-                <p className="sp-related">
-                  <Link to="/calendar">Calendar</Link>
-                  <Link to="/tasks">Tasks</Link>
-                </p>
               </nav>
             </div>
 

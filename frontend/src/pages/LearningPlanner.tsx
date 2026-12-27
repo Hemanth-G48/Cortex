@@ -150,7 +150,7 @@ export const LearningPlanner = () => {
     setBusyTask(task.id);
     const r = await toggle.mutate(task);
     setBusyTask(null);
-    if (r.ok) detail.mutate((prev) => (prev ? withTask(prev, r.data.task) : prev));
+    if (r.ok && plan) detail.mutate((prev) => withTask(prev ?? plan, r.data.task));
   };
   const toggleById = (taskId: number) => { const t = plan?.tasks.find((x) => x.id === taskId); if (t) void onToggle(t); };
 

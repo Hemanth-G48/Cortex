@@ -24,7 +24,7 @@ export const PlanEditor = ({ draft, onChange, onSave, onCancel, saving, dirty, s
   return (
     <form className="sp-editor" onSubmit={(e) => { e.preventDefault(); onSave(); }} noValidate>
       <div className="sp-editor-head">
-        <Field label="Subject" required error={subjectError}>
+        <Field label="Subject" error={subjectError}>
           <Input value={draft.subject} onChange={(e) => onChange({ ...draft, subject: e.target.value })} placeholder="Subject" maxLength={200} />
         </Field>
         <Field label="Exam date">

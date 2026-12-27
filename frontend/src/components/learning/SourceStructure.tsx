@@ -94,6 +94,9 @@ export const SourceStructure = ({ plan, busy, building, resyncing, onBuild, onRe
       </Button>
     </div>
     <p className="lp-card-sub">Layer 1: exactly what exists on the external platform. Never modified by AI.</p>
+    <p className="lp-card-sub">
+      Only resources fetched from the site are labeled <strong>CRAWLED</strong>. The rest say what happened: <strong>DISCOVERED</strong>, <strong>SIGN-IN REQUIRED</strong>, <strong>HTTP ERROR</strong>.
+    </p>
     {plan.source?.report && <Report report={plan.source.report} />}
     {session}
     {(plan.source?.paths ?? []).length === 0 ? (

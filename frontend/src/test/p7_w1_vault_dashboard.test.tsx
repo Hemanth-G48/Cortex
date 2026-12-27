@@ -54,14 +54,16 @@ describe('FN-13 VaultDashboard', () => {
   });
 
   it('p7_vault_error_is_inline_with_retry', async () => {
-    vi.mocked(endpoints.vault.summary).mockRejectedValueOnce(new Error('down'));
+    // A failed GET is retried once by the data layer, so the source keeps failing until Retry.
+    vi.mocked(endpoints.vault.summary).mockRejectedValue(new Error('down'));
     renderPage();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(/Could not load vault data/);
+    expect(alert).toHaveTextContent(/Couldn't load some board data/);
     // The rest of the page is still there, not replaced by the error line.
-    expect(screen.getByText('Add New Task')).toBeInTheDocument();
+    expect(screen.getByText('Project Manager')).toBeInTheDocument();
 
+    vi.mocked(endpoints.vault.summary).mockResolvedValue({ overdue_tasks: 0, overdue_last_week: 0, current_week_streaks: [] } as never);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });

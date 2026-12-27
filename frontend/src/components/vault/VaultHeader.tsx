@@ -1,19 +1,13 @@
+import '../taskmanager/tasks.css';
+
 interface VaultHeaderProps {
   title?: string;
 }
 
-/** Top full-width bar with the vault app title on the far left. */
+/**
+ * Section title bar for the vault pages that have not moved under a hub yet (Habit logs, Database).
+ * A plain div, not a `header`: a banner landmark nested in `main` is invalid. Not used by D2 pages any more.
+ */
 export const VaultHeader = ({ title = 'Productivity Vault' }: VaultHeaderProps) => (
-  <header
-    style={{
-      width: '100%',
-      background: 'var(--vault-bg-card)',
-      borderBottom: '1px solid var(--vault-border)',
-      padding: '14px 20px',
-      display: 'flex',
-      alignItems: 'center',
-    }}
-  >
-    <span className="vault-title" style={{ fontSize: 22 }}>{title}</span>
-  </header>
+  <div className="bd-legacy-title">{title}</div>
 );

@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { VaultSearch } from '../pages/VaultSearch';
 import { endpoints } from '../services/api';
+import { ApiError } from '../data/errors';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -64,7 +65,7 @@ describe('FN-28 VaultSearch stale and failed searches', () => {
 
     // Change the query while the "alpha" request is still in flight.
     await waitFor(() => expect(endpoints.kb.search.run).toHaveBeenCalledWith('alpha', expect.anything()));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search query' }), { target: { value: 'beta' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search query' }), { target: { value: 'beta' } });
     await waitFor(() => expect(endpoints.kb.search.run).toHaveBeenCalledWith('beta', expect.anything()), { timeout: 2000 });
     expect(await screen.findByText('Zeta note')).toBeInTheDocument();
 
@@ -76,7 +77,7 @@ describe('FN-28 VaultSearch stale and failed searches', () => {
   });
 
   it('p7_vault_search_error_is_not_no_matches', async () => {
-    vi.mocked(endpoints.kb.search.run).mockRejectedValue(new Error('Search service down'));
+    vi.mocked(endpoints.kb.search.run).mockRejectedValue(new ApiError({ kind: 'http', status: 400, detail: 'Search service down', message: 'API 400: Search service down' }));
     renderAt('/vault-search?q=alpha');
 
     expect(await screen.findByText('Search service down')).toBeInTheDocument();

@@ -1,17 +1,49 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/layout/Header';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { endpoints } from '../services/api';
 import type { PomodoroSession } from '../services/api';
 import { usePomodoro } from '../hooks/usePomodoro';
+import { useRequest } from '../data/useRequest';
+import { useMutation } from '../data/useMutation';
+import { Badge, Button, EmptyState, ErrorState, Table, useConfirm, type Column } from '../design/ui';
 import { ProgressRing } from '../components/pomodoro/ProgressRing';
 import { SettingsModal } from '../components/pomodoro/SettingsModal';
 import { BrainDumpWidget } from '../components/BrainDumpWidget';
+import { friendlyError, loadError } from '../components/dashboard/dashUtils';
 import { playDing } from '../utils/sounds';
+import '../components/dashboard/dash.css';
+
+const SESSIONS_KEY = ['pomodoro', 'sessions'] as const;
+
+const formatTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+const columns: Column<PomodoroSession>[] = [
+  { id: 'task', header: 'Task', cell: (s) => s.task_description ?? '—' },
+  { id: 'duration', header: 'Duration', cell: (s) => `${s.duration_minutes}min` },
+  {
+    id: 'status',
+    header: 'Status',
+    cell: (s) => <Badge tone={s.completed ? 'success' : 'warning'}>{s.completed ? 'Done' : 'Interrupted'}</Badge>,
+  },
+];
 
 export const Pomodoro = () => {
-  const [sessions, setSessions] = useState<PomodoroSession[]>([]);
+  const confirm = useConfirm();
+  const sessions = useRequest(SESSIONS_KEY, () => endpoints.pomodoro.list());
   const [showSettings, setShowSettings] = useState(false);
   const [pomError, setPomError] = useState<string | null>(null);
+
+  // Writes: only a saved record counts. Errors toast with the server's message and show inline.
+  const saveSession = useMutation(
+    (v: { start_time: string; duration_minutes: number }) => endpoints.pomodoro.create({ start_time: v.start_time, duration_minutes: v.duration_minutes, completed: true }),
+    { invalidate: [SESSIONS_KEY], error: 'This focus session was not saved' },
+  );
+  const savePrefs = useMutation(
+    (s: { focusMinutes: number; breakMinutes: number }) =>
+      endpoints.kb.preferences.update({ session_length_mins: s.focusMinutes, pomodoro_break_mins: s.breakMinutes }),
+    { success: 'Timer settings saved', error: 'Timer settings were not saved to your profile' },
+  );
+  const saveRef = useRef(saveSession.mutate);
+  saveRef.current = saveSession.mutate;
 
   // The hook owns the clock: it stores the phase end time, so the countdown
   // stays correct across page leaves and throttled background tabs, and a
@@ -23,27 +55,20 @@ export const Pomodoro = () => {
       // Log exactly one completed focus record with the real focus start time.
       // Mastery/XP belong to real vault sessions only; a Pomodoro must not
       // fabricate a topic-1 micro-session or double-count focus time.
-      endpoints.pomodoro
-        .create({
-          start_time: new Date(startedAt ?? Date.now() - durationMinutes * 60_000).toISOString(),
-          duration_minutes: durationMinutes,
-          completed: true,
-        })
-        // Only a saved record counts; a failed list refresh does not undo the save.
-        .then(() => endpoints.pomodoro.list().then(setSessions).catch(() => {}))
-        .catch(() => setPomError('This focus session was not saved, so it is not counted. Try again.'));
+      void saveRef.current({
+        start_time: new Date(startedAt ?? Date.now() - durationMinutes * 60_000).toISOString(),
+        duration_minutes: durationMinutes,
+      }).then((res) => {
+        setPomError(res.ok ? null : `This focus session was not saved, so it is not counted. ${friendlyError(res.error)}`);
+      });
     },
     [],
   );
   const pom = usePomodoro(undefined, { onComplete: handleComplete });
 
-  useEffect(() => {
-    endpoints.pomodoro.list().then(setSessions).catch(() => {});
-  }, []);
-
   // Defect #58: hydrate the timer from the user's stored preferences so the
   // durations follow the user (and survive reloads) instead of living only in
-  // reducer state. Best-effort — an offline profile keeps the defaults.
+  // reducer state. Best-effort: an offline profile keeps the defaults.
   useEffect(() => {
     endpoints.kb.preferences
       .get()
@@ -53,83 +78,99 @@ export const Pomodoro = () => {
           breakMinutes: p.pomodoro_break_mins,
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        /* best-effort: keep the default durations */
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once on mount
   }, []);
 
-  const formatTime = (s: number) =>
-    `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-
-  const timerColor = pom.mode === 'focus' ? 'var(--accent)' : 'var(--success)';
-
   // Defect #58: persist the chosen durations server-side (kb/preferences.py) so
   // they are the user's settings, not in-memory state.
-  const handleSaveSettings = (s: { focusMinutes: number; breakMinutes: number }) => {
+  const handleSaveSettings = async (s: { focusMinutes: number; breakMinutes: number }) => {
     // Saving durations stops the running session, so ask first.
-    if (pom.running && !window.confirm('Saving new durations stops the running session. Continue?')) return;
+    if (pom.running) {
+      const ok = await confirm({
+        title: 'Stop the running session?',
+        message: 'Saving new durations stops the running session.',
+        confirmLabel: 'Save and stop',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
     pom.updateSettings(s);
     pom.stop();
-    endpoints.kb.preferences
-      .update({ session_length_mins: s.focusMinutes, pomodoro_break_mins: s.breakMinutes })
-      .catch(() => setPomError('Timer settings were not saved to your profile. Try again.'));
+    const res = await savePrefs.mutate(s);
+    setPomError(res.ok ? null : `Timer settings were not saved to your profile. ${friendlyError(res.error)}`);
   };
 
+  const modeLabel = pom.mode === 'focus' ? 'Focus' : pom.mode === 'long-break' ? 'Long break' : 'Break';
+  const history = sessions.data ?? [];
+
   return (
-    <div>
-      <Header title="Pomodoro Timer" />
+    <div className="md-stack">
       {pomError && (
-        <div role="alert" className="notice notice-error" style={{ marginBottom: 12 }}>
+        <p role="alert" className="md-note is-error">
           {pomError}
-        </div>
+        </p>
       )}
-      <div className="pomodoro-center">
-        <div className="pomodoro-ring-container">
-          <ProgressRing progress={pom.progress} size={220} strokeWidth={8} color={timerColor} />
-          <div className="pomodoro-time" style={{ color: timerColor }}>
-            {formatTime(pom.timer)}
+      <div className="md-focus-grid">
+        <section className="md-card" aria-label="Timer">
+          <div className="md-timer">
+            <div className={`md-ring${pom.mode === 'focus' ? '' : ' is-break'}`}>
+              <ProgressRing progress={pom.progress} size={220} strokeWidth={8} />
+              <div className="md-ring-center">
+                <div className="md-ring-time">{formatTime(pom.timer)}</div>
+                <div className="md-ring-mode">{modeLabel}</div>
+              </div>
+            </div>
+
+            <div className="md-meta" data-testid="pomodoro-session-count">
+              Focus sessions today: {pom.sessionCount}
+            </div>
+
+            <div className="md-timer-actions">
+              {!pom.running ? (
+                <>
+                  <Button variant="primary" onClick={pom.startFocus}>Focus {pom.settings.focusMinutes}m</Button>
+                  <Button variant="secondary" onClick={pom.mode === 'long-break' ? pom.startLongBreak : pom.startBreak}>
+                    {pom.mode === 'long-break' ? `Long Break ${pom.settings.longBreakMinutes}m` : `Break ${pom.settings.breakMinutes}m`}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="secondary" onClick={pom.stop}>Stop</Button>
+              )}
+              <Button variant="ghost" onClick={() => setShowSettings(true)}>Settings</Button>
+            </div>
           </div>
-          <div className="pomodoro-mode-label">{pom.mode === 'focus' ? 'FOCUS' : pom.mode === 'long-break' ? 'LONG BREAK' : 'BREAK'}</div>
-        </div>
+        </section>
 
-        <div className="pomodoro-session-count" data-testid="pomodoro-session-count">
-          Focus sessions today: {pom.sessionCount}
-        </div>
+        <div className="md-col">
+          <BrainDumpWidget />
 
-        <div className="pomodoro-controls">
-          {!pom.running ? (
-            <>
-              <button className="badge badge-danger" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.startFocus}>Focus {pom.settings.focusMinutes}m</button>
-              <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.mode === 'long-break' ? pom.startLongBreak : pom.startBreak}>
-                {pom.mode === 'long-break' ? `Long Break ${pom.settings.longBreakMinutes}m` : `Break ${pom.settings.breakMinutes}m`}
-              </button>
-            </>
-          ) : (
-            <button className="badge badge-warning" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={pom.stop}>Stop</button>
-          )}
-          <button className="badge badge-info" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1.25rem', fontSize: '0.9rem' }} onClick={() => setShowSettings(true)}>Settings</button>
-        </div>
-      </div>
-
-      <div className="page-section" style={{ marginTop: '2rem' }}>
-        <h2>Brain Dump</h2>
-        <BrainDumpWidget />
-      </div>
-
-      <div className="page-section">
-        <h2>Session History</h2>
-        <div className="card">
-          <table className="data-table">
-            <thead><tr><th>Task</th><th>Duration</th><th>Status</th></tr></thead>
-            <tbody>
-              {sessions.slice(0, 10).map((s) => (
-                <tr key={s.id}>
-                  <td>{s.task_description ?? '—'}</td>
-                  <td>{s.duration_minutes}min</td>
-                  <td><span className={`badge badge-${s.completed ? 'success' : 'warning'}`}>{s.completed ? 'Done' : 'Interrupted'}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <section className="md-card" aria-label="Session history">
+            <div className="md-card-head">
+              <h2 className="md-card-title">Session History</h2>
+            </div>
+            {sessions.status === 'error' && sessions.data === undefined ? (
+              <ErrorState
+                compact
+                title="Could not load your sessions"
+                message={loadError(sessions.error, 'Try again.').text}
+                onRetry={sessions.reload}
+                retrying={sessions.isFetching}
+              />
+            ) : (
+              <Table
+                caption="Recent focus sessions"
+                columns={columns}
+                rows={history.slice(0, 10)}
+                rowKey={(s) => s.id}
+                loading={sessions.data === undefined}
+                loadingRows={3}
+                empty={<EmptyState compact title="No focus sessions yet" description="Finish a focus block and it is logged here." />}
+              />
+            )}
+          </section>
         </div>
       </div>
 
@@ -137,7 +178,7 @@ export const Pomodoro = () => {
         <SettingsModal
           focusMinutes={pom.settings.focusMinutes}
           breakMinutes={pom.settings.breakMinutes}
-          onSave={handleSaveSettings}
+          onSave={(s) => void handleSaveSettings(s)}
           onClose={() => setShowSettings(false)}
         />
       )}

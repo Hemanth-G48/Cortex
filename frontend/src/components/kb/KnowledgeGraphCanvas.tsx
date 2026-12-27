@@ -7,8 +7,10 @@ import { NodeProgram } from 'sigma/rendering';
 import type { ProgramInfo } from 'sigma/rendering';
 import { floatColor } from 'sigma/utils';
 import type { EdgeDisplayData, NodeDisplayData, RenderParams } from 'sigma/types';
-import { EmptyState } from '../shared/EmptyState';
-import { KIND_COLORS } from './graphConstants';
+import { Button, EmptyState, IconButton } from '../../design/ui';
+import { Minus, Plus } from '../../design/icons';
+import { KIND_COLORS, resolveColor, readToken, NEUTRAL_COLOR } from './graphConstants';
+import './secondBrain.css';
 
 export interface KnowledgeGraphCanvasNode {
   id: string;
@@ -177,7 +179,7 @@ function withAlpha(color: string, alpha: number): string {
     const [, r, g, b] = shortHex;
     return `rgba(${parseInt(r + r, 16)}, ${parseInt(g + g, 16)}, ${parseInt(b + b, 16)}, ${alpha})`;
   }
-  const rgba = /^rgba?\\(([^)]+)\\)$/i.exec(color);
+  const rgba = /^rgba?\(([^)]+)\)$/i.exec(color);
   if (rgba) {
     const parts = rgba[1].split(',').map((p) => p.trim());
     return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${alpha})`;
@@ -185,35 +187,24 @@ function withAlpha(color: string, alpha: number): string {
   return color;
 }
 
+/** Bumps when the theme changes, so colours read from the design tokens are read again. */
+function useThemeTick(): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTick((t) => t + 1));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return tick;
+}
+
 /**
- * Animate the camera so the graph bbox is visible with `padding` pixels of
- * margin. sigma v3 has no built-in `zoomToFit`; the target ratio is computed
- * from the live bbox and the current pixels-per-graph-unit.
+ * Fit the whole graph in view. sigma normalises graph coordinates itself, so a reset
+ * (x 0.5, y 0.5, ratio 1) is the fit; computing a target from the raw bbox puts the
+ * camera far outside the normalised space and the graph vanishes.
  */
-function fitGraph(renderer: Sigma, duration = 600, padding = 40): void {
-  const camera = renderer.getCamera();
-  const bbox = renderer.getBBox();
-  const container = renderer.getContainer();
-  const width = container.clientWidth || container.getBoundingClientRect().width || 600;
-  const height = container.clientHeight || container.getBoundingClientRect().height || 600;
-  const graphWidth = Math.max(bbox.x[1] - bbox.x[0], 1);
-  const graphHeight = Math.max(bbox.y[1] - bbox.y[0], 1);
-  const pxPerUnit = renderer.getGraphToViewportRatio();
-  const targetRatio =
-    camera.ratio *
-    Math.min(
-      (width - 2 * padding) / Math.max(graphWidth * pxPerUnit, 1),
-      (height - 2 * padding) / Math.max(graphHeight * pxPerUnit, 1),
-    );
-  camera.animate(
-    {
-      x: (bbox.x[0] + bbox.x[1]) / 2,
-      y: (bbox.y[0] + bbox.y[1]) / 2,
-      ratio: targetRatio,
-    },
-    { duration },
-    () => {},
-  );
+function fitGraph(renderer: Sigma, duration = 600): void {
+  void renderer.getCamera().animatedReset({ duration });
 }
 
 /**
@@ -222,7 +213,8 @@ function fitGraph(renderer: Sigma, duration = 600, padding = 40): void {
  * Knowledge Graph page and the Second Brain section of the Subject Details
  * page — both share the exact same rendering code path.
  */
-export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }: KnowledgeGraphCanvasProps) => {
+export const KnowledgeGraphCanvas = ({ nodes, edges, height, onNodeClick }: KnowledgeGraphCanvasProps) => {
+  const themeTick = useThemeTick();
   const [localMode, setLocalMode] = useState(false);
   // React state drives the local-mode hint; the ref mirrors it for the stable
   // reducers (hover changes call refresh() instead of rebuilding the renderer).
@@ -335,6 +327,7 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }
     // second edge, which crashed the whole Subject Details page (and the
     // standalone Knowledge Graph page) — the uncaught error unmounted React's
     // tree. Parallel edges render as separate lines, which is correct.
+    const edgeColor = withAlpha(readToken('--ds-text-muted') || NEUTRAL_COLOR, 0.35);
     const graph = new Graph({ multi: true });
     const nodeCount = nodes.length;
     nodes.forEach((n, i) => {
@@ -348,7 +341,7 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }
         status: n.status,
         degree: n.degree,
         size: 3 + Math.min(n.degree, 10) * 0.5,
-        color: n.color,
+        color: resolveColor(n.color),
         x: radius * Math.cos(angle),
         y: radius * Math.sin(angle),
       });
@@ -364,7 +357,7 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }
       seenEdges.add(key);
       graph.addEdge(l.source, l.target, {
         size: Math.max(0.3, l.weight * 1.2),
-        color: 'rgba(255, 255, 255, 0.08)',
+        color: edgeColor,
         relation: l.relation,
         weight: l.weight,
         type: 'line',
@@ -394,9 +387,9 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }
       labelRenderedSizeThreshold: 14,
       renderLabels: true,
       minEdgeThickness: 0.3,
-      defaultEdgeColor: 'rgba(255, 255, 255, 0.08)',
+      defaultEdgeColor: edgeColor,
       defaultEdgeType: 'line',
-      labelColor: { color: 'rgba(255, 255, 255, 0.8)' },
+      labelColor: { color: readToken('--ds-text') || NEUTRAL_COLOR },
       allowInvalidContainer: true,
     });
     rendererRef.current = renderer;
@@ -420,129 +413,40 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height = 600, onNodeClick }
       hoveredNodeRef.current = null;
       focusedNodesRef.current = new Set();
     };
-  }, [nodes, edges, nodeReducer, edgeReducer, handleEnterNode, handleLeaveNode, nodeClickHandler]);
+  }, [nodes, edges, themeTick, nodeReducer, edgeReducer, handleEnterNode, handleLeaveNode, nodeClickHandler]);
 
   if (nodes.length === 0) {
     return (
       <EmptyState
-        icon="🕸️"
         title="No graph data for this subject"
-        message="Ingest documents tagged for this subject to build its knowledge graph."
+        description="Ingest documents tagged for this subject to build its knowledge graph."
       />
     );
   }
 
   return (
-    <div
-      data-testid="sigma-container"
-      style={{
-        position: 'relative',
-        borderRadius: '8px',
-        overflow: 'hidden',
-        background: 'var(--bg-card, #1b1b1f)',
-        border: '1px solid var(--border, #2d2d2d)',
-        height,
-      }}
-    >
-      <div
-        ref={containerRef}
-        data-testid="force-graph"
-        data-nodes={nodes.length}
-        style={{ position: 'absolute', inset: 0 }}
-      />
+    <div className="sb-graph-frame" data-testid="sigma-container" style={height ? { height } : undefined}>
+      <div ref={containerRef} data-testid="force-graph" data-nodes={nodes.length} className="sb-graph-canvas" />
 
-      {/* Legend overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '0.5rem',
-          left: '0.5rem',
-          display: 'flex',
-          gap: '0.75rem',
-          fontSize: '0.7rem',
-          color: 'var(--text-secondary)',
-          background: 'var(--bg-card, #181a1c)',
-          padding: '0.3rem 0.6rem',
-          borderRadius: '6px',
-          border: '1px solid var(--border, #2d2d2d)',
-          pointerEvents: 'none',
-        }}
-      >
-        {Object.entries(KIND_COLORS).map(([kind, color]) => (
-          <span key={kind} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
+      {/* Legend overlay: colour plus the kind's name, never colour alone. */}
+      <ul className="sb-graph-legend" aria-label="Node kinds">
+        {Object.keys(KIND_COLORS).map((kind) => (
+          <li key={kind} className="sb-legend-item">
+            <span className={`sb-swatch sb-swatch-${kind}`} aria-hidden="true" />
             {kind}
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
 
       {/* Local graph hint */}
-      {localMode && !hoveredNode && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '0.5rem',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            fontSize: '0.7rem',
-            color: 'var(--text-secondary)',
-            background: 'var(--bg-card, #181a1c)',
-            padding: '0.3rem 0.6rem',
-            borderRadius: '6px',
-            border: '1px solid var(--border, #2d2d2d)',
-            pointerEvents: 'none',
-          }}
-        >
-          Hover a node to focus its local graph
-        </div>
-      )}
+      {localMode && !hoveredNode && <div className="sb-graph-hint" role="status">Hover a node to focus its local graph</div>}
 
-      {/* Local graph toggle + zoom / fit controls (bottom-right, Obsidian-style) */}
-      <div
-        style={{
-          position: 'absolute',
-          right: '0.5rem',
-          bottom: '0.5rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.25rem',
-        }}
-      >
-        <button
-          type="button"
-          className={`btn btn-sm ${localMode ? 'btn-primary' : 'btn-ghost'}`}
-          onClick={toggleLocalMode}
-          aria-pressed={localMode}
-          title="Local graph"
-        >
-          Local
-        </button>
-        {[
-          { label: '+', title: 'Zoom in', onClick: handleZoomIn },
-          { label: '−', title: 'Zoom out', onClick: handleZoomOut },
-          { label: '⤢', title: 'Fit graph', onClick: handleFit },
-        ].map((btn) => (
-          <button
-            key={btn.title}
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={btn.onClick}
-            title={btn.title}
-            aria-label={btn.title}
-            style={{
-              width: 28,
-              height: 28,
-              padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '0.85rem',
-              lineHeight: 1,
-            }}
-          >
-            {btn.label}
-          </button>
-        ))}
+      {/* Local graph toggle + zoom / fit controls */}
+      <div className="sb-graph-controls" role="group" aria-label="Graph controls">
+        <Button size="sm" variant={localMode ? 'primary' : 'secondary'} onClick={toggleLocalMode} aria-pressed={localMode} title="Local graph">Local</Button>
+        <IconButton size="sm" aria-label="Zoom in" onClick={handleZoomIn}><Plus size={14} aria-hidden="true" /></IconButton>
+        <IconButton size="sm" aria-label="Zoom out" onClick={handleZoomOut}><Minus size={14} aria-hidden="true" /></IconButton>
+        <Button size="sm" variant="secondary" aria-label="Fit graph" onClick={handleFit}>Fit</Button>
       </div>
     </div>
   );

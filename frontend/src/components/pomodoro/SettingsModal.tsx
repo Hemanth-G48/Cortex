@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Modal } from '../shared/Modal';
+import { Button, Dialog, Field, Input } from '../../design/ui';
+import '../dashboard/dash.css';
 
 interface SettingsModalProps {
   focusMinutes: number;
@@ -8,7 +9,9 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-/** Settings modal for pomodoro timer durations */
+const FORM_ID = 'pomodoro-settings-form';
+
+/** Settings dialog for pomodoro timer durations. Mounted only while open (the caller conditionally renders it). */
 export const SettingsModal = ({ focusMinutes, breakMinutes, onSave, onClose }: SettingsModalProps) => {
   const [focus, setFocus] = useState(String(focusMinutes));
   const [brk, setBrk] = useState(String(breakMinutes));
@@ -21,19 +24,26 @@ export const SettingsModal = ({ focusMinutes, breakMinutes, onSave, onClose }: S
   };
 
   return (
-    <Modal title="Timer Settings" onClose={onClose}>
-        <label className="modal-field">
-          <span>Focus duration (min)</span>
-          <input type="number" value={focus} onChange={(e) => setFocus(e.target.value)} min={1} max={120} />
-        </label>
-        <label className="modal-field">
-          <span>Break duration (min)</span>
-          <input type="number" value={brk} onChange={(e) => setBrk(e.target.value)} min={1} max={30} />
-        </label>
-        <div className="modal-actions">
-          <button className="badge badge-info" style={{ cursor: 'pointer', border: 'none', padding: '0.4rem 1rem' }} onClick={onClose}>Cancel</button>
-          <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.4rem 1rem' }} onClick={handleSave}>Save</button>
-        </div>
-    </Modal>
+    <Dialog
+      open
+      title="Timer Settings"
+      size="sm"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form={FORM_ID}>Save</Button>
+        </>
+      }
+    >
+      <form id={FORM_ID} className="md-form" onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
+        <Field label="Focus duration (min)" help="1 to 120 minutes">
+          <Input type="number" value={focus} onChange={(e) => setFocus(e.target.value)} min={1} max={120} />
+        </Field>
+        <Field label="Break duration (min)" help="1 to 30 minutes">
+          <Input type="number" value={brk} onChange={(e) => setBrk(e.target.value)} min={1} max={30} />
+        </Field>
+      </form>
+    </Dialog>
   );
 };

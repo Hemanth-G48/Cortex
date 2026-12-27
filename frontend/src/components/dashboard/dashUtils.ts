@@ -1,5 +1,7 @@
-import type { CSSProperties } from 'react';
+import type { ApiError } from '../../data/errors';
+import type { Tone } from '../../design/ui';
 import type { KbRecommendItem, Task, TodayScheduleItem } from '../../services/api';
+import { loadErrorText } from '../../hooks/useIntel';
 import { stateLabel } from '../mastery/stateLabels';
 
 /** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
@@ -7,10 +9,27 @@ export const MAX_ITEMS = 3;
 
 export type DashTone = 'danger' | 'warn' | 'muted';
 
-export const toneStyle: Record<DashTone, CSSProperties> = {
-  danger: { background: 'var(--danger-muted, rgba(255,77,106,0.12))', color: 'var(--danger)' },
-  warn: { background: 'var(--warning-muted, rgba(255,214,160,0.12))', color: 'var(--warning)' },
-  muted: { background: 'var(--bg-hover)', color: 'var(--text-secondary)' },
+/** Badge tone for a due-date urgency tone (the badge text always states the status too). */
+export const badgeTone: Record<DashTone, Tone> = { danger: 'danger', warn: 'warning', muted: 'neutral' };
+
+/**
+ * Text for a failed write. A transport error from the API client shows its user sentence (never the raw
+ * "API 500: ..." string); anything else thrown by a call keeps its own message.
+ */
+export const friendlyError = (e: ApiError): string => (e.method === 'UNKNOWN' ? e.message : e.userMessage);
+
+/**
+ * Text for a failed LOAD from `useRequest` (its error is always an ApiError). A real client error shows its user
+ * sentence and keeps the raw "API <status>" text for a title attribute; an unreachable server shows the plain wording.
+ * A plain Error thrown by a fetcher keeps its own message (see friendlyError).
+ */
+export const loadError = (e: ApiError | null, fallback: string): { text: string; detail: string | undefined } => {
+  if (!e) return { text: fallback, detail: undefined };
+  if (e.method === 'UNKNOWN') return loadErrorText(e.kind === 'network' ? new TypeError(e.message) : e, fallback);
+  if (e.kind === 'network' || e.kind === 'timeout' || e.status === 502 || e.status === 503 || e.status === 504) {
+    return { ...loadErrorText(new TypeError('Failed to fetch'), fallback), detail: e.message };
+  }
+  return { text: e.userMessage, detail: e.message };
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

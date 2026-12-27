@@ -74,8 +74,8 @@ describe('inline form Escape from the toggle: focus returns to the toggle that o
     trigger.focus();
     fireEvent.click(trigger);
     await screen.findByLabelText('Project name');
-    expect(trigger).toHaveFocus();
-    fireEvent.keyDown(trigger, { key: 'Escape' });
+    // D2: the form is a Dialog now, so focus moves into it on open (the trigger keeps it only for inline forms).
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByLabelText('Project name')).not.toBeInTheDocument());
     expect((await screen.findAllByRole('button', { name: '+ New Project' }))[0]).toHaveFocus();
   });

@@ -127,7 +127,7 @@ export const Mocks = () => {
     };
     return (
       <div className="pr">
-        <div className="pr-card">
+        <div className="pr-card pr-sticky">
           <div className="pr-session-head">
             <h2 className="pr-card-title">{running.mock.title}</h2>
             <span className="pr-small">{questions.length} questions</span>
@@ -338,7 +338,7 @@ const QuestionCard = ({ q, index, selected, onSelect }: { q: MockQuestionItem; i
   <section className="pr-card" aria-label={`Question ${index + 1}`}>
     <div className="pr-q-meta">
       <Badge tone="primary" icon={false}>Q{index + 1}</Badge>
-      <span className="pr-small pr-muted">{q.difficulty}</span>
+      <span className="pr-small pr-muted">{({ E: 'Easy', M: 'Medium', H: 'Hard' } as Record<string, string>)[q.difficulty] ?? q.difficulty}</span>
     </div>
     <p className="pr-q-text">{q.question}</p>
     {q.options.length > 0 ? (

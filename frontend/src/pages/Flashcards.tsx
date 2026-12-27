@@ -303,7 +303,7 @@ const StudyView = ({ study, setStudy, onReviewed }: { study: Study; setStudy: (s
                   <Button variant="primary" onClick={() => go(index + 1)} disabled={index === cards.length - 1}>Next</Button>
                 </div>
                 {flipped && (
-                  <div className="pr-attempts">
+                  <div className="pr-attempts pr-rate-block">
                     <p className="pr-block-title">How well did you know it?</p>
                     <div className="pr-rate">
                       {GRADES.map((g, i) => (

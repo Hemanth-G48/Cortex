@@ -252,7 +252,7 @@ const Bank = ({ topicId, topicsLoading }: { topicId: number | null; topicsLoadin
                   <li key={q.id} className="pr-card">
                     <div className="pr-q-meta">
                       <Badge tone={d.tone}>{d.label}</Badge>
-                      <Badge>{q.bloom_level}</Badge>
+                      {q.bloom_level && <Badge>{q.bloom_level}</Badge>}
                       <span className="pr-spacer" />
                       {ok ? <Badge tone="success">Approved</Badge> : <Badge tone="warning" icon={false}><Clock size={12} aria-hidden="true" /> Pending review</Badge>}
                     </div>
@@ -351,7 +351,7 @@ const Adaptive = ({ topicId, subjectId }: { topicId: number | null; subjectId: n
     <div className="pr-session-head">
       <Badge tone={tier.tone}>Tier {drill.session.tier} · {tier.label}</Badge>
       <span className="pr-small">Streak {drill.session.streak}</span>
-      {drill.session.reason && <span className="pr-small pr-muted pr-spacer">{drill.session.reason}</span>}
+      {drill.session.reason && <span className="pr-small pr-muted pr-spacer">{drill.session.reason.replace(/_/g, ' ')}</span>}
     </div>
   );
 
@@ -372,7 +372,7 @@ const Adaptive = ({ topicId, subjectId }: { topicId: number | null; subjectId: n
           <Button variant="primary" onClick={() => void submit()} disabled={grading || loading || !given}>{grading ? 'Checking…' : 'Submit answer'}</Button>
           <Button variant="ghost" className="pr-spacer" leadingIcon={<RefreshCw size={14} />} onClick={() => void next()} disabled={loading || grading}>{loading ? 'Loading…' : 'New question'}</Button>
         </div>
-        <p className="pr-hint">Keys: 1 to {Math.max(options.length, 1)} choose, Enter submits</p>
+        {options.length > 0 && <p className="pr-hint">Keys: 1 to {options.length} choose, Enter submits</p>}
       </div>
     );
   }

@@ -125,7 +125,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
   const avgQuality = scored.length ? Math.round(scored.reduce((a, d) => a + (d.quality_score || 0), 0) / scored.length) : null;
 
   // Subject knowledge graph, guarded so a malformed payload degrades to an empty graph.
-  const graphNodes = useMemo(() => (sb.graph?.nodes ?? []).map((n) => ({ id: n.id, label: n.label, kind: n.kind, doc_type: n.doc_type ?? null, status: n.status ?? null, degree: n.degree ?? 0, color: KIND_COLORS[n.kind] ?? '#6b7280' })), [sb.graph]);
+  const graphNodes = useMemo(() => (sb.graph?.nodes ?? []).map((n) => ({ id: n.id, label: n.label, kind: n.kind, doc_type: n.doc_type ?? null, status: n.status ?? null, degree: n.degree ?? 0, color: KIND_COLORS[n.kind] ?? KIND_COLORS.document })), [sb.graph]);
   const graphEdges = useMemo(() => (sb.graph?.edges ?? []).map((e) => ({ source: e.source, target: e.target, relation: e.relation, weight: e.weight, provenance: e.provenance })), [sb.graph]);
 
   const source = sourceOf(course);

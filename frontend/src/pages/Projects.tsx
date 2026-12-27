@@ -92,7 +92,7 @@ export const Projects = () => {
                     return (
                       <li key={p.id} className="tk-panel pj-card">
                         <div className="pj-card-head">
-                          <h2 className="ds-title-card pj-name">
+                          <h2 className="ds-title-card pj-name" id={`pj-name-${p.id}`}>
                             {/* Defect #27: the card opens the project's task drill-down on the Board tab. */}
                             <Link to={`/projects?tab=board&project=${p.id}`} className="pj-link">{p.name}</Link>
                           </h2>
@@ -119,8 +119,8 @@ export const Projects = () => {
                           </div>
                         )}
                         <div className="pj-actions">
-                          <Button variant="ghost" size="sm" aria-label={`Edit ${p.name}`} onClick={() => setDialog({ project: p })}>Edit</Button>
-                          <Button variant="ghost" size="sm" aria-label={`Delete ${p.name}`} onClick={() => void handleDelete(p)}>Delete</Button>
+                          <Button variant="ghost" size="sm" aria-describedby={`pj-name-${p.id}`} onClick={() => setDialog({ project: p })}>Edit</Button>
+                          <Button variant="ghost" size="sm" aria-describedby={`pj-name-${p.id}`} onClick={() => void handleDelete(p)}>Delete</Button>
                         </div>
                       </li>
                     );

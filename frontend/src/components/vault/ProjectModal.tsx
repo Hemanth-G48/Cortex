@@ -39,7 +39,7 @@ export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) =
       status,
       deadline: deadline || null,
       // Keep the owner on edit; on create use the profile's id (1 only until the profile has loaded).
-      user_id: project ? project.user_id : (profile?.id ?? 1),
+      user_id: project?.user_id ?? profile?.id ?? 1,
     });
     if (res.ok) onSaved();
   };
@@ -53,13 +53,13 @@ export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) =
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
-          <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>{project ? 'Save' : 'Create'}</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>{project ? 'Save Changes' : 'Create'}</Button>
         </>
       }
     >
       <form className="tk-form" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
-        <Field label="Project name" required error={showError && !name.trim() ? 'Enter a name for the project.' : undefined}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label="Project name" error={showError && !name.trim() ? 'Enter a name for the project.' : undefined}>
+          <Input aria-required="true" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Description">
           <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />

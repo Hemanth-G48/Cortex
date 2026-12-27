@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen } from '@testing-library/react';
 import { GoalsSetting } from '../pages/GoalsSetting';
 import { endpoints } from '../services/api';
+import { renderInHub } from './renderInHub';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -12,11 +12,7 @@ vi.mock('../services/api', () => ({
   },
 }));
 
-vi.mock('../hooks/useToast', () => ({
-  useToast: () => vi.fn(),
-}));
-
-const renderPage = () => render(<MemoryRouter><GoalsSetting /></MemoryRouter>);
+const renderPage = () => renderInHub(<GoalsSetting />, { hub: 'goals', tab: 'plan' });
 
 describe('GoalsSetting page load state (W3)', () => {
   beforeEach(() => {
@@ -30,8 +26,9 @@ describe('GoalsSetting page load state (W3)', () => {
     vi.mocked(endpoints.goals.list).mockRejectedValue(new Error('down'));
     renderPage();
 
-    // One message only: the failure, not a second "No goals yet" beneath it.
-    expect(await screen.findByText('Failed to load goals')).toBeInTheDocument();
+    // One message only: the failure (with Retry), not a second "No goals yet" beneath it.
+    expect(await screen.findByText("Couldn't load goals")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText(/No goals yet/)).not.toBeInTheDocument();
   });
 });

@@ -45,8 +45,8 @@ export const Goals = () => {
         <div className="gl-actions">
           {!g.is_completed && (
             <span className="gl-stepper" role="group" aria-label={`Adjust progress for ${g.title}`}>
-              <Button variant="secondary" size="sm" aria-label={`Decrease progress for ${g.title}`} disabled={actions.busy || g.progress_percentage <= 0} onClick={() => void actions.setProgress.mutate({ goal: g, pct: g.progress_percentage - 10 })}>−10%</Button>
-              <Button variant="secondary" size="sm" aria-label={`Increase progress for ${g.title}`} disabled={actions.busy || g.progress_percentage >= 100} onClick={() => void actions.setProgress.mutate({ goal: g, pct: g.progress_percentage + 10 })}>+10%</Button>
+              <Button variant="secondary" size="sm" aria-label="Decrease progress" disabled={actions.busy || g.progress_percentage <= 0} onClick={() => void actions.setProgress.mutate({ goal: g, pct: g.progress_percentage - 10 })}>−10%</Button>
+              <Button variant="secondary" size="sm" aria-label="Increase progress" disabled={actions.busy || g.progress_percentage >= 100} onClick={() => void actions.setProgress.mutate({ goal: g, pct: g.progress_percentage + 10 })}>+10%</Button>
             </span>
           )}
           {g.is_completed ? (

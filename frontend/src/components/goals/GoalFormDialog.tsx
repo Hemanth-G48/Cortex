@@ -65,8 +65,8 @@ export const GoalFormDialog = ({ goal, initialTitle = '', habits, save, onClose 
       }
     >
       <form className="tk-form" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
-        <Field label="Goal title" required error={submitted ? errors.title : undefined}>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Field label="Goal title" error={submitted ? errors.title : undefined}>
+          <Input aria-required="true" value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <div className="tk-form-grid">
           <Field label="Quarter">
@@ -77,7 +77,7 @@ export const GoalFormDialog = ({ goal, initialTitle = '', habits, save, onClose 
           <Field label="Year" error={submitted ? errors.year : undefined}>
             <Input type="number" inputMode="numeric" value={yearText} onChange={(e) => setYearText(e.target.value)} />
           </Field>
-          <Field label="Linked habit" help="Progress for a linked habit is shown with the goal.">
+          <Field label="Habit" help="Optional. The habit is named on the goal.">
             <Select value={habitId} onChange={(e) => setHabitId(e.target.value)}>
               <option value="">No habit</option>
               {habits.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}

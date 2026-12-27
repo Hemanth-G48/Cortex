@@ -23,16 +23,20 @@ const EXPLANATION_STYLES = [
   { value: 'formal', label: 'Formal', hint: 'Precise academic register' },
 ] as const;
 
+// Percent of "Maximum study time per day" the planner fills; the rest is slack. Mirrors WORKLOAD_PERCENT in backend day_plan.py.
 const WORKLOAD = [
-  { value: 'low', label: 'Light', hint: 'Fewer items per day' },
-  { value: 'medium', label: 'Moderate', hint: 'A balanced load' },
-  { value: 'high', label: 'Heavy', hint: 'Fill more of the day' },
+  { value: 'low', label: 'Light', hint: 'Plans up to 60% of the daily maximum' },
+  { value: 'medium', label: 'Moderate', hint: 'Plans up to 80% of the daily maximum' },
+  { value: 'high', label: 'Heavy', hint: 'Plans up to 100% of the daily maximum' },
 ] as const;
 
 const PLANNING = [
-  { value: 'manual', label: 'Manual', hint: 'I edit the schedule myself; plans are only suggested' },
-  { value: 'suggest', label: 'Suggest', hint: 'Propose a daily plan that I review before it applies' },
+  { value: 'manual', label: 'Manual', hint: 'Plans are proposed; nothing changes until you accept' },
+  { value: 'suggest', label: 'Suggest', hint: 'Plans are proposed; nothing changes until you accept' },
 ] as const;
+
+// Shown under the planning choice: the two options do not differ yet.
+const PLANNING_NOTE = 'Both options behave the same for now. The planner proposes a plan, and your schedule changes only when you accept it.';
 
 const DOMAINS = [
   { value: 'study', label: 'Study tasks' },
@@ -398,6 +402,7 @@ export const LearningPreferences = () => {
               </label>
             ))}
           </div>
+          <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{PLANNING_NOTE}</span>
           {renderStatus("planning_mode")}
         </div>
       </section>

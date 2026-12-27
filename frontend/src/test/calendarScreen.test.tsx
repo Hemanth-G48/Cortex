@@ -4,7 +4,8 @@
 // backend routes return (see backend/tests/test_calendar_store_routes.py).
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import CalendarPage from '../deeptutor/calendar/components/CalendarPage';
 import * as api from '../deeptutor/calendar/transport/api';
 
@@ -114,7 +115,7 @@ describe('CalendarScreen (adapted DeepTutor calendar)', () => {
       occurrences: [occurrence({})],
       revision: 1,
     });
-    render(<CalendarPage />);
+    renderInHub(<CalendarPage />, { hub: 'calendar' });
     expect(await screen.findByText('Team meeting')).toBeInTheDocument();
     expect(api.listOccurrences).toHaveBeenCalled();
   });
@@ -128,13 +129,13 @@ describe('CalendarScreen (adapted DeepTutor calendar)', () => {
       ],
       revision: 1,
     });
-    render(<CalendarPage />);
+    renderInHub(<CalendarPage />, { hub: 'calendar' });
     const found = await screen.findAllByText('Team meeting');
     expect(found.length).toBe(3);
   });
 
   it('creating an event posts the editor payload to the API', async () => {
-    render(<CalendarPage />);
+    renderInHub(<CalendarPage />, { hub: 'calendar' });
     const newButton = await screen.findByRole('button', { name: 'New event' });
     fireEvent.click(newButton);
     const title = await screen.findByLabelText('Event title');
@@ -149,7 +150,7 @@ describe('CalendarScreen (adapted DeepTutor calendar)', () => {
   });
 
   it('opens the event editor from the keyboard (c)', async () => {
-    render(<CalendarPage />);
+    renderInHub(<CalendarPage />, { hub: 'calendar' });
     await screen.findByRole('button', { name: 'New event' });
     fireEvent.keyDown(window, { key: 'c' });
     expect(await screen.findByLabelText('Event title')).toBeInTheDocument();

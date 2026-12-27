@@ -54,7 +54,7 @@ export const Projects = () => {
         empty={{
           title: 'No projects yet',
           description: 'Create a project to group related tasks and track how far along they are.',
-          action: <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>+ New Project</Button>,
+          action: <Button variant="primary" onClick={openNew}>+ New Project</Button>,
         }}
       >
         {(all) => {
@@ -101,7 +101,7 @@ export const Projects = () => {
                         {p.description && <p className="pj-desc">{p.description}</p>}
                         <div className="pj-meta">
                           {p.deadline && <span className="tk-due">Deadline {p.deadline}</span>}
-                          {dl && <Badge tone={dl.tone}>{dl.text}</Badge>}
+                          {dl && dl.text !== p.status && <Badge tone={dl.tone}>{dl.text}</Badge>}
                         </div>
                         {s && (
                           <div className="pj-progress-wrap">

@@ -88,16 +88,15 @@
 .pj-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-1); margin-top: auto; }
 
 /* Board (Projects hub, Board tab) */
-.bd-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-space-4); align-items: start; }
-.bd-top > :only-child { grid-column: 1 / -1; }
-@media (max-width: 60rem) { .bd-top { grid-template-columns: 1fr; } }
+.bd-top { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.bd-subsection { margin-top: var(--ds-space-4); }
 .bd-summary { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .bd-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
 .bd-summary-title { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); margin-top: var(--ds-space-1); }
 .bd-streak { display: block; height: 3rem; }
 .bd-streak-area { fill: color-mix(in srgb, var(--ds-chart-1) 18%, transparent); stroke: none; }
 .bd-streak-line { fill: none; stroke: var(--ds-chart-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.bd-streaks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.bd-streaks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--ds-space-1) var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 .bd-links { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
 .bd-legacy-title { font-size: var(--ds-text-2xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); padding: var(--ds-space-3) 0; }
 
@@ -143,8 +142,9 @@
 .gl-bar { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
 .gl-bar .tk-progress { flex: 1; min-width: 4rem; }
 .gl-pct { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
-.gl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); }
-.gl-stepper { display: inline-flex; gap: var(--ds-space-1); margin-right: auto; }
+.gl-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ds-space-2); }
+.gl-stepper { display: inline-flex; gap: var(--ds-space-1); }
+.gl-foot { display: flex; justify-content: flex-end; gap: var(--ds-space-1); border-top: 1px solid var(--ds-border); padding-top: var(--ds-space-2); margin-top: auto; }
 .gl-done > summary { cursor: pointer; font-weight: var(--ds-weight-semibold); color: var(--ds-text); display: flex; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
 .gl-done[open] > summary { margin-bottom: var(--ds-space-3); }
 
@@ -164,3 +164,6 @@
   .gl-row .gl-bar { grid-column: 1 / -1; }
 }
 .gl-row-badge { min-width: 5.5rem; display: flex; justify-content: flex-start; }
+
+/* Selects in a FilterBar size to their content (the base control is full width and would stack). */
+.tk-page .ds-filterbar .ds-select { width: auto; }

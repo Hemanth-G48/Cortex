@@ -26,7 +26,7 @@ export const ProjectCard = ({ project, summary, onEdit, onDrill, active = false 
       </div>
       <div className="pj-meta">
         <Badge tone={statusTone(project.status)} variant="outline">{project.status}</Badge>
-        {dl && <Badge tone={dl.tone}>{dl.text}</Badge>}
+        {dl && dl.text !== project.status && <Badge tone={dl.tone}>{dl.text}</Badge>}
       </div>
       <div className="pj-progress-wrap">
         <div className="tk-progress" role="progressbar" aria-label={`${project.name} task progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>

@@ -48,7 +48,7 @@ export const GoalsSetting = () => {
         empty={{
           title: 'No goals yet',
           description: 'Create your first goal, then plan it by quarter here.',
-          action: <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>+ New Goal</Button>,
+          action: <Button variant="primary" onClick={openNew}>+ New Goal</Button>,
         }}
       >
         {(all) => {

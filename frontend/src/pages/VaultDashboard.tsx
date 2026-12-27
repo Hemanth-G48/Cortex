@@ -269,7 +269,7 @@ export const VaultDashboard = () => {
                     />
                   ))}
                 </div>
-                <SectionHeader level={3} title="Daily habit tracking" />
+                <div className="bd-subsection"><SectionHeader level={3} title="Daily habit tracking" /></div>
                 <HeatmapCarousel label="Habit heatmaps">
                   {(habits.data ?? []).slice(0, 4).map((h) => (
                     <div key={h.id} className="heatmap-carousel-item bd-heatmap-item">

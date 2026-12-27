@@ -54,6 +54,8 @@ export const Goals = () => {
           ) : (
             <Button variant="primary" size="sm" aria-label={`Mark ${g.title} complete`} disabled={actions.busy} onClick={() => void actions.complete.mutate(g)}>Mark complete</Button>
           )}
+        </div>
+        <div className="gl-foot">
           <Button variant="ghost" size="sm" aria-label={`Edit goal ${g.title}`} onClick={() => setDialog({ goal: g })}>Edit</Button>
           <Button variant="ghost" size="sm" aria-label={`Delete goal ${g.title}`} onClick={() => void actions.remove(g)}>Delete</Button>
         </div>
@@ -70,7 +72,7 @@ export const Goals = () => {
         empty={{
           title: 'No goals yet',
           description: 'Set a quarterly goal to track what matters.',
-          action: <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>+ New Goal</Button>,
+          action: <Button variant="primary" onClick={openNew}>+ New Goal</Button>,
         }}
       >
         {(all) => {

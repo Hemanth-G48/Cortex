@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Notes } from '../pages/Notes';
+import { renderSb } from './renderSecondBrain';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -34,8 +35,8 @@ describe('Notes date defaults (PROD-10)', () => {
   });
 
   it('p7_notes_new_note_date_is_local_day', async () => {
-    render(<Notes />);
-    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /New Note/ })));
+    renderSb(<Notes />, 'notes');
+    fireEvent.click(await waitFor(() => screen.getByRole('button', { name: /New note/ })));
     await waitFor(() => expect(endpoints.notes.create).toHaveBeenCalled());
     expect(vi.mocked(endpoints.notes.create).mock.calls[0][0]).toMatchObject({ created_date: '2026-12-25' });
   });

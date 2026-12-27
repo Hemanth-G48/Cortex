@@ -215,7 +215,7 @@ export function ClipWebPageModal({ onClose, onSaved, flash }: ClipWebPageModalPr
       });
       if (result.deduped) {
         const id = result.duplicate_of_id ?? preview.duplicate_of_id;
-        flash(id ? `Duplicate detected: linked to document #${id} (not saved again)` : 'Duplicate detected: this page is already in your library');
+        flash(id ? `Duplicate detected — linked to document #${id} (not saved again)` : 'Duplicate detected: this page is already in your library');
       } else {
         flash(`Clipped “${result.document?.title ?? preview.title}”`);
       }

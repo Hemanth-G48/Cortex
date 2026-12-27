@@ -124,7 +124,7 @@ export function DocumentsSection({
   }, [searching, docs.data, page, pageCount, onPageChange]);
 
   const empty = searching
-    ? { title: 'No matches', description: `Nothing in your Second Brain matches “${query}”.`, action: <Button onClick={() => onQueryChange('')}>Clear search</Button> }
+    ? { title: 'No matches', description: `Nothing in your Second Brain matches “${query}”.`, action: <Button onClick={() => onQueryChange('')}>Show all documents</Button> }
     : activeCount > 0
       ? { title: 'No documents match these filters', description: 'Try another source or status.', action: <Button onClick={onClearFilters}>Clear filters</Button> }
       : { title: 'No documents yet', description: 'Scan a source or upload a file to populate your Second Brain.' };
@@ -171,7 +171,7 @@ export function DocumentsSection({
         what="documents"
         isEmpty={(d) => d.rows.length === 0}
         empty={empty}
-        skeleton={<Table caption="Loading documents" columns={columns(actions)} rows={[]} rowKey={(r) => r.id} loading loadingRows={5} />}
+        skeleton={<Table caption="Loading documents…" columns={columns(actions)} rows={[]} rowKey={(r) => r.id} loading loadingRows={5} />}
       >
         {({ rows, total: n }) => {
           const from = (page - 1) * LIBRARY_PAGE_SIZE + 1;

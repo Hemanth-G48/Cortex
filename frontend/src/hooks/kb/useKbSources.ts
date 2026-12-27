@@ -57,7 +57,7 @@ export function useKbSources(sources: KbSource[]) {
     success: (res, v) => {
       const s = res.summary;
       const where = v.folder ? ` of “${v.folder}”` : '';
-      return s ? `Scan${where}: ${s.added ?? 0} added, ${s.changed ?? 0} changed, ${s.duplicates_found ?? 0} duplicates` : 'Scan job queued';
+      return s ? `Scan${where} — ${s.added ?? 0} added, ${s.changed ?? 0} changed, ${s.duplicates_found ?? 0} duplicates` : 'Scan job queued';
     },
     error: 'Scan failed',
   });

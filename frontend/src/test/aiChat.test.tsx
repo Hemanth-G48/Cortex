@@ -41,8 +41,8 @@ describe('AIChat', () => {
     expect(screen.getByLabelText('Open AI assistant')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Open AI assistant'));
-    expect(screen.getByText('Shiori Assistant')).toBeInTheDocument();
-    expect(screen.getByText(/Hey! I'm Shiori/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Assistant' })).toBeInTheDocument();
+    expect(screen.getByText(/Hi, I can answer questions/)).toBeInTheDocument();
   });
 
   it('returns focus to the assistant button when the panel is closed', () => {
@@ -97,7 +97,7 @@ describe('AIChat', () => {
       onEvent({ event: 'done', data: { message: 'First second', should_generate_plan: false } });
     });
     await waitFor(() => expect(screen.getByText(/First second/)).toBeInTheDocument());
-    expect(screen.queryByText(/Shiori is typing/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Assistant is typing/)).not.toBeInTheDocument();
   });
 
   it('shows an error state when the stream errors', async () => {
@@ -127,7 +127,7 @@ describe('AIChat', () => {
     for (let i = 0; i < 8; i += 1) {
       fireEvent.change(input, { target: { value: `turn ${i}` } });
       fireEvent.click(screen.getByLabelText('Send message'));
-      await waitFor(() => expect(screen.queryByText(/Shiori is typing/)).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText(/Assistant is typing/)).not.toBeInTheDocument());
     }
     const lastCall = mockRead.mock.calls[mockRead.mock.calls.length - 1] as unknown as [string, { history: { role: string; content: string }[] }];
     expect(lastCall[1].history.length).toBeLessThanOrEqual(6);
@@ -148,6 +148,6 @@ describe('AIChat', () => {
     await waitFor(() => expect(delSpy).toHaveBeenCalledWith('/ai/chat/memory'));
     // Local thread is reset to just the welcome bubble.
     await waitFor(() => expect(screen.queryByText('Remember this topic please')).not.toBeInTheDocument());
-    expect(screen.getByText(/Hey! I'm Shiori/)).toBeInTheDocument();
+    expect(screen.getByText(/Hi, I can answer questions/)).toBeInTheDocument();
   });
 });

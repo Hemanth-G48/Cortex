@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { Tutor } from '../pages/Tutor';
+import { screen } from '@testing-library/react';
+import { renderTutor } from './renderTutor';
 import { endpoints } from '../services/api';
 
 vi.mock('../hooks/useTutorStream', () => ({ streamTutorTurn: vi.fn() }));
@@ -38,11 +37,7 @@ describe('Tutor past sessions (P7 W6)', () => {
         { id: 2, title: 'Study', message_count: 4, created_at: '2026-12-25T00:30:00+05:30' },
       ],
     } as never);
-    render(
-      <MemoryRouter initialEntries={['/tutor']}>
-        <Tutor />
-      </MemoryRouter>,
-    );
+    renderTutor(['/tutor']);
     const chips = await screen.findAllByRole('button', { name: /Study/ });
     const names = chips.map((c) => c.textContent);
     expect(new Set(names).size).toBe(2);

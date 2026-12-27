@@ -376,6 +376,6 @@ def today_overview(db: Session, user_id: int, day: date | None = None) -> dict:
         "priority_topics": _priority_topics(db, user_id, states),
         "due_revisions": _due_revision_items(reviews),
         "upcoming_assessments": _upcoming_assessments(db, day, courses),
-        "weak_areas": weekly_review._weak_topics(db, user_id, mastery=mastery),
+        "weak_areas": weekly_review._weak_topics(db, user_id, mastery=mastery, states=states),
         "progress": _progress(db, user_id, day, focus_by_day),
     }

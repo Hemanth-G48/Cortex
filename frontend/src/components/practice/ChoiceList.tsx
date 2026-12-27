@@ -46,7 +46,7 @@ export const ChoiceList = ({ options, selected, onSelect, label, radio = false, 
             className={cx('pr-choice', on && 'is-selected')}
             onClick={() => onSelect(i)}
           >
-            <span className="pr-choice-text">{letterOf(i)}. {o}</span>
+            <span className="pr-choice-text"><span className="pr-choice-letter">{letterOf(i)}.</span>{' '}<span>{o}</span></span>
             {on && <Check size={16} aria-hidden="true" className="pr-choice-check" />}
           </button>
         );

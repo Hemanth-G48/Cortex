@@ -372,7 +372,7 @@ const Adaptive = ({ topicId, subjectId }: { topicId: number | null; subjectId: n
           <Button variant="primary" onClick={() => void submit()} disabled={grading || loading || !given}>{grading ? 'Checking…' : 'Submit answer'}</Button>
           <Button variant="ghost" className="pr-spacer" leadingIcon={<RefreshCw size={14} />} onClick={() => void next()} disabled={loading || grading}>{loading ? 'Loading…' : 'New question'}</Button>
         </div>
-        <p className="pr-hint">Keys: <kbd className="pr-kbd">1</kbd>–<kbd className="pr-kbd">{Math.max(options.length, 1)}</kbd> choose · <kbd className="pr-kbd">Enter</kbd> submits</p>
+        <p className="pr-hint">Keys: 1 to {Math.max(options.length, 1)} choose, Enter submits</p>
       </div>
     );
   }

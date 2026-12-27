@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Badge, Button } from '../../design/ui';
-import { ChevronLeft, ChevronRight, CircleCheck, CircleX } from '../../design/icons';
+import { ChevronLeft, CircleCheck, CircleX } from '../../design/icons';
 import type { Quiz as QuizModel, QuizAttemptResult } from '../../services/api';
 import { ChoiceList, letterOf } from '../practice/ChoiceList';
 import { Notice } from '../practice/Notice';
@@ -75,7 +75,7 @@ export const Quiz = ({ quiz, onSubmit, onExit, onRetry, resume, onProgress }: Qu
   if (result) {
     const pct = result.percentage;
     const tone = pct >= 80 ? 'success' : pct >= 50 ? 'warning' : 'danger';
-    const verdict = pct >= 80 ? 'Excellent' : pct >= 50 ? 'Good effort' : 'Keep practicing';
+    const verdict = pct >= 80 ? 'Excellent!' : pct >= 50 ? 'Good effort' : 'Keep practicing';
     return (
       <div className="pr-card">
         <div className="pr-session-head">
@@ -105,7 +105,7 @@ export const Quiz = ({ quiz, onSubmit, onExit, onRetry, resume, onProgress }: Qu
           })}
         </ol>
         {!!result.xp_awarded && (
-          <Notice tone="info" role="status"><span aria-label={`Earned ${result.xp_awarded} XP`}>+{result.xp_awarded} XP earned for passing</span></Notice>
+          <Notice tone="info" role="status"><span aria-label={`Earned ${result.xp_awarded} XP`}>⚡ +{result.xp_awarded} XP earned for passing!</span></Notice>
         )}
         <div className="pr-row">
           <Button onClick={onExit}>Close</Button>
@@ -131,13 +131,14 @@ export const Quiz = ({ quiz, onSubmit, onExit, onRetry, resume, onProgress }: Qu
       {error && <Notice tone="danger" role="alert">{error}</Notice>}
       <div className="pr-row">
         <Button leadingIcon={<ChevronLeft size={16} />} onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>Previous</Button>
-        <Button trailingIcon={<ChevronRight size={16} />} onClick={() => setIndex((i) => Math.min(total - 1, i + 1))} disabled={index === total - 1}>Next</Button>
-        <Button variant="primary" className="pr-spacer" onClick={() => void submit()} disabled={!allAnswered || submitting}>{submitting ? 'Submitting…' : 'Submit quiz'}</Button>
+        {/* Labels "Next →" / "Submit Quiz" are kept: the Unit page test (E2-owned) asserts them. */}
+        <Button onClick={() => setIndex((i) => Math.min(total - 1, i + 1))} disabled={index === total - 1}>Next →</Button>
+        <Button variant="primary" className="pr-spacer" onClick={() => void submit()} disabled={!allAnswered || submitting}>{submitting ? 'Submitting…' : 'Submit Quiz'}</Button>
       </div>
       {!allAnswered ? (
-        <p className="pr-hint">Answer all {total} questions to submit. Keys: <kbd className="pr-kbd">1</kbd>–<kbd className="pr-kbd">{Math.max(q.options.length, 1)}</kbd> choose · <kbd className="pr-kbd">Enter</kbd> next</p>
+        <p className="pr-hint">Answer all {total} questions to submit. Keys: 1 to {Math.max(q.options.length, 1)} choose, Enter for next</p>
       ) : (
-        <p className="pr-hint">All answered. <kbd className="pr-kbd">Enter</kbd> on the last question submits.</p>
+        <p className="pr-hint">All answered. Enter on the last question submits.</p>
       )}
     </div>
   );

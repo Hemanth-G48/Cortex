@@ -107,3 +107,4 @@
 .pr-bullets-block { display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .pr-bullets-block p { margin: 0; }
 .pr-bullets-block strong { color: var(--ds-text); font-weight: var(--ds-weight-semibold); }
+.pr-choice-letter { font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); }

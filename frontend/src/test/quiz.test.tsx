@@ -91,9 +91,9 @@ describe('Quiz page grounded flow', () => {
     expect(screen.getByText(/From note:/)).toHaveTextContent('Cell biology notes');
 
     fireEvent.click(screen.getByRole('radio', { name: /Option B: 4/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
     fireEvent.click(screen.getByRole('radio', { name: /Option C: Paris/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Submit quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Quiz' }));
 
     await waitFor(() =>
       expect(endpoints.quizzes.attempt).toHaveBeenCalledWith(21, [1, 2]),

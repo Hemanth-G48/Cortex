@@ -268,7 +268,7 @@ describe('CourseDetail (Subject Details page)', () => {
     // Course information is a definition list: the term names the field, the swatch colour rides on the list (a CSS variable).
     expect(screen.getByText('Accent', { selector: 'dt' })).toBeInTheDocument();
     const info = screen.getByText('#8b5cf6', { selector: 'dd' }).closest('dl');
-    expect(info).toHaveAttribute('style', expect.stringContaining('rgb(139, 92, 246)'));
+    expect(info).toHaveAttribute('style', expect.stringContaining('#8b5cf6'));
   });
 
   it('renders the embedded subject knowledge graph', async () => {

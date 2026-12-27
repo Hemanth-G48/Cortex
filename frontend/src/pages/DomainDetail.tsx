@@ -43,7 +43,8 @@ export const DomainDetail = () => {
 
   const courseTitle = domain.data?.course?.title ?? `Course #${courseNum}`;
   const crumbs: BreadcrumbItem[] = [{ label: 'Courses', to: '/courses' }, { label: courseTitle, to: courseLink }];
-  const trail = domain.data?.breadcrumb ?? [];
+  // The first backend crumb is the course's own root folder, already shown as the course link.
+  const trail = (domain.data?.breadcrumb ?? []).filter((b, i) => !(i === 0 && !b.id && b.name === courseTitle));
   trail.forEach((b, i) => crumbs.push(i < trail.length - 1 && b.id ? { label: b.name, to: `/courses/${courseNum}/domain/${b.id}` } : { label: b.name }));
 
   if (domain.status === 'loading' && valid) {

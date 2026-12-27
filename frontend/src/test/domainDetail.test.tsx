@@ -127,7 +127,7 @@ describe('DomainDetail (folder-derived domain page)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
 
     // Breadcrumb links back to the owning course.
-    expect(screen.getByRole('link', { name: /Cybersecurity/ })).toHaveAttribute('href', '/courses/1');
+    expect(screen.getByRole('link', { name: 'Cybersecurity' })).toHaveAttribute('href', '/courses/1');
     // Documents come straight from the folder (no manual assignment).
     expect(screen.getByText('SQL Injection')).toBeInTheDocument();
     expect(screen.getByText('XSS')).toBeInTheDocument();

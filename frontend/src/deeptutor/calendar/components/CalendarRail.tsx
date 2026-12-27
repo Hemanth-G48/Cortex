@@ -53,7 +53,7 @@ export function CalendarRail({
 }) {
   const { t } = useTranslation()
   return (
-    <aside className="dt-cal-rail" aria-label={t('Calendar sidebar')}>
+    <div className="dt-cal-rail" role="group" aria-label={t('Calendar sidebar')}>
       <MiniMonth cursor={cursor} range={range} weekStart={weekStart} today={now} onPick={onPick} />
 
       <section className="dt-cal-rail-section" aria-labelledby="dt-cal-calendars-label">
@@ -77,7 +77,7 @@ export function CalendarRail({
         <NewCalendar used={calendars.map(calendar => calendar.color)} onCreate={onCreateCalendar} />
       </section>
       {footer && <div className="dt-cal-rail-foot">{footer}</div>}
-    </aside>
+    </div>
   )
 }
 

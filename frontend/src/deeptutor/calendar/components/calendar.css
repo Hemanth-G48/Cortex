@@ -19,6 +19,9 @@
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-lg);
   font-size: var(--ds-text-sm);
+  /* The small z-index values below only order blocks, chips and the now line inside the grid;
+     isolation keeps them from competing with the app's layers (design tokens --ds-z-*). */
+  isolation: isolate;
 }
 .dt-calendar button {
   font-family: inherit;

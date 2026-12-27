@@ -7,12 +7,8 @@ import { SectionFrame } from './SectionFrame';
 // Callers: pages/Today.tsx (full view), keyed by date. Flow: propose -> preview -> Accept / Reject.
 // Not the learning-plan ScheduleProposalPanel (a different flow). No existing day-proposal UI (grep: none).
 
-const fetchProposal = (date: string) =>
-  Promise.resolve().then(() => endpoints.intel.planProposal(date)).catch((e: unknown) => {
-    // 404 means no proposal yet: an honest empty state, not an error.
-    if (httpStatus(e) === 404) return null;
-    throw e;
-  });
+// The route answers 200 with null when no proposal exists: an honest empty state, not an error.
+const fetchProposal = (date: string) => Promise.resolve().then(() => endpoints.intel.planProposal(date));
 
 const chip = { fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.04em', padding: '0.1rem 0.45rem', borderRadius: 999 };
 const subhead = { fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginTop: '0.6rem' };

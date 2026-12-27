@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Subject } from '../../services/api';
 import { SubjectCard } from './SubjectCard';
+import './curriculum.css';
 
 interface SemesterGroupProps {
   label: string;
@@ -9,13 +10,11 @@ interface SemesterGroupProps {
   renderSubject?: (subject: Subject) => ReactNode;
 }
 
-/** A semester heading + grid of subject cards (plan Phase 53). */
+/** A semester heading plus its subject cards. */
 export const SemesterGroup = ({ label, subjects, onOpenSubject, renderSubject }: SemesterGroupProps) => (
-  <section aria-label={label} style={{ marginBottom: '1.5rem' }}>
-    <h3 style={{ fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-      {label}
-    </h3>
-    <div className="card-grid">
+  <section aria-label={label} className="sj-semester">
+    <h3 className="sj-semester-title">{label}</h3>
+    <div className="sj-cards">
       {subjects.map((s) =>
         renderSubject ? (
           <div key={s.id}>{renderSubject(s)}</div>

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Flashcards } from '../pages/Flashcards';
 import { downloadAsFile, endpoints } from '../services/api';
 import { expectModalContract } from './modalContract';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 vi.mock('../services/api', () => {
   const decks = [
@@ -62,6 +63,7 @@ vi.mock('../services/api', () => {
 describe('Flashcards page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPracticeSessions();
   });
 
   it('renders the deck grid with card counts', async () => {
@@ -85,7 +87,7 @@ describe('Flashcards page', () => {
     expect(screen.getByText(/Let u = g\(x\)/)).toBeInTheDocument();
 
     // Next card
-    fireEvent.click(screen.getByText('Next →'));
+    fireEvent.click(screen.getByText('Next'));
     expect(screen.getByText('What does LIATE stand for?')).toBeInTheDocument();
   });
 
@@ -111,8 +113,8 @@ describe('Flashcards page', () => {
     fireEvent.click(screen.getAllByText('Study')[0]);
     await waitFor(() => expect(screen.getByText(/click to flip/i)).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('✨ Generate'));
-    expect(screen.getByText('✨ Generate with AI')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Generate'));
+    expect(screen.getByText('Generate with AI')).toBeInTheDocument();
     expect(screen.getByText('Basic')).toBeInTheDocument();
   });
 
@@ -120,7 +122,7 @@ describe('Flashcards page', () => {
     render(<Flashcards />);
     await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
 
-    const exportButtons = screen.getAllByText('Export to Anki');
+    const exportButtons = screen.getAllByText('Export to Anki').map((el) => el.closest('button') as HTMLElement);
     expect(exportButtons).toHaveLength(2);
     expect(exportButtons[0]).not.toBeDisabled();
     expect(exportButtons[1]).toBeDisabled();
@@ -138,6 +140,7 @@ describe('Flashcards page', () => {
 describe('FN-09 Flashcards data integrity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPracticeSessions();
   });
 
   const openStudy = async () => {
@@ -168,11 +171,11 @@ describe('FN-09 Flashcards data integrity', () => {
 
   it('p7_flashcard_offline_does_not_insert_sample_cards', async () => {
     await openStudy();
-    fireEvent.click(screen.getByText('✨ Generate'));
+    fireEvent.click(screen.getByText('Generate'));
     expect(screen.queryByText(/sample cards will be generated/i)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByPlaceholderText('Paste study material to generate cards from…'), { target: { value: 'Some notes' } });
-    fireEvent.click(screen.getByRole('button', { name: '✨ Generate 8 Cards' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate 8 Cards' }));
 
     await waitFor(() => expect(screen.getByText(/no cards were added/i)).toBeInTheDocument());
     expect(endpoints.ai.flashcards).not.toHaveBeenCalled();
@@ -181,10 +184,14 @@ describe('FN-09 Flashcards data integrity', () => {
 });
 
 describe('DS-1 Flashcards dialogs use the shared Modal', () => {
+  beforeEach(() => {
+    resetPracticeSessions();
+  });
+
   it('p7_flashcards_new_deck_modal_contract', async () => {
     render(<Flashcards />);
     await waitFor(() => expect(screen.getByText('Integration Techniques')).toBeInTheDocument());
-    await expectModalContract(screen.getByRole('button', { name: '＋ New Deck' }), 'New Deck');
+    await expectModalContract(screen.getByRole('button', { name: 'New deck' }), 'New Deck');
   });
 
   const openStudy = async () => {
@@ -196,11 +203,11 @@ describe('DS-1 Flashcards dialogs use the shared Modal', () => {
 
   it('p7_flashcards_add_card_modal_contract', async () => {
     await openStudy();
-    await expectModalContract(screen.getByRole('button', { name: '＋ Card' }), 'Add Card');
+    await expectModalContract(screen.getByRole('button', { name: 'Add card' }), 'Add Card');
   });
 
   it('p7_flashcards_generate_modal_contract', async () => {
     await openStudy();
-    await expectModalContract(screen.getByRole('button', { name: '✨ Generate' }), '✨ Generate with AI');
+    await expectModalContract(screen.getByRole('button', { name: 'Generate' }), 'Generate with AI');
   });
 });

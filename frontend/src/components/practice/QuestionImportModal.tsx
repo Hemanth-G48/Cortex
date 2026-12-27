@@ -1,5 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Button, Dialog } from '../../design/ui';
 import { endpoints, type ImportCommitResult, type ImportPreviewResult } from '../../services/api';
+import { toApiError } from '../../data/errors';
+import { Notice } from './Notice';
+import { inlineError } from './helpers';
+import './practice.css';
 
 // GAP-05: preview a CSV, JSON or XLSX bank before anything is saved. Committing is idempotent:
 // one request id per open dialog, so a double click or retry adds the questions once.
@@ -21,29 +26,6 @@ export function QuestionImportModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(newRequestId());
-  // Captured at mount: the Import trigger. Escape closes; unmount returns focus to the trigger (as Modal does).
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  const onCloseRef = useRef(onClose);
-  // Set synchronously in run(), so an Escape right after a click cannot slip past a state update.
-  const busyRef = useRef(false);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  // Layout effect: the listener is attached in the same commit that shows the dialog (see Modal.tsx).
-  useLayoutEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      // An upload or commit in flight keeps the dialog open: closing would hide its result.
-      if (e.key === 'Escape' && !busyRef.current) onCloseRef.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      // Runs before the card leaves the DOM, so focus may still be inside it (the file input): restore unconditionally.
-      opener?.focus();
-    };
-  }, [opener]);
 
   const pick = (next: File | null) => {
     setFile(next);
@@ -53,15 +35,13 @@ export function QuestionImportModal({
   };
 
   const run = async (action: () => Promise<void>) => {
-    busyRef.current = true;
     setBusy(true);
     setError(null);
     try {
       await action();
     } catch (e) {
-      setError((e as Error).message);
+      setError(inlineError(toApiError(e)));
     } finally {
-      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -80,45 +60,50 @@ export function QuestionImportModal({
     });
   };
 
+  // An upload or commit in flight keeps the dialog open (Dialog ignores Escape while `busy`): closing would hide its result.
   return (
-    <div role="dialog" aria-modal="true" aria-label="Import questions" className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ margin: 0 }}>Import questions</h3>
-        <button type="button" onClick={onClose}>Close</button>
-      </div>
-      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-        Use CSV, JSON or XLSX, up to 2 MB and 5000 rows. Imported questions are added as approved.{' '}
-        <a href={endpoints.kb.practice.import.templateUrl} download>Download the template</a>
-      </p>
-      <input type="file" accept=".csv,.json,.xlsx" aria-label="Question file" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-      <div style={{ display: 'flex', gap: '0.5rem', margin: '0.5rem 0' }}>
-        <button type="button" disabled={!file || busy} onClick={doPreview}>Preview</button>
-        <button type="button" disabled={!preview || preview.valid === 0 || busy || result !== null} onClick={doCommit}>
-          {preview ? `Import ${preview.valid} question${preview.valid === 1 ? '' : 's'}` : 'Import'}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {preview && (
-        <div>
-          <p role="status">
-            {preview.valid} ready · {preview.duplicates} already in the bank or repeated · {preview.invalid} need fixing
+    <Dialog
+      open
+      title="Import questions"
+      description={<>Use CSV, JSON or XLSX, up to 2 MB and 5000 rows. Imported questions are added as approved. <a className="pr-link" href={endpoints.kb.practice.import.templateUrl} download>Download the template</a></>}
+      onClose={onClose}
+      busy={busy}
+      size="md"
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>Close</Button>
+          <Button disabled={!file || busy} onClick={doPreview}>Preview</Button>
+          <Button variant="primary" disabled={!preview || preview.valid === 0 || busy || result !== null} onClick={doCommit}>
+            {preview ? `Import ${preview.valid} question${preview.valid === 1 ? '' : 's'}` : 'Import'}
+          </Button>
+        </>
+      }
+    >
+      <div className="pr">
+        <input type="file" className="pr-file" accept=".csv,.json,.xlsx" aria-label="Question file" onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+        {error && <Notice tone="danger" role="alert">{error}</Notice>}
+        {preview && (
+          <div className="pr">
+            <p role="status" className="pr-small">
+              {preview.valid} ready · {preview.duplicates} already in the bank or repeated · {preview.invalid} need fixing
+            </p>
+            {preview.errors.length > 0 && (
+              <ul className="pr-bullets">
+                {preview.errors.slice(0, 10).map((e) => (
+                  <li key={`${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {result && (
+          <p role="status" className="pr-small">
+            Added {result.created}, skipped {result.skipped}
+            {result.error_count > 0 ? `, ${result.error_count} rows need fixing` : ''}
+            {result.replayed ? ' (this import was already saved).' : '.'}
           </p>
-          {preview.errors.length > 0 && (
-            <ul style={{ fontSize: '0.8rem' }}>
-              {preview.errors.slice(0, 10).map((e) => (
-                <li key={`${e.row}-${e.message}`}>Row {e.row}: {e.message}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-      {result && (
-        <p role="status">
-          Added {result.created}, skipped {result.skipped}
-          {result.error_count > 0 ? `, ${result.error_count} rows need fixing` : ''}
-          {result.replayed ? ' (this import was already saved).' : '.'}
-        </p>
-      )}
-    </div>
+        )}
+      </div>
+    </Dialog>
   );
 }

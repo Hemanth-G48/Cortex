@@ -37,7 +37,7 @@ describe('FlashcardReview page load state (W3)', () => {
     renderPage();
 
     // A failed load must not be presented as "Nothing to review".
-    expect(await screen.findByText('Could not load candidates')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load candidates")).toBeInTheDocument();
     expect(screen.queryByText('Nothing to review')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

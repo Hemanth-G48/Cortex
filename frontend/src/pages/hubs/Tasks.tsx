@@ -1,10 +1,9 @@
 import { Hub } from '../../app/Hub';
 import { definePanels, named } from '../../app/hubPanels';
 
-// Hub stub (C1): every tab renders its existing page, so each old URL works from day one.
-// Owner D2 replaces a panel with its migrated, header-less component and clears `legacy`.
+// D2: the Tasks panel is header-less content under the hub's Page (title + "New task" action).
 const panels = definePanels([
-  { id: 'main', load: named(() => import('../Tasks'), 'Tasks') },
+  { id: 'main', load: named(() => import('../Tasks'), 'Tasks'), legacy: false },
 ]);
 
 export const TasksHub = () => <Hub id="tasks" panels={panels} />;

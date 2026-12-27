@@ -1,26 +1,7 @@
 import { useEffect, useState } from 'react';
 import { dayApi, type DayReview } from '../../services/api';
-
-const styles = {
-  card: { padding: '1rem 1.15rem' },
-  title: { fontSize: '0.85rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' },
-  sub: { fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' as const, letterSpacing: '0.05em' },
-  subBlock: { fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginTop: '0.8rem' },
-  row: {
-    display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.45rem 0.15rem',
-    borderBottom: '1px solid var(--border)', fontSize: '0.8rem',
-  },
-  empty: { fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.4rem 0' },
-  chip: {
-    fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.04em',
-    padding: '0.1rem 0.45rem', borderRadius: 999, flexShrink: 0,
-  },
-  input: {
-    width: '100%', padding: '0.45rem 0.6rem', borderRadius: 8, fontSize: '0.8rem',
-    border: '1px solid var(--border)', background: 'transparent', color: 'inherit',
-    boxSizing: 'border-box' as const,
-  },
-};
+import { Badge, Button, Field, Input, Textarea } from '../../design/ui';
+import '../dashboard/dash.css';
 
 /**
  * Learning journal: the last 7 daily reviews (read-only) plus today's
@@ -84,75 +65,72 @@ export const LearningJournalCard = ({ today }: { today: string }) => {
     }
   };
 
+  const locked = loadedToday !== today || saving;
+
   return (
-    <div className="card" style={styles.card} data-testid="learning-journal-card">
-      <h3 style={styles.title}>📓 Learning journal</h3>
-      <p style={styles.sub}>What you learned, day by day</p>
+    <section className="md-card" data-testid="learning-journal-card" aria-label="Learning journal">
+      <div className="md-card-head">
+        <div>
+          <h2 className="md-card-title">Learning journal</h2>
+          <p className="md-card-sub">What you learned, day by day</p>
+        </div>
+      </div>
 
       {error && (
-        <div className="notice notice-error" style={{ marginTop: '0.6rem' }} data-testid="journal-error">
+        <div className="notice notice-error" data-testid="journal-error" role="alert">
           {error}
         </div>
       )}
 
-      <div style={styles.subBlock}>RECENT DAYS</div>
+      <div className="md-label">Recent days</div>
       {history.length === 0 ? (
-        <p style={styles.empty}>No reviews yet — close your first day below and it will appear here.</p>
+        <p className="md-empty">No reviews yet — close your first day below and it will appear here.</p>
       ) : (
-        history.map((r) => (
-          <div key={r.date} style={styles.row} data-testid={`journal-entry-${r.date}`}>
-            <span style={{ ...styles.chip, background: 'var(--accent-muted)', color: 'var(--accent)' }}>{r.date}</span>
-            <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {r.summary || '—'}
-              {r.next_focus ? ` · 🎯 ${r.next_focus}` : ''}
-              {r.learned ? ` · 💡 ${r.learned}` : ''}
-            </span>
-            {r.edited && (
-              <span style={{ ...styles.chip, background: 'var(--success-muted)', color: 'var(--success)' }}>edited</span>
-            )}
-          </div>
-        ))
+        <ul className="md-list">
+          {history.map((r) => (
+            <li key={r.date} className="md-row" data-testid={`journal-entry-${r.date}`}>
+              <Badge tone="primary" icon={false}>{r.date}</Badge>
+              <span className="md-row-main">
+                {r.summary || '—'}
+                {r.next_focus ? ` · Next: ${r.next_focus}` : ''}
+                {r.learned ? ` · Learned: ${r.learned}` : ''}
+              </span>
+              {r.edited && <Badge tone="success">edited</Badge>}
+            </li>
+          ))}
+        </ul>
       )}
 
-      <div style={styles.subBlock}>TODAY ({today})</div>
-      <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }} htmlFor="journal-next-focus">
-        Next focus
-      </label>
-      <input
-        id="journal-next-focus"
-        data-testid="journal-next-focus"
-        style={styles.input}
-        value={nextFocus}
-        maxLength={400}
-        disabled={loadedToday !== today || saving}
-        onChange={(e) => setNextFocus(e.target.value)}
-        placeholder="What matters most tomorrow?"
-      />
-      <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.6rem 0 0.25rem' }} htmlFor="journal-learned">
-        What I learned
-      </label>
-      <textarea
-        id="journal-learned"
-        data-testid="journal-learned"
-        style={{ ...styles.input, minHeight: '3.2rem', resize: 'vertical' }}
-        value={learned}
-        maxLength={800}
-        disabled={loadedToday !== today || saving}
-        onChange={(e) => setLearned(e.target.value)}
-        placeholder="One thing that stuck today…"
-      />
-      <div style={{ marginTop: '0.6rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
-          data-testid="journal-save"
-          disabled={loadedToday !== today || saving}
-          onClick={() => void save()}
-        >
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-        {notice && <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>{notice}</span>}
+      <div className="md-label">Today ({today})</div>
+      <div className="md-form">
+        <Field label="Next focus">
+          <Input
+            data-testid="journal-next-focus"
+            value={nextFocus}
+            maxLength={400}
+            disabled={locked}
+            onChange={(e) => setNextFocus(e.target.value)}
+            placeholder="What matters most tomorrow?"
+          />
+        </Field>
+        <Field label="What I learned">
+          <Textarea
+            data-testid="journal-learned"
+            rows={3}
+            value={learned}
+            maxLength={800}
+            disabled={locked}
+            onChange={(e) => setLearned(e.target.value)}
+            placeholder="One thing that stuck today…"
+          />
+        </Field>
+        <div className="md-card-foot">
+          <Button size="sm" variant="primary" data-testid="journal-save" disabled={locked} onClick={() => void save()}>
+            {saving ? 'Saving…' : 'Save'}
+          </Button>
+          {notice && <span role="status" className="md-meta">{notice}</span>}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };

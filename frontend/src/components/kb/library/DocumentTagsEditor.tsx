@@ -1,9 +1,8 @@
 import { useState } from 'react';
+import { Badge, Button, Field, IconButton, Input, SectionHeader, Tag } from '../../../design/ui';
+import { Check, X } from '../../../design/icons';
 import type { KbTagSuggestion } from '../../../services/api';
-import { smallInput } from './format';
-
-const tinyButton = { padding: 0, minWidth: 0, fontSize: '0.68rem' } as const;
-const empty = { fontSize: '0.72rem', color: 'var(--text-secondary)' } as const;
+import '../secondBrain.css';
 
 interface DocumentTagsEditorProps {
   applied: KbTagSuggestion[];
@@ -16,15 +15,7 @@ interface DocumentTagsEditorProps {
 }
 
 /** Tags on a note, the add-tag form, and AI suggestions awaiting a decision. */
-export function DocumentTagsEditor({
-  applied,
-  suggestions,
-  proposing,
-  onCreate,
-  onApply,
-  onReject,
-  onPropose,
-}: DocumentTagsEditorProps) {
+export function DocumentTagsEditor({ applied, suggestions, proposing, onCreate, onApply, onReject, onPropose }: DocumentTagsEditorProps) {
   const [name, setName] = useState('');
   const pending = suggestions.filter((t) => t.provenance !== 'rule');
 
@@ -33,129 +24,63 @@ export function DocumentTagsEditor({
   };
 
   return (
-    <>
-      <h4 style={{ fontSize: '0.85rem', margin: '0.75rem 0 0.35rem' }}>
-        🏷️ Tags <span style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>({applied.length} on note)</span>
-      </h4>
+    <section className="sb-stack-tight" aria-label="Tags">
+      <SectionHeader level={3} title={`Tags (${applied.length} on this note)`} />
       {applied.length === 0 ? (
-        <p style={empty}>No tags on this note yet.</p>
+        <p className="sb-hint">No tags on this note yet.</p>
       ) : (
-        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-          {applied.map((t) => (
-            <span
-              key={`applied-${t.tag_id}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.72rem',
-                background: 'var(--accent, #2563eb)18',
-                color: 'var(--accent, #2563eb)',
-                padding: '0.15rem 0.55rem',
-                borderRadius: 999,
-              }}
-            >
-              #{t.name}
-              {t.provenance === 'manual' && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={tinyButton}
-                  title="Remove tag"
-                  aria-label={`Remove tag ${t.name}`}
-                  onClick={() => onReject(t.tag_id)}
-                >
-                  ✕
-                </button>
-              )}
-            </span>
-          ))}
+        <div className="sb-chip-row">
+          {applied.map((t) =>
+            t.provenance === 'manual' ? (
+              <Tag key={`applied-${t.tag_id}`} onRemove={() => onReject(t.tag_id)}>{`#${t.name}`}</Tag>
+            ) : (
+              <Tag key={`applied-${t.tag_id}`}>{`#${t.name}`}</Tag>
+            ),
+          )}
         </div>
       )}
 
-      <form
-        style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '0.5rem' }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Add a tag…"
-          aria-label="New tag name"
-          style={{ ...smallInput, flex: 1, minWidth: 140, fontSize: '0.75rem', padding: '0.3rem 0.55rem' }}
-        />
-        <button type="submit" className="btn btn-sm" disabled={!name.trim()}>
-          Add
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          title="Quick-tag this note as a course — it will appear on the Courses page after sync"
+      <form className="sb-form-inline" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="New tag name" hideLabel>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a tag…" />
+        </Field>
+        <Button type="submit" disabled={!name.trim()}>Add</Button>
+        <Button
+          title="Quick-tag this note as a course. It will appear on the Courses page after sync."
           aria-label="Prefix the tag with course:"
           onClick={() => setName((prev) => (prev.startsWith('course:') ? prev : `course:${prev}`))}
         >
-          course: 💡
-        </button>
+          course:
+        </Button>
       </form>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '0.5rem 0 0.35rem' }}>
-        <h4 style={{ fontSize: '0.85rem', margin: 0 }}>✨ Suggested tags</h4>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          disabled={proposing}
-          title="Re-run the AI tag proposal for this note and save the suggestions (browsing never triggers AI)"
-          onClick={onPropose}
-        >
-          {proposing ? 'Suggesting…' : '✨ Suggest with AI'}
-        </button>
-      </div>
+      <SectionHeader
+        level={3}
+        title="Suggested tags"
+        actions={
+          <Button
+            size="sm"
+            loading={proposing}
+            title="Re-run the AI tag proposal for this note and save the suggestions (browsing never triggers AI)"
+            onClick={onPropose}
+          >
+            {proposing ? 'Suggesting…' : 'Suggest with AI'}
+          </Button>
+        }
+      />
       {pending.length === 0 ? (
-        <p style={empty}>No suggestions yet — click “Suggest with AI” to analyze this note.</p>
+        <p className="sb-hint">No suggestions yet. Choose “Suggest with AI” to analyze this note.</p>
       ) : (
-        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+        <ul className="sb-chip-row">
           {pending.map((t) => (
-            <span
-              key={t.tag_id}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.72rem',
-                background: '#f59e0b22',
-                color: 'var(--warning)',
-                padding: '0.15rem 0.55rem',
-                borderRadius: 999,
-              }}
-            >
-              #{t.name}
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={tinyButton}
-                title="Apply"
-                aria-label={`Apply tag ${t.name}`}
-                onClick={() => onApply(t.tag_id)}
-              >
-                ✓
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={tinyButton}
-                title="Dismiss"
-                aria-label={`Dismiss tag ${t.name}`}
-                onClick={() => onReject(t.tag_id)}
-              >
-                ✕
-              </button>
-            </span>
+            <li key={t.tag_id} className="sb-row">
+              <Badge tone="warning" icon={false}>#{t.name} · suggested</Badge>
+              <IconButton size="sm" aria-label={`Apply tag ${t.name}`} onClick={() => onApply(t.tag_id)}><Check size={14} aria-hidden="true" /></IconButton>
+              <IconButton size="sm" aria-label={`Dismiss tag ${t.name}`} onClick={() => onReject(t.tag_id)}><X size={14} aria-hidden="true" /></IconButton>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </>
+    </section>
   );
 }

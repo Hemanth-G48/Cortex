@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useToast } from '../../hooks/useToast';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Checkbox, ErrorState, Field, Input, LoadingState, SectionHeader } from '../../design/ui';
+import { useRequest } from '../../data/useRequest';
+import { useMutation } from '../../data/useMutation';
 import { endpoints, type ProjectChecklistItem } from '../../services/api';
+import '../taskmanager/tasks.css';
 
 interface ProjectDetailProps {
   projectId: number;
@@ -8,87 +11,76 @@ interface ProjectDetailProps {
 }
 
 /**
- * Drill-down view: the project's checklist (ProjectTasks and Tasks linked by project_id), toggle
- * completed, add new ProjectTask. Each kind toggles through its own route.
+ * Drill-down panel: the project's checklist (ProjectTasks and Tasks linked by project_id), toggle
+ * completed, add a new ProjectTask. Each kind toggles through its own route.
  */
 export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
-  const { toast } = useToast();
-  const [tasks, setTasks] = useState<ProjectChecklistItem[]>([]);
   const [newTitle, setNewTitle] = useState('');
-  const [loading, setLoading] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const list = useRequest(['projects', projectId, 'tasks'], () => endpoints.projects.tasks(projectId));
+  const refreshKeys = [['projects', projectId, 'tasks'], ['projects', 'summaries']];
 
-  const load = useCallback(() => {
-    setLoading(true);
-    endpoints.projects.tasks(projectId).then(setTasks).finally(() => setLoading(false));
-  }, [projectId]);
-
-  // The vault page appends this panel after every section, so open it in view and load its tasks.
+  // The board appends this panel after the project cards, so open it in view.
   // window.scrollTo rather than scrollIntoView: scrollIntoView moves the keyboard Tab start point
   // into the panel, so the first Tab after load skipped the skip link (F-10).
   useEffect(() => {
     const root = rootRef.current;
     if (root) window.scrollTo({ top: window.scrollY + root.getBoundingClientRect().top });
-    load();
-  }, [projectId, load]);
+  }, [projectId]);
 
-  const toggle = (t: ProjectChecklistItem) => {
-    // The two kinds have separate id spaces and routes: a Task is done when its status is "Completed".
-    const request: Promise<unknown> = t.kind === 'task'
-      ? endpoints.tasks.update(t.id, { status: t.completed ? 'Not started' : 'Completed' })
-      : endpoints.projects.updateTask(t.id, { completed: !t.completed, project_id: projectId });
-    request
-      .then(() => { toast(t.completed ? 'Task reopened' : 'Task completed', 'success'); load(); })
-      .catch(() => toast('Could not update task', 'error'));
-  };
+  const toggle = useMutation<ProjectChecklistItem, unknown>(
+    (t) =>
+      // The two kinds have separate id spaces and routes: a Task is done when its status is "Completed".
+      t.kind === 'task'
+        ? endpoints.tasks.update(t.id, { status: t.completed ? 'Not started' : 'Completed' })
+        : endpoints.projects.updateTask(t.id, { completed: !t.completed, project_id: projectId }),
+    {
+      invalidate: [...refreshKeys, ['tasks']],
+      success: (_r, t) => (t.completed ? 'Task reopened' : 'Task completed'),
+      error: "Couldn't update the task",
+    },
+  );
 
-  const add = async () => {
-    if (!newTitle.trim()) return;
-    try {
-      await endpoints.projects.createTask({ project_id: projectId, title: newTitle, completed: false });
-      toast('Project task added', 'success');
-      setNewTitle('');
-      load();
-    } catch {
-      toast('Could not add task', 'error');
-    }
+  const add = useMutation(
+    (title: string) => endpoints.projects.createTask({ project_id: projectId, title, completed: false }),
+    { invalidate: refreshKeys, success: 'Project task added', error: "Couldn't add the task" },
+  );
+
+  const submit = async () => {
+    const title = newTitle.trim();
+    if (!title || add.isPending) return;
+    const res = await add.mutate(title);
+    if (res.ok) setNewTitle('');
   };
 
   return (
-    <div className="vault-card" style={{ marginTop: 12 }} ref={rootRef}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-        <div className="vault-heading">Project Tasks</div>
-        <button className="btn-complete" onClick={onClose}>Close</button>
-      </div>
+    <section className="tk-panel bd-detail" ref={rootRef} aria-label="Project tasks">
+      <SectionHeader
+        level={2}
+        title="Project Tasks"
+        actions={<Button variant="secondary" size="sm" onClick={onClose}>Close</Button>}
+      />
 
-      {loading && <div className="vault-muted">Loading…</div>}
+      {list.status === 'loading' && <LoadingState label="Loading tasks…" compact />}
+      {list.status === 'error' && <ErrorState compact title="Couldn't load the project's tasks" message={list.error?.userMessage} onRetry={list.reload} />}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-        {tasks.map((t) => (
-          <label key={`${t.kind}-${t.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
-            <input type="checkbox" checked={t.completed} onChange={() => toggle(t)} />
-            <span style={{ textDecoration: t.completed ? 'line-through' : 'none', color: t.completed ? 'var(--vault-text-muted)' : 'var(--vault-text-primary)' }}>
-              {t.title}
-            </span>
-          </label>
-        ))}
-        {tasks.length === 0 && !loading && <div className="vault-muted">No tasks yet.</div>}
-      </div>
+      {list.status === 'ready' && (
+        <ul className="bd-checklist">
+          {(list.data ?? []).map((t) => (
+            <li key={`${t.kind}-${t.id}`} className={t.completed ? 'is-done' : undefined}>
+              <Checkbox checked={t.completed} onChange={() => void toggle.mutate(t)} label={<span className="tk-title">{t.title}</span>} />
+            </li>
+          ))}
+          {(list.data ?? []).length === 0 && <li className="tk-muted">No tasks yet. Add the first one below.</li>}
+        </ul>
+      )}
 
-      <div style={{ display: 'flex', gap: 8 }}>
-        <input
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-          aria-label="New task title"
-          placeholder="New task title"
-          style={{
-            flex: 1, background: 'var(--vault-bg-main)', border: '1px solid var(--vault-border)',
-            borderRadius: 6, padding: '6px 10px', color: 'var(--vault-text-primary)', fontSize: 13,
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
-        />
-        <button className="btn-complete" onClick={add} disabled={!newTitle.trim()}>Add</button>
-      </div>
-    </div>
+      <form className="bd-addrow" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="New task title" hideLabel>
+          <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="New task title" />
+        </Field>
+        <Button type="submit" variant="primary" loading={add.isPending} disabled={!newTitle.trim()}>Add</Button>
+      </form>
+    </section>
   );
 };

@@ -145,12 +145,7 @@ export const Pomodoro = () => {
         </section>
 
         <div className="md-col">
-          <section className="md-card" aria-label="Brain dump">
-            <div className="md-card-head">
-              <h2 className="md-card-title">Brain Dump</h2>
-            </div>
-            <BrainDumpWidget />
-          </section>
+          <BrainDumpWidget />
 
           <section className="md-card" aria-label="Session history">
             <div className="md-card-head">

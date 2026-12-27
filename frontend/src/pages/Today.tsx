@@ -16,6 +16,8 @@ import { friendlyError, loadError } from '../components/dashboard/dashUtils';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession } from '../services/api';
 import '../components/dashboard/dash.css';
 
+// Calm density: a busy vault can capture dozens of notes a day; the rest is one click away.
+const CAPTURED_PREVIEW = 8;
 const TODAY_KEY = ['today', 'overview'] as const;
 
 const DeadlineIcon = ({ kind }: { kind: string }) => <span className="ds-meta">{kind === 'exam' ? 'Exam' : kind === 'assignment' ? 'Assignment' : 'Task'}</span>;
@@ -25,6 +27,7 @@ export const Today = () => {
   const { data, status, error, isFetching, reload } = overview;
   const [session, setSession] = useState<MicroSession | null>(null);
   const [startingId, setStartingId] = useState<number | null>(null);
+  const [showAllCaptured, setShowAllCaptured] = useState(false);
   const [sessionBusy, setSessionBusy] = useState(false);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [dayNotice, setDayNotice] = useState<string | null>(null);
@@ -293,7 +296,7 @@ export const Today = () => {
               <p className="md-empty">Nothing captured in the vault today yet.</p>
             ) : (
               <ul className="md-list">
-                {morning.captured_documents.map((d) => (
+                {(showAllCaptured ? morning.captured_documents : morning.captured_documents.slice(0, CAPTURED_PREVIEW)).map((d) => (
                   <li key={d.id}>
                     <Link className="md-row" to={`/knowledge-base?doc=${d.id}`}>
                       <span className="md-row-main">{d.title}</span>
@@ -302,6 +305,13 @@ export const Today = () => {
                   </li>
                 ))}
               </ul>
+            )}
+            {morning.captured_documents.length > CAPTURED_PREVIEW && (
+              <div className="md-card-foot">
+                <Button size="sm" variant="ghost" aria-expanded={showAllCaptured} onClick={() => setShowAllCaptured((v) => !v)}>
+                  {showAllCaptured ? 'Show fewer' : `Show all ${morning.captured_documents.length}`}
+                </Button>
+              </div>
             )}
           </section>
 

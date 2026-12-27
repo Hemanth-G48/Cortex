@@ -31,11 +31,13 @@ export const WeeklyReview = () => {
   // the live-region result; a failure also toasts (useMutation) with the server's message and a Retry.
   const reflect = useMutation((regenerate: boolean) => endpoints.kb.weeklyReview.generateReflection(regenerate), {
     invalidate: [WEEK_KEY], error: 'Could not generate the reflection',
+    success: (_r, regenerate) => (regenerate ? 'Reflection regenerated' : 'Reflection generated'),
   });
   const confirm = useMutation((g: { title: string; subject_id: number }) => endpoints.kb.weeklyReview.confirmGoal(g), {
     invalidate: [WEEK_KEY, ['goals']], error: 'Could not confirm the goal',
+    success: (_r, g) => `Goal “${g.title}” confirmed`,
   });
-  const reset = useMutation(() => endpoints.weeklyReset.run(), { invalidate: [WEEK_KEY], error: 'Could not run the weekly reset' });
+  const reset = useMutation(() => endpoints.weeklyReset.run(), { invalidate: [WEEK_KEY], error: 'Could not run the weekly reset', success: (r) => r.message || 'Weekly reset done' });
 
   const generate = async (regenerate: boolean) => {
     setNotice(null);
@@ -135,7 +137,7 @@ export const WeeklyReview = () => {
                 <p className="md-card-sub">Generated from your learning events</p>
               </div>
               <div className="md-card-tools">
-                <Button size="sm" variant="primary" loading={reflect.isPending} onClick={() => void generate(false)}>
+                <Button size="sm" variant="primary" loading={reflect.isPending} onClick={() => void generate(Boolean(reflection))}>
                   {reflect.isPending ? 'Generating…' : reflection ? 'Regenerate' : 'Generate reflection'}
                 </Button>
               </div>
@@ -145,7 +147,7 @@ export const WeeklyReview = () => {
 
             {reflection && (
               <div>
-                {insights && (
+                {insights && !reflection.content && (
                   <div>
                     {(insights.worked ?? []).length > 0 && (
                       <>

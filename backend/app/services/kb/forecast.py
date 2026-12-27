@@ -16,13 +16,14 @@ Deterministic — pure math, no LLM calls.
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Course, Exam, LearningEvent, Notification, Topic
 from app.services.kb import utcnow
+from app.services.kb.day_window import local_today
 
 # EWMA smoothing factor + linear-regression fallback constants.
 ALPHA = 0.3
@@ -170,26 +171,31 @@ def _readiness(forecast: float, exam_days: int | None) -> float:
     return round(forecast * (1.0 - 0.4 * proximity), 4)
 
 
-def _exam_days(db: Session, user_id: int, subject_id: int) -> int | None:
-    """Nearest upcoming exam for a curriculum subject.
+def next_exam(db: Session, user_id: int, subject_id: int) -> Exam | None:
+    """The single exam resolver (F4): nearest upcoming exam of a curriculum subject, on the owner's day.
 
     ``Exam.course_id`` points at ``courses.id`` (not ``curriculum_subjects.id``),
     so the subject must be resolved through ``Course.curriculum_subject_id``.
     """
-    exam = (
+    return (
         db.query(Exam)
         .join(Course, Course.id == Exam.course_id)
         .filter(
             Course.curriculum_subject_id == subject_id,
             Course.user_id == user_id,
-            Exam.date >= date.today(),
+            Exam.date >= local_today(),
         )
         .order_by(Exam.date.asc())
         .first()
     )
+
+
+def _exam_days(db: Session, user_id: int, subject_id: int) -> int | None:
+    """Days from the owner's today to the nearest upcoming exam of the subject (None: no exam)."""
+    exam = next_exam(db, user_id, subject_id)
     if exam is None:
         return None
-    return max(0, (exam.date - date.today()).days)
+    return max(0, (exam.date - local_today()).days)
 
 
 # --------------------------------------------------------------------------- #

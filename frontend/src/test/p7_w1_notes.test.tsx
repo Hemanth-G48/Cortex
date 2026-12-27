@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { Notes } from '../pages/Notes';
+import { renderSb } from './renderSecondBrain';
 import { endpoints } from '../services/api';
 
 const h = vi.hoisted(() => {
@@ -41,30 +42,31 @@ describe('FN-02 Notes unsaved edits', () => {
   });
 
   it('p7_notes_switch_with_dirty_asks_confirm', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<Notes />);
+    renderSb(<Notes />, 'notes');
     await waitFor(() => expect(screen.getByDisplayValue('Integration Techniques')).toBeInTheDocument());
 
     fireEvent.change(screen.getByDisplayValue('Integration Techniques'), { target: { value: 'Edited title' } });
     fireEvent.click(screen.getByText(/BST Notes/));
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    // Declined: the unsaved edit stays and the other note does not load.
+    // Declined in the confirm dialog: the unsaved edit stays and the other note does not load.
+    expect(await screen.findByText('Discard unsaved changes?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText('Discard unsaved changes?')).not.toBeInTheDocument());
     expect(screen.getByDisplayValue('Edited title')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('BST Notes')).not.toBeInTheDocument();
 
-    confirmSpy.mockReturnValue(true);
     fireEvent.click(screen.getByText(/BST Notes/));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(screen.getByDisplayValue('BST Notes')).toBeInTheDocument());
   });
 
   it('p7_notes_save_failure_shows_error', async () => {
     vi.mocked(endpoints.notes.update).mockRejectedValueOnce(new Error('disk full'));
-    render(<Notes />);
+    renderSb(<Notes />, 'notes');
     await waitFor(() => expect(screen.getByDisplayValue('Integration Techniques')).toBeInTheDocument());
 
     fireEvent.change(screen.getByDisplayValue('Integration Techniques'), { target: { value: 'Keep me' } });
-    fireEvent.click(screen.getByText('💾 Save'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Save failed/));
     expect(screen.getByDisplayValue('Keep me')).toBeInTheDocument();

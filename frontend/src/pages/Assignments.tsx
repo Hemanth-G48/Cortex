@@ -26,6 +26,8 @@ const ATTACH_EXT = ['.pdf', '.docx', '.txt', '.png', '.jpg', '.jpeg'];
 const isDone = (a: Assignment) => a.status === 'Completed';
 const byDue = (a: Assignment, b: Assignment) => a.due_date.localeCompare(b.due_date) || a.title.localeCompare(b.title);
 const statusTone = (s: string) => (s === 'Completed' ? 'success' : s === 'In progress' ? 'warning' : 'neutral');
+// One call site for status writes: "Completed" has its own endpoint, everything else goes through /status.
+const writeStatus = (id: number, status: string) => (status === 'Completed' ? endpoints.assignments.complete(id) : endpoints.assignments.setStatus(id, status));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Assignments panel (header-less: the hub's Page owns the h1). */
@@ -63,13 +65,13 @@ export const Assignments = () => {
     }, { replace: true });
 
   const setStatus = useMutation(
-    ({ a, status }: { a: Assignment; status: string }) => (status === 'Completed' ? endpoints.assignments.complete(a.id) : endpoints.assignments.setStatus(a.id, status)),
+    ({ a, status }: { a: Assignment; status: string }) => writeStatus(a.id, status),
     {
       invalidate: [['assignments']],
       optimistic: { key: ['assignments'], update: (prev: Assignment[], { a, status }) => prev.map((x) => (x.id === a.id ? { ...x, status } : x)) },
       success: (_r, { a, status }) => (status === 'Completed' ? `Completed “${a.title}”` : `Reopened “${a.title}”`),
       error: "Couldn't update the assignment",
-      undo: (_r, { a }) => endpoints.assignments.setStatus(a.id, a.status),
+      undo: (_r, { a }) => writeStatus(a.id, a.status),
     },
   );
   const remove = useMutation((a: Assignment) => endpoints.assignments.delete(a.id), {

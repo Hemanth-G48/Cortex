@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Button, DateInput, Dialog, Field, Input, Select } from '../../design/ui';
 import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
-import type { Course, Exam } from '../../services/api';
+import type { Course } from '../../services/api';
 import type { ApiError } from '../../data/errors';
 import './academics.css';
 
@@ -27,7 +27,7 @@ const ExamForm = ({ courses, onClose }: Omit<Props, 'open'>) => {
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
 
-  const create = useMutation((d: Partial<Exam>) => endpoints.exams.create(d), {
+  const create = useMutation((d: { title: string; course_id: number; date: string }) => endpoints.exams.create({ title: d.title, course_id: d.course_id, date: d.date }), {
     invalidate: [['exams']],
     success: (e) => `Added “${e.title}”`,
     error: "Couldn't add the exam",

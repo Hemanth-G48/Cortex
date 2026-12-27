@@ -19,6 +19,16 @@ interface FormState {
   description: string;
 }
 
+interface Payload {
+  title: string;
+  description: string | null;
+  course_id: number | null;
+  due_date: string;
+  status: string;
+  type: string;
+  time_estimate: number | null;
+}
+
 const blank = (): FormState => ({ title: '', course_id: '', due_date: '', type: 'Homework', status: 'Not started', time_estimate: '', description: '' });
 
 const fromAssignment = (a: Assignment): FormState => ({
@@ -57,8 +67,13 @@ const AssignmentForm = ({ editing, courses, coursesFailed, onClose }: Omit<Props
   const [touched, setTouched] = useState(false);
   const [serverError, setServerError] = useState<ApiError | null>(null);
 
+  // PUT replaces the whole record: carry over what the form does not edit (attachment, colour).
+  // Literal bodies on purpose: tools/api-contract-audit.py reads the keys of an inline object.
   const save = useMutation(
-    (payload: Partial<Assignment>) => (editing ? endpoints.assignments.update(editing.id, payload) : endpoints.assignments.create(payload)),
+    (p: Payload) =>
+      editing
+        ? endpoints.assignments.update(editing.id, { title: p.title, description: p.description, course_id: p.course_id, due_date: p.due_date, status: p.status, type: p.type, time_estimate: p.time_estimate, file_url: editing.file_url ?? null, type_color: editing.type_color ?? null } as Partial<Assignment>)
+        : endpoints.assignments.create({ title: p.title, description: p.description, course_id: p.course_id, due_date: p.due_date, status: p.status, type: p.type, time_estimate: p.time_estimate } as Partial<Assignment>),
     {
       invalidate: [['assignments']],
       success: (a) => (editing ? `Saved “${a.title}”` : `Added “${a.title}”`),
@@ -76,8 +91,7 @@ const AssignmentForm = ({ editing, courses, coursesFailed, onClose }: Omit<Props
     e.preventDefault();
     setTouched(true);
     if (!form.title.trim() || !form.due_date || minutesBad) return;
-    // PUT replaces the whole record: carry over what the form does not edit (attachment, colour).
-    const payload = {
+    const res = await save.mutate({
       title: form.title.trim(),
       description: form.description.trim() || null,
       course_id: form.course_id ? Number(form.course_id) : null,
@@ -85,10 +99,7 @@ const AssignmentForm = ({ editing, courses, coursesFailed, onClose }: Omit<Props
       status: form.status,
       type: form.type,
       time_estimate: minutes,
-      file_url: editing?.file_url ?? null,
-      type_color: editing?.type_color ?? null,
-    } as unknown as Partial<Assignment>;
-    const res = await save.mutate(payload);
+    });
     if (res.ok) onClose();
     else setServerError(res.error);
   };

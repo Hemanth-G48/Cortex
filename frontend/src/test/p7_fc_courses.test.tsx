@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderE3 } from './e3Harness';
 import { Courses } from '../pages/Courses';
 import { endpoints } from '../services/api';
@@ -82,6 +82,7 @@ describe('Courses page load state and result notice (phase 7, F-C)', () => {
     expect((await screen.findAllByText('Sync failed on the server'))[0].closest('.crs-result')).toHaveClass('is-error');
 
     // The mock Classroom result is informational.
+    await waitFor(() => expect(screen.getByRole('button', { name: /Sync Google Classroom/ })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: /Sync Google Classroom/ }));
     expect((await screen.findByText(/nothing was imported/)).closest('.crs-result')).toHaveClass('is-info');
   });

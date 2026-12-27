@@ -386,7 +386,8 @@ _DATA_GROUP_NAMES = {
 }
 _DATA_LIST_LIMIT = 5
 _DATA_TERM_STOP = frozenset({"the", "and", "for", "are", "was", "that", "this", "with", "what", "when", "where",
-                             "which", "have", "need", "any", "my", "your", "me", "i", "do", "does", "is", "it"})
+                             "which", "have", "need", "any", "my", "your", "me", "i", "do", "does", "is", "it",
+                             "did", "get", "got", "has", "had", "how", "many", "much", "can", "will", "about", "from"})
 
 
 def _tokens(text: str) -> list[str]:
@@ -397,10 +398,15 @@ def _data_words() -> frozenset[str]:
     return frozenset().union(*(words for _, words in _DATA_GROUP_WORDS), _RECOMMEND_WORDS)
 
 
+# "What did I study last week?": a past-tense study question is about the study history.
+_PAST_STUDY_RE = re.compile(r"\b(?:did i (?:study|review|practi[sc]e)|studied)\b", re.IGNORECASE)
+
+
 def _data_groups(message: str) -> list[str]:
     """Cortex-data groups the question names, in a fixed order. Empty when it names none."""
     tokens = set(_tokens(message))
-    groups = [group for group, words in _DATA_GROUP_WORDS if tokens & words]
+    past_study = _PAST_STUDY_RE.search(message) is not None
+    groups = [group for group, words in _DATA_GROUP_WORDS if tokens & words or (past_study and group == "history")]
     if tokens & _RECOMMEND_WORDS:
         groups.append("recommendations")
     return groups
@@ -410,6 +416,21 @@ def _terms(text: str) -> set[str]:
     """Content words of a question or label, plural-folded, with routing and stop words removed."""
     skip = _data_words() | _DATA_TERM_STOP
     return {t.rstrip("s") for t in _tokens(text) if len(t) > 2 and t not in skip}
+
+
+def _covers(terms: set[str], label: str) -> bool:
+    """An item matches a question when most of the question's content words are in its label.
+
+    One shared word is not a match: "physics lab report" must not match "Organic Lab 3" through "lab".
+    """
+    shared = len(terms & _terms(label))
+    return shared >= (1 if len(terms) == 1 else len(terms) // 2 + 1)
+
+
+def _no_items_sentence(name: str) -> str:
+    """"There are no grades in your Cortex data.", with the verb agreeing with an uncountable group."""
+    verb = "is no" if name in _UNCOUNTABLE_GROUPS else "are no"
+    return f"There {verb} {name} in your Cortex data."
 
 
 def _recommendations(db: Session, user_id: int) -> list[dict] | None:
@@ -454,12 +475,12 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
         items = section.get("items") or []
         if not items:
             unavailable.append(group)
-            lines.append(f"There are no {name} in your Cortex data. {_capital(name)} are not available.")
+            lines.append(f"{_no_items_sentence(name)} {_NOT_AVAILABLE_TAIL} {name}.")
             continue
-        matched = [i for i in items if not terms or terms & _terms(i.get("label") or "")]
+        matched = [i for i in items if not terms or _covers(terms, i.get("label") or "")]
         if not matched:
             unavailable.append(group)
-            lines.append(f"I don't have a matching item for {name} in your Cortex data. {_capital(name)} are not available.")
+            lines.append(f"I don't have a matching item for {name} in your Cortex data. {_NOT_AVAILABLE_TAIL} {name}.")
             continue
         for item in matched[:_DATA_LIST_LIMIT]:
             label = grounding.neutralise(item.get("label") or "")
@@ -508,13 +529,11 @@ def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
     turn.absent = [line for line in lines if _NOT_AVAILABLE_TAIL in line or line == _SUBMISSION_ABSENT]
 
 
-_NOT_AVAILABLE_TAIL = " are not available."
+# Names the missing group, so the statement reads the same for any group name ("Not available: history.").
+_NOT_AVAILABLE_TAIL = "Not available:"
+_UNCOUNTABLE_GROUPS = frozenset({"history"})
 _SUBMISSION_ABSENT = "Submission status is not available in your Cortex data."
 _SUBMISSION_RE = re.compile(r"\b(?:submit|submitted|submission|handed in|hand in|turned in)\b", re.IGNORECASE)
-
-
-def _capital(name: str) -> str:
-    return name[:1].upper() + name[1:]
 
 
 def _absent_subjects(turn: _Turn) -> list[str]:
@@ -551,9 +570,9 @@ def _data_block(turn: _Turn) -> str:
 
 
 def _data_turn(db: Session, user_id: int, turn: _Turn) -> _Turn:
-    """A turn with no usable notes: attach Cortex data when the question names some."""
+    """A turn with no usable notes: attach Cortex data when the question names some (or asks about submission)."""
     groups = _data_groups(turn.message)
-    if groups:
+    if groups or _SUBMISSION_RE.search(turn.message):
         from app.services.kb import context as context_service
 
         _attach_data(db, user_id, turn, context_service.build_bundle(db, user_id))
@@ -864,7 +883,8 @@ def tutor_chat(
     turn = _start_turn(db, user_id, message, session_id, document_id)
     turn.teaching = mode
     if not turn.items:
-        if turn.data_groups:
+        # A submission question has no data group but still has a "not available" statement to give.
+        if turn.data_groups or turn.absent:
             return _finish_data(db, user_id, turn, mode)
         return _finish_empty(db, user_id, turn, mode)
     if mode == "solve":

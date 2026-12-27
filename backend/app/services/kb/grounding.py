@@ -295,9 +295,12 @@ _TENS = {w: 10 * i for i, w in enumerate("twenty thirty forty fifty sixty sevent
 _UNITS = {w: i for i, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
     "seventeen eighteen nineteen".split())}
+# Word-form cardinals: "twenty", "twenty-one", "three hundred twenty five". Ordinals are not normalised.
+# "zero" is left out: it is usually "below zero", not a count (as the digit path has always treated it).
+_CARDINAL_ALT = "|".join(sorted((set(_UNITS) - {"zero"}) | set(_TENS) | {"hundred"}, key=len, reverse=True))
 _NUM_RE = re.compile(
-    r"(?<![\w.\-/])(?P<num>\d+(?:[.,]\d+)?|(?:" + "|".join(_TENS) + r")(?:[- ](?:" + "|".join(list(_UNITS)[1:10])
-    + r"))?|" + "|".join(sorted(set(_UNITS) - {"zero"}, key=len, reverse=True)) + r")(?!\w)(?:\s+(?P<unit>second|minute|hour|day|week|month)s?\b)?",
+    r"(?<![\w.\-/])(?P<num>\d+(?:[.,]\d+)?|(?:" + _CARDINAL_ALT + r")(?:[\s-]+(?:" + _CARDINAL_ALT + r"))*)"
+    r"(?!\w)(?:\s+(?P<unit>second|minute|hour|day|week|month)s?\b)?",
     re.IGNORECASE,
 )
 _A_UNIT_RE = re.compile(r"\b(?:a|an)\s+(?P<unit>second|minute|hour|day|week|month)\b", re.IGNORECASE)
@@ -309,8 +312,14 @@ def _value(raw: str) -> float:
     raw = raw.lower().replace(",", "")
     if raw[0].isdigit():
         return float(raw)
-    parts = re.split(r"[- ]", raw)
-    return float(sum(_TENS.get(p, _UNITS.get(p, 0)) for p in parts))
+    total = 0
+    for part in re.split(r"[\s-]+", raw):
+        # "three hundred twenty five": 3, then 300, then 320, then 325.
+        if part == "hundred":
+            total = (total or 1) * 100
+        else:
+            total += _TENS.get(part, _UNITS.get(part, 0))
+    return float(total)
 
 
 def _numbers(text: str, *, skip_one: bool) -> list[tuple[float, str | None]]:
@@ -641,12 +650,33 @@ def strip_unresolved(answer: str | None, items: list[dict]) -> str:
 # A sentence that states a date, deadline, grade or score is a claim about the student's own data. It
 # is kept only when every number and named term it states is in the evidence (the Cortex data labels
 # and the retrieved passages). Heuristic, like numbers_match: it does not prove every claim (risk R10).
+# A number in word form or a percentage is a data claim too ("three overdue tasks", "twenty percent").
 _DATA_CLAIM_RE = re.compile(
     r"\d|%|\b(?:due|deadlines?|grades?|marks?|scores?|scored|gpa|exams?|midterms?|submitted|submission"
     r"|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?"
-    r"|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b",
+    r"|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b"
+    r"|\b(?:" + _CARDINAL_ALT + r"|percent(?:ile|age)?)\b",
     re.IGNORECASE,
 )
+# Achievement wording that only the notes or Cortex data can support: (pattern, is it about the student).
+# "always" and "never" count only in a sentence about the student ("you", "my"); a note may say them generally.
+_ACHIEVEMENT_CLAIMS = (
+    (re.compile(r"\baced\b", re.IGNORECASE), False),
+    (re.compile(r"\btop of (?:your|my|the) class\b", re.IGNORECASE), False),
+    (re.compile(r"\bperfect (?:score|grade|marks?|attendance)\b", re.IGNORECASE), False),
+    (re.compile(r"\bpercentile\b", re.IGNORECASE), False),
+    (re.compile(r"\b(?:always|never)\b", re.IGNORECASE), True),
+)
+_STUDENT_SUBJECT_RE = re.compile(r"\b(?:you|your|you're|you've|i|my|i'm|i've)\b", re.IGNORECASE)
+
+
+def _unsupported_achievement(claim: str, evidence: str) -> bool:
+    """True when the sentence makes an achievement claim the evidence does not contain (the same wording)."""
+    for pattern, about_student in _ACHIEVEMENT_CLAIMS:
+        if pattern.search(claim) and (not about_student or _STUDENT_SUBJECT_RE.search(claim)) \
+                and not pattern.search(evidence):
+            return True
+    return False
 _CITE_MARK_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
 _CLAIM_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 # The app's own name is not a claim about the student's data ("in your Cortex data").
@@ -714,6 +744,9 @@ def unsupported_data_claims(answer: str | None, evidence: str, facts: str | None
         if not claim:
             continue
         if _status_claim(claim) and not _status_supported(claim, fact_lines):
+            flagged.append(sentence.strip())
+            continue
+        if _unsupported_achievement(claim, evidence or ""):
             flagged.append(sentence.strip())
             continue
         if not _DATA_CLAIM_RE.search(claim):

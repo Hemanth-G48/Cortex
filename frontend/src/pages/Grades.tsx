@@ -1,688 +1,228 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { Modal } from '../components/shared/Modal';
-import { GradeTrendChart } from '../components/grades/GradeTrendChart';
+import { useEffect, useMemo, useState } from 'react';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, ChartContainer, EmptyState, Field, Input, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm, type Column, type Tone } from '../design/ui';
+import { Plus } from '../design/icons';
+import { CourseDialog } from '../components/courses/CourseDialog';
+import { plural } from '../components/courses/courseSource';
+import { GradeDialog } from '../components/grades/GradeDialog';
+import { GradeTrendChart, gradePercent, PASS_PCT } from '../components/grades/GradeTrendChart';
+import { WeightsDialog } from '../components/grades/WeightsDialog';
 import { endpoints } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
-import type { Course, CourseWeight, GPAResponse, Grade, KbMastery } from '../services/api';
+import type { Course, GPACourse, GPAResponse, Grade, KbMastery } from '../services/api';
+import '../components/courses/courses.css';
 
-const EMPTY_COURSE = { title: '', credits: 3 };
-const EMPTY_GRADE = { course_id: 0, title: '', points_earned: '', points_possible: '', category_id: '' };
+const letterTone = (letter: string | null): Tone => (!letter ? 'neutral' : letter.startsWith('A') ? 'success' : letter.startsWith('B') ? 'info' : letter.startsWith('C') ? 'warning' : 'danger');
+const gpaBand = (gpa: number): { tone: Tone; label: string } =>
+  gpa >= 3.5 ? { tone: 'success', label: 'Strong' } : gpa >= 3.0 ? { tone: 'warning', label: 'Steady' } : { tone: 'danger', label: 'Needs attention' };
 
-const letterColor = (letter: string | null) => {
-  if (!letter) return 'var(--text-muted)';
-  if (letter.startsWith('A')) return 'var(--success)';
-  if (letter.startsWith('B')) return 'var(--info)';
-  if (letter.startsWith('C')) return 'var(--warning)';
-  return 'var(--danger)';
+const inRange = (n: number) => !Number.isNaN(n) && n >= 0 && n <= 100;
+const useDebounced = <T,>(value: T, ms: number): T => {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
 };
 
-const gpaColor = (gpa: number | null) => {
-  if (gpa === null) return 'var(--text-muted)';
-  if (gpa >= 3.5) return 'var(--success)';
-  if (gpa >= 3.0) return 'var(--warning)';
-  return 'var(--danger)';
-};
-
+/** Grades tab (header-less: the hub's Page owns the h1). */
 export const Grades = () => {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [gpaData, setGpaData] = useState<GPAResponse | null>(null);
-  const [allGrades, setAllGrades] = useState<Grade[]>([]);
-  // Defect #71: vault-derived competency shown beside the GPA.
-  const [vaultMastery, setVaultMastery] = useState<KbMastery | null>(null);
-  const [weights, setWeights] = useState<Record<number, CourseWeight[]>>({});
-  const [needed, setNeeded] = useState<number | null>(null);
-
-  const [showAddCourse, setShowAddCourse] = useState(false);
-  const [showAddGrade, setShowAddGrade] = useState(false);
-  const [showWeights, setShowWeights] = useState(false);
-  const [weightSuggestions, setWeightSuggestions] = useState<Record<number, { name: string; weight: number }>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [courseForm, setCourseForm] = useState(EMPTY_COURSE);
-  const [gradeForm, setGradeForm] = useState(EMPTY_GRADE);
-
-  const [finalWeight, setFinalWeight] = useState(30);
-  const [desiredGrade, setDesiredGrade] = useState(90);
-  const [currentPct, setCurrentPct] = useState(85);
+  const confirm = useConfirm();
+  const gpa = useRequest<GPAResponse>(['grades', 'gpa'], () => endpoints.grades.gpa());
+  const grades = useRequest<Grade[]>(['grades', 'list'], () => endpoints.grades.list());
+  const coursesReq = useRequest<Course[]>(['courses'], () => endpoints.courses.list());
+  // Vault mastery is a bonus signal: when it cannot load, the figure is simply left out (best-effort).
+  const mastery = useRequest<KbMastery | null>(['kb', 'mastery'], () => endpoints.kb.mastery().catch(() => null), { retry: false });
+  const courses = useMemo(() => coursesReq.data ?? [], [coursesReq.data]);
 
   const [trendCourse, setTrendCourse] = useState<number | null>(null);
-  const [newWeight, setNewWeight] = useState({ name: '', weight: '' });
+  const [newCourse, setNewCourse] = useState(false);
+  const [gradeFor, setGradeFor] = useState<{ open: boolean; courseId?: number }>({ open: false });
+  const [weightsFor, setWeightsFor] = useState<GPACourse | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const [cs, gpa, grs, mastery] = await Promise.all([
-        endpoints.courses.list(),
-        endpoints.grades.gpa(),
-        endpoints.grades.list(),
-        endpoints.kb.mastery().catch(() => null),
-      ]);
-      setCourses(cs);
-      setGpaData(gpa);
-      setAllGrades(grs);
-      setVaultMastery(mastery);
-      if (trendCourse === null && gpa.courses.length > 0) {
-        setTrendCourse(gpa.courses[0].course_id);
-      }
-      // Load weights for courses that have them.
-      const wMap: Record<number, CourseWeight[]> = {};
-      await Promise.all(
-        gpa.courses.map(async (c) => {
-          try {
-            wMap[c.course_id] = await endpoints.grades.weights(c.course_id);
-          } catch {
-            /* no weights */
-          }
-        }),
-      );
-      // Defect #70: courses with no weights yet get a suggestion from the enrolled
-      // curriculum's credit hours (GET /enrollment/summary). Nothing is written on
-      // load; the user accepts a suggestion explicitly (default applied by the
-      // orchestrator, owner not yet decided: D-P7-05, GPA figures change on accept).
-      const suggested: Record<number, { name: string; weight: number }> = {};
-      const missing = gpa.courses.filter((c) => (wMap[c.course_id] ?? []).length === 0);
-      if (missing.length > 0) {
-        const enrollmentSummary = await endpoints.enrollment.summary().catch(() => null);
-        const subjects = enrollmentSummary?.subjects ?? [];
-        const totalCredits = subjects.reduce((s, sub) => s + (sub.credits ?? 0), 0);
-        if (totalCredits > 0) {
-          for (const c of missing) {
-            const title = c.title.trim().toLowerCase();
-            const subject =
-              subjects.find((s) => s.name.trim().toLowerCase() === title) ??
-              subjects.find((s) => title.includes(s.name.trim().toLowerCase()));
-            if (!subject) continue;
-            const share = Math.round(((subject.credits ?? 0) / totalCredits) * 100);
-            if (share > 0) suggested[c.course_id] = { name: `${subject.name} (curriculum credits)`, weight: share };
-          }
-        }
-      }
-      setWeightSuggestions(suggested);
-      setWeights(wMap);
-    } catch {
-      /* silent */
-    }
-  }, [trendCourse]);
+  const gpaCourses = gpa.data?.courses;
+  const activeId = trendCourse !== null && gpaCourses?.some((c) => c.course_id === trendCourse) ? trendCourse : (gpaCourses?.[0]?.course_id ?? null);
+  const active = gpaCourses?.find((c) => c.course_id === activeId) ?? null;
+  const trendGrades = useMemo(() => (grades.data ?? []).filter((g) => g.course_id === activeId), [grades.data, activeId]);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  // Defect #42 fix: the predictor is debounced (300ms) so typing doesn't
-  // fire an API request per keystroke.
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [debounced, setDebounced] = useState({ currentPct, finalWeight, desiredGrade });
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setDebounced({ currentPct, finalWeight, desiredGrade });
-    }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [currentPct, finalWeight, desiredGrade]);
-
-  useEffect(() => {
-    endpoints.grades.neededOnFinal({
-      current_pct: debounced.currentPct,
-      final_weight_pct: debounced.finalWeight,
-      desired_pct: debounced.desiredGrade,
-    })
-      .then((res) => setNeeded(res.needed_pct))
-      .catch(() => setNeeded(null));
-  }, [debounced]);
-
-  // Defect #43 fix: delete a grade entry.
-  const handleDeleteGrade = async (gradeId: number) => {
-    if (!confirmDelete('this grade entry')) return;
-    try {
-      await endpoints.grades.delete(gradeId);
-      void refresh();
-    } catch {
-      /* non-fatal: refresh keeps current view */
-    }
+  const removeGrade = useMutation((g: Grade) => endpoints.grades.delete(g.id), {
+    invalidate: [['grades']],
+    success: (_r, g) => `Deleted “${g.title}”`,
+    error: "Couldn't delete the grade",
+    // The server has no restore: Undo records the same grade again (new id).
+    undo: (_r, g) => endpoints.grades.create({ course_id: g.course_id, assignment_id: g.assignment_id, title: g.title, points_earned: g.points_earned, points_possible: g.points_possible, category_id: g.category_id, date: g.date }),
+  });
+  const onDeleteGrade = async (g: Grade) => {
+    const ok = await confirm({ title: `Delete “${g.title}”?`, message: 'The course grade is recalculated without it. You can undo right after.', confirmLabel: 'Delete', tone: 'danger' });
+    if (ok) await removeGrade.mutate(g);
   };
 
-  const gradedCount = gpaData?.courses.filter((c) => c.percentage !== null).length ?? 0;
+  // What do I need on the final? Inputs are validated here; the server does the arithmetic (debounced, one call per settled value).
+  const [predict, setPredict] = useState({ current: '85', weight: '30', desired: '90' });
+  const settled = useDebounced(predict, 300);
+  const nums = { current: Number(settled.current), weight: Number(settled.weight), desired: Number(settled.desired) };
+  const valid = settled.current !== '' && settled.weight !== '' && settled.desired !== '' && inRange(nums.current) && inRange(nums.weight) && inRange(nums.desired);
+  const needed = useRequest<number>(
+    ['grades', 'needed', nums.current, nums.weight, nums.desired],
+    () => endpoints.grades.neededOnFinal({ current_pct: nums.current, final_weight_pct: nums.weight, desired_pct: nums.desired }).then((r) => r.needed_pct),
+    { enabled: valid, keepPreviousData: true, retry: false, ephemeral: true },
+  );
+  const neededPct = valid ? needed.data : undefined;
+  const bad = (v: string) => v !== '' && !inRange(Number(v));
 
-  const handleAddCourse = async () => {
-    if (!courseForm.title.trim()) return;
-    try {
-      await endpoints.courses.create({ title: courseForm.title.trim(), credits: Number(courseForm.credits) || 3 });
-      setCourseForm(EMPTY_COURSE);
-      setShowAddCourse(false);
-      void refresh();
-    } catch {
-      /* silent */
-    }
-  };
-
-  const openAddGrade = (courseId?: number) => {
-    setGradeForm({ ...EMPTY_GRADE, course_id: courseId ?? courses[0]?.id ?? 0 });
-    setFormError(null);
-    setShowAddGrade(true);
-  };
-
-  const handleAddGrade = async () => {
-    // Number('') is 0, so blank inputs must be rejected before conversion.
-    if (!gradeForm.course_id) return;
-    if (gradeForm.points_earned.trim() === '' || gradeForm.points_possible.trim() === '') {
-      setFormError('Enter points earned and points possible. A blank is not zero.');
-      return;
-    }
-    const earned = Number(gradeForm.points_earned);
-    const possible = Number(gradeForm.points_possible);
-    if (Number.isNaN(earned) || Number.isNaN(possible) || possible <= 0) {
-      setFormError('Points possible must be a number greater than 0.');
-      return;
-    }
-    setFormError(null);
-    try {
-      await endpoints.grades.create({
-        course_id: Number(gradeForm.course_id),
-        title: gradeForm.title.trim() || 'Assignment',
-        points_earned: earned,
-        points_possible: possible,
-        category_id: gradeForm.category_id ? Number(gradeForm.category_id) : null,
-      });
-      setGradeForm(EMPTY_GRADE);
-      setShowAddGrade(false);
-      void refresh();
-    } catch {
-      setFormError('Could not save this grade. Your entry is still here; try again.');
-    }
-  };
-
-  // Suggested curriculum weights are written only when the user accepts them.
-  const acceptSuggestion = async (courseId: number) => {
-    const s = weightSuggestions[courseId];
-    if (!s) return;
-    setFormError(null);
-    try {
-      await endpoints.grades.createWeight({ course_id: courseId, name: s.name, weight: s.weight });
-      void refresh();
-    } catch {
-      setFormError('Could not add the suggested category. Try again.');
-    }
-  };
-
-  const openWeights = (courseId: number) => {
-    setGradeForm((f) => ({ ...f, course_id: courseId }));
-    setNewWeight({ name: '', weight: '' });
-    setFormError(null);
-    setShowWeights(true);
-  };
-
-  const handleAddWeight = async () => {
-    if (!gradeForm.course_id || !newWeight.name.trim()) return;
-    try {
-      await endpoints.grades.createWeight({
-        course_id: Number(gradeForm.course_id),
-        name: newWeight.name.trim(),
-        weight: Number(newWeight.weight) || 0,
-      });
-      setNewWeight({ name: '', weight: '' });
-      void refresh();
-    } catch {
-      /* silent */
-    }
-  };
-
-  const handleDeleteWeight = async (id: number) => {
-    try {
-      await endpoints.grades.deleteWeight(id);
-      void refresh();
-    } catch {
-      /* silent */
-    }
-  };
-
-  const trendGrades = useMemo(() => {
-    if (trendCourse === null) return [];
-    return allGrades.filter((g) => g.course_id === trendCourse);
-  }, [trendCourse, allGrades]);
-
-  const activeCourse = useMemo(
-    () => gpaData?.courses.find((c) => c.course_id === trendCourse) ?? null,
-    [gpaData, trendCourse],
+  const hasCourses = courses.length > 0;
+  usePageActions(
+    <>
+      <Button disabled={!hasCourses} title={hasCourses ? undefined : 'Add a course first'} onClick={() => setGradeFor({ open: true })}>Add grade</Button>
+      <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setNewCourse(true)}>New course</Button>
+    </>,
   );
 
-  const gpa = gpaData?.gpa ?? null;
+  const columns: Column<GPACourse>[] = [
+    {
+      id: 'course',
+      header: 'Course',
+      cell: (c) => (
+        <button type="button" className="crs-course-btn" aria-pressed={c.course_id === activeId} onClick={() => setTrendCourse(c.course_id)} aria-label={`Show the grade trend for ${c.title}`}>
+          {c.title}
+        </button>
+      ),
+    },
+    { id: 'credits', header: 'Credits', numeric: true, width: '6rem', cell: (c) => c.credits || '—' },
+    {
+      id: 'pct',
+      header: 'Grade',
+      width: '10rem',
+      cell: (c) =>
+        c.percentage !== null ? (
+          <span className="crs-pct">
+            <progress className="crs-progress" value={Math.min(c.percentage, 100)} max={100} aria-label={`${c.title} grade`} />
+            <span>{c.percentage}%</span>
+          </span>
+        ) : (
+          <span className="crs-muted">No grades yet</span>
+        ),
+    },
+    { id: 'letter', header: 'Letter', width: '6rem', cell: (c) => (c.letter_grade ? <Badge tone={letterTone(c.letter_grade)} icon={false}>{c.letter_grade}</Badge> : '—') },
+    { id: 'points', header: 'GPA points', numeric: true, width: '7rem', cell: (c) => (c.percentage !== null ? (c.gpa ?? 0).toFixed(1) : '—') },
+    {
+      id: 'actions',
+      header: <span className="ds-sr-only">Actions</span>,
+      headerLabel: 'Actions',
+      align: 'end',
+      width: '13rem',
+      cell: (c) => (
+        <div className="crs-actions">
+          <Button size="sm" variant="ghost" aria-label={`Add a grade for ${c.title}`} onClick={() => setGradeFor({ open: true, courseId: c.course_id })}>Add grade</Button>
+          <Button size="sm" variant="ghost" aria-label={`Weights for ${c.title}`} onClick={() => setWeightsFor(c)}>Weights</Button>
+        </div>
+      ),
+    },
+  ];
+
+  const gradeColumns: Column<Grade>[] = [
+    { id: 'title', header: 'Grade', cell: (g) => <span className="crs-cell-title">{g.title}</span> },
+    { id: 'score', header: 'Score', numeric: true, width: '8rem', cell: (g) => `${g.points_earned}/${g.points_possible}` },
+    {
+      id: 'pct',
+      header: 'Percent',
+      width: '11rem',
+      cell: (g) => {
+        const p = gradePercent(g);
+        return p === null ? '—' : <span className="crs-time"><span>{Math.round(p)}%</span><Badge tone={p >= PASS_PCT ? 'success' : 'danger'}>{p >= PASS_PCT ? 'Passing' : 'Below pass'}</Badge></span>;
+      },
+    },
+    {
+      id: 'actions',
+      header: <span className="ds-sr-only">Actions</span>,
+      headerLabel: 'Actions',
+      align: 'end',
+      width: '7rem',
+      cell: (g) => <Button size="sm" variant="ghost" aria-label={`Delete ${g.title}`} onClick={() => void onDeleteGrade(g)}>Delete</Button>,
+    },
+  ];
 
   return (
-    <div className="fade-in">
-      <Header title="Grades" />
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
-        <button type="button" className="btn btn-ghost" onClick={() => openAddGrade()} disabled={courses.length === 0}>
-          ＋ Add Grade
-        </button>
-        <button type="button" className="btn btn-primary" onClick={() => setShowAddCourse(true)}>
-          ＋ Add Course
-        </button>
-      </div>
-
-      {/* GPA overview */}
-      <div
-        className="card"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '1.5rem',
-          flexWrap: 'wrap',
-          borderLeft: `3px solid ${gpaColor(gpa)}`,
-          marginBottom: '1.5rem',
+    <div className="crs">
+      <PageState
+        request={gpa}
+        what="grades"
+        skeleton={<div className="crs-stats"><Skeleton height="5rem" /><Skeleton height="5rem" /><Skeleton height="5rem" /></div>}
+        isEmpty={(d) => d.courses.length === 0}
+        empty={{
+          title: 'No courses yet',
+          description: 'Add a course and some grades to see your GPA here.',
+          action: <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setNewCourse(true)}>New course</Button>,
         }}
       >
-        <div>
-          <div className="widget-title">Cumulative GPA</div>
-          <div
-            style={{
-              fontSize: '3rem',
-              fontWeight: 700,
-              lineHeight: 1,
-              color: gpaColor(gpa),
-              textShadow: gpa !== null ? `0 0 24px ${gpaColor(gpa)}44` : 'none',
-            }}
-          >
-            {gpa !== null ? gpa.toFixed(2) : '—'}
-          </div>
-        </div>
-        <div style={{ height: 56, width: 1, background: 'var(--border)' }} />
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-          <div>
-            Tracking <strong style={{ color: 'var(--text-primary)' }}>{gradedCount}</strong> courses with grades
-          </div>
-          <div style={{ marginTop: '0.25rem' }}>
-            Out of <strong style={{ color: 'var(--text-primary)' }}>{courses.length}</strong> total courses
-          </div>
-          {/* Defect #71: the vault's practice-derived competency beside the
-              recorded GPA, so both signals are visible together. */}
-          {vaultMastery && vaultMastery.topics_total > 0 && (
-            <div style={{ marginTop: '0.25rem' }}>
-              Vault mastery{' '}
-              <strong style={{ color: 'var(--text-primary)' }}>{vaultMastery.score_pct}%</strong>
-              {' '}across {vaultMastery.topics_total} topics · {vaultMastery.hours_logged}h logged
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Course grid */}
-      {gpaData && gpaData.courses.length > 0 ? (
-        <div className="card-grid" style={{ marginBottom: '1.5rem' }}>
-          {gpaData.courses.map((c) => {
-            const color = letterColor(c.letter_grade);
-            return (
-              <div
-                key={c.course_id}
-                className="card"
-                style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', cursor: 'pointer' }}
-                onClick={() => setTrendCourse(c.course_id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && setTrendCourse(c.course_id)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{c.title}</div>
-                  <span style={{ fontFamily: 'monospace', fontSize: '1.35rem', fontWeight: 700, color, textShadow: `0 0 12px ${color}55` }}>
-                    {c.letter_grade ?? '—'}
-                  </span>
-                </div>
-                <div style={{ height: 5, background: 'var(--bg-hover)', borderRadius: 3, overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      height: '100%',
-                      width: `${Math.min(c.percentage ?? 0, 100)}%`,
-                      background: color,
-                      borderRadius: 3,
-                      transition: 'width 0.4s ease',
-                    }}
-                  />
-                </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                  {c.percentage !== null ? `${c.percentage}%` : 'No grades yet'}
-                  {c.credits ? ` · ${c.credits} credits` : ''}
-                  {c.percentage !== null ? ` · GPA ${(c.gpa ?? 0).toFixed(1)}` : ''}
-                </div>
-                <div style={{ display: 'flex', gap: '0.4rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAddGrade(c.course_id);
-                    }}
-                  >
-                    ＋ Grade
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openWeights(c.course_id);
-                    }}
-                  >
-                    ⚖ Weights
-                  </button>
-                </div>
+        {(data) => {
+          const graded = data.courses.filter((c) => c.percentage !== null).length;
+          const m = mastery.data;
+          const band = data.gpa !== null ? gpaBand(data.gpa) : null;
+          return (
+            <>
+              <div className="crs-stats">
+                <StatCard label="Cumulative GPA" value={data.gpa !== null ? data.gpa.toFixed(2) : '—'} hint={band ? <Badge tone={band.tone}>{band.label}</Badge> : 'No grades recorded yet'} />
+                <StatCard label="Courses graded" value={`${graded} of ${courses.length || data.courses.length}`} hint={`${plural(graded, 'course')} with grades`} />
+                {m && m.topics_total > 0 && <StatCard label="Vault mastery" value={`${m.score_pct}%`} hint={`across ${plural(m.topics_total, 'topic')} · ${m.hours_logged}h logged`} />}
               </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="card empty-state" style={{ marginBottom: '1.5rem' }}>
-          <div className="empty-icon">📊</div>
-          <div className="empty-title">No courses yet</div>
-          <div className="empty-message">Add a course and some grades to see your GPA here.</div>
-          <div className="empty-action">
-            <button type="button" className="btn btn-primary" onClick={() => setShowAddCourse(true)}>
-              Add Course
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* Trend chart */}
-      {activeCourse && (
-        <div className="card" style={{ marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <h2 className="widget-title" style={{ margin: 0 }}>Grade Trend — {activeCourse.title}</h2>
-            <select
-              aria-label="Trend course"
-              value={trendCourse ?? ''}
-              onChange={(e) => setTrendCourse(Number(e.target.value))}
-              style={{ width: 'auto', fontSize: '0.75rem', padding: '0.3rem 0.5rem' }}
-            >
-              {gpaData?.courses.map((c) => (
-                <option key={c.course_id} value={c.course_id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </div>
-          <GradeTrendChart grades={trendGrades} height={110} />
-          {/* Defect #43 fix: per-grade delete. */}
-          {trendGrades.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.75rem' }}>
-              {trendGrades.map((g) => (
-                <div
-                  key={g.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    padding: '0.4rem 0.6rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius)',
-                    fontSize: '0.78rem',
-                  }}
+              <section className="crs-panel" aria-label="Course grades">
+                <SectionHeader title="Courses" description="Select a course to see its trend." />
+                <Table caption="Course grades" columns={columns} rows={data.courses} rowKey={(c) => c.course_id} density="comfortable" />
+              </section>
+
+              {active && (
+                <ChartContainer
+                  title={`Grade trend: ${active.title}`}
+                  summary={trendGrades.length === 0 ? 'No graded items yet for this course.' : `${plural(trendGrades.length, 'graded item')}; the dashed line marks the ${PASS_PCT}% pass mark.`}
+                  height={180}
+                  actions={
+                    <Select aria-label="Trend course" value={activeId ?? ''} onChange={(e) => setTrendCourse(Number(e.target.value))}>
+                      {data.courses.map((c) => <option key={c.course_id} value={c.course_id}>{c.title}</option>)}
+                    </Select>
+                  }
                 >
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.title}</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-                    <span className="badge badge-info">{g.points_earned}/{g.points_possible}</span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: 'var(--danger)' }}
-                      onClick={() => void handleDeleteGrade(g.id)}
-                      aria-label={`Delete ${g.title}`}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Grade predictor */}
-      <div className="card">
-        <h2 className="widget-title" style={{ marginBottom: '0.5rem' }}>🧮 Grade Predictor</h2>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-          What grade do I need on the final exam?
-        </p>
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-          {[
-            { label: 'Current Grade (%)', val: currentPct, set: setCurrentPct },
-            { label: 'Final Exam Weight (%)', val: finalWeight, set: setFinalWeight },
-            { label: 'Desired Final Grade (%)', val: desiredGrade, set: setDesiredGrade },
-          ].map(({ label, val, set }) => (
-            <div key={label} style={{ flex: 1, minWidth: 150 }}>
-              <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', fontWeight: 600 }}>
-                {label}
-              </label>
-              <input
-                aria-label={label}
-                type="number"
-                min={0}
-                max={100}
-                value={val}
-                onChange={(e) => set(Number(e.target.value))}
-                style={{ width: '100%', fontWeight: 600 }}
-              />
-            </div>
-          ))}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-            flexWrap: 'wrap',
-            padding: '1rem 1.25rem',
-            background: 'var(--bg-primary)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius)',
-          }}
-        >
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>You need at least</span>
-          <span
-            style={{
-              fontSize: '1.75rem',
-              fontWeight: 700,
-              color: needed !== null && needed > 100 ? 'var(--danger)' : needed !== null && needed < 60 ? 'var(--success)' : 'var(--info)',
-            }}
-          >
-            {needed !== null ? `${needed.toFixed(1)}%` : '—'}
-          </span>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>on your final exam.</span>
-          {needed !== null && needed > 100 && (
-            <span className="badge badge-danger">Not achievable — aim higher now!</span>
-          )}
-        </div>
-      </div>
-
-      {/* Add Course modal */}
-      {showAddCourse && (
-        <Modal title="Add Course" onClose={() => setShowAddCourse(false)}>
-          <label className="modal-field" style={{ justifyContent: 'flex-start' }}>
-            <span style={{ width: 90 }}>Course name</span>
-            <input
-              value={courseForm.title}
-              onChange={(e) => setCourseForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. AP Biology"
-              onKeyDown={(e) => e.key === 'Enter' && void handleAddCourse()}
-              style={{ flex: 1, width: 'auto' }}
-            />
-          </label>
-          <label className="modal-field">
-            <span>Credits</span>
-            <input
-              type="number"
-              min={0}
-              step={0.5}
-              value={courseForm.credits}
-              onChange={(e) => setCourseForm((f) => ({ ...f, credits: Number(e.target.value) }))}
-            />
-          </label>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowAddCourse(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => void handleAddCourse()}>Add Course</button>
-          </div>
-        </Modal>
-      )}
-
-      {/* Add Grade modal */}
-      {showAddGrade && (
-        <Modal title="Add Grade" onClose={() => setShowAddGrade(false)}>
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Course</label>
-            <select
-              aria-label="Course"
-              value={gradeForm.course_id}
-              onChange={(e) => setGradeForm((f) => ({ ...f, course_id: Number(e.target.value) }))}
-              style={{ width: '100%' }}
-            >
-              <option value={0} disabled>Select course</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>{c.title}</option>
-              ))}
-            </select>
-          </div>
-          <div style={{ marginBottom: '0.75rem' }}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Assignment name</label>
-            <input
-              value={gradeForm.title}
-              onChange={(e) => setGradeForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. Midterm Exam"
-              aria-label="Assignment name"
-              style={{ width: '100%' }}
-            />
-          </div>
-          <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem' }}>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points earned</label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Points earned"
-                value={gradeForm.points_earned}
-                onChange={(e) => setGradeForm((f) => ({ ...f, points_earned: e.target.value }))}
-                style={{ width: '100%', fontWeight: 600 }}
-              />
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Points possible</label>
-              <input
-                type="number"
-                min={0}
-                aria-label="Points possible"
-                value={gradeForm.points_possible}
-                onChange={(e) => setGradeForm((f) => ({ ...f, points_possible: e.target.value }))}
-                style={{ width: '100%', fontWeight: 600 }}
-              />
-            </div>
-          </div>
-          {(weights[gradeForm.course_id]?.length ?? 0) > 0 && (
-            <div style={{ marginBottom: '0.75rem' }}>
-              <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.3rem', display: 'block', fontWeight: 600 }}>Category (optional)</label>
-              <select
-                aria-label="Category"
-                value={gradeForm.category_id}
-                onChange={(e) => setGradeForm((f) => ({ ...f, category_id: e.target.value }))}
-                style={{ width: '100%' }}
-              >
-                <option value="">— Uncategorized —</option>
-                {weights[gradeForm.course_id]?.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name} ({w.weight}%)</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {formError && (
-            <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginBottom: '0.75rem' }}>{formError}</div>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowAddGrade(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => void handleAddGrade()}>Add Grade</button>
-          </div>
-        </Modal>
-      )}
-
-      {/* Weights modal */}
-      {showWeights && (
-        <Modal title="Weighted Categories" onClose={() => setShowWeights(false)}>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-            {gpaData?.courses.find((c) => c.course_id === gradeForm.course_id)?.title ?? 'Course'} — categories with %
-          </p>
-          {(weights[gradeForm.course_id] ?? []).length === 0 ? (
-            <div className="empty-state" style={{ padding: '1rem' }}>
-              <div className="empty-message">No weighted categories — grades are averaged as points.</div>
-              {weightSuggestions[gradeForm.course_id] && (
-                <div style={{ fontSize: '0.8rem', marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  Suggested from curriculum credits: {weightSuggestions[gradeForm.course_id].weight}%
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => void acceptSuggestion(gradeForm.course_id)}>
-                    Use suggestion
-                  </button>
-                  {formError && <span role="alert" style={{ color: 'var(--danger)' }}>{formError}</span>}
-                </div>
+                  <GradeTrendChart grades={trendGrades} height={180} />
+                </ChartContainer>
               )}
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>
-              {(weights[gradeForm.course_id] ?? []).map((w) => (
-                <div
-                  key={w.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.5rem',
-                    padding: '0.5rem 0.75rem',
-                    background: 'var(--bg-primary)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 'var(--radius)',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  <span>{w.name}</span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span className="badge badge-info">{w.weight}%</span>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: 'var(--danger)' }}
-                      onClick={() => void handleDeleteWeight(w.id)}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
-            <input
-              aria-label="Category name"
-              value={newWeight.name}
-              onChange={(e) => setNewWeight((w) => ({ ...w, name: e.target.value }))}
-              placeholder="Category name"
-              style={{ flex: 1 }}
-            />
-            <input
-              aria-label="Category weight"
-              type="number"
-              min={0}
-              max={100}
-              value={newWeight.weight}
-              onChange={(e) => setNewWeight((w) => ({ ...w, weight: e.target.value }))}
-              placeholder="%"
-              style={{ width: 64 }}
-            />
-            <button type="button" className="btn btn-primary" onClick={() => void handleAddWeight()}>
-              Add
-            </button>
-          </div>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowWeights(false)}>Done</button>
-          </div>
-        </Modal>
-      )}
+              {active && trendGrades.length > 0 && <Table caption={`Grades for ${active.title}`} columns={gradeColumns} rows={trendGrades} rowKey={(g) => g.id} density="comfortable" />}
+              {active && trendGrades.length === 0 && (
+                <EmptyState compact title="No grades for this course yet" action={<Button onClick={() => setGradeFor({ open: true, courseId: active.course_id })}>Add grade</Button>} />
+              )}
+            </>
+          );
+        }}
+      </PageState>
+
+      <section className="crs-panel" aria-label="Grade predictor">
+        <SectionHeader title="Grade predictor" description="What grade do I need on the final exam?" />
+        <div className="crs-predict">
+          <Field label="Current grade (%)" error={bad(predict.current) ? 'Use a number from 0 to 100.' : undefined}>
+            <Input type="number" min={0} max={100} value={predict.current} onChange={(e) => setPredict((p) => ({ ...p, current: e.target.value }))} />
+          </Field>
+          <Field label="Final exam weight (%)" error={bad(predict.weight) ? 'Use a number from 0 to 100.' : undefined}>
+            <Input type="number" min={0} max={100} value={predict.weight} onChange={(e) => setPredict((p) => ({ ...p, weight: e.target.value }))} />
+          </Field>
+          <Field label="Desired final grade (%)" error={bad(predict.desired) ? 'Use a number from 0 to 100.' : undefined}>
+            <Input type="number" min={0} max={100} value={predict.desired} onChange={(e) => setPredict((p) => ({ ...p, desired: e.target.value }))} />
+          </Field>
+        </div>
+        <p className="crs-needed" role="status">
+          <span>You need at least</span>
+          <span className="crs-needed-value">{neededPct !== undefined ? `${neededPct.toFixed(1)}%` : '—'}</span>
+          <span>on your final exam.</span>
+          {neededPct !== undefined && neededPct > 100 && <Badge tone="danger">Not achievable. Aim higher now!</Badge>}
+          {valid && needed.status === 'error' && <Badge tone="warning">Couldn't calculate. Try again.</Badge>}
+        </p>
+      </section>
+
+      <CourseDialog open={newCourse} onClose={() => setNewCourse(false)} />
+      <GradeDialog key={gradeFor.courseId ?? 'any'} open={gradeFor.open} courses={courses} courseId={gradeFor.courseId} onClose={() => setGradeFor({ open: false })} />
+      <WeightsDialog open={!!weightsFor} courseId={weightsFor?.course_id ?? 0} courseTitle={weightsFor?.title ?? ''} onClose={() => setWeightsFor(null)} />
     </div>
   );
 };

@@ -1,101 +1,74 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Grade } from '../../services/api';
+import '../courses/courses.css';
 
-interface GradeTrendChartProps {
+/** Percentage of one grade, or null when it has no points possible. */
+export const gradePercent = (g: Grade): number | null => (g.points_possible > 0 ? (g.points_earned / g.points_possible) * 100 : null);
+
+export const PASS_PCT = 60;
+const PAD = { l: 40, r: 56, t: 16, b: 12 };
+const LABEL_LIMIT = 14;
+
+interface Props {
   grades: Grade[];
-  /** Optional per-grade label shown under each point. */
   height?: number;
 }
 
 /**
- * Canvas trend chart of grade percentages (port of Shiori's GradeTrendChart).
- * Plots each grade's percentage in order and connects the dots; the dashed
- * line marks the 60% "passing" threshold. Pure presentational component.
+ * SVG trend of grade percentages in the order given, with the 60 % pass line. Pure and presentational:
+ * the colours come from CSS classes (theme tokens), so light and dark both work. A point below the
+ * pass mark is a hollow ring as well as a different colour, and every value is labelled.
  */
-export const GradeTrendChart = ({ grades, height = 120 }: GradeTrendChartProps) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
+export const GradeTrendChart = ({ grades, height = 180 }: Props) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(560);
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-    const dpr = window.devicePixelRatio || 1;
-    const width = canvas.clientWidth || 400;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
-
-    ctx.clearRect(0, 0, width, height);
-
-    const pts = grades
-      .map((g) => ({ pct: g.points_possible > 0 ? (g.points_earned / g.points_possible) * 100 : null }))
-      .filter((p): p is { pct: number } => p.pct !== null);
-
-    // Pass threshold line
-    ctx.strokeStyle = 'rgba(78, 205, 196, 0.35)';
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    const passY = height - (60 / 100) * (height - 16) - 8;
-    ctx.moveTo(8, passY);
-    ctx.lineTo(width - 8, passY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    if (pts.length === 0) {
-      ctx.fillStyle = 'var(--text-muted, #5f6368)';
-      ctx.font = '11px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('No graded items yet', width / 2, height / 2);
-      return;
-    }
-
-    const pad = 8;
-    const max = Math.max(100, ...pts.map((p) => p.pct)) + 5;
-    const x = (i: number) => pad + (pts.length === 1 ? (width - pad * 2) / 2 : (i * (width - pad * 2)) / (pts.length - 1));
-    const y = (v: number) => height - 8 - (v / max) * (height - 24);
-
-    // Area fill under the line
-    ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(x(i), y(p.pct)) : ctx.lineTo(x(i), y(p.pct))));
-    ctx.lineTo(x(pts.length - 1), height - 8);
-    ctx.lineTo(x(0), height - 8);
-    ctx.closePath();
-    const grad = ctx.createLinearGradient(0, 0, 0, height);
-    grad.addColorStop(0, 'rgba(108, 92, 231, 0.35)');
-    grad.addColorStop(1, 'rgba(108, 92, 231, 0.02)');
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Trend line
-    ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(x(i), y(p.pct)) : ctx.lineTo(x(i), y(p.pct))));
-    ctx.strokeStyle = 'var(--info, #6c5ce7)';
-    ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-
-    // Points + labels
-    pts.forEach((p, i) => {
-      ctx.beginPath();
-      ctx.arc(x(i), y(p.pct), 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = p.pct >= 60 ? 'var(--success, #4ecdc4)' : 'var(--danger, #e8496d)';
-      ctx.fill();
-      ctx.strokeStyle = 'var(--bg-card, #181a1c)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = 'var(--text-muted, #5f6368)';
-      ctx.font = '9px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${Math.round(p.pct)}%`, x(i), y(p.pct) - 8);
-    });
-  }, [grades, height]);
+  const pts = grades.map((g) => ({ g, pct: gradePercent(g) })).filter((p): p is { g: Grade; pct: number } => p.pct !== null);
+  const top = Math.max(100, Math.ceil(Math.max(0, ...pts.map((p) => p.pct)) / 10) * 10);
+  const iw = width - PAD.l - PAD.r;
+  const ih = height - PAD.t - PAD.b;
+  const x = (i: number) => PAD.l + (pts.length === 1 ? iw / 2 : (i * iw) / Math.max(1, pts.length - 1));
+  const y = (v: number) => PAD.t + ih - (v / top) * ih;
+  const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.pct)}`).join(' ');
+  const area = pts.length > 1 ? `${line} L${x(pts.length - 1)},${y(0)} L${x(0)},${y(0)} Z` : '';
 
   return (
-    <div style={{ width: '100%' }}>
-      <canvas ref={canvasRef} style={{ width: '100%', height, display: 'block' }} />
+    <div ref={ref} className="crs-chart">
+      {pts.length === 0 ? (
+        <p className="crs-chart-empty" style={{ height }}>No graded items yet</p>
+      ) : (
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
+          {[0, 50, 100].map((v) => (
+            <g key={v}>
+              <line className="crs-chart-grid" x1={PAD.l} x2={width - PAD.r} y1={y(v)} y2={y(v)} />
+              <text className="crs-chart-tick" x={PAD.l - 8} y={y(v)} textAnchor="end" dominantBaseline="middle">{v}%</text>
+            </g>
+          ))}
+          <line className="crs-chart-pass" x1={PAD.l} x2={width - PAD.r} y1={y(PASS_PCT)} y2={y(PASS_PCT)} />
+          <text className="crs-chart-tick" x={width - PAD.r + 6} y={y(PASS_PCT)} dominantBaseline="middle">Pass {PASS_PCT}%</text>
+          {area && <path className="crs-chart-area" d={area} />}
+          <path className="crs-chart-line" d={line} />
+          {pts.map((p, i) => {
+            const pass = p.pct >= PASS_PCT;
+            const labelled = pts.length <= LABEL_LIMIT || i === pts.length - 1;
+            return (
+              <g key={p.g.id}>
+                <circle className={pass ? 'crs-chart-dot' : 'crs-chart-dot is-below'} cx={x(i)} cy={y(p.pct)} r={4.5}>
+                  <title>{`${p.g.title}: ${Math.round(p.pct)}%`}</title>
+                </circle>
+                {labelled && <text className="crs-chart-label" x={x(i)} y={y(p.pct) - 10} textAnchor="middle">{Math.round(p.pct)}%</text>}
+              </g>
+            );
+          })}
+        </svg>
+      )}
     </div>
   );
 };

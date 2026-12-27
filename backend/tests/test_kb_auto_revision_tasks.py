@@ -1,8 +1,10 @@
 """Auto revision-task job tests (Phase 9, Idea 90, phrases 91-100)."""
 from __future__ import annotations
 
-from datetime import date, timedelta
+import time as systime
+from datetime import datetime, time, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -18,7 +20,8 @@ from app.models import (
     User,
 )
 from app.services.kb.auto_revision import run
-from app.services.kb import utcnow
+from app.services.kb import day_window, utcnow
+from app.services.kb.day_window import local_day, local_today
 from app.services.security import decode_bearer_token
 
 AUTH = "Authorization"
@@ -95,14 +98,14 @@ class TestRun:
             .first()
         )
         assert task is not None
-        assert task.due_date == date.today()
+        assert task.due_date == local_today()
         assert task.status == "Not started"
 
         reminder = (
             db_session.query(Reminder).filter(Reminder.title == f"Review: {topic.name}").first()
         )
         assert reminder is not None
-        assert reminder.date == date.today()
+        assert reminder.date == local_today()
 
     def test_idempotent_rerun(self, db_session: Session, client: TestClient):
         _signup(client)
@@ -177,3 +180,38 @@ class TestEndpoints:
         assert resp.status_code == 200, resp.text
         assert resp.json()["job"] == "auto_revision"
         assert resp.json()["status"] == "done"
+
+
+@pytest.fixture
+def utc_process(monkeypatch):
+    """Run the process in UTC, so the process day and the owner's day can differ."""
+    monkeypatch.setenv("TZ", "UTC")
+    systime.tzset()
+    yield
+    monkeypatch.undo()
+    systime.tzset()
+
+
+class TestOwnerDay:
+    def test_uses_owner_day_not_process_day(self, db_session: Session, client: TestClient, monkeypatch, utc_process):
+        # 19:00 UTC on day D is 00:30 on day D+1 in the owner's zone (CALENDAR_TIMEZONE).
+        utc_day = utcnow().date()
+        instant = datetime.combine(utc_day, time(19, 0))
+        assert local_day(instant) == utc_day + timedelta(days=1)  # precondition: owner zone is ahead of UTC
+        monkeypatch.setattr(day_window, "utcnow", lambda: instant)
+
+        _signup(client)
+        uid = db_session.query(User).filter(User.email == "revauto@test.com").first().id
+        topic = _make_topic(db_session, uid)
+        schedule = db_session.query(RevisionSchedule).filter(RevisionSchedule.topic_id == topic.id).one()
+        schedule.due_date = instant
+        db_session.commit()
+
+        summary = run(db_session, uid)
+        assert summary["due"] == 1
+        task = (
+            db_session.query(Task)
+            .filter(Task.user_id == uid, Task.title == f"Review: {topic.name}")
+            .one()
+        )
+        assert task.due_date == utc_day + timedelta(days=1)

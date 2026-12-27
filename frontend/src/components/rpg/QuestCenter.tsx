@@ -6,12 +6,11 @@ import { usePageActions } from '../../app/pageContext';
 import { PageState } from '../../app/PageState';
 import { localIso } from '../../utils/localDate';
 import type { Quest } from '../../services/api';
-import { PRIORITIES, QUEST_CATEGORIES, useBoard, useQuests } from '../questcentre/qcData';
+import { PRIORITIES, QUEST_CATEGORIES, filterQuests, useBoard, useQuests, type TabId } from '../questcentre/qcData';
 import { QuestCard } from './QuestCard';
 import { QuestCreateForm } from './QuestCreateForm';
 import '../questcentre/quest-centre.css';
 
-type TabId = 'inbox' | 'today' | 'in_progress' | 'overdue' | 'completed';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'inbox', label: 'Inbox' },
   { id: 'today', label: 'Today' },
@@ -28,15 +27,6 @@ const EMPTY_COPY: Record<TabId, string> = {
   completed: 'No completed quests yet.',
 };
 
-export function filterQuests(quests: Quest[], tab: TabId, today: string): Quest[] {
-  switch (tab) {
-    case 'inbox': return quests.filter((q) => q.status === 'Not started' && (!q.due_date || q.due_date > today));
-    case 'today': return quests.filter((q) => q.due_date === today && q.status !== 'Completed');
-    case 'in_progress': return quests.filter((q) => q.status === 'In progress');
-    case 'overdue': return quests.filter((q) => q.status !== 'Completed' && q.due_date != null && q.due_date < today);
-    case 'completed': return quests.filter((q) => q.status === 'Completed');
-  }
-}
 
 /** The one quest list: stat tiles, status tabs, search and filters, create / edit dialog. */
 export const QuestCenter = () => {

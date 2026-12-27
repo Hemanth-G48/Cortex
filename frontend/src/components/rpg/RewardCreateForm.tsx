@@ -3,9 +3,8 @@ import { Button, Dialog, Field, Input, Select, Textarea } from '../../design/ui'
 import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { Reward } from '../../services/api';
+import { REWARD_CATEGORIES } from '../questcentre/qcData';
 import '../questcentre/quest-centre.css';
-
-export const REWARD_CATEGORIES = ['Entertainment', 'Food', 'Break', 'Shopping', 'Self Care', 'Other'];
 
 interface Props {
   editing?: Reward | null;

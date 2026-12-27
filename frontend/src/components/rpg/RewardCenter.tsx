@@ -5,9 +5,9 @@ import { Plus } from '../../design/icons';
 import { usePageActions } from '../../app/pageContext';
 import { PageState } from '../../app/PageState';
 import type { Reward } from '../../services/api';
-import { useBoard, useCharacter, useOwnerId, useRewardsAvailable, useRewardsClaimed } from '../questcentre/qcData';
+import { REWARD_CATEGORIES, useBoard, useCharacter, useOwnerId, useRewardsAvailable, useRewardsClaimed } from '../questcentre/qcData';
 import { RewardCard } from './RewardCard';
-import { REWARD_CATEGORIES, RewardCreateForm } from './RewardCreateForm';
+import { RewardCreateForm } from './RewardCreateForm';
 import '../questcentre/quest-centre.css';
 
 type TabId = 'available' | 'claimed';

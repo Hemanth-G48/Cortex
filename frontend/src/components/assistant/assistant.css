@@ -22,11 +22,12 @@
 
 .asst-panel {
   position: fixed;
-  bottom: var(--ds-space-6);
+  /* Sits above the Quick Capture button (3.5rem round, bottom-right) instead of covering it. */
+  bottom: calc(var(--ds-space-6) + 3.5rem + var(--ds-space-3));
   right: var(--ds-space-6);
   z-index: var(--ds-z-dropdown); /* under dialogs (overlay) and toasts: the panel is not modal */
   width: min(26rem, calc(100vw - 2 * var(--ds-space-6)));
-  height: min(40rem, calc(100vh - 2 * var(--ds-space-6)));
+  height: min(40rem, calc(100vh - 5.5rem - 3.5rem - var(--ds-space-6)));
   display: flex;
   flex-direction: column;
   background: var(--ds-surface-raised);

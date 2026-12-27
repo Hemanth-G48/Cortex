@@ -34,7 +34,7 @@ export const Pomodoro = () => {
 
   // Writes: only a saved record counts. Errors toast with the server's message and show inline.
   const saveSession = useMutation(
-    (v: { start_time: string; duration_minutes: number }) => endpoints.pomodoro.create({ ...v, completed: true }),
+    (v: { start_time: string; duration_minutes: number }) => endpoints.pomodoro.create({ start_time: v.start_time, duration_minutes: v.duration_minutes, completed: true }),
     { invalidate: [SESSIONS_KEY], error: 'This focus session was not saved' },
   );
   const savePrefs = useMutation(

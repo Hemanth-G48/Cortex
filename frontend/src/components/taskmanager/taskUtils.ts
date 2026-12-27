@@ -52,3 +52,12 @@ export function sortTasks(tasks: Task[], sort: TaskSort): Task[] {
     : (a: Task, b: Task) => byDue(a, b) || byPriority(a, b);
   return [...tasks].sort(cmp);
 }
+
+/** Badge for a project's `deadline_status` ("Overdue", "7 Days to go", "Completed", "No deadline"). null = show nothing. */
+export function deadlineBadge(status: string | undefined): { tone: Tone; text: string } | null {
+  if (!status || status === 'No deadline') return null;
+  if (status === 'Completed') return { tone: 'success', text: status };
+  if (status === 'Overdue') return { tone: 'danger', text: status };
+  const m = /^(\d+) days? to go/i.exec(status);
+  return m ? { tone: Number(m[1]) <= 7 ? 'warning' : 'info', text: status } : null;
+}

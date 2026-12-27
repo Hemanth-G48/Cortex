@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { useToast } from '../../hooks/useToast';
-import { Modal } from '../shared/Modal';
+import { Button, DateInput, Dialog, Field, Input, Select, Textarea } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { useProfile } from '../../hooks/useProfile';
 import { endpoints, type Project } from '../../services/api';
+import { STATUSES } from '../taskmanager/taskUtils';
+import '../taskmanager/tasks.css';
 
 interface ProjectModalProps {
   /** Existing project when editing (pre-fills the form). */
@@ -10,90 +13,69 @@ interface ProjectModalProps {
   onSaved: () => void;
 }
 
-/** Vault add/edit project modal: name, description, status, deadline. */
+/** Add/edit project: name, description, status, deadline. Built on the design Dialog. */
 export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) => {
-  const { toast } = useToast();
+  const { profile } = useProfile();
   const [name, setName] = useState(project?.name ?? '');
   const [description, setDescription] = useState(project?.description ?? '');
   const [status, setStatus] = useState(project?.status ?? 'Not started');
   const [deadline, setDeadline] = useState(project?.deadline ?? '');
-  const [saving, setSaving] = useState(false);
+  const [showError, setShowError] = useState(false);
+
+  const save = useMutation(
+    (body: Partial<Project>) => (project ? endpoints.projects.update(project.id, body) : endpoints.projects.create(body)),
+    { invalidate: [['projects'], ['tasks']], success: project ? 'Project updated' : 'Project created', error: "Couldn't save the project" },
+  );
 
   const submit = async () => {
-    if (!name.trim() || saving) return;
-    setSaving(true);
-    try {
-      if (project) {
-        await endpoints.projects.update(project.id, {
-          name,
-          description: description || null,
-          status,
-          deadline: deadline || null,
-          user_id: project.user_id,
-        });
-        toast('Project updated', 'success');
-      } else {
-        await endpoints.projects.create({
-          name,
-          description: description || null,
-          status,
-          deadline: deadline || null,
-          user_id: 1,
-        });
-        toast('Project created', 'success');
-      }
-      onSaved();
-    } catch {
-      toast('Could not save project', 'error');
-    } finally {
-      setSaving(false);
+    if (save.isPending) return;
+    if (!name.trim()) {
+      setShowError(true);
+      return;
     }
+    const res = await save.mutate({
+      name: name.trim(),
+      description: description.trim() || null,
+      status,
+      deadline: deadline || null,
+      // Keep the owner on edit; on create use the profile's id (1 only until the profile has loaded).
+      user_id: project ? project.user_id : (profile?.id ?? 1),
+    });
+    if (res.ok) onSaved();
   };
-
-  const field: React.CSSProperties = {
-    width: '100%',
-    background: 'var(--vault-bg-main)',
-    border: '1px solid var(--vault-border)',
-    borderRadius: 6,
-    color: 'var(--vault-text-primary)',
-    padding: '8px 10px',
-    fontSize: 14,
-    boxSizing: 'border-box',
-  };
-  const label: React.CSSProperties = { display: 'block', fontSize: 12, marginBottom: 4, color: 'var(--vault-text-muted)' };
 
   return (
-    <Modal title={project ? 'Edit Project' : 'Add New Project'} onClose={onClose}>
-      <div style={{ width: 340, maxWidth: '100%' }}>
-        <label style={label}>Name</label>
-        <input style={field} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Description</label>
-          <textarea style={{ ...field, minHeight: 60, resize: 'vertical' }} value={description} onChange={(e) => setDescription(e.target.value)} />
+    <Dialog
+      open
+      title={project ? 'Edit Project' : 'Add New Project'}
+      onClose={onClose}
+      busy={save.isPending}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>{project ? 'Save' : 'Create'}</Button>
+        </>
+      }
+    >
+      <form className="tk-form" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+        <Field label="Project name" required error={showError && !name.trim() ? 'Enter a name for the project.' : undefined}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Description">
+          <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <div className="tk-form-grid">
+          <Field label="Status">
+            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+              {STATUSES.map((s) => <option key={s}>{s}</option>)}
+            </Select>
+          </Field>
+          <Field label="Deadline">
+            <DateInput value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+          </Field>
         </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Status</label>
-          <select style={field} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option>Not started</option>
-            <option>In progress</option>
-            <option>Completed</option>
-          </select>
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <label style={label}>Deadline</label>
-          <input type="date" style={field} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-          <button className="btn-complete" onClick={onClose}>Cancel</button>
-          <button className="btn-complete" onClick={submit} disabled={!name.trim() || saving}>
-            {saving ? 'Saving…' : project ? 'Save' : 'Create'}
-          </button>
-        </div>
-      </div>
-    </Modal>
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+      </form>
+    </Dialog>
   );
 };

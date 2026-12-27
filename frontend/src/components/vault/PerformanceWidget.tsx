@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { Badge } from '../../design/ui';
+import '../taskmanager/tasks.css';
 
 interface StreakPoint {
   date: string;
@@ -16,9 +17,8 @@ interface PerformanceWidgetProps {
   streakGraph?: StreakPoint[];
 }
 
-/** Small inline SVG line chart of streak lengths over the past 30 days. */
+/** Small inline SVG line chart of streak lengths over the past 30 days. Colours come from chart tokens via CSS. */
 const StreakLineGraph = ({ data }: { data: StreakPoint[] }) => {
-  const gradId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (!data || data.length < 2) return null;
 
   const W = 220;
@@ -26,70 +26,31 @@ const StreakLineGraph = ({ data }: { data: StreakPoint[] }) => {
   const pad = 4;
   const max = Math.max(1, ...data.map((d) => d.streak_length));
   const step = (W - pad * 2) / (data.length - 1);
-
-  const points = data.map((d, i) => {
-    const x = pad + i * step;
-    const y = H - pad - (d.streak_length / max) * (H - pad * 2);
-    return `${x},${y}`;
-  });
-
+  const points = data.map((d, i) => `${pad + i * step},${H - pad - (d.streak_length / max) * (H - pad * 2)}`);
   const path = `M${points.join(' L')}`;
   const area = `${path} L${W - pad},${H - pad} L${pad},${H - pad} Z`;
 
   return (
-    <svg
-      width="100%"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label="Last month streak trend"
-      style={{ display: 'block', marginTop: 10 }}
-      preserveAspectRatio="none"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--habit-blue)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--habit-blue)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${gradId})`} />
-      <path
-        d={path}
-        fill="none"
-        stroke="var(--habit-blue)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+    <svg className="bd-streak" width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Last month streak trend, peak ${max} days`} preserveAspectRatio="none">
+      <path className="bd-streak-area" d={area} />
+      <path className="bd-streak-line" d={path} />
     </svg>
   );
 };
 
-/** Vault top widget: current date, motivational greeting, overdue counts, streak mini-chart. */
+/** Board summary card: date, overdue counts (in words), streak mini-chart. */
 export const PerformanceWidget = ({ date, overdueTasks, overdueLastWeek, streakGraph }: PerformanceWidgetProps) => (
-  <div className="vault-card">
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+  <div className="tk-panel bd-summary">
+    <div className="bd-summary-head">
       <div>
-        <div className="vault-muted">{date}</div>
-        <div className="vault-body" style={{ fontSize: 18, fontWeight: 700, marginTop: 4 }}>
-          Good day! Organized dashboard…
-        </div>
+        <div className="tk-muted">{date}</div>
+        <div className="bd-summary-title">Good day! Here is where you stand.</div>
       </div>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <span
-          style={{
-            background: '#b91c1c',
-            color: '#fff',
-            borderRadius: 6,
-            padding: '6px 10px',
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          Overdue Tasks: {overdueTasks}
-        </span>
-      </div>
+      {overdueTasks > 0
+        ? <Badge tone="danger">Overdue Tasks: {overdueTasks}</Badge>
+        : <Badge tone="success">No overdue tasks</Badge>}
     </div>
-    <div className="vault-muted" style={{ marginTop: 10 }}>
+    <div className="tk-muted">
       {overdueLastWeek == null
         ? 'Tasks overdue last week: not available'
         : `You have ${overdueLastWeek} tasks overdue last week`}

@@ -1,182 +1,166 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-} from 'recharts';
-import { Header } from '../components/layout/Header';
+  Badge, Breadcrumb, CHART_COLORS, ChartContainer, EmptyState, LoadingState, SectionHeader, Skeleton, StatCard,
+  chartAxisProps, chartGridProps,
+} from '../design/ui';
+import { Page } from '../app/Page';
+import { PageState } from '../app/PageState';
+import { useDocumentTitle } from '../app/useRouteMeta';
+import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
-import type { Habit, HabitHeatmapDay, HabitStats } from '../services/api';
+import type { Habit } from '../services/api';
+import { useHabits } from '../components/habits/habitData';
+import '../components/habits/habits.css';
 
-export const HabitReport = () => {
-  const { habitId } = useParams<{ habitId: string }>();
-  const navigate = useNavigate();
-  const [habit, setHabit] = useState<Habit | null>(null);
-  const [allHabits, setAllHabits] = useState<Habit[]>([]);
-  const [stats, setStats] = useState<HabitStats | null>(null);
-  // Defect #46: the report reads the real per-day log heatmap. The endpoint
-  // covers 30 days of HabitLog rows (including vault-anchored logs), instead of
-  // relying on the derived streak series alone.
-  const [heatmapDays, setHeatmapDays] = useState<HabitHeatmapDay[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [habitError, setHabitError] = useState<'missing' | 'failed' | null>(null);
+const BTN = 'ds-btn ds-btn-secondary ds-btn-md';
 
-  useEffect(() => {
-    if (!habitId) {
-      endpoints.habits.list().then((h) => {
-        setAllHabits(h);
-        setLoaded(true);
-      });
-      return;
-    }
-    const id = Number(habitId);
-    endpoints.habits
-      .list()
-      .then((h) => {
-        const found = h.find((x) => x.id === id) ?? null;
-        setHabit(found);
-        setHabitError(found ? null : 'missing');
-      })
-      .catch(() => setHabitError('failed'));
-    endpoints.habits.stats(id).then(setStats).catch(() => {});
-    endpoints.habits
-      .heatmap(id)
-      .then((hm) => setHeatmapDays(hm.days))
-      .catch(() => setHeatmapDays([]));
-  }, [habitId]);
+const TOOLTIP_STYLE = {
+  background: 'var(--ds-surface-raised)',
+  border: '1px solid var(--ds-border)',
+  borderRadius: 'var(--ds-radius-md)',
+  fontSize: 'var(--ds-text-xs)',
+  color: 'var(--ds-text)',
+} as const;
 
+const PickerSkeleton = () => (
+  <div className="hb-page" aria-busy="true">
+    <LoadingState label="Loading habits…" compact />
+    <div className="hb-report-grid">{[0, 1, 2].map((i) => <Skeleton key={i} height="7rem" />)}</div>
+  </div>
+);
 
-  // No habit selected → show a picker (nav link /habit-report).
-  if (!habitId) {
-    if (!loaded) return <div className="vault-muted">Loading…</div>;
-    return (
-      <div>
-        <Header title="Habit Report" />
-        <div className="card-grid">
-          {allHabits.length === 0 && <div className="vault-muted">No habits yet.</div>}
-          {allHabits.map((h) => (
-            <button
-              key={h.id}
-              className="card"
-              style={{ textAlign: 'left', cursor: 'pointer', color: 'var(--text-primary)' }}
-              onClick={() => navigate(`/habits/${h.id}/report`)}
-            >
-              <div style={{ fontWeight: 600 }}>{h.name}</div>
-              <div className="vault-muted">Current streak: {h.current_streak}d · View report →</div>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (!habit) {
-    if (habitError === 'missing') return <div className="vault-muted">Habit not found.</div>;
-    if (habitError === 'failed') return <div className="notice notice-error" role="alert">Could not load this habit.</div>;
-    return <div className="vault-muted">Loading…</div>;
-  }
-
-  const graphData = stats?.streak_graph ?? [];
-
+/** Reports tab: pick a habit to open its report. */
+const ReportPicker = () => {
+  const habits = useHabits();
   return (
-    <div>
-      <Header title={habit.name} />
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-          <div>
-            <div className="label">Records this month</div>
-            <div className="value">{stats ? stats.records_this_month : 'Not available'}</div>
-          </div>
-          <div>
-            <div className="label">Days missed</div>
-            <div className="value">{stats ? stats.days_missed : 'Not available'}</div>
-          </div>
-          <div>
-            <div className="label">Current streak</div>
-            <div className="value">{habit.current_streak}d</div>
-          </div>
-          <div>
-            <div className="label">Longest streak</div>
-            <div className="value">{habit.longest_streak}d</div>
-          </div>
-          {stats?.is_new_record && (
-            <div style={{ color: 'var(--habit-red)', fontWeight: 700, fontSize: 13 }}>
-              🏆 New record!
-            </div>
-          )}
-        </div>
-      </div>
-
-      {graphData.length > 0 && (
-        <div className="card">
-          <div className="vault-heading" style={{ marginBottom: 8 }}>30-Day Streak Graph</div>
-          <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={graphData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--vault-border)" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 10, fill: 'var(--vault-text-muted)' }}
-                tickFormatter={(d) => d.slice(5)}
-              />
-              <YAxis
-                tick={{ fontSize: 10, fill: 'var(--vault-text-muted)' }}
-                width={36}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: 'var(--vault-bg-card)',
-                  border: '1px solid var(--vault-border)',
-                  borderRadius: 6,
-                  fontSize: 12,
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="streak_length"
-                stroke="var(--habit-blue)"
-                strokeWidth={2}
-                dot={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-      {/* Defect #46: per-day log heatmap straight from the HabitLog rows, so
-          vault-anchored logs show up here too. */}
-      {heatmapDays.length > 0 && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <div className="vault-heading" style={{ marginBottom: 8 }}>30-Day Log Heatmap</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {heatmapDays.map((d) => (
-              <div
-                key={d.date}
-                title={`${d.date} · ${d.count} log${d.count === 1 ? '' : 's'}`}
-                aria-label={`${d.date} ${d.completed ? 'logged' : 'missed'}`}
-                style={{
-                  width: 16,
-                  height: 16,
-                  borderRadius: 3,
-                  background: d.completed
-                    ? 'var(--habit-blue)'
-                    : 'var(--vault-border)',
-                  opacity: d.completed ? 1 : 0.45,
-                }}
-              />
-            ))}
-          </div>
-          <div className="vault-muted" style={{ marginTop: 6, fontSize: '0.72rem' }}>
-            {heatmapDays.filter((d) => d.completed).length} logged days in the last 30
-          </div>
-        </div>
-      )}
-
-      <button
-        className="btn-complete"
-        style={{ marginTop: 12 }}
-        onClick={() => navigate('/habits')}
+    <div className="hb-page">
+      <PageState
+        request={habits}
+        what="habits"
+        skeleton={<PickerSkeleton />}
+        empty={{ title: 'No habits yet', description: 'Create a habit on the Today tab to get a report for it.' }}
       >
-        Back to Habits
-      </button>
+        {(list) => (
+          <ul className="hb-report-grid">
+            {list.map((h) => (
+              <li key={h.id} className="hb-panel hb-report-card">
+                <h2 className="ds-title-section">
+                  <Link className="hb-report-name" to={`/habits/${h.id}/report`}>{h.name}</Link>
+                </h2>
+                <div className="hb-report-nums">
+                  <div className="hb-report-num"><span className="hb-muted">Current streak</span><strong>{h.current_streak}d</strong></div>
+                  <div className="hb-report-num"><span className="hb-muted">Longest streak</span><strong>{h.longest_streak}d</strong></div>
+                </div>
+                <div className="hb-report-foot">
+                  <Badge tone="neutral" icon={false}>{h.frequency === 'weekly' ? 'Weekly' : 'Daily'}</Badge>
+                  <Link className="hb-link" to={`/habits/${h.id}/report`} aria-label={`View report for ${h.name}`}>View report →</Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </PageState>
     </div>
   );
+};
+
+const crumbs = (name: string) => [{ label: 'Habits', to: '/habits' }, { label: 'Reports', to: '/habits?tab=reports' }, { label: name }];
+
+const DetailSkeleton = () => (
+  <div className="hb-page" aria-busy="true">
+    <LoadingState label="Loading the habit report…" compact />
+    <div className="hb-stats">{[0, 1, 2, 3].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
+    <div className="hb-panel"><Skeleton height="12rem" /></div>
+  </div>
+);
+
+/** `/habits/:habitId/report`: one habit's numbers, 30-day streak graph and log heatmap. */
+const ReportDetail = ({ habitId }: { habitId: number }) => {
+  const habits = useHabits();
+  const stats = useRequest(['habits', habitId, 'stats'], () => endpoints.habits.stats(habitId));
+  // Defect #46: the real per-day log heatmap (30 days of HabitLog rows, vault-anchored logs included).
+  const heatmap = useRequest(['habits', habitId, 'heatmap'], () => endpoints.habits.heatmap(habitId));
+  const habit: Habit | undefined = habits.data?.find((h) => h.id === habitId);
+  useDocumentTitle(habit?.name);
+
+  const title = habit?.name ?? 'Habit report';
+  const missing = habits.status === 'ready' && !habit;
+
+  return (
+    <Page
+      title={title}
+      breadcrumb={<Breadcrumb items={crumbs(habit?.name ?? 'Report')} />}
+      actions={<Link className={BTN} to="/habits">Back to Habits</Link>}
+    >
+      {missing ? (
+        <EmptyState title="Habit not found" description="It may have been deleted. Pick another habit from the Reports tab." action={<Link className={BTN} to="/habits?tab=reports">All reports</Link>} />
+      ) : (
+        <PageState request={habits} what="this habit" skeleton={<DetailSkeleton />}>
+          {() => {
+            if (!habit) return null;
+            const graph = stats.data?.streak_graph ?? [];
+            const days = heatmap.data?.days ?? [];
+            const logged = days.filter((d) => d.completed).length;
+            return (
+              <div className="hb-page">
+                <div className="hb-stats">
+                  <StatCard label="Records this month" value={stats.data ? stats.data.records_this_month : 'Not available'} />
+                  <StatCard label="Days missed" value={stats.data ? stats.data.days_missed : 'Not available'} />
+                  <StatCard label="Current streak" value={`${habit.current_streak}d`} />
+                  <StatCard label="Longest streak" value={`${habit.longest_streak}d`} />
+                  {stats.data?.is_new_record && <StatCard label="Status" value="New record" />}
+                </div>
+
+                {graph.length > 0 && (
+                  <section className="hb-panel">
+                    <ChartContainer
+                      title="30-Day Streak Graph"
+                      summary={`Streak length over the last ${graph.length} days; it is ${graph[graph.length - 1].streak_length} today.`}
+                      height={220}
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={graph}>
+                          <CartesianGrid {...chartGridProps} />
+                          <XAxis dataKey="date" {...chartAxisProps} tickFormatter={(d: string) => d.slice(5)} />
+                          <YAxis {...chartAxisProps} width={36} allowDecimals={false} />
+                          <Tooltip contentStyle={TOOLTIP_STYLE} />
+                          <Line type="monotone" dataKey="streak_length" name="Streak" stroke={CHART_COLORS[0]} strokeWidth={2} dot={false} />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </ChartContainer>
+                  </section>
+                )}
+
+                {days.length > 0 && (
+                  <section className="hb-panel" aria-label="30-Day Log Heatmap">
+                    <SectionHeader level={2} title="30-Day Log Heatmap" />
+                    <ul className="hb-heat">
+                      {days.map((d) => (
+                        <li
+                          key={d.date}
+                          className={`hb-heat-cell${d.completed ? ' is-on' : ''}`}
+                          title={`${d.date} · ${d.count} log${d.count === 1 ? '' : 's'}`}
+                        >
+                          <span aria-hidden="true">{Number(d.date.slice(8))}</span>
+                          <span className="ds-sr-only">{`${d.date} ${d.completed ? 'logged' : 'missed'}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="hb-heat-legend">{logged} logged days in the last 30 · filled squares are days you logged it</p>
+                  </section>
+                )}
+              </div>
+            );
+          }}
+        </PageState>
+      )}
+    </Page>
+  );
+};
+
+/** One export for both uses: the Reports tab (no `:habitId`) and the report route. */
+export const HabitReport = () => {
+  const { habitId } = useParams<{ habitId: string }>();
+  return habitId ? <ReportDetail habitId={Number(habitId)} /> : <ReportPicker />;
 };

@@ -1,198 +1,119 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
-import { NavLink } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
+import { useMemo, useState } from 'react';
+import { Button, LoadingState, SectionHeader, Skeleton, StatCard } from '../design/ui';
+import { Plus } from '../design/icons';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
-import { EmptyState } from '../components/shared/EmptyState';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { useToast } from '../hooks/useToast';
-import type { Habit, TodayOverview } from '../services/api';
+import type { Habit } from '../services/api';
+import { HabitFormDialog } from '../components/habits/HabitFormDialog';
+import { HabitRow } from '../components/habits/HabitRow';
+import { useHabitActions, useHabits, useHabitsToday } from '../components/habits/habitData';
+import '../components/habits/habits.css';
+
+/** Same key as the Overview card: one request when both are used in a session. */
+const TODAY_OVERVIEW_KEY = ['today', 'overview'] as const;
+
+const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+
+const TodaySkeleton = () => (
+  <div className="hb-page" aria-busy="true">
+    <LoadingState label="Loading habits…" compact />
+    <div className="hb-stats">{[0, 1, 2, 3].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
+    <div className="hb-panel hb-skeleton-rows">{[0, 1, 2].map((i) => <Skeleton key={i} height="2.5rem" />)}</div>
+  </div>
+);
 
 /**
- * Broadcast a habit-data change so other pages (VaultDashboard heatmap)
- * can refresh without a full reload (audit defects #12/#77).
+ * Today tab: the daily list. Unlogged habits first, then what is done; the habits that line up with today's
+ * Second Brain focus come first within each group, then by streak. Header-less ("New Habit" is in the hub header).
  */
-export const notifyHabitChange = () => {
-  window.dispatchEvent(new CustomEvent('habits:changed'));
-};
-
-/** Subscribe to habit-data changes from other pages. */
-export const onHabitChange = (cb: () => void): (() => void) => {
-  const handler = () => cb();
-  window.addEventListener('habits:changed', handler);
-  return () => window.removeEventListener('habits:changed', handler);
-};
-
 export const HabitTracker = () => {
-  const [habits, setHabits] = useState<Habit[]>([]);
-  // Habits already logged today (from /habits/today): their "Log Today" button shows done and cannot repost.
-  const [loggedToday, setLoggedToday] = useState<Set<number>>(new Set());
-  // Defect #45: today's vault focus (next-action engine output) boosts the
-  // habits that align with what the Second Brain says to work on now.
-  const [todayOverview, setTodayOverview] = useState<TodayOverview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [frequency, setFrequency] = useState('daily');
+  const habits = useHabits();
+  const today = useHabitsToday();
+  const overview = useRequest(TODAY_OVERVIEW_KEY, () => endpoints.kb.today.overview());
+  const actions = useHabitActions();
+  const [creating, setCreating] = useState(false);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    endpoints.habits.list()
-      .then(setHabits)
-      .catch(() => setError('Could not load habits — is the backend running?'))
-      .finally(() => setLoading(false));
-    endpoints.kb.today
-      .overview()
-      .then(setTodayOverview)
-      .catch(() => setTodayOverview(null));
-    endpoints.habits.today()
-      .then((items) => setLoggedToday(new Set(items.filter((i) => i.log_today).map((i) => i.id))))
-      .catch(() => setLoggedToday(new Set()));
-  }, []);
+  const openNew = () => setCreating(true);
+  usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New Habit</Button>);
 
-  useEffect(() => { load(); }, [load]);
+  const loggedToday = useMemo(() => new Set((today.data ?? []).filter((i) => i.log_today).map((i) => i.id)), [today.data]);
 
-  // Defect #12 fix: keep in sync with changes made on the Vault dashboard.
-  useEffect(() => onHabitChange(load), [load]);
-
-  const { toast } = useToast();
-
-  const handleLog = (habitId: number) => {
-    if (loggedToday.has(habitId)) return;
-    endpoints.habits.logToday(habitId).then(() => {
-      load();
-      // Defect #77 fix: tell the Vault dashboard heatmap about the new log.
-      notifyHabitChange();
-    })
-      .catch(() => toast('Could not log habit', 'error'));
-  };
-
-  const handleDelete = (id: number) => {
-    if (confirmDelete('this habit')) {
-      endpoints.habits.delete(id).then(() => {
-        load();
-        notifyHabitChange();
-      });
-    }
-  };
-
-  // Defect #13 fix: habit creation from this page.
-  const handleCreate = async () => {
-    if (!name.trim()) return;
-    try {
-      await endpoints.habits.create({ name: name.trim(), description: description || null, frequency, user_id: 1 });
-      setName('');
-      setDescription('');
-      setFrequency('daily');
-      setShowCreate(false);
-      load();
-      notifyHabitChange();
-    } catch {
-      setError('Could not create habit');
-    }
-  };
-
-  // Defect #45: order by alignment with today's vault focus topics first, then
-  // by streak. Focus terms come from the live next-action engine
-  // (GET /api/kb/today → morning.next_actions), not from a static list.
-  const sorted = useMemo(() => {
-    const focusTerms = new Set<string>();
-    for (const action of todayOverview?.morning.next_actions ?? []) {
-      for (const token of action.topic_name.toLowerCase().split(/[^a-z0-9]+/)) {
-        if (token.length > 2) focusTerms.add(token);
-      }
-    }
-    const boost = (habit: Habit) =>
-      habit.name
-        .toLowerCase()
-        .split(/[^a-z0-9]+/)
-        .filter((token) => token.length > 2 && focusTerms.has(token)).length;
-    return [...habits].sort((a, b) => boost(b) - boost(a) || b.current_streak - a.current_streak);
-  }, [habits, todayOverview]);
-  const totalStreaks = habits.reduce((s, h) => s + h.current_streak, 0);
+  // Today's focus comes from the live next-action engine (GET /api/kb/today -> morning.next_actions).
+  const focusTerms = useMemo(() => {
+    const terms = new Set<string>();
+    for (const action of overview.data?.morning?.next_actions ?? []) words(action.topic_name).forEach((t) => terms.add(t));
+    return terms;
+  }, [overview.data]);
+  const boost = (h: Habit) => words(h.name).filter((t) => focusTerms.has(t)).length;
 
   return (
-    <div>
-      <Header title="Habit Tracker" />
-      <div style={{ marginBottom: '1rem' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>
-          {showCreate ? '− Cancel' : '+ New Habit'}
-        </button>
-      </div>
+    <div className="hb-page">
+      <PageState
+        request={habits}
+        what="habits"
+        skeleton={<TodaySkeleton />}
+        empty={{
+          title: 'No habits yet',
+          description: 'Create your first habit to start building streaks.',
+          action: <Button variant="primary" onClick={openNew}>New Habit</Button>,
+        }}
+      >
+        {(list) => {
+          const sorted = [...list].sort((a, b) => boost(b) - boost(a) || b.current_streak - a.current_streak);
+          const todo = sorted.filter((h) => !loggedToday.has(h.id));
+          const done = sorted.filter((h) => loggedToday.has(h.id));
+          const topStreak = Math.max(0, ...list.map((h) => h.longest_streak));
+          const row = (h: Habit) => (
+            <HabitRow
+              key={h.id}
+              habit={h}
+              done={loggedToday.has(h.id)}
+              inFocus={boost(h) > 0}
+              busy={actions.busy}
+              onLog={(habit) => void actions.logToday.mutate({ habit })}
+              onArchive={(habit) => void actions.archive(habit)}
+              onDelete={(habit) => void actions.remove(habit)}
+            />
+          );
+          return (
+            <>
+              <div className="hb-stats">
+                <StatCard label="Active habits" value={list.length} />
+                <StatCard label="Done today" value={`${done.length} of ${list.length}`} />
+                <StatCard label="Total streaks" value={list.reduce((s, h) => s + h.current_streak, 0)} hint="Days, all habits" />
+                <StatCard label="Top streak" value={`${topStreak}d`} hint="Longest run so far" />
+              </div>
 
-      {showCreate && (
-        <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <input placeholder="Habit name" value={name} onChange={(e) => setName(e.target.value)} />
-          <input placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select value={frequency} onChange={(e) => setFrequency(e.target.value)} style={{ width: 'auto' }}>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-            </select>
-            <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!name.trim()}>
-              Create Habit
-            </button>
-          </div>
-        </div>
-      )}
+              {today.status === 'error' && (
+                <p role="status" className="hb-note">
+                  Couldn&apos;t check which habits you already logged today, so the buttons below may be out of date.{' '}
+                  <button type="button" className="app-link-button" onClick={today.reload}>Retry</button>
+                </p>
+              )}
 
-      {error && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--danger)' }}>
-          <div style={{ color: 'var(--danger)', marginBottom: '0.5rem' }}>⚠ {error}</div>
-          <button type="button" className="btn btn-primary" onClick={load}>Retry</button>
-        </div>
-      )}
+              {todo.length > 0 && (
+                <section className="hb-panel hb-panel-flush" aria-label="To do today">
+                  <SectionHeader level={2} title={`To do today (${todo.length})`} className="hb-section-head" />
+                  <ul className="hb-list">{todo.map(row)}</ul>
+                </section>
+              )}
+              {todo.length === 0 && (
+                <p role="status" className="hb-panel hb-allclear">All habits are logged for today. Nice work.</p>
+              )}
+              {done.length > 0 && (
+                <section className="hb-panel hb-panel-flush" aria-label="Done today">
+                  <SectionHeader level={2} title={`Done today (${done.length})`} className="hb-section-head" />
+                  <ul className="hb-list">{done.map(row)}</ul>
+                </section>
+              )}
+            </>
+          );
+        }}
+      </PageState>
 
-      <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Total Habits</div><div className="value">{habits.length}</div></div>
-        <div className="stat-tile"><div className="label">Total Streaks</div><div className="value">{totalStreaks}</div></div>
-        <div className="stat-tile"><div className="label">Top Streak</div><div className="value">{Math.max(0, ...habits.map((h) => h.longest_streak))}d</div></div>
-      </div>
-      <div className="card-grid">
-        {loading ? (
-          // Defect #14 fix: skeletons while loading.
-          <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
-        ) : habits.length === 0 ? (
-          <EmptyState
-            icon="🔥"
-            title="No habits yet"
-            message="Create your first habit to start building streaks."
-            action={<button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>+ New Habit</button>}
-          />
-        ) : sorted.map((h) => (
-          <div className="card" key={h.id}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-              <h3 style={{ marginBottom: '0.25rem' }}>{h.name}</h3>
-              <button onClick={() => handleDelete(h.id)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>✕</button>
-            </div>
-            <NavLink to={`/habits/${h.id}/report`} style={{ fontSize: '0.8rem', color: 'var(--accent)' }}>
-              View Report →
-            </NavLink>
-            {h.description && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>{h.description}</p>}
-            <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', marginBottom: '0.75rem' }}>
-              <span className="badge badge-info">{h.frequency}</span>
-              <span style={{ color: 'var(--accent)', fontWeight: 600 }}>🔥 {h.current_streak}d streak</span>
-            </div>
-            <div className="xp-bar" style={{ width: '100%', height: '6px' }}>
-              <div className="xp-fill" style={{ width: `${Math.min(100, (h.current_streak / Math.max(h.longest_streak, 1)) * 100)}%`, height: '6px' }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.75rem' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Best: {h.longest_streak}d</span>
-              <button
-                className="badge badge-success"
-                style={{ cursor: loggedToday.has(h.id) ? 'default' : 'pointer', border: 'none', opacity: loggedToday.has(h.id) ? 0.6 : 1 }}
-                disabled={loggedToday.has(h.id)}
-                onClick={() => handleLog(h.id)}
-              >
-                {loggedToday.has(h.id) ? '✓ Logged today' : '✓ Log Today'}
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+      {creating && <HabitFormDialog create={actions.create} onClose={() => setCreating(false)} />}
     </div>
   );
 };

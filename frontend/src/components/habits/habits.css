@@ -1,0 +1,108 @@
+/* D3 Habits hub (Today, Logs, Reports, Archived, Report detail): tokens only. Prefix hb-. */
+
+/* Page rhythm */
+.hb-page { display: flex; flex-direction: column; gap: var(--ds-space-5); min-width: 0; }
+.hb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+.hb-panel {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4); min-width: 0;
+}
+.hb-panel-flush { padding: 0; overflow: hidden; }
+.hb-muted { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
+.hb-note { color: var(--ds-text-secondary); font-size: var(--ds-text-sm); margin: 0; }
+.hb-allclear { margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-text-md); text-align: center; padding: var(--ds-space-5) var(--ds-space-4); }
+.hb-skeleton-rows { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.hb-section-head { padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-border); background: var(--ds-surface-sunken); }
+.hb-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.hb-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3) var(--ds-space-4); }
+@media (max-width: 36rem) { .hb-form-grid { grid-template-columns: 1fr; } }
+.hb-link { color: var(--ds-primary); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); text-decoration: none; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--ds-radius-md); }
+.hb-link:hover { background: var(--ds-primary-subtle); text-decoration: underline; }
+
+/* Today: habit rows */
+.hb-list { list-style: none; margin: 0; padding: 0; }
+.hb-row {
+  display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 13rem auto; align-items: center; gap: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-border);
+  transition: background var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.hb-row:last-child { border-bottom: 0; }
+.hb-row:hover { background: var(--ds-surface-hover); }
+.hb-row-main { min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.hb-row-title { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; min-width: 0; }
+.hb-name { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.hb-row.is-done .hb-name { color: var(--ds-text-secondary); }
+.hb-desc { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); overflow-wrap: anywhere; }
+.hb-row-actions { display: flex; align-items: center; gap: var(--ds-space-1); justify-content: flex-end; }
+
+/* The done state keeps full contrast: a disabled button must still read "Logged today". */
+.ds-btn.hb-log.is-done:disabled {
+  background: var(--ds-success-subtle); color: var(--ds-success); border-color: var(--ds-success-border); cursor: default;
+}
+.hb-log { width: 100%; justify-content: center; }
+
+.hb-streak { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.hb-streak-top { display: flex; align-items: baseline; gap: var(--ds-space-1); flex-wrap: wrap; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.hb-streak-top strong { color: var(--ds-text); font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); }
+.hb-progress {
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; height: var(--ds-space-2); border: 0;
+  border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden;
+}
+.hb-progress::-webkit-progress-bar { background: var(--ds-surface-active); border-radius: var(--ds-radius-full); }
+.hb-progress::-webkit-progress-value { background: var(--ds-primary); border-radius: var(--ds-radius-full); }
+.hb-progress::-moz-progress-bar { background: var(--ds-primary); border-radius: var(--ds-radius-full); }
+
+@media (max-width: 64rem) {
+  .hb-row { grid-template-columns: 8.5rem minmax(0, 1fr) auto; }
+  .hb-streak { grid-column: 2 / -1; grid-row: 2; }
+}
+@media (max-width: 40rem) {
+  .hb-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .hb-row-log { grid-column: 1 / -1; }
+  .hb-streak { grid-column: 1 / -1; grid-row: auto; }
+}
+
+/* Logs tab */
+.hb-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ds-space-4); flex-wrap: wrap; }
+.hb-toolbar .ds-field { min-width: 16rem; }
+.hb-logs-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-border); }
+.hb-logs-count { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.hb-logs .ds-table-wrap { border: 0; border-radius: 0; }
+.hb-handle { width: var(--ds-space-8); color: var(--ds-text-muted); text-align: center; cursor: grab; user-select: none; }
+.hb-logrow.is-dragging { opacity: 0.4; }
+.hb-logrow.is-over td { box-shadow: inset 0 2px 0 var(--ds-primary); }
+.hb-logrow[draggable='true'] { cursor: grab; }
+.hb-logstate { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+.hb-logactions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ds-space-1); white-space: nowrap; }
+.hb-hint { margin: 0; padding: var(--ds-space-2) var(--ds-space-4); border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
+
+/* Reports tab */
+.hb-report-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--ds-space-4); }
+.hb-report-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.hb-report-card h2 { margin: 0; overflow-wrap: anywhere; }
+.hb-report-card a.hb-report-name { color: var(--ds-text); text-decoration: none; }
+.hb-report-card a.hb-report-name:hover { color: var(--ds-primary); text-decoration: underline; }
+.hb-report-nums { display: flex; gap: var(--ds-space-5); }
+.hb-report-num { display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.hb-report-num strong { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.hb-report-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); margin-top: auto; }
+
+/* Report detail */
+.hb-heat { list-style: none; margin: var(--ds-space-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(1.75rem, 1fr)); gap: var(--ds-space-1); max-width: 40rem; }
+.hb-heat-cell {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 1; min-width: 0;
+  border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); color: var(--ds-text-muted);
+  font-size: var(--ds-text-2xs); font-variant-numeric: tabular-nums;
+}
+.hb-heat-cell.is-on { background: var(--ds-primary); border-color: var(--ds-primary); color: var(--ds-on-primary); }
+.hb-heat-legend { display: flex; gap: var(--ds-space-4); margin: var(--ds-space-3) 0 0; color: var(--ds-text-secondary); font-size: var(--ds-text-xs); }
+
+/* Archived tab */
+.hb-arch-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--ds-space-4); }
+.hb-arch-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.hb-arch-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
+.hb-arch-head h2 { margin: 0; overflow-wrap: anywhere; }
+.hb-arch-reason { margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-text-sm); }
+.hb-arch-actions { display: flex; gap: var(--ds-space-2); margin-top: auto; justify-content: flex-end; }
+.hb-th-end { text-align: end; }
+.hb-picker { min-width: 16rem; }

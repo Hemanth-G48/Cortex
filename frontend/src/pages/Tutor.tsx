@@ -169,6 +169,9 @@ export const Tutor = () => {
   // GAP-08: the answer text while it streams, before the final reply replaces it.
   const [streamText, setStreamText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // F1: saving the open session to the Learning Journal; the note reports the last save.
+  const [journalBusy, setJournalBusy] = useState(false);
+  const [journalNote, setJournalNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Defect #64 fix: show the daily AI budget meter.
   const [budget, setBudget] = useState<{ today: number; limit: number; remaining: number } | null>(null);
@@ -271,6 +274,7 @@ export const Tutor = () => {
   // GAP-08: reopen a saved session. Its turns come from the server, not from this page's memory.
   const openSession = async (id: number) => {
     setError(null);
+    setJournalNote(null);
     try {
       const res = await endpoints.kb.tutor.transcript(id);
       setSessionId(id);
@@ -291,6 +295,22 @@ export const Tutor = () => {
       await loadSessions();
     } catch (e) {
       setError((e as Error).message);
+    }
+  };
+
+  // F1: one Learning Journal entry per session; the server refreshes it on a repeat save.
+  const saveToJournal = async () => {
+    if (sessionId === null) return;
+    setError(null);
+    setJournalNote(null);
+    setJournalBusy(true);
+    try {
+      const res = await endpoints.kb.tutor.saveToJournal(sessionId);
+      setJournalNote(res.created ? 'Saved to your Learning Journal.' : 'Updated your Learning Journal entry for this session.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setJournalBusy(false);
     }
   };
 
@@ -391,6 +411,14 @@ export const Tutor = () => {
 
       {sessionId !== null && (
         <div style={{ marginBottom: '0.9rem' }}>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void saveToJournal()} disabled={busy || journalBusy}>
+            {journalBusy ? 'Saving…' : 'Save to journal'}
+          </button>
+          {journalNote && (
+            <span role="status" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginLeft: '0.6rem' }}>
+              {journalNote}
+            </span>
+          )}{' '}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => void deleteSession()} disabled={busy}>
             Delete this session
           </button>

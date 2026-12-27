@@ -43,7 +43,7 @@ def test_p6_legacy_score_ignores_study_minutes(db_session):
     db_session.commit()
     row = _legacy(db_session, uid, topic.id)
     assert row["score"] == 0.0
-    assert row["classification"] == "unknown"
+    assert row["classification"] == "not_assessed"  # XP-F2: gate vocabulary
     assert row["evidence"] == 0
     assert db_session.get(Topic, topic.id).mastery_score == 0.0
 
@@ -56,7 +56,7 @@ def test_p6_legacy_score_ignores_self_rating(db_session):
     log_event(db_session, uid, event_type="revision", topic_id=topic.id, value=1.0)
     db_session.commit()
     row = _legacy(db_session, uid, topic.id)
-    assert row["score"] == 0.0 and row["classification"] == "unknown"
+    assert row["score"] == 0.0 and row["classification"] == "not_assessed"  # XP-F2: gate vocabulary
 
 
 def test_p6_legacy_score_ignores_labs_and_outcomes(db_session):

@@ -17,6 +17,7 @@ import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useExamReadiness } from '../hooks/useExamReadiness';
 import { byPriorityThenDue, dueInfo, pickNextAction, recommendationReason, toneStyle } from '../components/dashboard/dashUtils';
 import { StateLabel } from '../components/mastery/StateLabel';
+import { stateLabel } from '../components/mastery/stateLabels';
 import { IntelSummaryCard } from '../components/dashboard/IntelSummaryCard';
 import type { Task } from '../services/api';
 
@@ -158,7 +159,7 @@ export const Dashboard = () => {
         title: w.topic_name,
         // DASH-3: topic_id is a KB topic id (not a curriculum unit id), so use the topic's practice deep link.
         to: `/practice?topic=${w.topic_id}`,
-        chip: { label: w.classification || 'weak', tone: 'muted' as const },
+        chip: { label: stateLabel(w.state ?? w.classification) ?? w.classification ?? 'Not assessed', tone: 'muted' as const },
         detail: rec && <StateLabel state={rec.state} reason={recommendationReason(rec)} />,
       };
     }),

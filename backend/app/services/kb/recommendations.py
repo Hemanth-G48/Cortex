@@ -29,20 +29,20 @@ from app.models import (
     KbDocument,
     KbEdge,
     Project,
-    ProjectTask,
     Task,
     Topic,
     UserMemory,
 )
 from app.models.kb.intel_state import IntelState
 from app.schemas.intel import RecommendationItem
+from app.services.project_progress import task_counts
 from app.services.kb import ai_log as ai_log_service
 from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
 from app.services.kb import utcnow
 from app.services.kb.intel_state import delete_state, get_state, payload_of, put_state
-from app.services.kb.mastery import gates_for_topics, mastery_by_topic
+from app.services.kb.mastery import WEAK_LIST_STATES, gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import preference_view
 
 logger = logging.getLogger(__name__)
@@ -257,7 +257,7 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
     out: list[dict] = []
     for topic in topics:
         m = mastery.get(topic.id, {})
-        if m.get("classification") not in ("weak", "unknown"):
+        if m.get("state") not in WEAK_LIST_STATES:
             continue
         has_questions = (
             db.query(PracticeQuestion)
@@ -277,7 +277,7 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
         c["readiness"] = 0.9
         c["reason"] = "because this weak topic has a ready practice set"
         c["confidence"] = CONF_PRACTICE
-        c["facts"] = {"classification": m.get("classification")}
+        c["facts"] = {"classification": m.get("state")}
         c["evidence_sources"] = [[f"topics:{topic.id}", _iso(topic.mastery_updated_at), f"Topic: {topic.name}"]]
         out.append(c)
     return out[:3]
@@ -386,11 +386,7 @@ def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
     rows = db.query(Project).filter(Project.id.in_(ids), Project.user_id == user_id).all()
     out: list[dict] = []
     for p in rows:
-        open_tasks = (
-            db.query(ProjectTask)
-            .filter(ProjectTask.project_id == p.id, ProjectTask.completed.is_(False))
-            .count()
-        )
+        open_tasks = task_counts(db, [p.id]).get(p.id, (0, 0))[1]
         source = f"projects:{p.id}"
         status = p.status or "Not started"
         out.append(

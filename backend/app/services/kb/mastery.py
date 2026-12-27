@@ -33,6 +33,9 @@ WEAK_MAX = 0.4
 STRONG_MIN = 0.75
 # A topic needs at least this many observed results to leave ``unknown``.
 MIN_EVIDENCE = 2
+# XP-F2: gate states a weak-topic list shows. The learning band, plus topics without enough evidence to judge
+# (listed, and labelled with their own state, never as weak).
+WEAK_LIST_STATES = frozenset({"learning", "insufficient_evidence", "not_assessed"})
 
 
 def _existing_by_key(db: Session, user_id: int, event_key: str) -> LearningEvent | None:
@@ -373,21 +376,29 @@ def classify(score: float, evidence: int) -> str:
 def mastery_by_topic(
     db: Session, user_id: int, topic_ids: list[int], *, rows: dict[int, list[tuple]] | None = None,
 ) -> dict[int, dict]:
-    """``{topic_id: {score, classification, evidence}}`` for many topics.
+    """``{topic_id: {score, classification, state, evidence}}`` for many topics.
+
+    ``state`` is the gate state (``mastery_policy.state_for``, with the topic's override), the one label users see.
+    ``classification`` carries the same value (kept for existing readers); the legacy weak/medium/strong label is no
+    longer returned. ``score`` and ``evidence`` are unchanged.
 
     One observed-results read for all of them, not every event as ORM rows: the score and the evidence count use
-    observed types only, in the same (created_at, id) order, so the values are unchanged. ``rows`` takes an
+    observed types only, in the same (created_at, id) order. The gate reads the same ``rows``. ``rows`` takes an
     ``observation_rows`` result for these topics.
     """
     rows = observation_rows(db, user_id, topic_ids) if rows is None else rows
+    topics = db.query(Topic).filter(Topic.id.in_(topic_ids)).all() if topic_ids else []
+    gates = gates_for_topics(db, user_id, topics, rows=rows)
     out: dict[int, dict] = {}
     for tid in topic_ids:
         pairs = [(etype, value) for etype, value, _day, _item in rows[tid]]
         score = _mastery_from_pairs(pairs)
         evidence = len(pairs)
+        state = gates[tid]["state"] if tid in gates else "not_assessed"
         out[tid] = {
             "score": round(score, 4),
-            "classification": classify(score, evidence),
+            "classification": state,
+            "state": state,
             "evidence": evidence,
         }
     return out
@@ -514,11 +525,14 @@ def mastery_trend(db: Session, user_id: int, topic_ids: list[int], days: int = T
     return trend
 
 
-def _overall_classification(score: float, evidence: int) -> str:
-    """Aggregate label for a set of topics (``unknown`` with no evidence)."""
-    if evidence <= 0:
-        return "unknown"
-    return classify(score, evidence)
+def _state_counts(per_topic: dict[int, dict]) -> dict[str, int]:
+    """Gate-state counts for a set of topics: strong, learning (weak), and the two states without enough evidence."""
+    states = [m["state"] for m in per_topic.values()]
+    return {
+        "strong": sum(1 for s in states if s == "strong"),
+        "learning": sum(1 for s in states if s == "learning"),
+        "unknown": sum(1 for s in states if s in ("insufficient_evidence", "not_assessed")),
+    }
 
 
 def mastery_payload(
@@ -550,7 +564,7 @@ def mastery_payload(
                 "topics_unknown": 0,
                 "avg_score": 0.0,
                 "score_pct": 0.0,
-                "classification": "unknown",
+                "classification": "not_assessed",
                 "coverage_pct": 0.0,
                 "hours_logged": 0.0,
                 "evidence_events": 0,
@@ -562,7 +576,8 @@ def mastery_payload(
 
     topics = query.order_by(Topic.id).all()
     topic_ids = [t.id for t in topics]
-    per_topic = mastery_by_topic(db, user_id, topic_ids)
+    rows = observation_rows(db, user_id, topic_ids)
+    per_topic = mastery_by_topic(db, user_id, topic_ids, rows=rows)
     events = subject_events(db, user_id, topic_ids)
     evidence = len(events)
     scores = [per_topic[t.id]["score"] for t in topics]
@@ -570,6 +585,10 @@ def mastery_payload(
     by_type: dict[str, int] = {}
     for e in events:
         by_type[e.event_type] = by_type.get(e.event_type, 0) + 1
+    # Subject label: the gate run over every observed result in the subject (the same gate, one pooled stream).
+    pooled = [r for tid in topic_ids for r in rows[tid]]
+    subject_state = evaluate_gate(DEFAULT_KNOWLEDGE_TYPE, observed_outcomes(pooled))["state"]
+    counts = _state_counts(per_topic)
 
     subject_row = db.get(CurriculumSubject, resolved) if resolved is not None else None
 
@@ -577,12 +596,12 @@ def mastery_payload(
         "subject_id": resolved,
         "subject_name": subject_row.name if subject_row is not None else subject_name,
         "topics_total": len(topics),
-        "topics_mastered": sum(1 for m in per_topic.values() if m["classification"] == "strong"),
-        "topics_weak": sum(1 for m in per_topic.values() if m["classification"] == "weak"),
-        "topics_unknown": sum(1 for m in per_topic.values() if m["classification"] == "unknown"),
+        "topics_mastered": counts["strong"],
+        "topics_weak": counts["learning"],
+        "topics_unknown": counts["unknown"],
         "avg_score": avg,
         "score_pct": round(avg * 100, 1),
-        "classification": _overall_classification(avg, evidence),
+        "classification": subject_state,
         "coverage_pct": (
             round(sum(1 for s in scores if s >= 0.5) / len(scores) * 100, 1) if scores else 0.0
         ),
@@ -596,7 +615,8 @@ def mastery_payload(
                 "name": t.name,
                 "score": per_topic[t.id]["score"],
                 "score_pct": round(per_topic[t.id]["score"] * 100, 1),
-                "classification": per_topic[t.id]["classification"],
+                "classification": per_topic[t.id]["state"],
+                "state": per_topic[t.id]["state"],
                 "evidence": per_topic[t.id]["evidence"],
             }
             for t in topics
@@ -607,9 +627,7 @@ def mastery_payload(
 def progress_payload(db: Session, user_id: int, topic_ids: list[int]) -> dict:
     """Per-subject dashboard payload (Idea 57, phrase 65)."""
     mastery = mastery_by_topic(db, user_id, topic_ids)
-    mastered = sum(1 for m in mastery.values() if m["classification"] == "strong")
-    weak = sum(1 for m in mastery.values() if m["classification"] == "weak")
-    unknown = sum(1 for m in mastery.values() if m["classification"] == "unknown")
+    counts = _state_counts(mastery)
     hours = hours_logged(db, user_id, topic_ids)
     events = subject_events(db, user_id, topic_ids)
     by_type: dict[str, int] = {}
@@ -618,9 +636,9 @@ def progress_payload(db: Session, user_id: int, topic_ids: list[int]) -> dict:
     covered = sum(1 for m in mastery.values() if m["score"] >= 0.5)
     return {
         "topics_total": len(topic_ids),
-        "topics_mastered": mastered,
-        "topics_weak": weak,
-        "topics_unknown": unknown,
+        "topics_mastered": counts["strong"],
+        "topics_weak": counts["learning"],
+        "topics_unknown": counts["unknown"],
         "coverage_pct": round(covered / len(topic_ids) * 100, 1) if topic_ids else 0.0,
         "hours_logged": hours,
         "events": by_type,

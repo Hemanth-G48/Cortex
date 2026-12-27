@@ -76,7 +76,8 @@ def topic_priorities(db: Session, user_id: int, topics: list[Topic], *, states: 
     ``states`` is a ``learner_state.user_states`` result; when omitted it is read once here, not once per subject.
     """
     from app.services.kb import learner_state, revision
-    from app.services.kb.forecast import _exam_days
+    from app.services.kb.day_window import local_today
+    from app.services.kb.forecast import next_exam
 
     states = learner_state.user_states(db, user_id) if states is None else states
     review = {i["topic_id"]: i["priority"] for i in revision.revision_queue(db, user_id, states=states)["due"]}
@@ -84,16 +85,21 @@ def topic_priorities(db: Session, user_id: int, topics: list[Topic], *, states: 
     for sid in {t.subject_id for t in topics}:
         own_states = {s["topic_id"]: s for s in states.get(sid, [])}
         deps = db.query(TopicDependency).filter(TopicDependency.user_id == user_id, TopicDependency.subject_id == sid).all()
-        exam = _exam_days(db, user_id, sid)
+        # Same resolver and owner day as forecast._exam_days. The exam date is kept for the session due dates (F4).
+        exam = next_exam(db, user_id, sid)
+        exam_days = max(0, (exam.date - local_today()).days) if exam else None
         for topic in (t for t in topics if t.subject_id == sid):
             own = own_states.get(topic.id, {})
             # An unknown prerequisite counts as cleared, as in next_action.
             unmet = sum(1 for d in deps if d.postreq_topic_id == topic.id and not own_states.get(d.prereq_topic_id, {"cleared": True})["cleared"])
             blocks = sum(1 for d in deps if d.prereq_topic_id == topic.id) if not own.get("cleared", True) else 0
-            out[topic.id] = score_topic({
-                "state": own.get("state"), "confidence": own.get("confidence") or 0.0, "blocks": blocks,
-                "unmet": unmet, "exam_days": exam, "review_priority": review.get(topic.id, 0.0),
-            })
+            out[topic.id] = {
+                **score_topic({
+                    "state": own.get("state"), "confidence": own.get("confidence") or 0.0, "blocks": blocks,
+                    "unmet": unmet, "exam_days": exam_days, "review_priority": review.get(topic.id, 0.0),
+                }),
+                "exam_days": exam_days, "exam_date": exam.date.isoformat() if exam else None,
+            }
     return out
 
 
@@ -122,6 +128,16 @@ def task_priorities(db: Session, user_id: int, tasks: list[LearningTask]) -> dic
     return out
 
 
+def in_exam_window(priority: dict) -> bool:
+    """True when the topic's subject has an exam inside ``EXAM_WINDOW_DAYS`` (the plan horizon for exam pulls)."""
+    days = priority.get("exam_days")
+    return days is not None and 0 <= days < EXAM_WINDOW_DAYS
+
+
 def order_tasks(tasks: list[LearningTask], priorities: dict[int, dict]) -> list[LearningTask]:
-    """Within each roadmap phase, highest priority first; ties keep ``sort_order``. Phase order is never changed."""
-    return sorted(tasks, key=lambda t: (t.phase, -priorities[t.id]["score"], t.sort_order, t.id))
+    """Within each roadmap phase: tasks with an exam in the window first (F4), then highest priority; ties keep
+    ``sort_order``. Phase order is never changed. With no exam in the window this is the plain priority order."""
+    return sorted(
+        tasks,
+        key=lambda t: (t.phase, not in_exam_window(priorities[t.id]), -priorities[t.id]["score"], t.sort_order, t.id),
+    )

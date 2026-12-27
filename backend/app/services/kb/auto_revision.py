@@ -21,7 +21,7 @@ that already exist for the same day + topic. No LLM cost → no ``budget_kind``.
 from __future__ import annotations
 
 import logging
-from datetime import date, time
+from datetime import time
 
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ from app.models import (
     Topic,
 )
 from app.services.kb.automation import auto_job
+from app.services.kb.day_window import local_today
 from app.services.kb.revision import due_reviews, materialize_due
 
 logger = logging.getLogger(__name__)
@@ -80,12 +81,14 @@ def _recommended_chunk(
 )
 def run(db: Session, user_id: int, limit: int | None = None) -> dict:
     """Create tasks for today's due revisions, idempotently (phrases 91–94)."""
-    due = due_reviews(db, user_id, on=date.today())
+    # The owner's day (CALENDAR_TIMEZONE), not the process day: the queue compares against the owner's zone.
+    today = local_today()
+    due = due_reviews(db, user_id, on=today)
     if limit is not None:
         due = due[:limit]
 
     # Phase 6 materializer: also surface due reviews in the daily schedule.
-    schedule_items = materialize_due(db, user_id, on=date.today())
+    schedule_items = materialize_due(db, user_id, on=today)
 
     tasks_created = 0
     reminders_created = 0
@@ -94,7 +97,6 @@ def run(db: Session, user_id: int, limit: int | None = None) -> dict:
     for item in due:
         topic = _topic_by_id(db, user_id, item["topic_id"])
         title = _task_title(item["topic_name"])
-        today = date.today()
 
         existing_task = (
             db.query(Task)

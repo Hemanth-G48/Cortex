@@ -10,6 +10,7 @@ from app.schemas.project import (
     ProjectCreate, ProjectResponse,
     ProjectTaskCreate, ProjectTaskResponse, ProjectTaskUpdate,
 )
+from app.services.project_progress import task_counts
 from app.services.users import owner_id_for
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -97,17 +98,11 @@ def delete_project_task(task_id: int, db: Session = Depends(get_db)):
 def project_summaries_batch(db: Session = Depends(get_db)):
     """All project summaries in one call (audit defect #52 — kills the N+1 loop)."""
     projects = db.query(Project).all()
-    tasks = db.query(ProjectTask).all()
-
-    by_project: dict = {}
-    for task in tasks:
-        by_project.setdefault(task.project_id, []).append(task)
+    counts = task_counts(db)
 
     out = {}
     for project in projects:
-        project_tasks = by_project.get(project.id, [])
-        total_tasks = len(project_tasks)
-        incomplete_tasks = sum(1 for t in project_tasks if not t.completed)
+        total_tasks, incomplete_tasks = counts.get(project.id, (0, 0))
 
         days_to_go = None
         if project.deadline:
@@ -139,9 +134,7 @@ def project_summary(project_id: int, db: Session = Depends(get_db)):
     if not project:
         raise HTTPException(404, "Project not found")
 
-    tasks = db.query(ProjectTask).filter(ProjectTask.project_id == project_id).all()
-    total_tasks = len(tasks)
-    incomplete_tasks = sum(1 for t in tasks if not t.completed)
+    total_tasks, incomplete_tasks = task_counts(db, [project_id]).get(project_id, (0, 0))
 
     days_to_go = None
     if project.deadline:

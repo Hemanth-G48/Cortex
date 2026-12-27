@@ -84,8 +84,11 @@ class TestBaseline:
 
 class TestMasteredSkip:
     def test_mastered_topic_removed_from_plan(self, client, db_session):
+        from datetime import UTC, datetime, timedelta
+
         from app.models import Topic
-        from app.services.kb.mastery import log_event
+        from app.models.kb.learning_event import LearningEvent
+        from app.services.kb.mastery import gates_for_topics
         from app.services.security import decode_bearer_token
 
         token = _signup(client)
@@ -97,10 +100,16 @@ class TestMasteredSkip:
         target = db_session.query(Topic).filter(
             Topic.user_id == user_id, Topic.name == "Probability review"
         ).first()
-        # 6 perfect quizzes → strong mastery.
-        for _ in range(6):
-            log_event(db_session, user_id, event_type="quiz", topic_id=target.id, value=1.0)
+        # Six perfect observed results over two days → gate `strong`. (One day is insufficient evidence, so a
+        # same-day cram is not mastery; XP-F2 uses the gate state for the skip.)
+        now = datetime.now(UTC).replace(tzinfo=None)
+        for n in range(6):
+            db_session.add(LearningEvent(
+                user_id=user_id, topic_id=target.id, event_type="quiz", value=1.0, evidence_kind="observed",
+                source_type="quiz", source_id=n + 1, created_at=now - timedelta(days=n % 2, hours=1),
+            ))
         db_session.commit()
+        assert gates_for_topics(db_session, user_id, [target])[target.id]["state"] == "strong"
 
         second = _adapt(client, token, profile["id"])
         assert target.id in second["diff"]["removed_topics"]

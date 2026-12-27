@@ -80,6 +80,17 @@ export interface TutorTranscriptResponse {
   items: TutorTranscriptItem[];
 }
 
+/** F1: the Learning Journal entry for one Tutor session; `created` is false when an existing entry was refreshed. */
+export interface TutorJournalSaveResponse {
+  id: number;
+  date: string;
+  content: string;
+  mood: string | null;
+  tags: string | null;
+  user_id: number;
+  created: boolean;
+}
+
 export interface PracticeQuestionItem {
   id: number;
   topic_id: number;

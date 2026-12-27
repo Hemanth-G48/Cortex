@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { TodayOverview } from '../../services/api';
+import { stateLabel } from '../mastery/stateLabels';
 
 /**
  * Daily loop on Today and the Dashboard (P6-INT-4, P6-30 additive keys).
@@ -115,7 +116,7 @@ export const DailyLoopSections = ({ data, excludeDueTopicIds = [], excludeWeakTo
           {weak.map((w) => (
             <Row key={w.topic_id}>
               <Link to={`/subjects/${w.subject_id}`} style={{ color: 'var(--accent)', textDecoration: 'none' }}>{w.topic_name}</Link>
-              <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>{w.classification}</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>{stateLabel(w.state ?? w.classification) ?? w.classification}</span>
             </Row>
           ))}
         </LoopList>

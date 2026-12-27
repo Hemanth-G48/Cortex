@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { LearningAnalyticsPanel } from '../components/analytics/LearningAnalyticsPanel';
+import { stateLabel } from '../components/mastery/stateLabels';
 import { endpoints, type WeeklyReviewResponse } from '../services/api';
 
 const styles = {
@@ -240,13 +241,13 @@ export const WeeklyReview = () => {
 
           <div style={styles.subBlock}>WEAK TOPICS</div>
           {data?.weak_topics.length === 0 ? (
-            <p style={styles.empty}>No weak or unknown topics — nice work.</p>
+            <p style={styles.empty}>No weak or unassessed topics — nice work.</p>
           ) : (
             data?.weak_topics.map((w) => (
               <Link key={w.topic_id} to={`/subjects/${w.subject_id ?? ''}`} style={{ ...styles.row, textDecoration: 'none', color: 'inherit' }}>
                 <span>🕳️</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.topic_name}</span>
-                <span style={{ ...styles.chip, background: 'var(--danger-muted)', color: 'var(--danger)' }}>{w.classification}</span>
+                <span style={{ ...styles.chip, background: 'var(--danger-muted)', color: 'var(--danger)' }}>{stateLabel(w.state ?? w.classification) ?? w.classification}</span>
               </Link>
             ))
           )}

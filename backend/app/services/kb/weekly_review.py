@@ -29,7 +29,7 @@ from app.models import (
     Reflection,
 )
 from app.services.kb import study_priority
-from app.services.kb.mastery import mastery_by_topic
+from app.services.kb.mastery import WEAK_LIST_STATES, mastery_by_topic
 from app.services.kb.reflections import (
     derive_goals,
     get_or_generate,
@@ -78,10 +78,11 @@ def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | N
             "topic_name": t.name,
             "subject_id": t.subject_id,
             "score": mastery[t.id]["score"],
-            "classification": mastery[t.id]["classification"],
+            "classification": mastery[t.id]["state"],
+            "state": mastery[t.id]["state"],
         }
         for t in topics
-        if mastery[t.id]["classification"] in ("weak", "unknown")
+        if mastery[t.id]["state"] in WEAK_LIST_STATES
     ]
     # One study-priority order (P6-18, rank_topics), not the mastery sort: Today shows this list as weak topics.
     priority = study_priority.topic_priorities(db, user_id, topics)

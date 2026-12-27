@@ -39,17 +39,15 @@ web/features/calendar/components/TimeGrid.tsx -> components/TimeGrid.tsx
 web/features/calendar/components/AgendaView.tsx -> components/AgendaView.tsx
   Events only (task/review/automation/footprint rows removed).
 web/features/calendar/components/MiniMonth.tsx -> components/MiniMonth.tsx
-  Kept whole; i18n stand-in; copied Tooltip.
+  Kept; i18n stand-in; prev/next buttons are design IconButtons.
 web/features/calendar/components/AnchoredPopover.tsx -> components/AnchoredPopover.tsx
-  Kept whole (header only changed).
+  Only the Anchor type and anchorOf() are kept; the floating card was
+  replaced by the design Dialog, Drawer and Popover (FE-D4).
 web/features/calendar/components/gesture.ts -> components/gesture.ts
   Kept whole (header only changed).
 web/features/calendar/components/calendar.css -> components/calendar.css
   DeepTutor theme variables mapped to Cortex tokens, scoped to the
-  calendar; page-bar/page-header rules unused here; .dt-popover,
-  .dt-menu-item, .dt-cal-icon-action and .sr-only equivalents added
-  (upstream they live in the global layout CSS); tooltip-layer styles
-  added (upstream Tailwind arbitrary classes, Cortex has no Tailwind).
+  calendar; rewritten in FE-D4 on --ds-* tokens only.
 web/features/calendar/model/dates.ts -> model/dates.ts (header only)
 web/features/calendar/model/describe.ts -> model/describe.ts (header only)
 web/features/calendar/model/layout.ts -> model/layout.ts (header only)
@@ -61,23 +59,19 @@ web/features/calendar/model/items.ts -> model/items.ts
   Events only: tasks/reviews/automations/footprints removed from
   buildItems and the item union.
 web/features/calendar/store/calendar-store.ts -> store/calendar-store.ts
-  Removed SSE /stream sync, workspace layers and task blocks; refresh
-  is focus/interval polling of the calendars list (revision-driven
-  refetch of occurrences unchanged).
+  Removed SSE /stream sync, workspace layers and task blocks. FE-D4:
+  the revision counter is replaced by the app request cache (useRequest
+  under the ['calendar'] key prefix, mutations invalidate it).
 web/features/calendar/transport/api.ts -> transport/api.ts
-  Plain fetch to /api/calendar (no workspace scoping, no auth
-  redirect); /stream, /layers, /task-blocks dropped.
+  Calls /api/calendar through the app's request helper (no workspace
+  scoping, no auth redirect, typed ApiError); /stream, /layers,
+  /task-blocks dropped.
 web/features/calendar/transport/export.ts -> transport/export.ts
   Plain fetch; the content-disposition helper inlined.
-web/shared/ui/Tooltip.tsx -> shared/Tooltip.tsx (relative imports)
-web/shared/ui/TooltipLayer.tsx -> shared/TooltipLayer.tsx (relative
-  imports; Tailwind classes replaced by .dt-tooltip-* classes)
-web/shared/ui/tooltip-position.ts -> shared/tooltip-position.ts (header only)
-web/shared/ui/useMenuPopover.ts -> shared/useMenuPopover.ts (header only)
-web/features/chat/components/HeaderActionButton.tsx -> shared/HeaderActionButton.tsx
-  Tailwind colour classes replaced by calendar stylesheet classes.
-web/lib/shortcuts.ts -> shared/shortcuts.ts
-  Only Shortcut/shortcutKeys kept (what the copied Tooltip stack uses).
+(web/shared/ui/Tooltip.tsx, TooltipLayer.tsx, tooltip-position.ts,
+ useMenuPopover.ts, web/features/chat/components/HeaderActionButton.tsx
+ and web/lib/shortcuts.ts were copied earlier and removed in FE-D4: the
+ calendar now uses the Cortex design system's Tooltip, Popover, IconButton.)
 web/lib/content-disposition.ts -> inlined into transport/export.ts
 
 NOT copied:
@@ -91,6 +85,8 @@ Cortex-written (not from DeepTutor):
   English key with {{name}} slots filled; locale fixed to 'en'.
 - shared/storage.ts — minimal localStorage readRaw/writeRaw for the
   calendar view preference.
+- model/palette.ts — the colour choices (the backend stores #RRGGBB).
+- components/TaskStrip.tsx — open tasks to drag or Schedule.
 
 Backend wire notes (not part of this copy):
 - backend/app/routers/calendar_store.py (Cortex-written) exposes the

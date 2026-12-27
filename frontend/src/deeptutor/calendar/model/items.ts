@@ -6,6 +6,7 @@
 // have, so buildItems takes occurrences + calendars and nothing else.
 
 import type { CalendarEntry, Occurrence } from '../transport/api'
+import { DEFAULT_EVENT_COLOR } from './palette'
 import {
   addDays,
   dateKey,
@@ -18,7 +19,7 @@ import {
 
 /** Everything a view draws, in one shape: the account's events. */
 
-export const DEFAULT_EVENT_COLOR = '#2f6fde'
+export { DEFAULT_EVENT_COLOR }
 
 interface ItemBase {
   key: string

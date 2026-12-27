@@ -1,10 +1,11 @@
 // Copyright 2025 Data Intelligence Lab, The University of Hong Kong
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/transport/export.ts @ 1961fbe
-// Modified for Cortex: plain fetch instead of the shared api client;
-// the content-disposition helper is inlined (no @/lib import).
+// Modified for Cortex: plain fetch (the response is a file, so the shared JSON
+// client does not fit) with failures raised as the app's ApiError; the
+// content-disposition helper is inlined (no @/lib import).
 
-import { CalendarRequestError } from './api'
+import { ApiError } from '../../../data/errors'
 
 /**
  * Calendar-page download helper.
@@ -75,7 +76,13 @@ export async function exportIcs(calendarId?: string): Promise<void> {
     } catch {
       /* no body */
     }
-    throw new CalendarRequestError(response.status, detail)
+    throw new ApiError({
+      kind: 'http',
+      status: response.status,
+      detail: detail || null,
+      method: 'GET',
+      message: detail ? `API ${response.status}: ${detail}` : `API ${response.status}: ${response.statusText}`,
+    })
   }
   saveBlob(
     await response.blob(),

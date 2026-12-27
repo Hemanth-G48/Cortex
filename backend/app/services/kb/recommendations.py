@@ -28,6 +28,7 @@ from app.services.kb.day_window import local_today
 from app.config import settings
 from app.models import (
     Assignment,
+    Course,
     Exam,
     KbDocument,
     KbEdge,
@@ -65,6 +66,9 @@ CONF_CONFLICT = 0.5
 # Priority of an unfinished project and of a keyword note match. Shortcut: fixed, no urgency evidence.
 PRIORITY_PROJECT = 0.4
 PRIORITY_NOTE = 0.5
+# Deadline priority runs from the window edge (floor) to overdue (1.0). Shortcut: lateness saturates at a year, owner to calibrate.
+DEADLINE_PRIORITY_FLOOR = 0.9
+OVERDUE_SATURATION_DAYS = 365
 # Covered states for an accepted topic to count as completed (the Phase 6 gate decides "cleared").
 COVERED_STATES = ("proficient", "strong")
 # Action verbs per legacy domain.
@@ -300,6 +304,12 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
 # --------------------------------------------------------------------------- #
 
 
+def _deadline_priority(days: int, window: int) -> float:
+    """Strictly falls with days to due, so each overdue day outranks the one before and overdue outranks due today."""
+    pressure = (window - max(days, -OVERDUE_SATURATION_DAYS)) / (window + OVERDUE_SATURATION_DAYS)
+    return round(DEADLINE_PRIORITY_FLOOR + (1 - DEADLINE_PRIORITY_FLOOR) * pressure, 4)
+
+
 def _deadline_candidates(db: Session, user_id: int, sources: dict, today: date) -> list[dict]:
     """Assignments and exams that are due or overdue inside the window. Conflicting dates are flagged, not picked."""
     window = settings.KB_INTEL_DEADLINE_WINDOW_DAYS
@@ -308,6 +318,8 @@ def _deadline_candidates(db: Session, user_id: int, sources: dict, today: date) 
     e_ids = [int(s.split(":", 1)[1]) for s in refs if s.startswith("exams:")]
     assignments = db.query(Assignment).filter(Assignment.id.in_(a_ids)).all() if a_ids else []
     exams = db.query(Exam).filter(Exam.id.in_(e_ids)).all() if e_ids else []
+    course_ids = {r.course_id for r in [*assignments, *exams] if r.course_id}
+    credits = dict(db.query(Course.id, Course.credits).filter(Course.id.in_(course_ids)).all()) if course_ids else {}
     out: list[dict] = []
     for kind, row in [("assignment", a) for a in assignments] + [("exam", e) for e in exams]:
         source = f"{'assignments' if kind == 'assignment' else 'exams'}:{row.id}"
@@ -325,6 +337,7 @@ def _deadline_candidates(db: Session, user_id: int, sources: dict, today: date) 
             reason = "because it is due today" if kind == "assignment" else "because the exam is today"
         else:
             reason = f"because it is due in {days} day(s)" if kind == "assignment" else f"because the exam is in {days} day(s)"
+        reason += "; ranked by urgency (days to due, overdue first, then course credits)"
         if conflicts:
             reason += "; another record gives a different date, so confirm it"
         title = row.title
@@ -337,13 +350,14 @@ def _deadline_candidates(db: Session, user_id: int, sources: dict, today: date) 
                 "action": f"Finish {title}" if kind == "assignment" else f"Prepare for {title}",
                 "reason": reason,
                 "reason_text": reason,
-                "priority": 1.0 if days <= 0 else 0.9,
+                "priority": _deadline_priority(days, window),
+                "tiebreak": credits.get(row.course_id) or 0,
                 "confidence": CONF_CONFLICT if conflicts else 1.0,
                 "deadline": datetime.combine(due, time(23, 59)),
                 "expected_minutes": (getattr(row, "time_estimate", None) or 0) if kind == "assignment" else 0,
                 "expected_text": f"Keeps {title} from slipping past {due.isoformat()} (estimate)",
                 "facts": {"kind": kind, "due": due.isoformat(), "conflict": conflicts},
-                "evidence_sources": [[source, None, item["label"]]],
+                "evidence_sources": [[source, _iso(row.updated_at), item["label"]]],
                 "score": 0.0,
             }
         )
@@ -384,7 +398,7 @@ def _workload_candidates(db: Session, user_id: int, assignments, refs: dict, tod
             "expected_minutes": total,
             "expected_text": f"Spreads {total} estimated minutes across {days} days (estimate)",
             "facts": {"total": total, "budget": budget, "known": len(known), "due": len(due)},
-            "evidence_sources": [[f"assignments:{a.id}", None, refs[f"assignments:{a.id}"]["label"]] for a in known],
+            "evidence_sources": [[f"assignments:{a.id}", _iso(a.updated_at), refs[f"assignments:{a.id}"]["label"]] for a in known],
             "score": 0.0,
         }
     ]
@@ -416,7 +430,7 @@ def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
                 "expected_minutes": 0,
                 "expected_text": f"Moves {p.name} forward (estimate)",
                 "facts": {"kind": "project", "status": status, "open_tasks": open_tasks},
-                "evidence_sources": [[source, None, f"Project: {p.name}"]],
+                "evidence_sources": [[source, _iso(p.updated_at), f"Project: {p.name}"]],
                 "score": PRIORITY_PROJECT,
             }
         )
@@ -561,10 +575,10 @@ def _ranked(db: Session, user_id: int, *, cap: int | None) -> list[dict]:
     # Preference switches are the four learning groups. A project belongs to "study" and a workload to "deadline".
     items = [i for i in _all_items(db, user_id, local_today()) if PREF_GROUP.get(i["domain"], i["domain"]) not in off]
     items = next_action_service.apply_suppression(db, user_id, items, now)
+    items.sort(key=lambda i: (-i["priority"], -i.get("tiebreak", 0), i["id"]))
     minutes = view["values"]["session_length_mins"]
     ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS
     payloads = [p for p in (_payload(i, now, minutes, ttl) for i in items) if p is not None]
-    payloads.sort(key=lambda p: (-p["priority"], p["id"]))
     return payloads if cap is None else payloads[:cap]
 
 

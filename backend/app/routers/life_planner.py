@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import (
     DailyLog, Goal, Habit, HabitLog, LifeArea, Reminder, Task,
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["life-planner"])
 
 @router.get("/life-planner/summary")
 def life_planner_summary(db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
 
     # Streaks: longest continuous run of days with at least one completed log.
     logs = db.query(HabitLog).filter(
@@ -75,7 +76,7 @@ def life_planner_summary(db: Session = Depends(get_db)):
 def quick_tasks(db: Session = Depends(get_db)):
     """Unified quick task list: incomplete reminders, not-completed tasks, and
     today's events, each tagged with a type and time for sorting."""
-    today = date.today()
+    today = local_today()
 
     reminders = db.query(Reminder).filter(Reminder.is_completed == False).all()  # noqa: E712
     tasks = db.query(Task).filter(Task.status != "Completed").all()

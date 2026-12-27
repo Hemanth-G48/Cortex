@@ -29,6 +29,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import Assignment, Exam, Habit, Task, User
 from app.services import ai_client
 from app.services.ai_cache import cached_completion
@@ -64,7 +65,7 @@ def _task_stats(db: Session) -> dict:
 
 def _assignment_stats(db: Session) -> dict:
     rows = db.query(Assignment).filter(Assignment.due_date.is_not(None)).all()
-    today = date.today()
+    today = local_today()
     pending = [a for a in rows if (a.status or "").lower() != "completed"]
     upcoming = sorted((a for a in pending if a.due_date >= today), key=lambda a: a.due_date)[:5]
     return {
@@ -78,7 +79,7 @@ def _assignment_stats(db: Session) -> dict:
 
 def _exam_stats(db: Session) -> dict:
     rows = db.query(Exam).filter(Exam.date.is_not(None)).all()
-    today = date.today()
+    today = local_today()
     upcoming = sorted((e for e in rows if e.date >= today), key=lambda e: e.date)[:5]
     return {
         "upcoming_exams": [

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.database import get_db
 from app.models import SleepLog
@@ -119,7 +120,7 @@ def get_recommendations(
 @router.get("/summary", response_model=SleepSummary)
 def get_summary(db: Session = Depends(get_db)):
     """Last-7-days series + today status for the dashboard widget."""
-    today = date.today()
+    today = local_today()
     start = today - timedelta(days=6)
     logs = (
         db.query(SleepLog)
@@ -159,7 +160,7 @@ def get_summary(db: Session = Depends(get_db)):
 
 
 def _recent_logs(db: Session, days: int):
-    start = date.today() - timedelta(days=days)
+    start = local_today() - timedelta(days=days)
     return (
         db.query(SleepLog)
         .filter(SleepLog.user_id == current_user_id(db), SleepLog.date >= start)

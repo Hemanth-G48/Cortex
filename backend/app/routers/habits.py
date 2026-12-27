@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Habit, HabitLog, User
 from app.schemas.habit import (
@@ -53,7 +54,7 @@ def list_bad_habits(db: Session = Depends(get_db)):
 @router.get("/habits/today")
 def habits_today(db: Session = Depends(get_db)):
     """Did-Today aggregation: every habit with ``log_today`` + ``xp_today``."""
-    today = date.today()
+    today = local_today()
     habits = db.query(Habit).filter(Habit.is_archived == False).all()  # noqa: E712
     result = []
     for h in habits:
@@ -240,7 +241,7 @@ def habit_logs_calendar(
     """Completed-habit calendar rows: HabitLogs grouped by date."""
     from collections import OrderedDict
 
-    today = date.today()
+    today = local_today()
     start = start or today - timedelta(days=6)
     end = end or today
     q = db.query(HabitLog).filter(HabitLog.date >= start, HabitLog.date <= end)
@@ -290,7 +291,7 @@ def habit_stats(habit_id: int, db: Session = Depends(get_db)):
     if not habit:
         raise HTTPException(404, "Habit not found")
 
-    today = date.today()
+    today = local_today()
     first_of_month = today.replace(day=1)
     logs = db.query(HabitLog).filter(
         HabitLog.habit_id == habit_id,
@@ -337,7 +338,7 @@ def habit_heatmap(habit_id: int, db: Session = Depends(get_db)):
 
 def _heatmap_payload(db: Session, habits: List[Habit]) -> dict:
     """Build the 30-day heatmap payload for every habit in one query."""
-    today = date.today()
+    today = local_today()
     start = today - timedelta(days=29)
     logs = db.query(HabitLog).filter(
         HabitLog.date >= start,

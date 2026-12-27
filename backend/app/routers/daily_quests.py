@@ -1,9 +1,9 @@
-from datetime import date
 from typing import List
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Quest
 from app.schemas.quest import QuestResponse
@@ -19,7 +19,7 @@ DEFAULT_DAILY_QUESTS = [
 
 @router.get("/daily-quests", response_model=List[QuestResponse])
 def get_or_create_daily_quests(db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
     existing = db.query(Quest).filter(Quest.due_date == today, Quest.category.in_(["Daily"])).all()
     if existing:
         return existing

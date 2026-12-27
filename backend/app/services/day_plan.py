@@ -30,6 +30,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today, owner_zone
 from app.models import (
     Assignment,
     Course,
@@ -460,8 +461,8 @@ def _fingerprint(day: date, inputs: dict) -> str:
 def _window(day: date) -> tuple[int, int]:
     """The free-time window: the day start (or now, for today) to the day end."""
     start = DAY_START
-    if day == date.today():
-        now = datetime.now()
+    if day == local_today():
+        now = datetime.now(owner_zone())
         rounded = now.hour * 60 + ((now.minute + 14) // 15) * 15
         start = max(start, rounded)
     return start, DAY_END
@@ -651,7 +652,7 @@ def plan_day(db: Session, user_id: int, day: date | None = None, mode: str = "ap
     """
     if mode not in ("apply", "propose"):
         raise ValueError(f"unknown plan mode: {mode}")
-    day = day or date.today()
+    day = day or local_today()
     inputs = _inputs(db, user_id, day)
     ordered, ai_used = _order(db, user_id, day, inputs["candidates"])
     out = _outcome(day, inputs, ordered)
@@ -715,7 +716,7 @@ def get_proposal(db: Session, user_id: int, day: date | None = None) -> dict | N
 
     ``is_current`` is true while the stored input fingerprint still matches the current inputs.
     """
-    day = day or date.today()
+    day = day or local_today()
     row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
     payload = intel_state.payload_of(row) if row is not None else None
     if payload is None:
@@ -730,7 +731,7 @@ def accept_plan(db: Session, user_id: int, day: date | None = None) -> dict:
     Raises ``ValueError`` when no proposal is pending, or when the inputs
     changed since it was proposed (the route turns both into 409).
     """
-    day = day or date.today()
+    day = day or local_today()
     row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
     payload = intel_state.payload_of(row) if row is not None else None
     if row is None or payload is None or row.status != "proposed":
@@ -782,7 +783,7 @@ def reject_plan(db: Session, user_id: int, day: date | None = None) -> dict:
 
     Raises ``ValueError`` when no proposal is pending.
     """
-    day = day or date.today()
+    day = day or local_today()
     row = intel_state.get_state(db, user_id, PROPOSAL_KIND, _proposal_key(day))
     payload = intel_state.payload_of(row) if row is not None else None
     if row is None or payload is None or row.status != "proposed":
@@ -823,7 +824,7 @@ def review_day(db: Session, user_id: int, day: date | None = None) -> dict:
     next focus, and learned note are never overwritten. ``learned`` is
     owner-written only, so the automatic path never touches it either.
     """
-    day = day or date.today()
+    day = day or local_today()
 
     existing = (
         db.query(DayReview)

@@ -4,11 +4,11 @@ Composes the ``habit_xp`` service helpers + the spec data model into the
 payload shapes consumed by the GamifiedHabitTracker page widgets:
 sidebar Status-Window, Row-1 progress/life-areas, and the aggregate summary.
 """
-from datetime import date
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Character, Habit, HabitLog, LifeArea, Reward, User
 from app.services.habit_xp import BAD, LEVEL_XP, habit_gamification_summary
@@ -21,7 +21,7 @@ def habit_tracker_status_window(db: Session = Depends(get_db)):
     """Sidebar Status-Window: wizard card + habit \"Today's Stats\" list."""
     user = db.query(User).order_by(User.id).first()
     char = db.query(Character).order_by(Character.id).first()
-    today = date.today()
+    today = local_today()
 
     character = None
     xp_to_next = None
@@ -64,7 +64,7 @@ def habit_tracker_status_window(db: Session = Depends(get_db)):
 @router.get("/habit-tracker/summary")
 def habit_tracker_summary(db: Session = Depends(get_db)):
     """Aggregate: counts, wallet, life-area totals and available rewards."""
-    today = date.today()
+    today = local_today()
     habits = db.query(Habit).filter(Habit.is_archived == False).all()  # noqa: E712
     good = [h for h in habits if h.habit_type != BAD]
     bad = [h for h in habits if h.habit_type == BAD]

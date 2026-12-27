@@ -13,6 +13,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import CurriculumUnit, Roadmap, Topic
 from app.services.kb import KbService, utcnow
 from app.services.kb.dependencies import topological_order
@@ -57,7 +58,7 @@ def generate_roadmap(
         id_to_topic = {t.id: t for t in topics}
         stable_order = [tid for tid in topic_ids if tid in id_to_topic]
         weeks = _bucket(stable_order, budget, id_to_topic) if not deadline else _spread(
-            stable_order, max(1, ((deadline - date.today()).days + 6) // 7), id_to_topic
+            stable_order, max(1, ((deadline - local_today()).days + 6) // 7), id_to_topic
         )
         plan = {
             "weekly_budget_minutes": budget,
@@ -94,7 +95,7 @@ def generate_roadmap(
 
     # Deadline-aware: spread across the available weeks (phrase 65).
     if deadline:
-        today = date.today()
+        today = local_today()
         weeks_available = max(1, ((deadline - today).days + 6) // 7)
         weeks = _spread(stable_order, weeks_available, id_to_topic)
     else:

@@ -1,8 +1,9 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Character, Quest, User
 
@@ -17,7 +18,7 @@ WEEKLY_QUESTS = [
 
 @router.post("/weekly-reset", response_model=dict)
 def weekly_reset(db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
     monday = today - timedelta(days=today.weekday())
 
     next_week_monday = monday + timedelta(days=7)

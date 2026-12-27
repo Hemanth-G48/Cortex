@@ -58,8 +58,13 @@ def _learning_events(db: Session, user_id: int, start: datetime, end: datetime) 
     )
 
 
-def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | None = None) -> list[dict]:
-    """Weakest topics. ``mastery`` takes a ``mastery_by_topic`` result that covers these topics, if the caller has one."""
+def _weak_topics(
+    db: Session, user_id: int, limit: int = 8, *, mastery: dict | None = None, states: dict | None = None,
+) -> list[dict]:
+    """Weakest topics. ``mastery`` takes a ``mastery_by_topic`` result that covers these topics, if the caller has one.
+
+    ``states`` takes a ``learner_state.user_states`` result for the user, so the priority order does not read it again.
+    """
     from app.models import Topic
 
     topics = (
@@ -85,7 +90,7 @@ def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | N
         if mastery[t.id]["state"] in WEAK_LIST_STATES
     ]
     # One study-priority order (P6-18, rank_topics), not the mastery sort: Today shows this list as weak topics.
-    priority = study_priority.topic_priorities(db, user_id, topics)
+    priority = study_priority.topic_priorities(db, user_id, topics, states=states)
     weak.sort(key=lambda x: -priority[x["topic_id"]]["score"])  # stable: ties keep topic id order
     return weak[:limit]
 

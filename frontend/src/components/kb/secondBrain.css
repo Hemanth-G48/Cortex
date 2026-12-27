@@ -163,3 +163,8 @@
 .sb-forecast-target.is-risk { stroke: var(--ds-danger); }
 .sb-progress-fixed { width: 7.5rem; flex: none; }
 .sb-feature { min-width: 6rem; }
+
+/* Search results */
+.sb-result .sb-snippet { color: var(--ds-text); font-size: var(--ds-text-md); }
+.sb-cite { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1); min-width: 0; }
+.sb-cite-path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

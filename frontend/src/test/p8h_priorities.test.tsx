@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PrioritiesSection } from '../components/today/PrioritiesSection';
-import { routeForRecommendation } from '../hooks/useIntel';
+import { routeForRecommendation, readableTitle, loadErrorText } from '../hooks/useIntel';
 import { endpoints, type IntelRecommendationItem } from '../services/api';
 
 const navigateMock = vi.fn();
@@ -107,6 +107,16 @@ describe('Today priorities (P8-08)', () => {
     expect(endpoints.intel.recommendations).toHaveBeenCalledTimes(2);
   });
 
+  it('never renders a hash-like title, it shows a readable label', async () => {
+    vi.mocked(endpoints.intel.recommendations).mockResolvedValue({
+      items: [item({ id: 'read:doc:9', domain: 'read', title: '3f1c8a0e5b9d4e2f8a6c7d1e0b9a4c53' })], total: 1, weights: {},
+    });
+    renderSection();
+    const card = await screen.findByTestId('rec-read:doc:9');
+    expect(within(card).getByText('Untitled item')).toBeInTheDocument();
+    expect(screen.queryByText(/3f1c8a0e5b9d/)).not.toBeInTheDocument();
+  });
+
   it('shows the offline state when the browser is offline and nothing is loaded', async () => {
     Object.defineProperty(window.navigator, 'onLine', { value: false, configurable: true });
     vi.mocked(endpoints.intel.recommendations).mockRejectedValue(new Error('Failed to fetch'));
@@ -164,5 +174,23 @@ describe('routeForRecommendation', () => {
     expect(routeForRecommendation(item({ id: 'study:project:3', domain: 'project' }))).toBe('/vault');
     expect(routeForRecommendation(item({ id: 'deadline:workload:2026-12-30', domain: 'workload' }))).toBe('/assignments');
     expect(routeForRecommendation(item({ id: 'read:doc:4', domain: 'read' }))).toBe('/knowledge-base');
+  });
+});
+
+describe('readableTitle and loadErrorText (P8-GD-A)', () => {
+  it('keeps a real title and replaces a hash or uuid', () => {
+    expect(readableTitle('Array vs Linked List')).toBe('Array vs Linked List');
+    expect(readableTitle('3f1c8a0e5b9d4e2f8a6c7d1e0b9a4c53')).toBe('Untitled item');
+    expect(readableTitle('3f1c8a0e-5b9d-4e2f-8a6c-7d1e0b9a4c53')).toBe('Untitled item');
+  });
+
+  it('maps 502, 503, 504 and network failures to the offline wording, other errors keep their message', () => {
+    const offline = 'Cortex cannot reach the server. Check that it is running.';
+    expect(loadErrorText(new Error('API 502: Bad Gateway'), 'x')).toEqual({ text: offline, detail: 'API 502: Bad Gateway' });
+    expect(loadErrorText(new Error('API 503: x'), 'x').text).toBe(offline);
+    expect(loadErrorText(new Error('API 504: x'), 'x').text).toBe(offline);
+    expect(loadErrorText(new TypeError('Failed to fetch'), 'x').text).toBe(offline);
+    expect(loadErrorText(new Error('API 500: boom'), 'x')).toEqual({ text: 'API 500: boom', detail: undefined });
+    expect(loadErrorText('not an error', 'Failed to load today')).toEqual({ text: 'Failed to load today', detail: undefined });
   });
 });

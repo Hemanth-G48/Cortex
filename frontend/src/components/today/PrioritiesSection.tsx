@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { endpoints, type IntelRecommendationItem } from '../../services/api';
-import { useRecommendations, errorMessage, routeForRecommendation } from '../../hooks/useIntel';
+import { useRecommendations, errorMessage, readableTitle, routeForRecommendation } from '../../hooks/useIntel';
 import { SectionFrame } from './SectionFrame';
 
 // Callers: pages/Today.tsx (full view). The same list also feeds NextUpCard, Phase10Panel and
@@ -33,7 +33,7 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
       await endpoints.kb.recommendations.feedback(item.id, 'accept');
       navigate(routeForRecommendation(item));
     } catch (e) {
-      setLocalError(`Could not start “${item.title}”. ${errorMessage(e, 'Try again.')}`);
+      setLocalError(`Could not start “${readableTitle(item.title)}”. ${errorMessage(e, 'Try again.')}`);
     } finally {
       setStartingId(null);
     }
@@ -41,7 +41,7 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
 
   const dismiss = (item: IntelRecommendationItem) => {
     setNotice(null);
-    void rec.dismiss(item).then(() => setNotice(`Dismissed “${item.title}”. It stays hidden until its evidence changes.`));
+    void rec.dismiss(item).then(() => setNotice(`Dismissed “${readableTitle(item.title)}”. It stays hidden until its evidence changes.`));
   };
 
   const allDismissed = rec.status === 'ok' && items.length === 0 && rec.dismissed.length > 0;
@@ -72,8 +72,8 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
               </div>
               {rec.dismissed.map((d) => (
                 <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', padding: '0.25rem 0' }}>
-                  <span style={{ flex: 1 }}>{d.title}</span>
-                  <button type="button" className="btn btn-sm btn-ghost" aria-label={`Restore ${d.title}`} onClick={() => void rec.restore(d.id)}>
+                  <span style={{ flex: 1 }}>{readableTitle(d.title)}</span>
+                  <button type="button" className="btn btn-sm btn-ghost" aria-label={`Restore ${readableTitle(d.title)}`} onClick={() => void rec.restore(d.id)}>
                     Restore
                   </button>
                 </div>
@@ -88,7 +88,7 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
           <li key={item.id} data-testid={`rec-${item.id}`} style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <span style={{ ...chip, background: 'var(--accent-muted)', color: 'var(--accent-text)' }}>{DOMAIN_LABEL[item.domain] ?? item.domain}</span>
-              <strong style={{ fontSize: '0.8rem', flex: 1 }}>{item.title}</strong>
+              <strong style={{ fontSize: '0.8rem', flex: 1 }}>{readableTitle(item.title)}</strong>
               <span style={{ ...chip, background: 'var(--info-muted)', color: 'var(--info)' }}>Priority {pct(item.priority)}</span>
             </div>
             <div style={{ fontSize: '0.75rem', marginTop: '0.3rem' }}>
@@ -116,13 +116,13 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
-                aria-label={`Start ${item.title}`}
+                aria-label={`Start ${readableTitle(item.title)}`}
                 disabled={startingId === item.id}
                 onClick={() => void start(item)}
               >
                 {startingId === item.id ? 'Starting…' : 'Accept & start'}
               </button>
-              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Dismiss ${item.title}`} onClick={() => dismiss(item)}>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Dismiss ${readableTitle(item.title)}`} onClick={() => dismiss(item)}>
                 Dismiss
               </button>
             </div>

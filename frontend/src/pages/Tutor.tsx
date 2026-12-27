@@ -309,7 +309,7 @@ export const Tutor = () => {
           {budget.status === 'ready' && typeof budget.data?.limit === 'number' && (
             <section className="tut-panel tut-budget" aria-label="AI budget">
               <SectionHeader level={3} title="AI budget today" />
-              <meter className="tut-meter" min={0} max={budget.data.limit} value={budget.data.remaining} aria-hidden="true" />
+              <progress className="tut-meter" max={budget.data.limit} value={budget.data.remaining} aria-label="AI calls left today" />
               <span className="tut-muted">{budget.data.remaining} of {budget.data.limit} AI calls left. The local fallback is free.</span>
             </section>
           )}

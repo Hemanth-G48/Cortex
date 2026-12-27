@@ -84,7 +84,9 @@ export const TutorTurn = ({ turn: t }: { turn: ChatTurn }) => (
       {(t.response.unavailable?.length ?? 0) > 0 && (
         <div data-testid="tutor-unavailable" className="tut-note">Not available: {t.response.unavailable?.join(', ')}</div>
       )}
-      {t.response.fallback_reason && <p className="tut-note">Deterministic answer: {t.response.fallback_reason}</p>}
+      {t.response.fallback_reason && !(t.response.reason && REASON_NOTES[t.response.reason]) && (
+        <p className="tut-note">Deterministic answer: {humanize(t.response.fallback_reason).toLowerCase()}</p>
+      )}
       {t.kind === 'doubt' && <DoubtPanel response={t.response as TutorDoubtResponse} />}
       <SourceChips sources={t.response.sources} />
       <div className="tut-provenance">

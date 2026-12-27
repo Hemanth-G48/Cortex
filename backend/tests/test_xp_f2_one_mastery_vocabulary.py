@@ -108,3 +108,18 @@ def test_xp_f2_observation_rows_are_loaded_once_for_the_weak_list_and_gate(db_se
     per_topic = mastery_by_topic(db_session, uid, [fresh.id, learning.id], rows=rows)
     assert per_topic[learning.id]["state"] == gates_for_topics(
         db_session, uid, [learning], rows=rows)[learning.id]["state"]
+
+
+def test_xp_f2_practice_candidates_use_the_gate_weak_band(db_session):
+    """A learning-state topic with an approved practice set is a practice candidate, labelled with its gate state."""
+    from app.models import PracticeQuestion
+    from app.services.kb import recommendations
+
+    uid, _subject, fresh, learning = _world(db_session)
+    db_session.add(PracticeQuestion(
+        user_id=uid, topic_id=learning.id, question="Q?", answer="A", status="approved", question_hash="xp-f2-q1",
+    ))
+    db_session.commit()
+    candidates = [c for c in recommendations._practice_candidates(db_session, uid) if c["target"] == learning.id]
+    assert len(candidates) == 1
+    assert candidates[0]["facts"] == {"classification": "learning"}

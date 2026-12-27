@@ -257,7 +257,7 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
     out: list[dict] = []
     for topic in topics:
         m = mastery.get(topic.id, {})
-        if m.get("classification") not in ("weak", "unknown"):
+        if m.get("state") not in WEAK_LIST_STATES:
             continue
         has_questions = (
             db.query(PracticeQuestion)

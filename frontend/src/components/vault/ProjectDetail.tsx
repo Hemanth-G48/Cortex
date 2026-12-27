@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../../hooks/useToast';
-import { endpoints, type ProjectTask } from '../../services/api';
+import { endpoints, type ProjectChecklistItem } from '../../services/api';
 
 interface ProjectDetailProps {
   projectId: number;
   onClose: () => void;
 }
 
-/** Drill-down view: list ProjectTasks, toggle completed, add new task. */
+/**
+ * Drill-down view: the project's checklist (ProjectTasks and Tasks linked by project_id), toggle
+ * completed, add new ProjectTask. Each kind toggles through its own route.
+ */
 export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
   const { toast } = useToast();
-  const [tasks, setTasks] = useState<ProjectTask[]>([]);
+  const [tasks, setTasks] = useState<ProjectChecklistItem[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -29,8 +32,12 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
     load();
   }, [projectId, load]);
 
-  const toggle = (t: ProjectTask) => {
-    endpoints.projects.updateTask(t.id, { completed: !t.completed, project_id: projectId })
+  const toggle = (t: ProjectChecklistItem) => {
+    // The two kinds have separate id spaces and routes: a Task is done when its status is "Completed".
+    const request: Promise<unknown> = t.kind === 'task'
+      ? endpoints.tasks.update(t.id, { status: t.completed ? 'Not started' : 'Completed' })
+      : endpoints.projects.updateTask(t.id, { completed: !t.completed, project_id: projectId });
+    request
       .then(() => { toast(t.completed ? 'Task reopened' : 'Task completed', 'success'); load(); })
       .catch(() => toast('Could not update task', 'error'));
   };
@@ -58,7 +65,7 @@ export const ProjectDetail = ({ projectId, onClose }: ProjectDetailProps) => {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
         {tasks.map((t) => (
-          <label key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+          <label key={`${t.kind}-${t.id}`} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
             <input type="checkbox" checked={t.completed} onChange={() => toggle(t)} />
             <span style={{ textDecoration: t.completed ? 'line-through' : 'none', color: t.completed ? 'var(--vault-text-muted)' : 'var(--vault-text-primary)' }}>
               {t.title}

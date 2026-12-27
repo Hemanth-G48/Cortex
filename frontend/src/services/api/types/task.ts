@@ -53,6 +53,12 @@ export interface ProjectTask {
   id: number; project_id: number; title: string; completed: boolean;
 }
 
+/** One row of a project's checklist: a ProjectTask (kind "project_task") or a Task linked by project_id ("task"). */
+export interface ProjectChecklistItem {
+  kind: 'project_task' | 'task';
+  id: number; project_id: number; title: string; completed: boolean;
+}
+
 export interface ProjectSummary {
   total_tasks: number;
   incomplete_tasks: number;

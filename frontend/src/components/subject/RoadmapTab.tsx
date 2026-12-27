@@ -80,7 +80,7 @@ export function RoadmapTab({ profile }: { profile: SubjectProfile }) {
           <div className="sj-weeks">
             {(r.roadmap?.plan.weeks ?? []).map((w) => (
               <section key={w.week} className="sj-week" aria-label={`Week ${w.week}`}>
-                <div className="sj-row">
+                <div className="sj-meta">
                   <Badge tone="primary" icon={false}>{`Week ${w.week}`}</Badge>
                   <span className="sj-meta-item sj-muted">≈ {w.est_mins} min</span>
                 </div>

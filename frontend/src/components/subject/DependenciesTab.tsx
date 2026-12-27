@@ -50,7 +50,7 @@ export function DependenciesTab({ profile }: { profile: SubjectProfile }) {
           <div className="sj-form-stack">
             <div className="sj-toolbar">
               <Button variant="primary" loading={seed.isPending} disabled={busy && !seed.isPending || g.topics.length === 0} onClick={() => void seed.mutate(undefined)}>Seed from syllabus</Button>
-              <span className="sj-note" role="status">{g.topics.length} topics · {g.edges.length} edges</span>
+              <span className="sj-note" role="status">{g.topics.length} {g.topics.length === 1 ? 'topic' : 'topics'} · {g.edges.length} {g.edges.length === 1 ? 'edge' : 'edges'}</span>
               {g.topics.length === 0 && <span className="sj-note">Confirm some topics first, then seed their dependencies.</span>}
             </div>
 

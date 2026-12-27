@@ -41,6 +41,7 @@ export function TopicCard({ topic, busy, mergeTargets, onConfirm, onReject, onMe
         </div>
 
         <div className="sj-meta">
+          <span className="sj-meta-item">Difficulty</span>
           <span className="sj-difficulty" role="group" aria-label={`Difficulty: ${level ? DIFFICULTY[level] : 'not set'}`}>
             {(['E', 'M', 'H'] as const).map((d) => (
               <Button

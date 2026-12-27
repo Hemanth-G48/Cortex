@@ -35,7 +35,7 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
 
   return (
     <section className="sj-section" aria-label="Review strategy">
-      <SectionHeader level={2} title="Review strategy" description="How often this subject's cards come back for review." />
+      <SectionHeader level={2} title="Review strategy" description="How often this subject's cards come back for review. Retention runs from 0.7 up to 0.99." />
       <PageState
         request={current}
         what="review strategies"
@@ -78,7 +78,7 @@ export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
                     {cat.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </Select>
                 </Field>
-                <Field label="Desired retention" help="Choose from 0.7 up to 0.99">
+                <Field label="Desired retention">
                   <Input type="number" step="0.01" min={RETENTION_MIN} max={RETENTION_MAX} value={activeRetention} onChange={(e) => setRetention(e.target.value)} />
                 </Field>
                 <Button variant="primary" loading={save.isPending} onClick={() => void onSave()}>Save strategy</Button>

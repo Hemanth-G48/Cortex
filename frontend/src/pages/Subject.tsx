@@ -94,7 +94,7 @@ export const Subject = () => {
                     <span className="sj-unit-card-name">{u.name}</span>
                     {u.description && <span className="sj-unit-card-desc">{u.description}</span>}
                     <div className="sj-unit-card-foot">
-                      <span className="sj-meta-item sj-muted">{u.material_count === null ? 'Materials unavailable' : `${u.material_count} materials`}</span>
+                      <span className="sj-meta-item sj-muted">{u.material_count === null ? 'Materials unavailable' : plural(u.material_count, 'material')}</span>
                       <Link className="ds-btn ds-btn-secondary ds-btn-sm" to={`/units/${u.id}`} aria-label={`Open unit ${u.unit_number}: ${u.name}`}>
                         <span className="ds-btn-label">Open</span>
                       </Link>

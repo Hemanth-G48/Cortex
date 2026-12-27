@@ -25,7 +25,7 @@ export const DocumentRow = ({ doc, open, stale, onToggle }: Props) => {
             {doc.path_rel && <span>{doc.path_rel}</span>}
             {doc.char_count > 0 && <span>{doc.char_count.toLocaleString()} chars</span>}
             {doc.reading_time_seconds ? <span>{formatDuration(doc.reading_time_seconds)} read</span> : null}
-            {doc.quality_score != null && <span>Quality {Math.round(doc.quality_score * 100)}%</span>}
+            {doc.quality_score != null && <span>Quality {Math.round(doc.quality_score)}/100</span>}
             {doc.author && <span>By {doc.author}</span>}
             {doc.updated_at && <span>Updated {formatTime(doc.updated_at)}</span>}
           </span>

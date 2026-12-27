@@ -46,6 +46,8 @@ export const TimetableGrid = ({ entries, onOpen }: Props) => {
                 ...(p.event.color ? { '--crs-accent': p.event.color } : {}),
               } as CSSProperties;
               const label = `${p.event.title}, ${DAY_NAMES[d]} ${hhmm(p.event.start_time)}${p.event.end_time ? `–${hhmm(p.event.end_time)}` : ''}`;
+              // Under 45 minutes there is no room for a second line: the time stays in the aria-label, the tooltip and the list below.
+              const short = p.end - p.start < 45;
               const inner = (
                 <>
                   <span className="crs-tt-name">{p.event.title}</span>
@@ -53,9 +55,9 @@ export const TimetableGrid = ({ entries, onOpen }: Props) => {
                 </>
               );
               return onOpen ? (
-                <button key={p.event.id} type="button" className="crs-tt-event" style={place} aria-label={label} onClick={() => onOpen(p.event)}>{inner}</button>
+                <button key={p.event.id} type="button" className={`crs-tt-event${short ? ' is-short' : ''}`} title={label} style={place} aria-label={label} onClick={() => onOpen(p.event)}>{inner}</button>
               ) : (
-                <div key={p.event.id} className="crs-tt-event" style={place} role="img" aria-label={label}>{inner}</div>
+                <div key={p.event.id} className={`crs-tt-event${short ? ' is-short' : ''}`} title={label} style={place} role="img" aria-label={label}>{inner}</div>
               );
             })}
           </div>

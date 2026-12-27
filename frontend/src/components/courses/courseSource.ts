@@ -15,7 +15,7 @@ export const SOURCE_LABEL: Record<CourseSource, string> = {
   manual: 'Manual',
 };
 
-export const statusTone = (status: string): Tone => (status === 'Completed' ? 'success' : status === 'In progress' ? 'warning' : 'neutral');
+export const statusTone = (status: string): Tone => (status === 'Completed' ? 'success' : status === 'In progress' ? 'info' : 'neutral');
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

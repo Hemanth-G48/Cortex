@@ -122,7 +122,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
 
   const totalReading = documents.reduce((a, d) => a + (d.reading_time_seconds || 0), 0);
   const scored = documents.filter((d) => d.quality_score != null);
-  const avgQuality = scored.length ? Math.round((scored.reduce((a, d) => a + (d.quality_score || 0), 0) / scored.length) * 100) : null;
+  const avgQuality = scored.length ? Math.round(scored.reduce((a, d) => a + (d.quality_score || 0), 0) / scored.length) : null;
 
   // Subject knowledge graph, guarded so a malformed payload degrades to an empty graph.
   const graphNodes = useMemo(() => (sb.graph?.nodes ?? []).map((n) => ({ id: n.id, label: n.label, kind: n.kind, doc_type: n.doc_type ?? null, status: n.status ?? null, degree: n.degree ?? 0, color: KIND_COLORS[n.kind] ?? '#6b7280' })), [sb.graph]);
@@ -173,7 +173,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
             <StatCard label="Documents" value={documents.length} />
             <StatCard label="Topics" value={topics.length} />
             {totalReading > 0 && <StatCard label="Reading time" value={formatDuration(totalReading)} />}
-            {avgQuality != null && <StatCard label="Avg quality" value={`${avgQuality}%`} />}
+            {avgQuality != null && <StatCard label="Avg quality" value={`${avgQuality}/100`} />}
           </div>
 
           {gapsOpen && (
@@ -297,7 +297,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
           </section>
 
           <section className="crs-section">
-            <SectionHeader title="Google Classroom" description={`${plural(classroom.total_assignments, 'assignment')}${classroom.linked ? ' · linked' : ''}`} />
+            <SectionHeader title="Google Classroom" description={`${plural(classroom.assignments.length, 'assignment')}${classroom.linked ? ' · linked' : ''}`} />
             {classroom.assignments.length === 0 ? (
               <EmptyState
                 compact

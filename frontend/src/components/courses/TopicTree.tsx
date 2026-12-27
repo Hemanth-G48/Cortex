@@ -12,7 +12,7 @@ export const DocLink = ({ doc }: { doc: CourseDocument }) => (
     <span className="crs-doc-meta">
       {doc.char_count > 0 && <span>{doc.char_count.toLocaleString()} chars</span>}
       {doc.reading_time_seconds ? <span>{formatDuration(doc.reading_time_seconds)} read</span> : null}
-      {doc.quality_score != null && <span>Quality {Math.round(doc.quality_score * 100)}%</span>}
+      {doc.quality_score != null && <span>Quality {Math.round(doc.quality_score)}/100</span>}
     </span>
   </Link>
 );

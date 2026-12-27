@@ -173,7 +173,7 @@ export const Grades = () => {
 
               <section className="crs-panel" aria-label="Course grades">
                 <SectionHeader title="Courses" description="Select a course to see its trend." />
-                <Table caption="Course grades" columns={columns} rows={data.courses} rowKey={(c) => c.course_id} density="comfortable" />
+                <Table caption="Course grades" columns={columns} rows={data.courses} rowKey={(c) => c.course_id} density="comfortable" maxHeight="24rem" />
               </section>
 
               {active && (

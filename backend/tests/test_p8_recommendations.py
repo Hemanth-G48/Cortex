@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.models import Assignment, Course, IntelState, LearningEvent, Project, ProjectTask
+from app.models import Assignment, Course, Exam, IntelState, LearningEvent, Project, ProjectTask
 from app.schemas.intel import RecommendationItem
 from app.services.kb import recommendations as rec_service
 from app.services.kb import utcnow
@@ -124,14 +124,15 @@ class TestPayload:
         assert essay["reevaluate_when"] == "deadline_passed"
         assert essay["expected_benefit"]["estimate"] is True
         assert essay["evidence"][0]["source"].startswith("assignments:")
-        # The source has no timestamp, so its freshness is unknown, never fresh.
-        assert essay["evidence"][0]["freshness"] == "unknown"
+        # The row was written just now, so its updated_at is the as_of and the evidence is fresh (P8 fix D2).
+        assert essay["evidence"][0]["as_of"] is not None
+        assert essay["evidence"][0]["freshness"] == "fresh"
 
     def test_overdue_assignment_is_shown_with_its_lateness(self, client, db_session):
         token, _ = self._busy_user(client, db_session)
         lab = next(i for i in _list(client, token) if i["title"] == "Lab")
         assert "2 day(s) ago" in lab["reason"]
-        assert lab["priority"] == 1.0
+        assert 0.9 <= lab["priority"] <= 1.0  # urgency band; the order is asserted in TestDeadlineUrgency
 
     def test_unfinished_project_is_listed_as_study_work(self, client, db_session):
         token, _ = self._busy_user(client, db_session)
@@ -346,3 +347,94 @@ class TestNoMasteryFromViewing:
         _list(client, token)
         after = db_session.query(LearningEvent).filter(LearningEvent.user_id == uid).count()
         assert after == before == 0
+
+
+# --------------------------------------------------------------------------- #
+# Urgency order and evidence timestamps (P8 fix D1, D2)
+# --------------------------------------------------------------------------- #
+
+
+def _deadlines(items) -> list[dict]:
+    return [i for i in items if i["domain"] == "deadline"]
+
+
+class TestDeadlineUrgency:
+    def test_five_deadlines_are_ordered_overdue_first_then_soonest(self, client, db_session):
+        token = _signup(client)
+        uid = _uid(token)
+        course = _course(db_session, uid)
+        today = date.today()
+        # Added out of urgency order, so creation order cannot pass for the ranking.
+        for title, offset in [("Due +3", 3), ("Overdue 2", -2), ("Due today", 0), ("Overdue 226", -226), ("Due +1", 1)]:
+            db_session.add(Assignment(course_id=course.id, title=title, due_date=today + timedelta(days=offset)))
+        db_session.commit()
+        deadlines = _deadlines(_list(client, token, limit=5))
+        assert [i["title"] for i in deadlines] == ["Overdue 226", "Overdue 2", "Due today", "Due +1", "Due +3"]
+        priorities = [i["priority"] for i in deadlines]
+        assert priorities == sorted(priorities, reverse=True)
+        assert len(set(priorities)) == len(priorities), "urgency must separate every deadline, not tie them"
+
+    def test_reason_says_the_item_is_ranked_by_urgency(self, client, db_session):
+        token = _signup(client)
+        uid = _uid(token)
+        course = _course(db_session, uid)
+        db_session.add(Assignment(course_id=course.id, title="Lab", due_date=date.today() - timedelta(days=2)))
+        db_session.commit()
+        lab = _deadlines(_list(client, token))[0]
+        assert "2 day(s) ago" in lab["reason"]
+        assert "ranked by urgency" in lab["reason"]
+
+    def test_same_day_ties_go_to_the_heavier_course(self, client, db_session):
+        token = _signup(client)
+        uid = _uid(token)
+        light = Course(user_id=uid, title="Light", credits=3)
+        heavy = Course(user_id=uid, title="Heavy", credits=6)
+        db_session.add_all([light, heavy])
+        db_session.flush()
+        due = date.today() + timedelta(days=1)
+        db_session.add(Assignment(course_id=light.id, title="Light essay", due_date=due))  # added first
+        db_session.add(Assignment(course_id=heavy.id, title="Heavy essay", due_date=due))
+        db_session.commit()
+        assert [i["title"] for i in _deadlines(_list(client, token))] == ["Heavy essay", "Light essay"]
+
+
+class TestEvidenceTimestamps:
+    def test_every_evidence_item_has_as_of_for_each_deadline_kind(self, client, db_session):
+        token = _signup(client)
+        uid = _uid(token)
+        course = _course(db_session, uid)
+        today = date.today()
+        db_session.add(Assignment(course_id=course.id, title="Essay", due_date=today + timedelta(days=1), time_estimate=120))
+        db_session.add(Assignment(course_id=course.id, title="Set 2", due_date=today + timedelta(days=1), time_estimate=120))
+        db_session.add(Exam(course_id=course.id, title="Midterm", date=today + timedelta(days=2)))
+        project = Project(user_id=uid, name="Thesis", status="In progress")
+        db_session.add(project)
+        db_session.flush()
+        db_session.add(ProjectTask(project_id=project.id, title="Outline", completed=False))
+        db_session.commit()
+        client.put("/api/users/me/preferences", json={"max_daily_study_minutes": 30}, headers=_auth(token))
+        items = _list(client, token, limit=10)
+        titles = {i["title"] for i in items}
+        assert {"Essay", "Set 2", "Midterm", "Thesis"} <= titles
+        assert any(i["id"].startswith("deadline:workload:") for i in items)
+        for item in items:
+            for evidence in item["evidence"]:
+                assert evidence["as_of"] is not None, (item["id"], evidence["source"])
+
+    def test_stale_source_is_flagged_and_halves_confidence(self, client, db_session):
+        token = _signup(client)
+        uid = _uid(token)
+        course = _course(db_session, uid)
+        due = date.today() + timedelta(days=1)
+        db_session.add(Assignment(course_id=course.id, title="Old note", due_date=due,
+                                  updated_at=utcnow() - timedelta(days=60)))
+        db_session.add(Assignment(course_id=course.id, title="Fresh one", due_date=due))
+        db_session.commit()
+        by_title = {i["title"]: i for i in _deadlines(_list(client, token))}
+        old = by_title["Old note"]
+        assert old["evidence"][0]["freshness"] == "stale"
+        assert old["confidence"] == 0.5
+        fresh = by_title["Fresh one"]
+        assert fresh["evidence"][0]["freshness"] == "fresh"
+        assert fresh["confidence"] == 1.0
+

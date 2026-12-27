@@ -150,3 +150,6 @@ button.sj-card:hover { background: var(--ds-surface-hover); }
 .sj-topic-badges { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
 .sj-topic-name { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
 .sj-topic-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+
+/* FilterBar selects size to their content instead of filling the row */
+.sj .ds-filterbar-filters .ds-select { width: auto; min-width: 11rem; }

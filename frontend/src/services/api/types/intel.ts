@@ -87,6 +87,21 @@ export interface IntelStateResult {
   reevaluate_after: string | null
 }
 
+// GET /api/kb/recommendations/dismissed: dismissals that still hide a current item (W-L).
+export interface IntelDismissedItem {
+  id: string
+  title: string
+  domain: string
+  dismissed_at: string | null
+  reevaluate_after: string | null
+  reevaluate_when: IntelReevaluateWhen
+}
+
+export interface IntelDismissedList {
+  items: IntelDismissedItem[]
+  total: number
+}
+
 export type IntelRiskKind =
   | 'deadline_approaching'
   | 'deadline_overdue'

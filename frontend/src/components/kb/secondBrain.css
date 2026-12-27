@@ -168,3 +168,6 @@
 .sb-result .sb-snippet { color: var(--ds-text); font-size: var(--ds-text-md); }
 .sb-cite { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1); min-width: 0; }
 .sb-cite-path { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sb-graph-hint { position: absolute; top: var(--ds-space-3); left: 50%; transform: translateX(-50%); padding: var(--ds-space-1) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-raised); color: var(--ds-text-secondary); font-size: var(--ds-text-xs); pointer-events: none; }
+.sb-graph-frame > .sb-graph-legend { position: absolute; left: var(--ds-space-3); bottom: var(--ds-space-3); margin: 0; padding: var(--ds-space-1) var(--ds-space-3); list-style: none; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-raised); pointer-events: none; }

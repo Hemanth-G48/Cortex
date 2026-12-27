@@ -24,6 +24,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.models import (
     Assignment,
@@ -140,7 +141,7 @@ def _upcoming_exams(db: Session, user_id: int, limit: int = 5) -> list[dict]:
         .filter(
             Course.curriculum_subject_id.in_(subject_ids),
             Course.user_id == user_id,
-            Exam.date >= date.today(),
+            Exam.date >= local_today(),
         )
         .order_by(Exam.date.asc())
         .limit(limit)
@@ -151,7 +152,7 @@ def _upcoming_exams(db: Session, user_id: int, limit: int = 5) -> list[dict]:
             "exam_id": e.id,
             "title": e.title,
             "subject_id": e.course_id,
-            "days_until": max(0, (e.date - date.today()).days),
+            "days_until": max(0, (e.date - local_today()).days),
             "date": e.date.isoformat(),
         }
         for e in exams
@@ -298,7 +299,7 @@ def _assignment_items(db: Session, user_id: int) -> list[dict]:
         for a in db.query(Assignment).filter(Assignment.course_id.in_(course_ids), Assignment.status != "Completed").all()
     ] + [
         (f"exams:{e.id}", "Exam", e.title, e.course_id, e.date, e.updated_at)
-        for e in db.query(Exam).filter(Exam.course_id.in_(course_ids), Exam.date >= date.today()).all()
+        for e in db.query(Exam).filter(Exam.course_id.in_(course_ids), Exam.date >= local_today()).all()
     ]
     rows.sort(key=lambda r: (r[4], r[0]))
     # as_of is the row's updated_at (W-A2). NULL (rows from before the column) means freshness unknown.
@@ -400,7 +401,7 @@ def _mastery_items(db: Session, user_id: int) -> list[dict]:
 
 
 def _activity_items(db: Session, user_id: int) -> list[dict]:
-    today = date.today()
+    today = local_today()
     rows = (
         db.query(DailyScheduleItem)
         .filter(
@@ -435,7 +436,7 @@ def _activity_items(db: Session, user_id: int) -> list[dict]:
 
 
 def _history_items(db: Session, user_id: int) -> list[dict]:
-    today = date.today()
+    today = local_today()
     rows = (
         db.query(DayReview)
         .filter(DayReview.user_id == user_id, DayReview.date >= today - timedelta(days=14), DayReview.date <= today)

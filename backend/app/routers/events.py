@@ -13,6 +13,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.schemas.event import EventCreate, EventUpdate, EventResponse
 from app.services.deeptutor.calendar import adapter
@@ -81,4 +82,4 @@ def delete_event(event_id: int, db: Session = Depends(get_db)):
 
 @router.get("/events/today", response_model=List[EventResponse])
 def events_today(db: Session = Depends(get_db)):
-    return adapter.today_legacy_rows(_store(), date.today())
+    return adapter.today_legacy_rows(_store(), local_today())

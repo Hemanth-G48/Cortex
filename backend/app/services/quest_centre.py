@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import Character, Quest, Task, User
+from app.services.kb.day_window import local_today, owner_zone
 
 DONE_STATUSES = {"Done", "Completed"}
 
@@ -49,7 +50,7 @@ def status_window_data(db: Session) -> dict[str, Any]:
     quests due today or completed today.
     """
     char = db.query(Character).order_by(Character.id).first()
-    today = date.today()
+    today = local_today()
 
     character = None
     xp_to_next = None
@@ -115,8 +116,8 @@ def progress_report(db: Session) -> dict[str, int]:
     import calendar as _cal
     import datetime as _dt
 
-    today = _dt.date.today()
-    current = _dt.datetime.now()
+    today = local_today()
+    current = _dt.datetime.now(owner_zone())
 
     # Year: elapsed days / total days in current year
     year_start = _dt.date(today.year, 1, 1)

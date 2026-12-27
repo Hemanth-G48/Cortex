@@ -27,6 +27,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import CurriculumUnit, Topic
 from app.services.kb import KbService
 from app.services.kb.gaps import _topic_concept_index, concept_gaps
@@ -192,7 +193,7 @@ def adapt_roadmap(
 
     topic_ids = [t.id for t in topics]
     mastery = mastery_by_topic(db, user_id, topic_ids)
-    due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today()) if d["subject_id"] == subject_id}
+    due = {d["topic_id"] for d in due_reviews(db, user_id, on=local_today()) if d["subject_id"] == subject_id}
     gap_scores = _topic_gap_scores(db, user_id)
     unit_order = _unit_order(db, subject_id)
 
@@ -239,7 +240,7 @@ def should_adapt(db: Session, user_id: int, subject_id: int) -> list[str]:
         return []
     topic_ids = [t.id for t in topics]
     mastery = mastery_by_topic(db, user_id, topic_ids)
-    due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today()) if d["subject_id"] == subject_id}
+    due = {d["topic_id"] for d in due_reviews(db, user_id, on=local_today()) if d["subject_id"] == subject_id}
     gap_scores = _topic_gap_scores(db, user_id)
     ordered = _order_topics(topics, mastery, due, gap_scores, _unit_order(db, subject_id))
     return _diff(db, user_id, subject_id, ordered)["reasons"]

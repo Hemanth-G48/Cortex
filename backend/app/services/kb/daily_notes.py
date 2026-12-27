@@ -16,6 +16,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import (
     DailyScheduleItem,
     JournalEntry,
@@ -200,7 +201,7 @@ def append_daily_entry(
             "path": None,
             "created": False,
         }
-    day = day or date.today()
+    day = day or local_today()
     target = os.path.join(root, f"{day.isoformat()}.md")
     created = not os.path.isfile(target)
     try:
@@ -247,4 +248,4 @@ def _insert_under_section(content: str, section: str, entry: str) -> str:
 
 def get_today(db: Session, user_id: int) -> dict:
     """Server-date convenience wrapper (phrase 45)."""
-    return get_daily_notes(db, user_id, date.today())
+    return get_daily_notes(db, user_id, local_today())

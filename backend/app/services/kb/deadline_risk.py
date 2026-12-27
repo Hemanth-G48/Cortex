@@ -24,6 +24,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.models import Assignment, Course, CurriculumSubject, DailyScheduleItem, Exam
 from app.models.kb.intel_state import IntelState
@@ -326,7 +327,7 @@ def _fingerprint_basis(draft: _Draft) -> dict:
 
 
 def _assess(db: Session, user_id: int, *, today: date | None = None, now: datetime | None = None) -> list[_Assessed]:
-    today = today or date.today()
+    today = today or local_today()
     now = now or utcnow()
     corr = _corrections(db, user_id)
     drafts = (

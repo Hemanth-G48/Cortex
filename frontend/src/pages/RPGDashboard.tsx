@@ -139,7 +139,7 @@ export const RPGDashboard = () => {
     setClaimedRewards(results[6] || []);
     if (errs.length) setErrors(errs);
     setLoading(false);
-  }, []);
+  }, [profile?.id]);
 
   useEffect(() => {
     fetchAll();

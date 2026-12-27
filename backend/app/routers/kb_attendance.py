@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.database import get_db
 from app.models import Attendance, Notification, User
@@ -136,7 +137,7 @@ def _stats(rows: list[Attendance]) -> dict:
     percent = round(present / total * 100, 1) if total else 0.0
     # Current streak: consecutive classes ending today/yesterday.
     streak = 0
-    cursor = date.today()
+    cursor = local_today()
     for r in reversed(rows):
         if r.class_date > cursor:
             continue

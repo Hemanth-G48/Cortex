@@ -4,6 +4,7 @@ from typing import List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import (
     Goal, Habit, HabitLog, Project, ScheduleEvent, Task, User,
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/api/vault", tags=["vault"])
 
 @router.get("/summary")
 def vault_summary(db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
     start_of_week = today - timedelta(days=today.weekday())
 
     overdue_tasks = db.query(Task).filter(
@@ -67,7 +68,7 @@ def vault_summary(db: Session = Depends(get_db)):
 
 @router.get("/tasks", response_model=List[TaskResponse])
 def vault_tasks(tab: str = Query(default="today"), db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
     start_of_week = today - timedelta(days=today.weekday())
     end_of_week = start_of_week + timedelta(days=6)
 
@@ -97,7 +98,7 @@ def vault_calendar(db: Session = Depends(get_db)):
     Combines Task.due_date, ScheduleEvent.day_of_week (recurring events),
     and Project.deadline into one day-keyed structure for the vault calendar.
     """
-    today = date.today()
+    today = local_today()
     start_of_week = today - timedelta(days=today.weekday())
     end_of_week = start_of_week + timedelta(days=6)
     days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]

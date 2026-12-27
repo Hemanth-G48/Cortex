@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from datetime import date
+from app.services.kb.day_window import local_today
 
 KNOWLEDGE_TYPES: tuple[str, ...] = ("memory", "procedure", "concept", "design")
 DEFAULT_KNOWLEDGE_TYPE = "concept"
@@ -214,7 +215,7 @@ def evaluate_gate(
     threshold = gate_threshold(knowledge_type)
     if override is not None and override not in OVERRIDE_ACTIONS:
         raise ValueError(f"unknown override action: {override!r}")
-    today = today or date.today()
+    today = today or local_today()
 
     obs = _normalise(observations)
     values = [v for _, v, _, _ in obs]

@@ -3,7 +3,6 @@
 Each route composes the aggregation helpers from ``app.services.quest_centre``
 into the shapes consumed by the quest-centre frontend widgets.
 """
-from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from sqlalchemy import func
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Character, LifeArea, Mission, Quest, ScheduleEvent, User
 from app.services.quest_centre import (
@@ -64,7 +64,7 @@ def get_quest_centre_life_areas(db: Session = Depends(get_db)):
     """Life areas incl. ``target_days``, ``status`` and computed
     ``complete_in_days`` (``target_days - days since creation``)."""
     areas = db.query(LifeArea).order_by(LifeArea.sort_order, LifeArea.id).all()
-    today = date.today()
+    today = local_today()
     result: list[dict[str, Any]] = []
     for area in areas:
         days_since = (today - area.created_at.date()).days if area.created_at else 0

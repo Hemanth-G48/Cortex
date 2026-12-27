@@ -36,6 +36,7 @@ from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import LearningPlan, LearningTask
 from app.services.ai_client import ai_available, generate_json
 from app.services.kb.budget import budget_allows, record_generation
@@ -267,7 +268,7 @@ def _day_free(db: Session, user_id: int, offset: int, mode: str, params: dict) -
     """
     from app.services.day_plan import DAY_END, DAY_START, busy_intervals
 
-    busy = busy_intervals(db, user_id, date.today() + timedelta(days=offset))
+    busy = busy_intervals(db, user_id, local_today() + timedelta(days=offset))
     if mode == "time_slots":
         windows = _free_windows(params["time_slots"], busy)
         return sum(b - a for a, b in windows), [_fmt_window(a, b) for a, b in windows]
@@ -281,7 +282,7 @@ def _days_payload(
     day_slots: dict[int, list[str]] | None = None,
     marks: dict[int, dict] | None = None,
 ) -> list[dict]:
-    start = date.today()
+    start = local_today()
     out: list[dict] = []
     for index, (offset, tasks) in enumerate(buckets, start=1):
         d = start + timedelta(days=offset)
@@ -455,7 +456,7 @@ def accept_proposal(db: Session, plan: LearningPlan) -> dict:
         tasks = {t.id: t for t in _ordered_tasks(db, plan)}
         current = _layout(stored)
         made = proposal.get("generated_at") or ""
-        today = date.today()
+        today = local_today()
         days = [{**{k: v for k, v in day.items() if k != "tasks"}, "tasks": [
             _day_task_dict(tasks[st["task_id"]], {k: st[k] for k in _MARK_KEYS if k in st})
             for st in day.get("tasks") or [] if st["task_id"] in tasks
@@ -579,7 +580,7 @@ def _build_schedule(
     # P6-20. A task whose day passed undone is missed and placed again; its counter goes up once, when the proposal
     # is accepted (P6-21), so building a proposal twice counts nothing. A task the learner edited keeps the day it has
     # in the stored schedule. Done tasks are never scheduled and never counted.
-    today = date.today()
+    today = local_today()
     placed = _stored_dates(plan)
     missed = [t for t in todo if placed.get(t.id, today) < today]
     pinned: dict[int, list[LearningTask]] = {}

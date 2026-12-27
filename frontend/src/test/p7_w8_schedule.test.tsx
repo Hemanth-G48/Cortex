@@ -20,7 +20,7 @@ describe('W8 accessibility: Schedule form', () => {
 
   it('p7_form_fields_have_labels', async () => {
     renderE3(<Schedule />, { hub: 'courses', tab: 'timetable' });
-    fireEvent.click(await screen.findByRole('button', { name: 'New event' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'New event' }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'New event' });
 
     expect(within(dialog).getByLabelText(/Event title/)).toBeInTheDocument();

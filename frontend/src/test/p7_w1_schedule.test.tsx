@@ -21,7 +21,7 @@ describe('FN-32 Schedule time validation', () => {
   it('p7_schedule_rejects_end_before_start', async () => {
     renderE3(<Schedule />, { hub: 'courses', tab: 'timetable' });
     // The new-event action lives in the hub header (the tab itself is header-less).
-    fireEvent.click(await screen.findByRole('button', { name: 'New event' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'New event' }))[0]);
     const dialog = await screen.findByRole('dialog', { name: 'New event' });
     fireEvent.change(within(dialog).getByLabelText(/Event title/), { target: { value: 'Lab' } });
     const start = within(dialog).getByLabelText('Start time');

@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.models import AiLog
@@ -205,3 +206,32 @@ class TestCommitRule:
         finally:
             db_session.commit = real_commit
         assert commits == [1]
+
+
+def _locked(*_args, **_kwargs):
+    raise OperationalError("INSERT", {}, Exception("database is locked"))
+
+
+class TestBestEffort:
+    """P8-IMP: a failed impression write must not turn the read into a 500."""
+
+    def test_get_recommendations_still_serves_when_logging_fails(self, client, db_session, monkeypatch, caplog):
+        token = _signup(client, "wj3-besteffort", "wj3-besteffort@test.com")
+        _vault(client, token)
+        monkeypatch.setattr(rec_service, "add_state_if_absent", _locked)
+
+        with caplog.at_level("WARNING", logger=rec_service.logger.name):
+            resp = client.get("/api/kb/recommendations?limit=5", headers=_auth(token))
+
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["items"]
+        assert any("impressions not logged" in r.getMessage() for r in caplog.records)
+
+    def test_mid_turn_caller_still_sees_the_error(self, client, db_session, monkeypatch):
+        # Without commit the caller owns the transaction; swallowing here would hide a broken session.
+        token = _signup(client, "wj3-midturn", "wj3-midturn@test.com")
+        uid = decode_bearer_token(token)["user_id"]
+        monkeypatch.setattr(rec_service, "add_state_if_absent", _locked)
+
+        with pytest.raises(OperationalError):
+            rec_service.record_impressions(db_session, uid, [_item("study:9", "9" * 64)], day=date(2026, 12, 27))

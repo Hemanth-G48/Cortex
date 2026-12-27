@@ -972,53 +972,28 @@
     ],
     "weak_areas": [
       {
-        "classification": "weak",
+        "classification": "learning",
         "score": 0.2779,
+        "state": "learning",
         "subject_id": 1,
         "topic_id": 4,
         "topic_name": "S0 T3"
       },
       {
-        "classification": "weak",
-        "score": 0.2984,
-        "subject_id": 3,
-        "topic_id": 22,
-        "topic_name": "S2 T5"
-      },
-      {
-        "classification": "weak",
-        "score": 0.3183,
-        "subject_id": 1,
-        "topic_id": 6,
-        "topic_name": "S0 T5"
-      },
-      {
-        "classification": "weak",
-        "score": 0.3485,
-        "subject_id": 1,
-        "topic_id": 3,
-        "topic_name": "S0 T2"
-      },
-      {
-        "classification": "weak",
-        "score": 0.3559,
-        "subject_id": 2,
-        "topic_id": 15,
-        "topic_name": "S1 T6"
-      },
-      {
-        "classification": "weak",
+        "classification": "learning",
         "score": 0.3631,
+        "state": "learning",
         "subject_id": 1,
         "topic_id": 8,
         "topic_name": "S0 T7"
       },
       {
-        "classification": "weak",
-        "score": 0.3692,
-        "subject_id": 2,
-        "topic_id": 13,
-        "topic_name": "S1 T4"
+        "classification": "learning",
+        "score": 0.2984,
+        "state": "learning",
+        "subject_id": 3,
+        "topic_id": 22,
+        "topic_name": "S2 T5"
       }
     ]
   }

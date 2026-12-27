@@ -154,3 +154,12 @@
 }
 
 .sb-wrap { overflow-wrap: anywhere; }
+
+/* Intelligence: forecast chart and fixed-width progress */
+.sb-forecast { width: 100%; max-width: 26rem; height: auto; background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
+.sb-forecast-line { stroke: var(--ds-chart-1); stroke-width: 1.5; }
+.sb-forecast-dot { fill: var(--ds-chart-1); }
+.sb-forecast-target { stroke: var(--ds-success); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.sb-forecast-target.is-risk { stroke: var(--ds-danger); }
+.sb-progress-fixed { width: 7.5rem; flex: none; }
+.sb-feature { min-width: 6rem; }

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -102,6 +103,15 @@ def _legacy_pool(db: Session, user_id: int, *, apply_dismissals: bool) -> list[d
             4,
         )
     return pool
+
+
+_ID_LIKE = re.compile(r"^[0-9a-f-]{16,}$", re.I)
+
+
+def _human_title(title: str | None, fallback: str) -> str:
+    """A title a person can read. A stored id or hash (an upload with no filename keeps its uuid) or a blank title gets the fallback."""
+    text = (title or "").strip()
+    return fallback if not text or _ID_LIKE.match(text) else text
 
 
 def _base(domain: str, target_id: int, title: str) -> dict:
@@ -196,7 +206,7 @@ def _revisit_candidates(db: Session, user_id: int) -> list[dict]:
         if doc.id in seen_docs:
             continue
         seen_docs.add(doc.id)
-        c = _base("revisit", doc.id, doc.title or f"doc {doc.id}")
+        c = _base("revisit", doc.id, _human_title(doc.title, "Untitled note"))
         c["weakness"] = 1.0 - (mem.strength or 0.0)
         c["urgency"] = 1.0 - (mem.strength or 0.0)
         c["readiness"] = 1.0  # user has met the concept
@@ -232,7 +242,7 @@ def _read_candidates(db: Session, user_id: int) -> list[dict]:
     for doc in docs:
         if doc.id in summarized:
             continue
-        c = _base("read", doc.id, doc.title or f"doc {doc.id}")
+        c = _base("read", doc.id, _human_title(doc.title, "Untitled note"))
         c["weakness"] = 0.5
         c["urgency"] = 0.6
         c["readiness"] = 1.0
@@ -423,7 +433,7 @@ def _note_candidates(db: Session, user_id: int, queries: list[str], seen: set[st
             if key in seen:
                 continue
             seen.add(key)
-            title = item["label"].removeprefix("Note: ")
+            title = _human_title(item["label"].removeprefix("Note: "), "Untitled note")
             reason = f"because your note matches '{query}'"
             out.append(
                 {

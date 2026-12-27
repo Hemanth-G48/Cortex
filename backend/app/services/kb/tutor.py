@@ -956,6 +956,21 @@ def tutor_chat_events(
     yield "done", _finish_turn(db, user_id, turn, answer, used_ai, mode, None)
 
 
+_NO_NOTE_LINE = "I don't have this in your Second Brain yet. Add a note about it and I'll be able to help."
+
+
+def _quotable(message: str, items: list[dict]) -> list[dict]:
+    """The top notes the no-provider reply may quote: those that pass the model path's question gate.
+
+    The gate is ``grounding.answers_question`` (the per-block check the model path applies to its citations).
+    The turn-level off-topic gate only asks whether the question shares a word with the top passages as a
+    group, so a note unrelated to the question could ride along with one that is related (report 9b, defect 3).
+    """
+    top = items[:3]
+    keep = grounding.answers_question(message, [(message, n) for n in range(1, len(top) + 1)], top)
+    return [item for item, ok in zip(top, keep) if ok]
+
+
 def _fallback_answer(message: str, items: list[dict], data_summary: str = "") -> str:
     """Deterministic cited fallback (phrase 9) — no LLM, always cited.
 
@@ -963,12 +978,13 @@ def _fallback_answer(message: str, items: list[dict], data_summary: str = "") ->
     the no-provider reply is a grounded summary too.
     """
     if not items:
-        return (
-            "I don't have this in your Second Brain yet. Add a note about it and "
-            "I'll be able to help."
-        )
+        return _NO_NOTE_LINE
+    quoted = _quotable(message, items)
+    if not quoted:
+        # No retrieved note addresses the question: say so, and keep the Cortex-data answer if there is one.
+        return "\n".join((["From your Cortex data:", data_summary] if data_summary else []) + [_NO_NOTE_LINE])
     lines = (["From your Cortex data:", data_summary] if data_summary else []) + ["Here's what your notes say:"]
-    for i, item in enumerate(items[:3], start=1):
+    for i, item in enumerate(quoted, start=1):
         src = grounding.source_label(item)
         # The passage itself as one plain line — not the search highlight,
         # whose <mark> tags would show up raw in the chat.

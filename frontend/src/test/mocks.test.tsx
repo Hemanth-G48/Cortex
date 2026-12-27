@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mocks } from '../pages/Mocks';
 import { api, endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 const mockPaper = (overrides: Record<string, unknown> = {}) => ({
   id: 5,
@@ -58,6 +59,7 @@ vi.mock('../services/api', () => ({
 }));
 
 beforeEach(() => {
+    resetPracticeSessions();
   vi.clearAllMocks();
   vi.mocked(endpoints.subjects.list).mockResolvedValue({
     items: [{ id: 1, status: 'confirmed', curriculum_subject_id: 1, parsed: { title: 'Biology' } }],
@@ -89,7 +91,7 @@ describe('Mocks page lifecycle (M7)', () => {
         <Mocks />
       </MemoryRouter>,
     );
-    const startBtn = await screen.findByRole('button', { name: /▶ Start/i });
+    const startBtn = await screen.findByRole('button', { name: /Start/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
 
@@ -113,7 +115,7 @@ describe('Mocks page lifecycle (M7)', () => {
         <Mocks />
       </MemoryRouter>,
     );
-    const resumeBtn = await screen.findByRole('button', { name: /▶ Resume/i });
+    const resumeBtn = await screen.findByRole('button', { name: /Resume/i });
     await waitFor(() => expect((resumeBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(resumeBtn);
 
@@ -133,7 +135,7 @@ describe('Mocks page lifecycle (M7)', () => {
         <Mocks />
       </MemoryRouter>,
     );
-    const startBtn = await screen.findByRole('button', { name: /▶ Start/i });
+    const startBtn = await screen.findByRole('button', { name: /Start/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
 

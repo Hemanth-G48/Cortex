@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Practice } from '../pages/Practice';
 import { endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 const Q1 = {
   id: 1, topic_id: 7, topic_name: 'Cells', question: 'First adaptive question?',
@@ -27,6 +28,7 @@ vi.mock('../services/api', () => ({
 }));
 
 beforeEach(() => {
+    resetPracticeSessions();
   window.history.replaceState({}, '', '/');
   vi.clearAllMocks();
   vi.mocked(endpoints.subjects.list).mockResolvedValue({
@@ -50,7 +52,7 @@ beforeEach(() => {
 describe('Practice result (P7 W6)', () => {
   it('p7_practice_result_links_topic', async () => {
     render(<MemoryRouter><Practice /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);

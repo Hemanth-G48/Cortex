@@ -25,7 +25,7 @@ import type { Character, GamificationProfile, JournalEntry, Mission, MissionTask
 import type { StudyPlan, StudyPlanWeek } from '../types/study-plan'
 import type { DependencyGraph, KbConceptGap, RoadmapItem, SubjectProfile, SubjectProfileStatus, TimeBudgetResponse, TopicItem, TopicOutcome, TopicStatus, UnitMatchCandidate, UserPreference } from '../types/subject'
 import type { Summary, SummaryGenerateResponse } from '../types/summary'
-import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
+import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectChecklistItem, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
 import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, TutorTranscriptResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorJournalSaveResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
@@ -442,7 +442,7 @@ export const endpoints = {
     delete: (id: number) => api.del<{ ok: boolean }>(`/projects/${id}`),
     summary: (id: number) => api.get<ProjectSummary>(`/projects/${id}/summary`),
     summaries: () => api.get<Record<string, ProjectSummary>>('/projects/summaries'),
-    tasks: (id: number) => api.get<ProjectTask[]>(`/projects/${id}/tasks`),
+    tasks: (id: number) => api.get<ProjectChecklistItem[]>(`/projects/${id}/tasks`),
     createTask: (d: Partial<ProjectTask>) => api.post<ProjectTask>('/project-tasks', d),
     updateTask: (id: number, d: Partial<ProjectTask>) => api.put<ProjectTask>(`/project-tasks/${id}`, d),
     deleteTask: (id: number) => api.del<{ ok: boolean }>(`/project-tasks/${id}`),

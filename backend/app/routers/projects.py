@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Project, ProjectTask
 from app.schemas.project import (
-    ProjectCreate, ProjectResponse,
+    ProjectChecklistItem, ProjectCreate, ProjectResponse,
     ProjectTaskCreate, ProjectTaskResponse, ProjectTaskUpdate,
 )
-from app.services.project_progress import task_counts
+from app.services.project_progress import checklist, task_counts
 from app.services.users import owner_id_for
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -48,9 +48,9 @@ def update_project(project_id: int, data: ProjectCreate, db: Session = Depends(g
 
 
 # Project Tasks
-@router.get("/projects/{project_id}/tasks", response_model=List[ProjectTaskResponse])
+@router.get("/projects/{project_id}/tasks", response_model=List[ProjectChecklistItem])
 def list_project_tasks(project_id: int, db: Session = Depends(get_db)):
-    return db.query(ProjectTask).filter(ProjectTask.project_id == project_id).all()
+    return checklist(db, project_id)
 
 
 @router.post("/project-tasks", response_model=ProjectTaskResponse)

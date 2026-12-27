@@ -100,14 +100,16 @@ const ReportDetail = ({ habitId }: { habitId: number }) => {
         <PageState request={habits} what="this habit" skeleton={<DetailSkeleton />}>
           {() => {
             if (!habit) return null;
+            // A failed stats call reads "Not available", never 0.
+            const statsMissing = stats.status === 'error' ? 'Not available' : '';
             const graph = stats.data?.streak_graph ?? [];
             const days = heatmap.data?.days ?? [];
             const logged = days.filter((d) => d.completed).length;
             return (
               <div className="hb-page">
                 <div className="hb-stats">
-                  <StatCard label="Records this month" value={stats.data ? stats.data.records_this_month : 'Not available'} />
-                  <StatCard label="Days missed" value={stats.data ? stats.data.days_missed : 'Not available'} />
+                  <StatCard label="Records this month" value={stats.data ? stats.data.records_this_month : statsMissing} loading={stats.status === 'loading'} />
+                  <StatCard label="Days missed" value={stats.data ? stats.data.days_missed : statsMissing} loading={stats.status === 'loading'} />
                   <StatCard label="Current streak" value={`${habit.current_streak}d`} />
                   <StatCard label="Longest streak" value={`${habit.longest_streak}d`} />
                   {stats.data?.is_new_record && <StatCard label="Status" value="New record" />}

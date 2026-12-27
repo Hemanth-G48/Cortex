@@ -83,7 +83,7 @@ function CalendarSkeleton() {
 
 export default function CalendarPage() {
   const { t, i18n } = useTranslation()
-  const confirm = useConfirm()
+  const ask = useConfirm()
   const calendarsRequest = useCalendars()
   const calendars = calendarsRequest.data
   const [cursor, setCursor] = useState(() => new Date())
@@ -343,7 +343,7 @@ export default function CalendarPage() {
       return
     }
     setPanel(null)
-    const ok = await confirm({
+    const ok = await ask({
       title: t('Delete event?'),
       message: `“${item.title || t('(No title)')}” will be removed from your calendar. You can undo this right after.`,
       confirmLabel: t('Delete event'),
@@ -352,7 +352,7 @@ export default function CalendarPage() {
     if (ok) void removeEvent.mutate({ item, scope: 'all' })
   }
   const deleteCalendarEntry = async (calendar: api.CalendarEntry) => {
-    const ok = await confirm({
+    const ok = await ask({
       title: t('Delete calendar and its events?'),
       message: `“${calendar.name || t('My calendar')}” and every event in it will be deleted. This cannot be undone.`,
       confirmLabel: t('Delete calendar'),

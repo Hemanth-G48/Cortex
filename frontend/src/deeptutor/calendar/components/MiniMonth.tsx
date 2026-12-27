@@ -53,14 +53,9 @@ export function MonthYearPicker({
   return (
     <div className="dt-cal-ym-picker">
       <div className="dt-cal-ym-head">
-        <button
-          type="button"
-          aria-label={t(pickingYear ? 'Previous' : 'Previous year')}
-          className="dt-cal-icon-button"
-          onClick={() => (pickingYear ? setYearStart(s => s - 12) : setYear(y => y - 1))}
-        >
-          <ChevronLeft size={15} strokeWidth={1.8} />
-        </button>
+        <IconButton size="sm" variant="ghost" aria-label={t(pickingYear ? 'Previous' : 'Previous year')} onClick={() => (pickingYear ? setYearStart(s => s - 12) : setYear(y => y - 1))}>
+          <ChevronLeft size={16} aria-hidden />
+        </IconButton>
         <button
           type="button"
           className="dt-cal-ym-year"
@@ -73,14 +68,9 @@ export function MonthYearPicker({
           <span>{pickingYear ? yearRange : year}</span>
           <ChevronDown size={13} strokeWidth={1.8} aria-hidden />
         </button>
-        <button
-          type="button"
-          aria-label={t(pickingYear ? 'Next' : 'Next year')}
-          className="dt-cal-icon-button"
-          onClick={() => (pickingYear ? setYearStart(s => s + 12) : setYear(y => y + 1))}
-        >
-          <ChevronRight size={15} strokeWidth={1.8} />
-        </button>
+        <IconButton size="sm" variant="ghost" aria-label={t(pickingYear ? 'Next' : 'Next year')} onClick={() => (pickingYear ? setYearStart(s => s + 12) : setYear(y => y + 1))}>
+          <ChevronRight size={16} aria-hidden />
+        </IconButton>
       </div>
       {pickingYear ? (
         <div className="dt-cal-ym-grid" role="group" aria-label={yearRange}>

@@ -27,7 +27,7 @@ export const RewardCenter = () => {
   const board = useBoard();
   const request = tab === 'available' ? available : claimed;
   // The wallet balance: the character's XP. Unknown (request failed) means the server decides on claim.
-  const balance = character.data?.xp ?? board.data?.characters.total_xp ?? null;
+  const balance = character.data?.xp ?? board.data?.characters?.total_xp ?? null;
 
   useEffect(() => {
     if (params.get('new') !== '1') return;

@@ -59,7 +59,7 @@ export const Character = () => {
 
   return (
     <div className="qc-page">
-      <PageState request={character} what="your character" empty={{ title: 'No character yet', description: 'Seed the RPG module to create one.' }} isEmpty={(c) => !c}>
+      <PageState request={character} what="character" empty={{ title: 'No character yet', description: 'Seed the RPG module to create one.' }} isEmpty={(c) => !c}>
         {(char) => {
           const into = char.xp - (char.level - 1) * 1000;
           const stats = STATS.map((s) => {

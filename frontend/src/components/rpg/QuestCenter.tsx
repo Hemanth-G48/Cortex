@@ -73,12 +73,12 @@ export const QuestCenter = () => {
 
   const all = quests.data ?? [];
   const local = { open: all.filter((q) => q.status !== 'Completed').length, completed: all.filter((q) => q.status === 'Completed').length, xp: all.filter((q) => q.status === 'Completed').reduce((s, q) => s + q.xp_reward, 0) };
-  const b = board.data;
+  const b = board.data; // optional; partial boards are tolerated
   // The board is account-wide; without it the tiles only count the loaded list.
   const scope = b || !category ? 'all categories' : category;
-  const activeCount = b ? b.quests.open : local.open;
-  const completedCount = b ? b.quests.completed : local.completed;
-  const earnedXp = b ? Math.max(b.characters.total_xp, local.xp) : local.xp;
+  const activeCount = b?.quests ? b.quests.open : local.open;
+  const completedCount = b?.quests ? b.quests.completed : local.completed;
+  const earnedXp = b?.characters ? Math.max(b.characters.total_xp, local.xp) : local.xp;
   const filtersActive = [category, priority, search].filter(Boolean).length;
   const items = filterQuests(scoped, tab, today);
 

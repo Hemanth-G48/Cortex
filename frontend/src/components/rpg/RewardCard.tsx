@@ -41,7 +41,7 @@ export const RewardCard = ({ reward, balance, onEdit }: Props) => {
   return (
     <li className={`qc-card qc-item${claimed ? ' is-done' : ''}`}>
       <div className="qc-item-head">
-        <h3 className="qc-item-title">{reward.title}</h3>
+        <h3 id={`reward-${reward.id}-title`} className="qc-item-title">{reward.title}</h3>
         <Badge tone="info">{reward.xp_cost} XP</Badge>
       </div>
       {reward.description && <p className="qc-item-desc">{reward.description}</p>}
@@ -53,7 +53,7 @@ export const RewardCard = ({ reward, balance, onEdit }: Props) => {
       {reward.claimed_date && <div className="qc-item-due">Claimed {reward.claimed_date}</div>}
       <div className="qc-item-foot">
         {claimed ? <span className="qc-muted">Claimed</span> : (
-          <Button variant="primary" size="sm" disabled={short} loading={claim.isPending} onClick={() => void doClaim()} aria-label={`Claim ${reward.title}`}>Claim</Button>
+          <Button variant="primary" size="sm" disabled={short} loading={claim.isPending} onClick={() => void doClaim()} aria-describedby={`reward-${reward.id}-title`}>Claim</Button>
         )}
         {!claimed && (
           <div className="qc-item-foot-end">

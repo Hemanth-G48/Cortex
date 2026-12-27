@@ -47,9 +47,9 @@ export const MissionCenter = () => {
   usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New mission</Button>);
 
   const all = missions.data ?? [];
-  const byStatus = board.data?.missions.by_status;
+  const byStatus = board.data?.missions?.by_status;
   const countFor = (t: (typeof TABS)[number]) =>
-    t.status ? byStatus?.[t.status] ?? all.filter((m) => m.status === t.status).length : board.data?.missions.total ?? all.length;
+    t.status ? byStatus?.[t.status] ?? all.filter((m) => m.status === t.status).length : board.data?.missions?.total ?? all.length;
 
   const shown = all.filter((m) => {
     const status = TABS.find((t) => t.id === tab)?.status;

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
 import { endpoints, type KbExamReadiness } from '../services/api';
+import { useRequest } from '../data/useRequest';
 
 /**
- * Exam readiness for the Dashboard card (P6-27 contract, P7 placement).
+ * Exam readiness for the Overview card (P6-27 contract, P7 placement).
  *
  * Picks the first subject that has topics (the mastery overview lists topics
  * with their subject id). Any failure, including a missing route on an older
@@ -17,32 +17,22 @@ export interface ExamReadinessState {
   reload: () => void;
 }
 
+/** null = nothing usable to show (no subject with topics, or only empty buckets). */
+const fetchReadiness = async (): Promise<KbExamReadiness | null> => {
+  const overview = await endpoints.kb.mastery.overview();
+  const subjectId = overview.items.find((t) => t.subject_id != null)?.subject_id ?? null;
+  if (subjectId == null) return null;
+  const res = await endpoints.kb.examReadiness.get(subjectId);
+  const b = res.buckets;
+  return b.strong.length + b.weak.length + b.prerequisite_gaps.length > 0 ? res : null;
+};
+
 export const useExamReadiness = (): ExamReadinessState => {
-  const [status, setStatus] = useState<ExamReadinessStatus>('loading');
-  const [data, setData] = useState<KbExamReadiness | null>(null);
-
-  const load = useCallback(async () => {
-    setStatus('loading');
-    try {
-      const overview = await endpoints.kb.mastery.overview();
-      const subjectId = overview.items.find((t) => t.subject_id != null)?.subject_id ?? null;
-      if (subjectId == null) {
-        setData(null);
-        setStatus('empty');
-        return;
-      }
-      const res = await endpoints.kb.examReadiness.get(subjectId);
-      const b = res.buckets;
-      const usable = b.strong.length + b.weak.length + b.prerequisite_gaps.length > 0;
-      setData(usable ? res : null);
-      setStatus(usable ? 'ok' : 'empty');
-    } catch {
-      setData(null);
-      setStatus('error');
-    }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  return { status, data, reload: () => void load() };
+  const req = useRequest<KbExamReadiness | null>(['exam-readiness'], () => fetchReadiness());
+  const status: ExamReadinessStatus = req.isFetching
+    ? 'loading'
+    : req.error ? 'error'
+      : req.data === undefined ? 'loading'
+        : req.data === null ? 'empty' : 'ok';
+  return { status, data: req.data ?? null, reload: req.reload };
 };

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ApiError } from '../data/errors';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Today } from '../pages/Today';
@@ -113,9 +114,9 @@ describe('Today task toggle (phase 7, F-C)', () => {
     // Busy while the toggle is in flight.
     expect(box).toBeDisabled();
 
-    failToggle(new Error('Block is locked by a running session'));
+    failToggle(new ApiError({ kind: 'http', status: 409, detail: 'Block is locked by a running session', method: 'POST', message: 'API 409: Block is locked by a running session' }));
     // The failure is reported as an error toast, and the box is usable again.
-    const message = await screen.findByText('Block is locked by a running session');
+    const message = await screen.findByText(/Block is locked by a running session/);
     expect(message.closest('.toast-container')).not.toBeNull();
     expect(message.closest('.toast-error')).not.toBeNull();
     expect(box).not.toBeDisabled();
@@ -158,7 +159,7 @@ describe('Today (start-session flow)', () => {
     await waitFor(() => expect(screen.getByTestId('launched-session')).toBeInTheDocument());
 
     // The timer page owns pomodoros: Today links there and creates no session.
-    expect(screen.getByRole('link', { name: '🍅 Open pomodoro timer' })).toHaveAttribute('href', '/pomodoro');
+    expect(screen.getByRole('link', { name: 'Open focus timer' })).toHaveAttribute('href', '/today?tab=focus');
     expect(endpoints.kb.sessions.pomodoro).not.toHaveBeenCalled();
   });
 

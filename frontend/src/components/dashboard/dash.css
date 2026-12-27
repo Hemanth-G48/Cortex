@@ -1,0 +1,173 @@
+/* D1: Overview and My Day. Tokens only (design/tokens.css). One stylesheet for the cards, rows and
+   layout both screens share; imported by the components that use it. */
+
+/* ── Layout ── */
+.md-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--ds-space-4);
+  align-items: start;
+}
+.md-col { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.md-stack { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.md-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ds-space-4);
+  align-items: stretch;
+}
+@media (max-width: 62rem) {
+  .md-columns, .md-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Card ── */
+.md-card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4) var(--ds-space-5);
+  min-width: 0;
+}
+.md-card-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-3);
+}
+.md-card-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); line-height: var(--ds-leading-snug); }
+.md-card-sub { font-size: var(--ds-text-xs); color: var(--ds-text-muted); margin-top: var(--ds-space-1); }
+.md-card-tools { display: flex; align-items: center; gap: var(--ds-space-1); flex-shrink: 0; }
+/* Layout controls stay in the tab order; they appear on hover and keyboard focus. */
+.md-card-controls { display: inline-flex; gap: var(--ds-space-1); opacity: 0; transition: opacity var(--ds-duration-fast) var(--ds-ease-standard); }
+.md-card:hover .md-card-controls, .md-card:focus-within .md-card-controls { opacity: 1; }
+.md-card-foot { margin-top: var(--ds-space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.md-card.is-accent { border-inline-start: 3px solid var(--ds-primary); }
+
+/* ── Lists and rows ── */
+.md-list { list-style: none; margin: 0; padding: 0; }
+.md-row {
+  display: flex; align-items: center; gap: var(--ds-space-3);
+  min-height: var(--ds-control-lg);
+  padding: var(--ds-space-1) 0;
+  border-bottom: 1px solid var(--ds-border);
+  font-size: var(--ds-text-sm); color: var(--ds-text);
+}
+.md-row:last-child { border-bottom: 0; }
+.md-row-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.md-row-main { color: var(--ds-text); text-decoration: none; }
+a.md-row-main:hover { color: var(--ds-primary); text-decoration: underline; }
+a.md-row { text-decoration: none; }
+a.md-row:hover .md-row-main { color: var(--ds-primary); }
+.md-row.is-done .md-row-main { text-decoration: line-through; color: var(--ds-text-muted); }
+.md-row-detail { padding: 0 0 var(--ds-space-2) var(--ds-space-8); }
+.md-time {
+  flex-shrink: 0; min-width: 6.25rem;
+  font-family: var(--ds-font-mono); font-size: var(--ds-text-xs); color: var(--ds-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.md-lead { flex-shrink: 0; display: inline-flex; align-items: center; }
+
+/* ── Text roles ── */
+.md-label {
+  font-size: var(--ds-text-2xs); font-weight: var(--ds-weight-semibold);
+  letter-spacing: var(--ds-tracking-caps); text-transform: uppercase; color: var(--ds-text-muted);
+  margin: var(--ds-space-4) 0 var(--ds-space-1);
+}
+.md-label:first-child { margin-top: 0; }
+.md-meta { font-size: var(--ds-text-xs); color: var(--ds-text-muted); line-height: var(--ds-leading-snug); }
+.md-body { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); line-height: var(--ds-leading-normal); }
+.md-empty { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin: var(--ds-space-1) 0; }
+.md-note { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); margin: var(--ds-space-2) 0 0; }
+.md-note.is-error { color: var(--ds-danger); }
+.md-note.is-warning { color: var(--ds-warning); }
+.md-inline-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); padding: var(--ds-space-1) 0; }
+.md-inline-status.is-error { color: var(--ds-danger); }
+.md-link { color: var(--ds-primary); font-size: var(--ds-text-sm); text-decoration: none; }
+.md-link:hover { text-decoration: underline; }
+.md-strong { font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-ul { margin: var(--ds-space-1) 0 0; padding-left: var(--ds-space-4); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+
+/* ── Hero (Overview) ── */
+.md-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-4); }
+.md-hero-title { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-hero-date { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); margin-top: var(--ds-space-1); }
+.md-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+.md-next-title { font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-next-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-4); flex-wrap: wrap; }
+
+/* ── Item cards inside a section (recommendations, risks, proposal blocks) ── */
+.md-item {
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-3) var(--ds-space-4); margin-top: var(--ds-space-3);
+  background: var(--ds-surface);
+}
+.md-item:first-child { margin-top: 0; }
+.md-item-head { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
+.md-item-title { flex: 1; min-width: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-item-meta { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); margin-top: var(--ds-space-2); font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.md-item-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
+.md-item-line { font-size: var(--ds-text-sm); color: var(--ds-text); margin-top: var(--ds-space-2); line-height: var(--ds-leading-snug); }
+.md-item-line .md-meta { display: inline; }
+
+/* ── Stat rows (evening review, week) ── */
+.md-stat { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) 0; border-bottom: 1px solid var(--ds-border); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.md-stat:last-of-type { border-bottom: 0; }
+.md-stat > span:first-child { flex: 1; }
+.md-stat strong { color: var(--ds-text); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
+
+/* ── Callouts (session running, day review) ── */
+.md-callout {
+  margin-top: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius-md); border: 1px solid var(--ds-primary); background: var(--ds-primary-subtle);
+}
+.md-callout.is-info { border-color: var(--ds-info-border); background: var(--ds-info-subtle); }
+.md-callout.is-warning { border-color: var(--ds-warning-border); background: var(--ds-warning-subtle); }
+.md-callout .md-callout-title { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-caps); text-transform: uppercase; color: var(--ds-text); }
+
+/* ── Forms inside cards ── */
+.md-form { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.md-form-row { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+.md-form-row > * { flex: 1; min-width: 9rem; }
+.md-textarea { width: 100%; resize: vertical; }
+
+/* ── State label (mastery) ── */
+.md-state { display: inline-flex; flex-direction: column; gap: 0; }
+.md-state-name { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); }
+.md-state-reason { font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+
+/* ── Focus timer ── */
+.md-timer { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-6) 0; }
+.md-ring { position: relative; width: 14rem; height: 14rem; display: grid; place-items: center; }
+.md-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.md-ring-track { stroke: var(--ds-border); }
+.md-ring-anim { transition: stroke-dashoffset var(--ds-duration-slow) var(--ds-ease-standard); }
+.md-ring-arc { stroke: var(--ds-primary); }
+.md-ring.is-break .md-ring-arc { stroke: var(--ds-success); }
+.md-ring-center { position: relative; text-align: center; }
+.md-ring-time { font-size: var(--ds-text-3xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; }
+.md-ring-mode { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-caps); color: var(--ds-text-secondary); text-transform: uppercase; }
+.md-timer-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ds-space-2); }
+.md-focus-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--ds-space-4); align-items: start; }
+@media (max-width: 62rem) { .md-focus-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Reminders ── */
+.md-reminder-icon { flex-shrink: 0; display: inline-flex; color: var(--ds-text-secondary); }
+.md-reminder-body { flex: 1; min-width: 0; }
+.md-reminder-title { color: var(--ds-text); }
+.md-reminder-title.is-done { text-decoration: line-through; color: var(--ds-text-muted); }
+
+/* ── Definition rows (exam readiness) ── */
+.md-defs { margin: 0; }
+.md-def { display: flex; gap: var(--ds-space-4); padding: var(--ds-space-2) 0; border-bottom: 1px solid var(--ds-border); font-size: var(--ds-text-sm); }
+.md-def:last-child { border-bottom: 0; }
+.md-def dt { flex: 0 0 11rem; font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-def dd { margin: 0; flex: 1; min-width: 0; color: var(--ds-text-secondary); }
+
+.md-stale { color: var(--ds-warning); }
+.md-save-status { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+
+/* ── Progress bar (value set through a CSS variable: data-driven width) ── */
+.md-progress { height: var(--ds-space-2); border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden; }
+.md-progress > span { display: block; height: 100%; width: var(--md-progress, 0%); background: var(--ds-primary); border-radius: inherit; }
+
+/* ── Mastery map rows ── */
+.md-mastery-actions { align-items: flex-end; margin-top: var(--ds-space-2); }
+.md-mastery-actions > .md-mastery-type { flex: 0 1 12rem; }

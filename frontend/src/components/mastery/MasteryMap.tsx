@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { endpoints } from '../../services/api';
 import type { KbKnowledgeType, KbMasteryGateTopic, KbMasteryStage } from '../../services/api/types/kb';
+import { Button, Field, Select } from '../../design/ui';
 import { StateLabel } from './StateLabel';
+import '../dashboard/dash.css';
 
 // GAP-01: per-objective mastery gates for one curriculum subject. The stage and
 // the gate come from the server; this component shows them and sends the
@@ -50,45 +52,44 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
 
   if (items === null) {
     return error ? (
-      <div>
-        <p role="alert">{error}</p>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load()}>
-          Retry
-        </button>
+      <div className="md-stack">
+        <p role="alert" className="md-note is-error">{error}</p>
+        <div>
+          <Button size="sm" variant="secondary" onClick={() => void load()}>Retry</Button>
+        </div>
       </div>
     ) : (
-      <p>Loading the mastery map…</p>
+      <p role="status" className="md-meta">Loading the mastery map…</p>
     );
   }
 
   const cleared = items.filter((t) => t.gate.cleared).length;
   return (
-    <section aria-labelledby="mastery-map-heading" style={{ marginBottom: 16 }}>
-      <h3 id="mastery-map-heading">Mastery map</h3>
+    <section aria-labelledby="mastery-map-heading" className="md-stack">
+      <h3 id="mastery-map-heading" className="md-card-title">Mastery map</h3>
       {items.length === 0 ? (
-        <p>No topics in this subject yet.</p>
+        <p className="md-empty">No topics in this subject yet.</p>
       ) : (
-        <p>
+        <p className="md-meta">
           {cleared} of {items.length} objectives cleared
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      <ul style={{ listStyle: 'none', padding: 0 }}>
+      {error && <p role="alert" className="md-note is-error">{error}</p>}
+      <ul className="md-list">
         {items.map((t) => (
-          <li key={t.topic_id} style={{ padding: '8px 0', borderTop: '1px solid var(--border, #e5e7eb)' }}>
+          <li key={t.topic_id} className="md-item">
             <div>
-              <strong>{t.topic_name}</strong> · {STAGE_LABEL[t.stage]}
+              <strong className="md-strong">{t.topic_name}</strong> · {STAGE_LABEL[t.stage]}
               {t.override?.action === 'defer' && ' · deferred'}
             </div>
             <StateLabel state={t.state} reason={t.state_reason} />
-            <div style={{ fontSize: 13, opacity: 0.8 }}>{t.gate.reason}</div>
+            <div className="md-meta">{t.gate.reason}</div>
             {!t.gate.cleared && t.gate.missing.length > 0 && (
-              <div style={{ fontSize: 13 }}>Still needed: {t.gate.missing.join('; ')}</div>
+              <div className="md-meta">Still needed: {t.gate.missing.join('; ')}</div>
             )}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-              <label>
-                Knowledge type{' '}
-                <select
+            <div className="md-form-row md-mastery-actions">
+              <Field label="Knowledge type" className="md-mastery-type">
+                <Select
                   value={t.knowledge_type}
                   disabled={busyTopic === t.topic_id}
                   onChange={(e) =>
@@ -102,23 +103,23 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
                       {k}
                     </option>
                   ))}
-                </select>
-              </label>
+                </Select>
+              </Field>
               {t.override ? (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
+                <Button
+                  size="sm"
+                  variant="secondary"
                   disabled={busyTopic === t.topic_id}
                   onClick={() => act(t.topic_id, () => endpoints.kb.mastery.clearOverride(t.topic_id))}
                 >
                   Remove override
-                </button>
+                </Button>
               ) : (
                 <>
                   {!t.gate.cleared && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       disabled={busyTopic === t.topic_id}
                       onClick={() =>
                         act(t.topic_id, () =>
@@ -130,11 +131,11 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
                       }
                     >
                       Mark mastered
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
+                  <Button
+                    size="sm"
+                    variant="secondary"
                     disabled={busyTopic === t.topic_id}
                     onClick={() =>
                       act(t.topic_id, () =>
@@ -146,7 +147,7 @@ export function MasteryMap({ subjectId }: { subjectId: number }) {
                     }
                   >
                     Defer
-                  </button>
+                  </Button>
                 </>
               )}
             </div>

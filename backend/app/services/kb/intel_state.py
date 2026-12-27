@@ -14,9 +14,12 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.models.kb.intel_state import IntelState
+
+_UNIQUE_KEY = ["user_id", "kind", "item_key"]
 
 
 def _now() -> datetime:
@@ -49,18 +52,42 @@ def put_state(
     payload: Any = None,
     reevaluate_after: datetime | None = None,
 ) -> IntelState:
-    """Insert or update the row for (user, kind, item_key)."""
-    row = get_state(db, user_id, kind, item_key)
-    if row is None:
-        row = IntelState(user_id=user_id, kind=kind, item_key=item_key)
-        db.add(row)
-    row.status = status
-    row.fingerprint = fingerprint
-    row.payload_json = None if payload is None else json.dumps(payload, default=str)
-    row.reevaluate_after = reevaluate_after
-    row.updated_at = _now()
-    db.flush()
-    return row
+    """Insert or update the row for (user, kind, item_key).
+
+    One atomic INSERT ... ON CONFLICT DO UPDATE: two writers racing on the same key both succeed (the later one wins)
+    instead of the select-then-insert losing the race on the unique key.
+    """
+    values = {
+        "status": status,
+        "fingerprint": fingerprint,
+        "payload_json": None if payload is None else json.dumps(payload, default=str),
+        "reevaluate_after": reevaluate_after,
+        "updated_at": _now(),
+    }
+    db.execute(
+        sqlite_insert(IntelState)
+        .values(user_id=user_id, kind=kind, item_key=item_key, **values)
+        .on_conflict_do_update(index_elements=_UNIQUE_KEY, set_=values)
+    )
+    # populate_existing: an object loaded earlier in this session would otherwise keep its stale columns.
+    return db.query(IntelState).filter(
+        IntelState.user_id == user_id, IntelState.kind == kind, IntelState.item_key == item_key
+    ).populate_existing().one()
+
+
+def add_state_if_absent(
+    db: Session, user_id: int, kind: str, item_key: str, *, status: str, fingerprint: str | None = None, payload: Any = None
+) -> bool:
+    """Insert the row unless (user, kind, item_key) already exists. True when this call wrote it."""
+    result = db.execute(
+        sqlite_insert(IntelState)
+        .values(
+            user_id=user_id, kind=kind, item_key=item_key, status=status, fingerprint=fingerprint,
+            payload_json=None if payload is None else json.dumps(payload, default=str), updated_at=_now(),
+        )
+        .on_conflict_do_nothing(index_elements=_UNIQUE_KEY)
+    )
+    return result.rowcount == 1
 
 
 def delete_state(db: Session, user_id: int, kind: str, item_key: str) -> bool:

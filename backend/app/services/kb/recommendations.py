@@ -20,6 +20,7 @@ import hashlib
 import logging
 from datetime import date, datetime, time, timedelta
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -41,7 +42,7 @@ from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
 from app.services.kb import utcnow
-from app.services.kb.intel_state import delete_state, get_state, payload_of, put_state
+from app.services.kb.intel_state import add_state_if_absent, delete_state, payload_of, put_state
 from app.services.kb.mastery import WEAK_LIST_STATES, gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import preference_view
 
@@ -611,18 +612,24 @@ def record_impressions(
     GET route asks for ``commit`` so its impressions persist. Returns the number of new rows.
     """
     day_str = (day or date.today()).isoformat()
-    written = 0
-    for item in items:
-        key = _impression_key(item["id"], item["fingerprint"], day_str)
-        if get_state(db, user_id, IMPRESSION_KIND, key) is not None:
-            continue
-        put_state(
-            db, user_id, IMPRESSION_KIND, key,
-            status="shown", fingerprint=item["fingerprint"], payload={"item": item["id"], "day": day_str},
-        )
-        written += 1
-    if written and commit:
-        db.commit()
+    try:
+        written = 0
+        for item in items:
+            key = _impression_key(item["id"], item["fingerprint"], day_str)
+            written += add_state_if_absent(
+                db, user_id, IMPRESSION_KIND, key,
+                status="shown", fingerprint=item["fingerprint"], payload={"item": item["id"], "day": day_str},
+            )
+        if written and commit:
+            db.commit()
+    except SQLAlchemyError:
+        # Best-effort: a GET route must still serve its list. Only a route that owns the transaction (commit) may
+        # roll back; a mid-turn caller keeps its own transaction and sees the error.
+        if not commit:
+            raise
+        db.rollback()
+        logger.warning("recommendation impressions not logged for user %s", user_id, exc_info=True)
+        return 0
     return written
 
 

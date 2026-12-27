@@ -29,13 +29,13 @@ from app.models import (
     KbDocument,
     KbEdge,
     Project,
-    ProjectTask,
     Task,
     Topic,
     UserMemory,
 )
 from app.models.kb.intel_state import IntelState
 from app.schemas.intel import RecommendationItem
+from app.services.project_progress import task_counts
 from app.services.kb import ai_log as ai_log_service
 from app.services.kb import context as context_service
 from app.services.kb import next_action as next_action_service
@@ -386,11 +386,7 @@ def _project_candidates(db: Session, user_id: int, sources: dict) -> list[dict]:
     rows = db.query(Project).filter(Project.id.in_(ids), Project.user_id == user_id).all()
     out: list[dict] = []
     for p in rows:
-        open_tasks = (
-            db.query(ProjectTask)
-            .filter(ProjectTask.project_id == p.id, ProjectTask.completed.is_(False))
-            .count()
-        )
+        open_tasks = task_counts(db, [p.id]).get(p.id, (0, 0))[1]
         source = f"projects:{p.id}"
         status = p.status or "Not started"
         out.append(

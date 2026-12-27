@@ -57,7 +57,7 @@ describe('TodayCaptures request count (P8-GD-D)', () => {
     await flushCycles(20);
 
     // The result triggers a re-render (the widget shows the note); that must not refetch.
-    expect(screen.getByText('📥 Captured today')).toBeTruthy();
+    expect(screen.getByText('Captured today')).toBeTruthy();
     expect(counts()).toEqual({ notes: 1, logs: 1, journal: 1 });
   });
 

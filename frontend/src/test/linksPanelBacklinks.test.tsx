@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LinksPanel } from '../components/kb/library/DocumentLinksPanel';
 import type { KbLinksResponse } from '../services/api';
+import { readCss } from './cssTokens';
 
 const noop = vi.fn();
 const base = {
@@ -15,14 +16,16 @@ describe('LinksPanel backlinks', () => {
   it('lists incoming links and opens the source note', () => {
     const onOpenDocument = vi.fn();
     render(<LinksPanel {...base} links={links({ backlinks: [bl(7, 'Firewall Fundamentals')], backlinks_total: 1 })} onOpenDocument={onOpenDocument} />);
-    expect(screen.getByText('LINKED FROM (1)')).toBeTruthy();
+    expect(screen.getByText('Linked from (1)')).toBeTruthy();
     fireEvent.click(screen.getByText('Firewall Fundamentals'));
     expect(onOpenDocument).toHaveBeenCalledWith(7);
   });
 
   it('draws the backlink entry without an outlined border (F-21)', () => {
     render(<LinksPanel {...base} links={links({ backlinks: [bl(7, 'Overfitting')], backlinks_total: 1 })} />);
-    expect(screen.getByText('Overfitting').style.borderStyle).toBe('none');
+    // The stylesheet rule for the entry button draws no border (it was inline `borderStyle: none`).
+    expect(screen.getByText('Overfitting')).toHaveClass('sb-item-title');
+    expect(/\.sb-item-title\s*\{[^}]*border:\s*0/.test(readCss('../components/kb/secondBrain.css'))).toBe(true);
   });
 
   it('shows the empty state only for a successful empty response', () => {
@@ -51,7 +54,7 @@ describe('LinksPanel backlinks', () => {
       <LinksPanel {...base} links={links({ backlinks: [bl(1, 'A'), bl(2, 'B')], backlinks_total: 5 })}
         moreBacklinks={[bl(3, 'C')]} onLoadMoreBacklinks={onLoadMoreBacklinks} />,
     );
-    expect(screen.getByText('LINKED FROM (5)')).toBeTruthy();
+    expect(screen.getByText('Linked from (5)')).toBeTruthy();
     expect(screen.getByText('C')).toBeTruthy();
     fireEvent.click(screen.getByText('Show more (2 left)'));
     expect(onLoadMoreBacklinks).toHaveBeenCalledTimes(1);

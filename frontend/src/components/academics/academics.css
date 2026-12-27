@@ -1,0 +1,24 @@
+/* Shared by the Assignments and Exams panels (E3). Tokens only. */
+.acad { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.acad-summary { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }
+.acad-summary-item { white-space: nowrap; }
+.acad-summary-item strong { color: var(--ds-text); font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; }
+.acad-groups { display: flex; flex-direction: column; gap: var(--ds-space-6); }
+.acad-group { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
+.acad-title-cell { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.acad-title-row { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 0; }
+.acad-title { font-weight: var(--ds-weight-medium); color: var(--ds-text); overflow-wrap: anywhere; }
+.acad-title.is-done { color: var(--ds-text-muted); text-decoration: line-through; }
+.acad-sub { font-size: var(--ds-text-xs); color: var(--ds-text-muted); overflow-wrap: anywhere; }
+.acad-muted { color: var(--ds-text-secondary); }
+.acad-due { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-2); align-items: center; }
+.acad-due-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acad-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); }
+.acad-link { color: var(--ds-primary); font-size: var(--ds-text-sm); text-decoration: underline; text-underline-offset: 2px; }
+.acad-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.acad-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3); }
+.acad-hidden-input { display: none; }
+@media (max-width: 640px) { .acad-form-row { grid-template-columns: 1fr; } }
+/* Same column grid in every group table; the tab strip's 1px underline overlap must not show a scrollbar (CR-E3-3). */
+.acad .ds-table { table-layout: fixed; }
+.acad .ds-tabs { scrollbar-width: none; }

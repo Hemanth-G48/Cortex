@@ -50,7 +50,7 @@ describe('front matter is not shown as note text (F-04, F-22)', () => {
 
   it('the drawer chunk list hides a front-matter-only chunk and counts only visible chunks', () => {
     render(<ChunksList chunks={[chunk(1, 0, FRONT), chunk(2, 1, 'Gradient descent minimizes the loss.')]} />);
-    expect(screen.getByText('🧩 Chunks (1)')).toBeTruthy();
+    expect(screen.getByText('Chunks (1)')).toBeTruthy();
     expect(screen.queryByText(/title: Gradient descent/)).toBeNull();
     expect(screen.getByText('Gradient descent minimizes the loss.')).toBeTruthy();
   });

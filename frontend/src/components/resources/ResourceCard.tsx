@@ -1,41 +1,41 @@
-import { resourceIcon, bannerGradient } from '../../utils/placeholders';
+import { Badge } from '../../design/ui';
 
 interface Resource {
   id: string;
   title: string;
   type: string;
-  /** Authoritative vault document type (defect #26) — preferred for the icon. */
+  /** Authoritative vault document type (defect #26): preferred for the label. */
   doc_type?: string | null;
-  url: string;
+  /** A web address opens in a new tab; anything else (a folder path) is shown as text, never as a dead link. */
+  url: string | null;
   description?: string;
 }
 
-interface ResourceCardProps {
-  resource: Resource;
-}
+const isWeb = (url: string | null): url is string => !!url && /^https?:\/\//i.test(url);
 
-/** Resource card with themed gradient background */
-export const ResourceCard = ({ resource }: ResourceCardProps) => {
-  const hue = Math.abs(resource.title.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % 360;
+const TYPE_LABEL: Record<string, string> = { folder: 'Folder', classroom: 'Classroom', link: 'Link', code: 'Code', md: 'Markdown', pdf: 'PDF', txt: 'Text', docx: 'Document' };
+const labelOf = (r: Resource) => TYPE_LABEL[r.doc_type ?? r.type] ?? TYPE_LABEL[r.type] ?? 'Resource';
 
+/** One academic resource: a link when it has a web address, otherwise a plain row with its location. */
+export const ResourceCard = ({ resource }: { resource: Resource }) => {
+  const body = (
+    <>
+      <span className="crs-resource-title">{resource.title}</span>
+      {resource.description && <span className="crs-resource-desc">{resource.description}</span>}
+      {!isWeb(resource.url) && resource.url && <span className="crs-resource-path" title={resource.url}>{resource.url}</span>}
+    </>
+  );
   return (
-    <a
-      href={resource.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="resource-card"
-      style={{ background: bannerGradient(hue) }}
-    >
-      {/* Defect #26: icon from the metadata-derived type when the resource
-          carries one (KB documents), falling back to the card kind. */}
-      <div className="resource-card-icon">{resourceIcon(resource.doc_type ?? resource.type)}</div>
-      <div className="resource-card-body">
-        <div className="resource-card-title">{resource.title}</div>
-        {resource.description && (
-          <div className="resource-card-desc">{resource.description}</div>
-        )}
-      </div>
-    </a>
+    <li className="crs-resource">
+      <Badge variant="outline" icon={false}>{labelOf(resource)}</Badge>
+      {isWeb(resource.url) ? (
+        <a className="crs-resource-body crs-resource-link" href={resource.url} target="_blank" rel="noopener noreferrer">
+          {body}<span className="ds-sr-only"> (opens in a new tab)</span>
+        </a>
+      ) : (
+        <div className="crs-resource-body">{body}</div>
+      )}
+    </li>
   );
 };
 

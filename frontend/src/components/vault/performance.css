@@ -1,0 +1,9 @@
+/* PerformanceWidget styles. Kept apart from tasks.css: the shell sidebar renders this widget eagerly, so it must not pull the D2 stylesheet or design/ui JS into the first load. */
+.pw-panel { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); padding: var(--ds-space-4); min-width: 0; }
+.pw-muted { color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.bd-summary { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.bd-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
+.bd-summary-title { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); margin-top: var(--ds-space-1); }
+.bd-streak { display: block; height: 3rem; }
+.bd-streak-area { fill: color-mix(in srgb, var(--ds-chart-1) 18%, transparent); stroke: none; }
+.bd-streak-line { fill: none; stroke: var(--ds-chart-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }

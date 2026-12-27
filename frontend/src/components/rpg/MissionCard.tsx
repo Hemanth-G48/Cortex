@@ -1,259 +1,130 @@
-import { useState, useEffect } from 'react';
-import { RpgCard } from './RpgCard';
-import { RpgBadge } from './RpgBadge';
-import { RpgButton } from './RpgButton';
+import { useState } from 'react';
+import { Badge, Button, Checkbox, Field, Input, useConfirm } from '../../design/ui';
+import { useRequest } from '../../data/useRequest';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
-import { confirmDelete } from '../../utils/confirm';
-import type { Mission, MissionTask, MissionVaultTaskSuggestion } from '../../services/api';
+import type { Mission } from '../../services/api';
+import { QcProgress } from '../questcentre/Progress';
+import { XP_KEYS, priorityTone, statusTone } from '../questcentre/qcData';
+import '../questcentre/quest-centre.css';
 
-interface MissionCardProps {
+interface Props {
   mission: Mission;
-  onComplete?: (mission: Mission) => void;
-  onDelete?: (mission: Mission) => void;
-  onEdit?: (mission: Mission) => void;
+  today: string;
+  onEdit: (m: Mission) => void;
 }
 
-export const MissionCard = ({ mission, onComplete, onDelete, onEdit }: MissionCardProps) => {
-  const [tasks, setTasks] = useState<MissionTask[]>([]);
-  // Defect #80: vault-mined subtask suggestions for this mission.
-  const [vaultTasks, setVaultTasks] = useState<MissionVaultTaskSuggestion[]>([]);
-  const [completing, setCompleting] = useState(false);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [flash, setFlash] = useState(false);
-  const { toast } = useToast();
+/** Subtasks and vault suggestions load only when the card is opened (no request per card on page load). */
+const Subtasks = ({ missionId }: { missionId: number }) => {
+  const tasks = useRequest(['mission-tasks', missionId], () => endpoints.missions.listTasks(missionId));
+  const suggestions = useRequest(['mission-vault-tasks', missionId], () => endpoints.missions.vaultTasks(missionId));
+  const confirm = useConfirm();
+  const [title, setTitle] = useState('');
+  const keys = [['mission-tasks', missionId]];
 
-  useEffect(() => {
-    endpoints.missions.listTasks(mission.id).then(setTasks);
-    // Defect #80 fix: mine the vault for checklist items that belong to this mission.
-    endpoints.missions
-      .vaultTasks(mission.id)
-      .then((r) => setVaultTasks(r.suggestions))
-      .catch(() => setVaultTasks([]));
-  }, [mission.id]);
+  const add = useMutation((t: string) => endpoints.missions.createTask(missionId, { title: t, sort_order: tasks.data?.length ?? 0 }), { invalidate: keys, error: "Couldn't add the subtask" });
+  const toggle = useMutation(({ id, completed }: { id: number; completed: boolean }) => endpoints.missions.updateTask(id, { completed }), { invalidate: keys, error: "Couldn't update the subtask" });
+  const del = useMutation((id: number) => endpoints.missions.deleteTask(id), { invalidate: keys, success: 'Subtask deleted', error: "Couldn't delete the subtask" });
 
-  const statusVariant =
-    mission.status === 'Completed' ? 'green' : mission.status === 'In progress' ? 'orange' : 'red';
-
-  const priorityVariant =
-    mission.priority === 'High' ? 'red' : mission.priority === 'Medium' ? 'orange' : 'green';
-
-  const completedCount = tasks.filter((t) => t.completed).length;
-  const totalCount = tasks.length;
-
-  const handleComplete = async () => {
-    setCompleting(true);
-    try {
-      const completed = await endpoints.missions.complete(mission.id);
-      setFlash(true);
-      toast(`Mission Complete! +${completed.xp_reward} XP`, 'success');
-      setTimeout(() => setFlash(false), 500);
-      onComplete?.(completed);
-    } finally {
-      setCompleting(false);
-    }
+  const submit = async () => {
+    const t = title.trim();
+    if (!t || add.isPending) return;
+    const res = await add.mutate(t);
+    if (res.ok) setTitle('');
   };
+  const list = tasks.data ?? [];
+  const doneN = list.filter((t) => t.completed).length;
+  const suggested = suggestions.data?.suggestions.filter((s) => !list.some((t) => t.title === s.title)) ?? [];
 
-  const handleDelete = () => {
-    if (!confirmDelete('this mission')) return;
-    endpoints.missions.delete(mission.id).then(() => onDelete?.(mission));
-  };
+  return (
+    <div className="qc-subtasks">
+      {tasks.status === 'error' ? (
+        <p className="qc-note is-error" role="alert">Couldn&apos;t load subtasks. <button type="button" className="app-link-button" onClick={tasks.reload}>Retry</button></p>
+      ) : tasks.status === 'loading' ? (
+        <p className="qc-note" aria-busy="true">Loading subtasks…</p>
+      ) : (
+        <>
+          {list.length > 0 && <QcProgress value={doneN} max={list.length} label="Subtasks" showLabel={false} tone="success" valueText={`${doneN}/${list.length}`} />}
+          <ul className="qc-subtask-list">
+            {list.map((t) => (
+              <li key={t.id} className={`qc-subtask${t.completed ? ' is-done' : ''}`}>
+                <Checkbox label={t.title} checked={t.completed} aria-label={`Mark subtask complete: ${t.title}`} onChange={() => void toggle.mutate({ id: t.id, completed: !t.completed })} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Delete subtask: ${t.title}`}
+                  onClick={async () => { if (await confirm({ title: 'Delete this subtask?', message: t.title, confirmLabel: 'Delete', tone: 'danger' })) await del.mutate(t.id); }}
+                >
+                  Delete
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <form className="qc-subtask-add" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="New subtask title" hideLabel><Input placeholder="Add a subtask" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+        <Button type="submit" variant="secondary" size="sm" disabled={!title.trim()} loading={add.isPending}>Add</Button>
+      </form>
+      {suggested.length > 0 && (
+        <div className="qc-suggest">
+          <span className="qc-muted">Suggested from your vault</span>
+          {suggested.map((s) => (
+            <div key={`${s.document_id}-${s.title}`} className="qc-suggest-item" title={s.document_title ? `From: ${s.document_title}` : undefined}>
+              <span>{s.title}</span>
+              <Button variant="ghost" size="sm" aria-label={`Add suggested subtask: ${s.title}`} onClick={() => void add.mutate(s.title)}>Add</Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
-  const handleAddTask = async () => {
-    if (!newTaskTitle.trim()) return;
-    await endpoints.missions.createTask(mission.id, {
-      title: newTaskTitle.trim(),
-      sort_order: tasks.length,
-    });
-    setNewTaskTitle('');
-    const updated = await endpoints.missions.listTasks(mission.id);
-    setTasks(updated);
-  };
+export const MissionCard = ({ mission, today, onEdit }: Props) => {
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const done = mission.status === 'Completed';
+  const overdue = !done && mission.due_date != null && mission.due_date < today;
 
-  const handleToggleTask = async (taskId: number, completed: boolean) => {
-    await endpoints.missions.updateTask(taskId, { completed });
-    const updated = await endpoints.missions.listTasks(mission.id);
-    setTasks(updated);
-  };
-
-  const handleDeleteTask = async (taskId: number) => {
-    if (!confirmDelete('this subtask')) return;
-    await endpoints.missions.deleteTask(taskId);
-    const updated = await endpoints.missions.listTasks(mission.id);
-    setTasks(updated);
-  };
-
-  // Defect #80: accept a vault suggestion → create a real MissionTask.
-  const handleAddVaultTask = async (title: string) => {
-    await endpoints.missions.createTask(mission.id, {
-      title,
-      sort_order: tasks.length,
-    });
-    const updated = await endpoints.missions.listTasks(mission.id);
-    setTasks(updated);
-    setVaultTasks((prev) => prev.filter((s) => s.title !== title));
-  };
-
-  const taskRowStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '4px 0',
-    fontSize: '0.8rem',
+  const complete = useMutation(() => endpoints.missions.complete(mission.id), {
+    invalidate: [...XP_KEYS], success: (m) => `Mission complete: +${m.xp_reward} XP`, error: "Couldn't complete the mission",
+  });
+  const del = useMutation(() => endpoints.missions.delete(mission.id), { invalidate: [['missions'], ['quest-centre']], success: 'Mission deleted', error: "Couldn't delete the mission" });
+  const remove = async () => {
+    if (await confirm({ title: `Delete “${mission.title}”?`, message: 'This permanently removes the mission and its subtasks. It cannot be undone.', confirmLabel: 'Delete', tone: 'danger' })) await del.mutate();
   };
 
   return (
-    <RpgCard className={flash ? 'qc-done-flash' : ''}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 style={{ color: '#fff', margin: 0 }}>{mission.title}</h3>
-        <RpgBadge variant="gold">+{mission.xp_reward} XP</RpgBadge>
+    <li className={`qc-card qc-item${done ? ' is-done' : ''}`}>
+      <div className="qc-item-head">
+        <h3 className="qc-item-title">{mission.title}</h3>
+        <Badge tone="info">+{mission.xp_reward} XP</Badge>
       </div>
-
-      {mission.description && (
-        <p style={{ color: '#b0b0b0', fontSize: '0.85rem', margin: '4px 0 8px 0' }}>
-          {mission.description}
-        </p>
-      )}
-
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        <RpgBadge variant={statusVariant}>{mission.status}</RpgBadge>
-        <RpgBadge variant={priorityVariant}>{mission.priority}</RpgBadge>
-        {mission.mission_type && <RpgBadge variant="orange">{mission.mission_type}</RpgBadge>}
-        {mission.linked_quests && <RpgBadge variant="gold">🔗 linked</RpgBadge>}
+      {mission.description && <p className="qc-item-desc">{mission.description}</p>}
+      <div className="qc-item-meta">
+        <Badge tone={statusTone(mission.status)}>{mission.status}</Badge>
+        <Badge tone={priorityTone(mission.priority)}>{mission.priority} priority</Badge>
+        {mission.mission_type && <Badge tone="neutral">{mission.mission_type}</Badge>}
+        {mission.linked_quests && <Badge tone="info">Linked quests</Badge>}
+        {overdue && <Badge tone="danger">Overdue</Badge>}
       </div>
-
-      <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
-        {mission.due_date ? <span>Due: {mission.due_date}</span> : <span>No deadline</span>}
+      <div className="qc-item-due">{mission.due_date ? `Due ${mission.due_date}` : 'No deadline'}</div>
+      <div>
+        <Button variant="ghost" size="sm" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} subtasks for ${mission.title}`} onClick={() => setOpen((v) => !v)}>
+          {open ? 'Hide subtasks' : 'Subtasks'}
+        </Button>
       </div>
-
-      {totalCount > 0 && (
-        <>
-          <div className="rpg-progress-bar" style={{ marginBottom: '4px' }}>
-            <div
-              className="rpg-progress-fill-green"
-              style={{ width: `${(completedCount / totalCount) * 100}%` }}
-            />
-          </div>
-          <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: '8px' }}>
-            {completedCount}/{totalCount} subtasks
-          </div>
-        </>
-      )}
-
-      {tasks.length > 0 && (
-        <div style={{ marginBottom: '8px' }}>
-          {tasks.map((t) => (
-            <div key={t.id} style={taskRowStyle}>
-              <input
-                type="checkbox"
-                aria-label="Mark subtask complete"
-                checked={t.completed}
-                onChange={() => handleToggleTask(t.id, !t.completed)}
-              />
-              <span
-                style={{
-                  flex: 1,
-                  textDecoration: t.completed ? 'line-through' : 'none',
-                  color: t.completed ? '#606060' : '#ccc',
-                }}
-              >
-                {t.title}
-              </span>
-              <button
-                onClick={() => handleDeleteTask(t.id)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#9ca3af',
-                  cursor: 'pointer',
-                  fontSize: '0.8rem',
-                  padding: '0 4px',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = '#ff4444')}
-                onMouseLeave={(e) => (e.currentTarget.style.color = '#9ca3af')}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {vaultTasks.length > 0 && (
-        <div style={{ marginBottom: '8px' }}>
-          <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: '4px' }}>
-            📚 Suggested from your vault
-          </div>
-          {vaultTasks.map((s) => (
-            <div key={`${s.document_id}-${s.title}`} style={taskRowStyle}>
-              <button
-                type="button"
-                onClick={() => void handleAddVaultTask(s.title)}
-                title={s.document_title ? `From: ${s.document_title}` : undefined}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid #333',
-                  color: '#9ca3af',
-                  cursor: 'pointer',
-                  fontSize: '0.7rem',
-                  borderRadius: '4px',
-                  padding: '0 4px',
-                }}
-              >
-                +
-              </button>
-              <span style={{ flex: 1, color: '#999' }}>{s.title}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
-        <input
-          type="text"
-          aria-label="New subtask title"
-          value={newTaskTitle}
-          onChange={(e) => setNewTaskTitle(e.target.value)}
-          placeholder="Add subtask..."
-          onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
-          style={{
-            flex: 1,
-            background: '#1a1a1a',
-            border: '1px solid #333',
-            color: '#ccc',
-            padding: '4px 8px',
-            fontSize: '0.8rem',
-            borderRadius: '4px',
-            outline: 'none',
-          }}
-        />
-        <RpgButton variant="ghost" size="sm" onClick={handleAddTask}>
-          Add
-        </RpgButton>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          paddingTop: '8px',
-          borderTop: '1px solid #2a2a2a',
-        }}
-      >
-        {mission.status !== 'Completed' && (
-          <RpgButton variant="green" size="sm" disabled={completing} onClick={handleComplete}>
-            {completing ? 'Completing...' : 'Complete'}
-          </RpgButton>
+      {open && <Subtasks missionId={mission.id} />}
+      <div className="qc-item-foot">
+        {done ? <span className="qc-muted">Completed</span> : (
+          <Button variant="primary" size="sm" loading={complete.isPending} onClick={() => void complete.mutate()} aria-label={`Complete mission: ${mission.title}`}>Complete</Button>
         )}
-        {onEdit && (
-          <RpgButton variant="ghost" size="sm" onClick={() => onEdit(mission)} aria-label={`Edit mission: ${mission.title}`}>
-            ✎ Edit
-          </RpgButton>
-        )}
-        <RpgButton variant="ghost" size="sm" onClick={handleDelete}>
-          Delete
-        </RpgButton>
+        <div className="qc-item-foot-end">
+          <Button variant="ghost" size="sm" aria-label={`Edit mission: ${mission.title}`} onClick={() => onEdit(mission)}>Edit</Button>
+          <Button variant="ghost" size="sm" aria-label={`Delete mission: ${mission.title}`} disabled={del.isPending} onClick={() => void remove()}>Delete</Button>
+        </div>
       </div>
-    </RpgCard>
+    </li>
   );
 };

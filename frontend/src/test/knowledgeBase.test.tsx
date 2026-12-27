@@ -1,14 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { KnowledgeBase } from '../pages/KnowledgeBase';
+import { renderSb } from './renderSecondBrain';
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <KnowledgeBase />
-    </MemoryRouter>,
-  );
+// The tab's actions live in the hub's page header, so it renders inside a hub Page.
+const renderPage = () => renderSb(<KnowledgeBase />, 'library');
 
 vi.mock('../services/api', () => {
   const sources = [
@@ -163,12 +159,15 @@ describe('Knowledge Base page', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('/home/me/vault')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('hello')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: /Add Source/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Upload Document/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Import arXiv Paper/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Add source/ })).toBeInTheDocument();
+    // Upload, arXiv import and clip moved into one Import menu.
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    expect(screen.getByRole('menuitem', { name: /Upload a document/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Import an arXiv paper/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Clip a web page/ })).toBeInTheDocument();
     // Status chips render inside the document rows (also present in the filter
     // dropdown, so assert via getAllByText).
-    expect(screen.getAllByText('unchanged').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/unchanged/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows a jobs empty state', async () => {

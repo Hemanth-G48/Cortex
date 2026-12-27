@@ -35,7 +35,7 @@ const renderPage = () =>
     </MemoryRouter>,
   );
 
-const tileValue = (label: string) => screen.getByText(label, { selector: '.label' }).nextElementSibling?.textContent;
+const tileValue = (label: string) => screen.getByText(label, { selector: '.ds-stat-label' }).closest('.ds-stat')?.querySelector('.ds-stat-value')?.textContent;
 
 describe('FN-07 Tasks vault captures', () => {
   beforeEach(() => {

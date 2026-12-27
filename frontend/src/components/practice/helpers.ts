@@ -12,3 +12,6 @@ export const clock = (secs: number): string => {
   const s = Math.max(0, Math.floor(secs));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+export const letterOf = (i: number): string => LETTERS[i] ?? String(i + 1);

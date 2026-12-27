@@ -1,9 +1,8 @@
 import type { KeyboardEvent } from 'react';
 import { Check } from '../../design/icons';
 import { cx } from '../../design/ui';
+import { letterOf } from './helpers';
 
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-export const letterOf = (i: number) => LETTERS[i] ?? String(i + 1);
 
 export interface ChoiceListProps {
   options: string[];

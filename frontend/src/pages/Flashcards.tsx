@@ -361,7 +361,7 @@ const AddCardDialog = ({ open, deckId, onClose, onDone }: { open: boolean; deckI
   const [front, setFront] = useState('');
   const [back, setBack] = useState('');
   const add = useMutation(
-    (v: { front: string; back: string }) => endpoints.flashcards.addCard(deckId, { ...v, difficulty: 'basic' }),
+    (v: { front: string; back: string }) => endpoints.flashcards.addCard(deckId, { front: v.front, back: v.back, difficulty: 'basic' }),
     { invalidate: [[...newDeckKey]], success: 'Card added', error: "Couldn't add the card" },
   );
   const submit = async () => {

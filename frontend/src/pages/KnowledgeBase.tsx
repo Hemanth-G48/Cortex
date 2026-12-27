@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
-import { confirmDelete } from '../utils/confirm';
-import { Header } from '../components/layout/Header';
-import { Phase10Panel } from '../components/kb/Phase10Panel';
+import { lazy, Suspense, useCallback, useState } from 'react';
+import { usePageActions } from '../app/pageContext';
+import { Button, IconButton, Menu, SectionHeader, Skeleton } from '../design/ui';
+import { Ellipsis, Plus } from '../design/icons';
 import { DocumentDrawer } from '../components/kb/library/DocumentDrawer';
 import { DocumentsSection } from '../components/kb/library/DocumentsSection';
 import { AddSourceModal, ClipWebPageModal, ImportPaperModal, UploadModal } from '../components/kb/library/LibraryModals';
@@ -13,93 +13,75 @@ import { useKbFilters } from '../hooks/kb/useKbFilters';
 import { useKbLibrary } from '../hooks/kb/useKbLibrary';
 import { useKbMaintenance } from '../hooks/kb/useKbMaintenance';
 import { useKbSources } from '../hooks/kb/useKbSources';
-import { useNotice } from '../hooks/kb/useNotice';
+import { useFlash } from '../hooks/kb/useNotice';
+import '../components/kb/secondBrain.css';
+
+// The intelligence panel is large and only reached by scrolling to it, so it loads on demand.
+const Phase10Panel = lazy(() => import('../components/kb/Phase10Panel').then((m) => ({ default: m.Phase10Panel })));
 
 type OpenModal = 'source' | 'upload' | 'paper' | 'clip' | null;
 
 /**
  * Second Brain library: sources, documents, maintenance queues and jobs.
  *
- * This component only composes. Data and API calls live in `hooks/kb/*`,
- * markup in `components/kb/library/*`. Filters and the open document are kept
- * in the URL (`source`, `status`, `q`, `doc`).
+ * This component only composes. Data and API calls live in `hooks/kb/*`, markup in `components/kb/library/*`.
+ * Filters, the page and the open document are kept in the URL (`source`, `status`, `q`, `page`, `doc`).
  */
 export const KnowledgeBase = () => {
-  const { notice, flash } = useNotice();
+  const flash = useFlash();
   const filters = useKbFilters();
-  const library = useKbLibrary(filters, flash);
-  const sourceActions = useKbSources(library.sources, flash, library.refresh);
-  const maintenance = useKbMaintenance(flash, library.refresh);
+  const library = useKbLibrary(filters);
+  const sourceActions = useKbSources(library.sources.data ?? []);
+  const maintenance = useKbMaintenance();
   const { activeDoc, open, openById, close } = useActiveDocument(filters.docId, filters.setDocId, flash);
   const [modal, setModal] = useState<OpenModal>(null);
   const closeModal = useCallback(() => setModal(null), []);
 
-  const { refreshDocs, removeDocument } = library;
+  const { removeDocument, reindexDocument } = library;
   const { remove: removeSourceById } = sourceActions;
+  const { reload: reloadDocs } = library.docs;
 
-  const removeDoc = async (id: number) => {
-    if (!confirmDelete('this document')) return;
-    if ((await removeDocument(id)) && activeDoc?.id === id) close();
+  const removeDoc = async (id: number, name: string) => {
+    if ((await removeDocument(id, name)) && activeDoc?.id === id) close();
   };
 
-  const removeSource = async (id: number) => {
-    if ((await removeSourceById(id)) && activeDoc?.source_id === id) close();
-  };
-
-  const onDocumentChanged = useCallback(() => void refreshDocs(true), [refreshDocs]);
+  usePageActions(
+    <>
+      <Menu
+        label="Import"
+        placement="bottom-end"
+        items={[
+          { id: 'upload', label: 'Upload a document…', onSelect: () => setModal('upload') },
+          { id: 'paper', label: 'Import an arXiv paper…', onSelect: () => setModal('paper') },
+          { id: 'clip', label: 'Clip a web page…', onSelect: () => setModal('clip') },
+        ]}
+        trigger={(p) => <Button variant="secondary" {...p}>Import</Button>}
+      />
+      <Menu
+        label="More library actions"
+        placement="bottom-end"
+        items={[{ id: 'reindex', label: 'Reindex all documents…', onSelect: () => void library.backfillAll(), disabled: library.reindexing }]}
+        trigger={(p) => (
+          <IconButton aria-label="More library actions" {...p}>
+            <Ellipsis size={16} aria-hidden="true" />
+          </IconButton>
+        )}
+      />
+      <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setModal('source')}>Add source</Button>
+    </>,
+  );
 
   return (
-    <div className="page-section">
-      <Header title="Second Brain" />
+    <div className="sb-stack">
+      <p className="sb-hint">Everything indexed from your connected sources. Quick notes written in the Notes tab are a separate store.</p>
 
-      {/* Always mounted so screen readers announce messages as they appear. */}
-      <div role="status" aria-live="polite">
-        {notice && (
-          <div
-            style={{
-              padding: '0.6rem 1rem',
-              borderRadius: '8px',
-              marginBottom: '1rem',
-              background: 'var(--accent, #2563eb)22',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem',
-            }}
-          >
-            {notice}
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setModal('source')}>
-          ＋ Add Source
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setModal('upload')}>
-          📤 Upload Document
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setModal('paper')}>
-          📄 Import arXiv Paper
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setModal('clip')}>
-          ✂️ Clip Web Page
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={library.busy === 'backfill'}
-          onClick={() => void library.backfillAll()}
-        >
-          {library.busy === 'backfill' ? 'Queuing…' : '⟳ Reindex All'}
-        </button>
-      </div>
-
-      {library.stats && <StatsStrip stats={library.stats} />}
+      {library.stats.data && <StatsStrip stats={library.stats.data} />}
 
       <SourcesSection
-        sources={library.sources}
-        loading={library.loading}
-        error={library.error}
-        onRetry={() => void library.refreshOverview()}
+        sources={library.sources.data}
+        loading={library.sources.status === 'loading'}
+        error={library.sources.status === 'error' ? (library.sources.error?.userMessage ?? 'Could not load sources') : null}
+        onRetry={library.sources.reload}
         busy={sourceActions.busy}
         syncStatuses={sourceActions.syncStatuses}
         onAddSource={() => setModal('source')}
@@ -109,17 +91,17 @@ export const KnowledgeBase = () => {
           saveSyncPath: (id, path) => void sourceActions.saveSyncPath(id, path),
           reindex: (id) => void sourceActions.reindex(id),
           toggle: (source) => void sourceActions.toggle(source),
-          remove: (id) => void removeSource(id),
+          remove: async (source) => {
+            if ((await removeSourceById(source.id, source.name)) && activeDoc?.source_id === source.id) close();
+          },
         }}
       />
 
       <DocumentsSection
-        rows={library.rows}
-        total={library.total}
-        loading={library.docsLoading}
-        error={library.docsError}
-        onRetry={() => void refreshDocs()}
-        sources={library.sources}
+        docs={library.docs}
+        page={filters.page}
+        onPageChange={filters.setPage}
+        sources={library.sources.data ?? []}
         source={filters.source}
         status={filters.status}
         query={filters.query}
@@ -129,28 +111,28 @@ export const KnowledgeBase = () => {
         onClearFilters={filters.clear}
         onOpen={open}
         onOpenById={openById}
-        onReindex={(id) => void library.reindexDocument(id)}
-        onRemove={(id) => void removeDoc(id)}
+        onReindex={reindexDocument}
+        onRemove={(id, name) => void removeDoc(id, name)}
       />
 
       <DuplicatesSection
-        duplicates={maintenance.duplicates}
-        total={maintenance.duplicatesTotal}
+        request={maintenance.duplicates}
         scanning={maintenance.scanning}
-        onScan={() => void maintenance.scanDuplicates()}
+        onScan={maintenance.scanDuplicates}
         onMerge={(keepId, mergeId) => void maintenance.mergeDuplicate(keepId, mergeId)}
-        onArchive={(id) => void maintenance.archiveDuplicate(id)}
+        onArchive={maintenance.archiveDuplicate}
       />
 
-      <AutomationSection
-        jobs={maintenance.autoJobs}
-        running={maintenance.autoRunning}
-        onRun={(name) => void maintenance.runAutoJob(name)}
-      />
+      <AutomationSection request={maintenance.automation} running={maintenance.autoRunning} onRun={(name) => void maintenance.runAutoJob(name)} />
 
-      <Phase10Panel onFlash={flash} />
+      <section className="sb-section" aria-label="Intelligence">
+        <SectionHeader level={2} title="Intelligence" description="Agents, recommendations, memory and reflection over your notes." />
+        <Suspense fallback={<Skeleton height="8rem" />}>
+          <Phase10Panel onFlash={flash} />
+        </Suspense>
+      </section>
 
-      <JobsSection jobs={library.jobs} />
+      <JobsSection request={library.jobs} />
 
       {activeDoc && (
         <DocumentDrawer
@@ -158,25 +140,17 @@ export const KnowledgeBase = () => {
           doc={activeDoc}
           flash={flash}
           onClose={close}
-          onReindex={(id) => void library.reindexDocument(id)}
-          onRemove={(id) => void removeDoc(id)}
+          onReindex={reindexDocument}
+          onRemove={(id) => void removeDoc(id, activeDoc.title ?? activeDoc.path_rel ?? `document #${id}`)}
           onOpenById={openById}
-          onDocumentChanged={onDocumentChanged}
+          onDocumentChanged={reloadDocs}
         />
       )}
 
-      {modal === 'source' && (
-        <AddSourceModal busy={sourceActions.busy === 'source'} onClose={closeModal} onAdd={sourceActions.add} />
-      )}
-      {modal === 'upload' && (
-        <UploadModal busy={library.busy === 'upload'} onClose={closeModal} onUpload={library.uploadFile} />
-      )}
-      {modal === 'paper' && (
-        <ImportPaperModal busy={library.busy === 'paper'} onClose={closeModal} onImport={library.importPaper} />
-      )}
-      {modal === 'clip' && (
-        <ClipWebPageModal onClose={closeModal} onSaved={() => void library.refresh()} flash={flash} />
-      )}
+      {modal === 'source' && <AddSourceModal busy={sourceActions.busy === 'source'} onClose={closeModal} onAdd={sourceActions.add} />}
+      {modal === 'upload' && <UploadModal busy={library.uploading} onClose={closeModal} onUpload={library.uploadFile} />}
+      {modal === 'paper' && <ImportPaperModal busy={library.importing} onClose={closeModal} onImport={library.importPaper} />}
+      {modal === 'clip' && <ClipWebPageModal onClose={closeModal} onSaved={reloadDocs} flash={flash} />}
     </div>
   );
 };

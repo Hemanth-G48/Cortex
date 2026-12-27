@@ -50,10 +50,10 @@ describe('FN-21 WeeklyReview errors and reset control', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load your weekly review/);
     // No zeroed cards pretending the week was empty.
-    expect(screen.queryByText('📊 1 · This week')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 · This week')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('📊 1 · This week')).toBeInTheDocument();
+    expect(await screen.findByText('1 · This week')).toBeInTheDocument();
     expect(endpoints.kb.weeklyReview.overview).toHaveBeenCalledTimes(2);
   });
 

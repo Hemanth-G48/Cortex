@@ -36,12 +36,12 @@ describe('Leaderboard page load state (W3)', () => {
     renderPage();
 
     // A failed load must not be presented as "No XP yet".
-    expect(await screen.findByText('Could not load the leaderboard')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load the leaderboard")).toBeInTheDocument();
     expect(screen.queryByText('No XP yet')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Ada')).toBeInTheDocument();
-    expect(screen.queryByText('Could not load the leaderboard')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load the leaderboard")).not.toBeInTheDocument();
   });
 
   it('still shows "No XP yet" when the board genuinely has no entries', async () => {

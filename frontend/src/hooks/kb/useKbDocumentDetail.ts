@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { errorText } from '../../data/errors';
 import {
   downloadAsFile,
   endpoints,
-  type KbChunk,
-  type KbCitation,
-  type KbConnectSuggestion,
+  type KbBacklink,
   type KbDiffResponse,
   type KbDocument,
-  type KbBacklink,
-  type KbLinksResponse,
   type KbTagSuggestion,
-  type KbVersion,
 } from '../../services/api';
-import { attempt, errorMessage, type Flash } from './useNotice';
+import { useToast } from '../useToast';
+import type { Flash } from './useNotice';
 
 export interface KbLinkTarget {
   kind: 'concept' | 'document';
@@ -20,17 +20,16 @@ export interface KbLinkTarget {
   label: string;
 }
 
+/** Drawer sections: each one loads its own data only while it is open. */
+export type DocumentTab = 'overview' | 'content' | 'connections' | 'insights';
+
 /**
  * Which document the drawer shows, driven by `?doc=`.
  *
  * A document opened from the list is shown at once from the list's copy. A
  * bare id (a deep link, or a search hit) is fetched first.
  */
-export function useActiveDocument(
-  docId: number | null,
-  setDocId: (id: number | null) => void,
-  flash: Flash,
-) {
+export function useActiveDocument(docId: number | null, setDocId: (id: number | null) => void, flash: Flash) {
   const [loaded, setLoaded] = useState<KbDocument | null>(null);
   const loadedId = loaded?.id ?? null;
 
@@ -44,7 +43,7 @@ export function useActiveDocument(
       })
       .catch(() => {
         if (stale) return;
-        flash(`Document #${docId} could not be opened`);
+        flash(`Document #${docId} could not be opened`, 'error');
         setDocId(null);
       });
     return () => {
@@ -67,326 +66,248 @@ export function useActiveDocument(
   return { activeDoc, open, openById, close };
 }
 
+const emptyTags = { tags: [] as KbTagSuggestion[], applied: [] as KbTagSuggestion[] };
+
 /**
- * Everything the document drawer shows about one document, and the actions on
- * it. Secondary data (versions, tags, links, citations, connect suggestions)
- * falls back to empty when its request fails; only the chunks request decides
- * `error`. Responses for a document that is no longer open are discarded.
+ * Everything the document drawer shows about one document, and the actions on it.
+ * Every resource is its own `useRequest`, enabled only while its tab is open, so opening a document costs
+ * the requests of the visible tab and a failure in one section shows there with a Retry, never as an empty list.
  */
 export function useKbDocumentDetail(
   doc: KbDocument,
-  flash: Flash,
+  tab: DocumentTab,
   /** Called after a change that affects the documents list. */
   onDocumentChanged: () => void,
 ) {
   const docId = doc.id;
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [chunks, setChunks] = useState<KbChunk[]>([]);
-  const [versions, setVersions] = useState<KbVersion[]>([]);
+  const confirm = useConfirm();
+  const { toast } = useToast();
+
+  const chunks = useRequest(['kb', 'doc', docId, 'chunks'], () => endpoints.kb.documents.chunks(docId), { enabled: tab === 'content' });
+  const versions = useRequest(['kb', 'doc', docId, 'versions'], () => endpoints.kb.documents.versions(docId), { enabled: tab === 'content' });
+  const tags = useRequest(['kb', 'doc', docId, 'tags'], () => endpoints.kb.tags.forDocument(docId), { enabled: tab === 'overview' });
+  const links = useRequest(['kb', 'doc', docId, 'links'], () => endpoints.kb.documents.links(docId), { enabled: tab === 'connections' });
+  const citations = useRequest(['kb', 'doc', docId, 'citations'], () => endpoints.kb.citations.forDocument(docId), { enabled: tab === 'connections' });
+  const connect = useRequest(['kb', 'doc', docId, 'connect'], () => endpoints.kb.connect.suggestions(docId), { enabled: tab === 'connections' });
+
   const [diff, setDiff] = useState<KbDiffResponse | null>(null);
-  const [tagSuggestions, setTagSuggestions] = useState<KbTagSuggestion[]>([]);
-  const [appliedTags, setAppliedTags] = useState<KbTagSuggestion[]>([]);
-  const [proposingTags, setProposingTags] = useState(false);
-  const [links, setLinks] = useState<KbLinksResponse | null>(null);
-  // Explicit state so a failed request is never shown as "no backlinks".
-  const [linksStatus, setLinksStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [moreBacklinks, setMoreBacklinks] = useState<KbBacklink[]>([]);
   const [moreBusy, setMoreBusy] = useState(false);
-  const [citations, setCitations] = useState<KbCitation[]>([]);
-  const [connectItems, setConnectItems] = useState<KbConnectSuggestion[]>([]);
-  const [connectBusy, setConnectBusy] = useState(false);
-  const [linkBusy, setLinkBusy] = useState(false);
+  const { mutate: mutateTags } = tags;
+  const { reload: reloadLinks } = links;
+  const { reload: reloadCitations } = citations;
+  const { reload: reloadVersions } = versions;
 
-  // The id the drawer is showing right now; late responses check against it.
-  const current = useRef(docId);
-  useEffect(() => {
-    current.current = docId;
-  }, [docId]);
+  // ── Tags ────────────────────────────────────────────────────────────
 
-  const load = useCallback(async () => {
-    const isCurrent = () => current.current === docId;
-    setLoading(true);
-    setError(null);
-    setDiff(null);
-    setLinksStatus('loading');
-    setMoreBacklinks([]);
-    const emptyTags = { document_id: docId, tags: [] as KbTagSuggestion[], applied: [] as KbTagSuggestion[] };
-    const [chunkResult, v, t, l, cite, connect] = await Promise.all([
-      endpoints.kb.documents.chunks(docId).then(
-        (items) => ({ items, failure: null as string | null }),
-        (e: unknown) => ({ items: [] as KbChunk[], failure: errorMessage(e) }),
-      ),
-      attempt(() => endpoints.kb.documents.versions(docId), [] as KbVersion[]),
-      attempt(() => endpoints.kb.tags.forDocument(docId), emptyTags),
-      attempt<KbLinksResponse | null>(() => endpoints.kb.documents.links(docId), null),
-      attempt(() => endpoints.kb.citations.forDocument(docId), { items: [] as KbCitation[], total: 0 }),
-      attempt(() => endpoints.kb.connect.suggestions(docId), {
-        items: [] as KbConnectSuggestion[],
-        contradiction_hints: [] as number[],
-      }),
-    ]);
-    if (!isCurrent()) return;
-    setChunks(chunkResult.items);
-    setError(chunkResult.failure);
-    setVersions(v);
-    setTagSuggestions(t.tags ?? []);
-    setAppliedTags(t.applied ?? []);
-    setLinks(l);
-    setLinksStatus(l === null ? 'error' : 'ready');
-    setCitations(cite.items ?? []);
-    setConnectItems(connect.items ?? []);
-    setLoading(false);
-  }, [docId]);
+  const setTags = useCallback(
+    (res: { tags?: KbTagSuggestion[]; applied?: KbTagSuggestion[] }) => mutateTags(() => ({ document_id: docId, tags: res.tags ?? [], applied: res.applied ?? [] })),
+    [mutateTags, docId],
+  );
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  /** Explicit user action: the only path that re-runs the AI tag proposal (browsing never triggers AI). */
+  const propose = useMutation(() => endpoints.kb.tags.propose(docId), { success: 'Tag suggestions refreshed', error: 'Suggest failed' });
+  const apply = useMutation((tagId: number) => endpoints.kb.tags.apply(docId, [tagId]), { success: 'Tag applied', error: 'Apply failed' });
+  const create = useMutation((name: string) => endpoints.kb.tags.create(docId, name), {
+    success: (_r, name) => (name.startsWith('course:') ? 'Course tag added. Sync Courses to see it.' : 'Tag added'),
+    error: 'Add tag failed',
+  });
+  const { mutate: proposeMutate } = propose;
+  const { mutate: applyMutate } = apply;
+  const { mutate: createMutate } = create;
 
-  // ── Tags ────────────────────────────────────────────────────────────────
-
-  /** Explicit user action: the only path that re-runs the AI tag proposal. */
   const proposeTags = useCallback(async () => {
-    setProposingTags(true);
-    try {
-      const res = await endpoints.kb.tags.propose(docId);
-      if (current.current !== docId) return;
-      setTagSuggestions(res.tags ?? []);
-      setAppliedTags(res.applied ?? []);
-      flash('Tag suggestions refreshed ✓');
-    } catch (e) {
-      flash(`Suggest failed: ${errorMessage(e)}`);
-    } finally {
-      setProposingTags(false);
-    }
-  }, [docId, flash]);
-
+    const r = await proposeMutate();
+    if (r.ok) setTags(r.data);
+  }, [proposeMutate, setTags]);
   const applyTag = useCallback(
     async (tagId: number) => {
-      try {
-        const res = await endpoints.kb.tags.apply(docId, [tagId]);
-        setTagSuggestions(res.tags ?? []);
-        setAppliedTags(res.applied ?? []);
-        flash('Tag applied ✓');
-      } catch (e) {
-        flash(`Apply failed: ${errorMessage(e)}`);
-      }
+      const r = await applyMutate(tagId);
+      if (r.ok) setTags(r.data);
     },
-    [docId, flash],
+    [applyMutate, setTags],
   );
-
-  const rejectTag = useCallback(
-    async (tagId: number) => {
-      try {
-        await endpoints.kb.tags.reject(docId, tagId);
-        setTagSuggestions((prev) => prev.filter((t) => t.tag_id !== tagId));
-        setAppliedTags((prev) => prev.filter((t) => t.tag_id !== tagId));
-        flash('Tag removed');
-      } catch (e) {
-        flash(`Reject failed: ${errorMessage(e)}`);
-      }
-    },
-    [docId, flash],
-  );
-
   /** Resolves to true when the tag was added. */
   const createTag = useCallback(
     async (rawName: string): Promise<boolean> => {
       const name = rawName.trim();
       if (!name) return false;
+      const r = await createMutate(name);
+      if (r.ok) setTags(r.data);
+      return r.ok;
+    },
+    [createMutate, setTags],
+  );
+  const rejectTag = useCallback(
+    async (tagId: number) => {
       try {
-        const res = await endpoints.kb.tags.create(docId, name);
-        setTagSuggestions(res.tags ?? []);
-        setAppliedTags(res.applied ?? []);
-        flash(name.startsWith('course:') ? 'Course tag added — sync Courses to see it 🧠' : 'Tag added ✓');
-        return true;
+        await endpoints.kb.tags.reject(docId, tagId);
+        mutateTags((prev) => {
+          const p = prev ?? { document_id: docId, ...emptyTags };
+          return { ...p, tags: (p.tags ?? []).filter((t) => t.tag_id !== tagId), applied: (p.applied ?? []).filter((t) => t.tag_id !== tagId) };
+        });
+        toast('Tag removed', 'success');
       } catch (e) {
-        flash(`Add tag failed: ${errorMessage(e)}`);
-        return false;
+        toast(`Could not remove the tag: ${errorText(e)}`, 'error');
       }
     },
-    [docId, flash],
+    [docId, mutateTags, toast],
   );
 
-  // ── Links, citations, connect suggestions ───────────────────────────────
+  // ── Links, citations, connect suggestions ───────────────────────────
 
-  const reloadLinks = useCallback(async () => {
-    const [l, cite] = await Promise.all([
-      attempt<KbLinksResponse | null>(() => endpoints.kb.documents.links(docId), null),
-      attempt(() => endpoints.kb.citations.forDocument(docId), { items: [] as KbCitation[], total: 0 }),
-    ]);
-    if (current.current !== docId) return;
-    setLinks(l);
-    setLinksStatus(l === null ? 'error' : 'ready');
+  const refreshLinks = useCallback(() => {
     setMoreBacklinks([]);
-    setCitations(cite.items ?? []);
-  }, [docId]);
-
-  /** Retry only the links request (citations are unaffected). */
-  const retryLinks = useCallback(async () => {
-    setLinksStatus('loading');
-    const l = await attempt<KbLinksResponse | null>(() => endpoints.kb.documents.links(docId), null);
-    if (current.current !== docId) return;
-    if (l !== null) {
-      setLinks(l);
-      setMoreBacklinks([]);
-    }
-    setLinksStatus(l === null ? 'error' : 'ready');
-  }, [docId]);
+    reloadLinks();
+    reloadCitations();
+  }, [reloadLinks, reloadCitations]);
 
   /** Next page of backlinks for hub notes (the links response carries only the first). */
   const loadMoreBacklinks = useCallback(async () => {
     setMoreBusy(true);
     try {
-      const offset = (links?.backlinks?.length ?? 0) + moreBacklinks.length;
+      const offset = (links.data?.backlinks?.length ?? 0) + moreBacklinks.length;
       const page = await endpoints.kb.documents.backlinks(docId, offset);
-      if (current.current !== docId) return;
       setMoreBacklinks((prev) => [...prev, ...page.items.filter((b) => !prev.some((p) => p.id === b.id))]);
     } catch (e) {
-      flash(`Could not load more backlinks: ${errorMessage(e)}`);
+      toast(`Could not load more backlinks: ${errorText(e)}`, 'error');
     } finally {
       setMoreBusy(false);
     }
-  }, [docId, links, moreBacklinks.length, flash]);
+  }, [docId, links.data, moreBacklinks.length, toast]);
 
+  const confirmConnectM = useMutation((targetId: number) => endpoints.kb.connect.confirm(docId, targetId), {
+    success: 'Connected: manual link created',
+    error: 'Connect failed',
+  });
+  const { mutate: confirmConnectMutate } = confirmConnectM;
+  const { mutate: mutateConnect } = connect;
   const confirmConnect = useCallback(
     async (targetId: number) => {
-      setConnectBusy(true);
-      try {
-        await endpoints.kb.connect.confirm(docId, targetId);
-        flash('Connected ✓ — manual edge created');
-        setConnectItems((prev) => prev.filter((c) => c.document_id !== targetId));
-        await reloadLinks();
-      } catch (e) {
-        flash(`Connect failed: ${errorMessage(e)}`);
-      } finally {
-        setConnectBusy(false);
-      }
+      const r = await confirmConnectMutate(targetId);
+      if (!r.ok) return;
+      mutateConnect((prev) => ({
+        ...(prev ?? { items: [], contradiction_hints: [] }),
+        items: (prev?.items ?? []).filter((c) => c.document_id !== targetId),
+      }));
+      refreshLinks();
     },
-    [docId, flash, reloadLinks],
+    [confirmConnectMutate, mutateConnect, refreshLinks],
   );
 
   /** Concepts or documents matching `q`, for the manual link picker. */
-  const searchLinkTargets = useCallback(
-    async (kind: KbLinkTarget['kind'], q: string): Promise<KbLinkTarget[]> => {
-      if (!q.trim()) return [];
-      try {
-        if (kind === 'concept') {
-          const res = await endpoints.kb.concepts.list(q, 1, 8);
-          return res.items.map((c) => ({ kind, id: c.id, label: c.canonical_name }));
-        }
-        const res = await endpoints.kb.documents.list({ q, page_size: 8 });
-        return res.items.map((d) => ({ kind, id: d.id, label: d.title ?? d.path_rel ?? `#${d.id}` }));
-      } catch {
-        return [];
+  const searchLinkTargets = useCallback(async (kind: KbLinkTarget['kind'], q: string): Promise<KbLinkTarget[]> => {
+    if (!q.trim()) return [];
+    try {
+      if (kind === 'concept') {
+        const res = await endpoints.kb.concepts.list(q, 1, 8);
+        return res.items.map((c) => ({ kind, id: c.id, label: c.canonical_name }));
       }
-    },
-    [],
-  );
+      const res = await endpoints.kb.documents.list({ q, page_size: 8 });
+      return res.items.map((d) => ({ kind, id: d.id, label: d.title ?? d.path_rel ?? `#${d.id}` }));
+    } catch {
+      // best-effort: the picker just shows no matches; the user can retype
+      return [];
+    }
+  }, []);
 
+  const linkM = useMutation(
+    (target: KbLinkTarget) =>
+      endpoints.kb.edges.create({
+        source_document_id: docId,
+        target_id: target.id,
+        relation: target.kind === 'concept' ? 'MENTIONS' : 'RELATED',
+        target_type: target.kind,
+      }),
+    { success: (_r, t) => `Linked to “${t.label}”`, error: 'Link failed' },
+  );
+  const { mutate: linkMutate } = linkM;
   /** Resolves to true when the link was created. */
   const createLink = useCallback(
     async (target: KbLinkTarget): Promise<boolean> => {
-      setLinkBusy(true);
-      try {
-        await endpoints.kb.edges.create({
-          source_document_id: docId,
-          target_id: target.id,
-          relation: target.kind === 'concept' ? 'MENTIONS' : 'RELATED',
-          target_type: target.kind,
-        });
-        flash(`Linked to “${target.label}” ✓`);
-        await reloadLinks();
-        return true;
-      } catch (e) {
-        flash(`Link failed: ${errorMessage(e)}`);
-        return false;
-      } finally {
-        setLinkBusy(false);
-      }
+      const r = await linkMutate(target);
+      if (r.ok) refreshLinks();
+      return r.ok;
     },
-    [docId, flash, reloadLinks],
+    [linkMutate, refreshLinks],
   );
 
+  const edgeM = useMutation((edgeId: number) => endpoints.kb.edges.remove(edgeId), { success: 'Link removed', error: 'Could not remove the link' });
+  const { mutate: edgeMutate } = edgeM;
   const deleteEdge = useCallback(
     async (edgeId: number) => {
-      try {
-        await endpoints.kb.edges.remove(edgeId);
-        flash('Link removed');
-        await reloadLinks();
-      } catch (e) {
-        flash(`Remove failed: ${errorMessage(e)}`);
-      }
+      const r = await edgeMutate(edgeId);
+      if (r.ok) refreshLinks();
     },
-    [flash, reloadLinks],
+    [edgeMutate, refreshLinks],
   );
 
   const exportBibtex = useCallback(async () => {
     try {
       await downloadAsFile(endpoints.kb.citations.exportUrl(), 'citations.bib');
-      flash('BibTeX downloaded ✓');
+      toast('BibTeX downloaded', 'success');
     } catch (e) {
-      flash(`Export failed: ${errorMessage(e)}`);
+      toast(`Export failed: ${errorText(e)}`, 'error');
     }
-  }, [flash]);
+  }, [toast]);
 
-  // ── Versions ────────────────────────────────────────────────────────────
+  // ── Versions ────────────────────────────────────────────────────────
 
+  const restoreM = useMutation((versionId: number) => endpoints.kb.documents.restore(docId, versionId), {
+    success: (res) => `Restored: new version #${res.new_version_seq} created`,
+    error: 'Restore failed',
+  });
+  const { mutate: restoreMutate } = restoreM;
   const restoreVersion = useCallback(
     async (versionId: number) => {
-      if (!window.confirm('Restore this version? A rollback snapshot will be saved.')) return;
-      try {
-        const res = await endpoints.kb.documents.restore(docId, versionId);
-        flash(`Restored — new version #${res.new_version_seq} created`);
-        const next = await endpoints.kb.documents.versions(docId);
-        if (current.current === docId) setVersions(next);
-        onDocumentChanged();
-      } catch (e) {
-        flash(`Restore failed: ${errorMessage(e)}`);
-      }
+      const ok = await confirm({
+        title: 'Restore this version?',
+        message: 'The current text is replaced by the older version. A rollback snapshot is saved first, so you can restore again.',
+        confirmLabel: 'Restore version',
+      });
+      if (!ok) return;
+      const r = await restoreMutate(versionId);
+      if (!r.ok) return;
+      reloadVersions();
+      onDocumentChanged();
     },
-    [docId, flash, onDocumentChanged],
+    [confirm, restoreMutate, reloadVersions, onDocumentChanged],
   );
 
   const loadDiff = useCallback(
     async (from: number, to: number) => {
       try {
-        const res = await endpoints.kb.documents.diff(docId, from, to);
-        if (current.current === docId) setDiff(res);
-      } catch {
+        setDiff(await endpoints.kb.documents.diff(docId, from, to));
+      } catch (e) {
         setDiff(null);
+        toast(`Could not compare versions: ${errorText(e)}`, 'error');
       }
     },
-    [docId],
+    [docId, toast],
   );
 
   return {
-    loading,
-    error,
-    reload: load,
     chunks,
     versions,
     diff,
     restoreVersion,
     loadDiff,
-    tagSuggestions,
-    appliedTags,
-    proposingTags,
+    tags,
+    proposingTags: propose.isPending,
     proposeTags,
     applyTag,
     rejectTag,
     createTag,
     links,
-    linksStatus,
-    retryLinks,
+    refreshLinks,
     moreBacklinks,
     moreBusy,
     loadMoreBacklinks,
     citations,
-    connectItems,
-    connectBusy,
+    connect,
+    connectBusy: confirmConnectM.isPending,
     confirmConnect,
-    linkBusy,
+    linkBusy: linkM.isPending,
     searchLinkTargets,
     createLink,
     deleteEdge,

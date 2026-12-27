@@ -1,4 +1,5 @@
 import { isKnownState, stateLabel } from './stateLabels';
+import '../dashboard/dash.css';
 
 /**
  * Six-state learner label with its reason sentence (P6-09, P6-12, P6-INT-2).
@@ -10,11 +11,9 @@ import { isKnownState, stateLabel } from './stateLabels';
 export const StateLabel = ({ state, reason }: { state?: string | null; reason?: string | null }) => {
   if (!isKnownState(state)) return null;
   return (
-    <span className="state-label" data-state={state} style={{ display: 'inline-flex', flexDirection: 'column' }}>
-      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-        {stateLabel(state)}
-      </span>
-      {reason && <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{reason}</span>}
+    <span className="state-label md-state" data-state={state}>
+      <span className="md-state-name">{stateLabel(state)}</span>
+      {reason && <span className="md-state-reason">{reason}</span>}
     </span>
   );
 };

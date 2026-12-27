@@ -1,11 +1,13 @@
 import type { Task } from '../../services/api';
+import { localIso } from '../../utils/localDate';
+import '../taskmanager/tasks.css';
 
 interface WeekProgressStripProps {
   /** All tasks (completed + pending) to aggregate by due date this week. */
   tasks: Task[];
 }
 
-/** Compact 7-day progress strip: completed-vs-total tasks per day (Mon..Sun). */
+/** Compact 7-day progress strip: completed-vs-total tasks per day (Mon..Sun). The count is written out, not just drawn. */
 export const WeekProgressStrip = ({ tasks }: WeekProgressStripProps) => {
   const now = new Date();
   const monday = new Date(now);
@@ -18,41 +20,23 @@ export const WeekProgressStrip = ({ tasks }: WeekProgressStripProps) => {
   });
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, marginBottom: 12 }}>
+    <ul className="bd-weekstrip" aria-label="Tasks completed per day this week">
       {days.map((d) => {
-        const iso = d.toISOString().split('T')[0];
+        const iso = localIso(d);
         const dayTasks = tasks.filter((t) => t.due_date === iso);
         const done = dayTasks.filter((t) => t.status === 'Completed').length;
         const total = dayTasks.length;
         const pct = total === 0 ? 0 : Math.round((done / total) * 100);
         return (
-          <div key={iso} style={{ textAlign: 'center' }}>
-            <div className="vault-muted" style={{ fontSize: 11, fontWeight: 700 }}>
-              {d.toLocaleDateString(undefined, { weekday: 'short' })}
+          <li key={iso} className="bd-weekday">
+            <span className="bd-weekday-name">{d.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+            <div className={`tk-progress${pct === 100 && total > 0 ? ' is-done' : ''}`} role="progressbar" aria-label={`${d.toLocaleDateString(undefined, { weekday: 'long' })}: ${done} of ${total} done`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <span className="tk-progress-fill" style={{ '--tk-pct': `${pct}%` } as React.CSSProperties} />
             </div>
-            <div
-              style={{
-                height: 5,
-                borderRadius: 3,
-                background: 'var(--vault-border)',
-                overflow: 'hidden',
-                margin: '4px 0 2px',
-              }}
-            >
-              <div
-                style={{
-                  height: '100%',
-                  width: `${pct}%`,
-                  background: pct === 100 && total > 0 ? 'var(--success-teal)' : 'var(--habit-blue)',
-                }}
-              />
-            </div>
-            <div className="vault-muted" style={{ fontSize: 11 }}>
-              {done}/{total}
-            </div>
-          </div>
+            <span className="tk-muted">{done}/{total}</span>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 };

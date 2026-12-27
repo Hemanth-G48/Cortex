@@ -1,0 +1,71 @@
+/* D2 (Tasks, Projects, Board, Goals): tokens only. Prefixes: tk- tasks, pj- projects, bd- board, gl- goals. */
+
+/* Page rhythm */
+.tk-page { display: flex; flex-direction: column; gap: var(--ds-space-5); min-width: 0; }
+.tk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+.tk-panel {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4); min-width: 0;
+}
+.tk-panel-flush { padding: 0; overflow: hidden; }
+.tk-muted { color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.tk-note { color: var(--ds-text-secondary); font-size: var(--ds-text-sm); margin: 0; }
+
+/* Forms (task / project / goal dialogs) */
+.tk-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.tk-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3) var(--ds-space-4); }
+@media (max-width: 36rem) { .tk-form-grid { grid-template-columns: 1fr; } }
+
+/* List head + quick add */
+.tk-list-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-border);
+}
+.tk-list-count { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); font-variant-numeric: tabular-nums; }
+.tk-quickadd {
+  display: flex; flex-direction: column; gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-4); background: var(--ds-surface-sunken); border-bottom: 1px solid var(--ds-border);
+}
+.tk-quickadd-row { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; align-items: center; }
+.tk-quickadd-row .ds-input { flex: 1 1 12rem; min-width: 0; }
+.tk-quickadd-msg { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); margin: 0; }
+.tk-quickadd-msg.is-error { color: var(--ds-danger); }
+
+/* Task rows */
+.tk-items { list-style: none; margin: 0; padding: 0; }
+.tk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--ds-border);
+  transition: background var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.tk-row:last-child { border-bottom: 0; }
+.tk-row:hover { background: var(--ds-surface-hover); }
+.tk-row[draggable='true'] { cursor: grab; }
+.tk-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.tk-main .ds-choice { min-width: 0; }
+.tk-title { font-size: var(--ds-text-md); color: var(--ds-text); overflow-wrap: anywhere; }
+.tk-row.is-done .tk-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.tk-sub { font-size: var(--ds-text-xs); color: var(--ds-text-muted); padding-left: var(--ds-space-6); }
+.tk-meta { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; justify-content: flex-end; }
+.tk-due { font-size: var(--ds-text-xs); color: var(--ds-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tk-actions { display: flex; align-items: center; gap: var(--ds-space-1); }
+.tk-done { border-top: 1px solid var(--ds-border); }
+.tk-done > summary {
+  cursor: pointer; padding: var(--ds-space-3) var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-secondary);
+  border-radius: var(--ds-radius-md);
+}
+.tk-done > summary:hover { background: var(--ds-surface-hover); }
+.tk-empty-filter { padding: var(--ds-space-6) var(--ds-space-4); text-align: center; }
+
+/* Loading skeleton */
+.tk-skeleton-rows { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+
+/* Vault captures (read-only) */
+.tk-captures { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: var(--ds-space-3) 0 0; padding: 0; list-style: none; }
+.tk-captures li { font-size: var(--ds-text-sm); color: var(--ds-text); padding: var(--ds-space-1) 0; border-bottom: 1px solid var(--ds-border); }
+.tk-captures li:last-child { border-bottom: 0; }
+
+@media (max-width: 52rem) {
+  .tk-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tk-meta { grid-column: 1 / -1; justify-content: flex-start; padding-left: var(--ds-space-6); }
+}

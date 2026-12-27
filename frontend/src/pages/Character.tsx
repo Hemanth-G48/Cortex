@@ -1,27 +1,16 @@
-import { useEffect, useState } from 'react';
-import { RpgLayout } from '../components/rpg/RpgLayout';
-import { RpgCard } from '../components/rpg/RpgCard';
-import { RpgBadge } from '../components/rpg/RpgBadge';
-import { RpgButton } from '../components/rpg/RpgButton';
+import { useState } from 'react';
+import { Badge, Button } from '../design/ui';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
-import type { Character as CharacterType, KbMastery, LifeArea } from '../services/api';
-
-function xpForNextLevel(level: number): number {
-  return level * 1000;
-}
-
-function xpProgressBar(xp: number, level: number): number {
-  const currentLevelXp = (level - 1) * 1000;
-  const nextLevelXp = level * 1000;
-  const progress = xp - currentLevelXp;
-  const range = nextLevelXp - currentLevelXp;
-  return Math.min(100, Math.max(0, (progress / range) * 100));
-}
+import type { KbMastery, LifeArea } from '../services/api';
+import { QcProgress } from '../components/questcentre/Progress';
+import { XP_KEYS, useCharacter, useLifeAreas, useMastery, useOwnerId } from '../components/questcentre/qcData';
+import '../components/questcentre/quest-centre.css';
 
 /**
- * Defect #82: the stat radar is fed from three live sources — the character
- * row, the life-area progress rows, and the vault mastery aggregate — instead
- * of the character row alone. Life areas are matched to an axis by keyword,
+ * Defect #82: the stat radar is fed from three live sources — the character row, the life-area
+ * progress rows, and the vault mastery aggregate. Life areas are matched to an axis by keyword,
  * falling back to the average area progress when no area maps.
  */
 const AREA_AXIS: Record<string, RegExp> = {
@@ -34,147 +23,98 @@ function vaultAxis(areas: LifeArea[], mastery: KbMastery | null, axis: string): 
   const matcher = AREA_AXIS[axis];
   if (matcher) {
     const matched = areas.filter((a) => matcher.test(a.name));
-    if (matched.length > 0) {
-      const avg = matched.reduce((s, a) => s + (a.progress_percent ?? 0), 0) / matched.length;
-      return (avg / 100) * 20;
-    }
+    if (matched.length > 0) return ((matched.reduce((s, a) => s + (a.progress_percent ?? 0), 0) / matched.length) / 100) * 20;
   }
-  if (axis === 'INT') {
-    if (mastery && mastery.topics_total > 0) return (mastery.score_pct / 100) * 20;
-    return null;
-  }
-  if (areas.length > 0) {
-    const avg = areas.reduce((s, a) => s + (a.progress_percent ?? 0), 0) / areas.length;
-    return (avg / 100) * 20;
-  }
+  if (axis === 'INT') return mastery && mastery.topics_total > 0 ? (mastery.score_pct / 100) * 20 : null;
+  if (areas.length > 0) return ((areas.reduce((s, a) => s + (a.progress_percent ?? 0), 0) / areas.length) / 100) * 20;
   return null;
 }
 
+const STATS = [
+  { label: 'STR', name: 'Strength', key: 'strength' },
+  { label: 'AGI', name: 'Agility', key: 'agility' },
+  { label: 'INT', name: 'Intelligence', key: 'intelligence' },
+  { label: 'END', name: 'Endurance', key: 'endurance' },
+] as const;
+
+/** Character tab: level, XP progress, the four stats, and manual XP grants (hidden by default). */
 export const Character = () => {
-  const [char, setChar] = useState<CharacterType | null>(null);
-  const [addingXp, setAddingXp] = useState(false);
+  const ownerId = useOwnerId();
+  const character = useCharacter(ownerId);
+  // Vault signals are optional: if they fail the stats fall back to the character row alone.
+  const areas = useLifeAreas();
+  const mastery = useMastery();
   const [showManualXp, setShowManualXp] = useState(false);
   const [xpError, setXpError] = useState<string | null>(null);
-  const [areas, setAreas] = useState<LifeArea[]>([]);
-  const [mastery, setMastery] = useState<KbMastery | null>(null);
 
-  useEffect(() => {
-    endpoints.characters.get(1).then(setChar).catch(() => {});
-    // Defect #82 fix: pull the vault-side signals feeding the stat radar.
-    endpoints.lifeAreas.list().then(setAreas).catch(() => {});
-    endpoints.kb.mastery().then(setMastery).catch(() => {});
-  }, []);
-
-  const handleAddXp = async (amount: number) => {
-    setAddingXp(true);
+  const addXp = useMutation((amount: number) => endpoints.characters.addXp(ownerId, amount), {
+    invalidate: [...XP_KEYS],
+    success: (c) => `XP added. You now have ${c.xp} XP.`,
+  });
+  const grant = async (amount: number) => {
     setXpError(null);
-    try {
-      const updated = await endpoints.characters.addXp(1, amount);
-      setChar(updated);
-    } catch {
-      setXpError('XP was not added. Try again.');
-    } finally {
-      setAddingXp(false);
-    }
+    const res = await addXp.mutate(amount);
+    if (!res.ok) setXpError('XP was not added. Try again.');
   };
 
-  if (!char) {
-    return <RpgLayout><p>Loading character...</p></RpgLayout>;
-  }
-
-  const xpPct = xpProgressBar(char.xp, char.level);
-  const statData = [
-    { label: 'STR', value: char.strength, color: 'var(--rpg-stat-str)' },
-    { label: 'AGI', value: char.agility, color: 'var(--rpg-stat-agi)' },
-    { label: 'INT', value: char.intelligence, color: 'var(--rpg-stat-int)' },
-    { label: 'END', value: char.endurance, color: 'var(--rpg-stat-end)' },
-  ].map((s) => {
-    const vault = vaultAxis(areas, mastery, s.label);
-    if (vault === null) return { ...s, vault: null as number | null };
-    // Blended radar: 60% character row, 40% vault-derived signals.
-    const blended = Math.min(20, Math.round(s.value * 0.6 + vault * 0.4));
-    return { ...s, value: blended, vault: Math.round(vault) };
-  });
-
   return (
-    <RpgLayout>
-      <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-        {/* ── Profile Header ── */}
-        <RpgCard style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '8px' }}>🧙</div>
-          <h2 className="pixel-text" style={{ color: '#ff9800', margin: '0 0 4px 0', fontSize: '1.2rem' }}>
-            {char.name}
-          </h2>
-          <RpgBadge variant="orange">{char.class_name}</RpgBadge>
-          <div style={{ marginTop: '12px', fontSize: '0.8rem', color: '#b0b0b0' }}>
-            Level <strong style={{ color: '#ffd700' }}>{char.level}</strong>
-            <span style={{ marginLeft: '12px' }}>
-              {char.xp} / {xpForNextLevel(char.level)} XP
-            </span>
-          </div>
-          <div className="rpg-progress-bar" style={{ marginTop: '12px' }}>
-            <div
-              className="rpg-progress-fill-orange"
-              style={{ width: `${xpPct}%` }}
-            />
-          </div>
-        </RpgCard>
+    <div className="qc-page">
+      <PageState request={character} what="your character" empty={{ title: 'No character yet', description: 'Seed the RPG module to create one.' }} isEmpty={(c) => !c}>
+        {(char) => {
+          const into = char.xp - (char.level - 1) * 1000;
+          const stats = STATS.map((s) => {
+            const base = char[s.key];
+            const vault = vaultAxis(areas.data ?? [], mastery.data ?? null, s.label);
+            // Blended radar: 60% character row, 40% vault-derived signals.
+            return vault === null ? { ...s, value: base, vault: null } : { ...s, value: Math.min(20, Math.round(base * 0.6 + vault * 0.4)), vault: Math.round(vault) };
+          });
+          return (
+            <div className="qc-sheet">
+              <section className="qc-card" aria-label="Character">
+                <div className="qc-hero">
+                  <div className="qc-hero-id">
+                    <h2 className="qc-hero-name">{char.name}</h2>
+                    <div className="qc-hero-sub">
+                      <Badge tone="info">{char.class_name}</Badge>
+                      <span>Level {char.level}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="qc-xp">
+                  <div className="qc-xp-row"><span className="qc-xp-total">{char.xp} XP</span><span>{into} / 1000 to level {char.level + 1}</span></div>
+                  <QcProgress value={Math.min(1000, Math.max(0, into))} max={1000} label="XP to next level" valueText={`${into} of 1000 XP towards level ${char.level + 1}`} />
+                </div>
+              </section>
 
-        {/* ── Stats Card ── */}
-        <RpgCard style={{ marginBottom: '16px' }}>
-          <h3 className="pixel-text" style={{ fontSize: '0.75rem', color: '#ff9800', margin: '0 0 12px 0' }}>
-            STATS
-          </h3>
-          {statData.map((s) => (
-            <div key={s.label} className="rpg-stat-bar">
-              <span className="rpg-stat-label" style={{ color: s.color }}>{s.label}</span>
-              <div className="rpg-stat-track">
-                <div
-                  className="rpg-stat-fill"
-                  style={{ width: `${(s.value / 20) * 100}%`, background: s.color }}
-                />
+              <div className="qc-col">
+                <section className="qc-card" aria-label="Stats">
+                  <h2 className="qc-card-title">Stats</h2>
+                  <div className="qc-stat-rows">
+                    {stats.map((s) => (
+                      <div key={s.label}>
+                        <QcProgress value={s.value} max={20} label={`${s.name} (${s.label})`} valueText={`${s.value} of 20`} showLabel />
+                        {s.vault !== null && <span className="qc-stat-hint">Includes {s.vault} from your life areas and vault mastery</span>}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="qc-card" aria-label="Manual XP">
+                  <h2 className="qc-card-title">Add XP</h2>
+                  <p className="qc-note">Manual grants are hidden by default; quests, missions and habits award XP for you.</p>
+                  <Button variant="secondary" onClick={() => setShowManualXp((v) => !v)}>{showManualXp ? 'Hide manual XP' : 'Show manual XP'}</Button>
+                  {showManualXp && (
+                    <div className="qc-xp-grants">
+                      {[10, 50, 100].map((n) => <Button key={n} variant="secondary" disabled={addXp.isPending} onClick={() => void grant(n)}>{`+${n} XP`}</Button>)}
+                    </div>
+                  )}
+                  {xpError && <p role="alert" className="qc-note">{xpError}</p>}
+                </section>
               </div>
-              <span className="rpg-stat-value">
-                {s.value}
-                {s.vault !== null && (
-                  <span style={{ fontSize: '0.6rem', color: '#9ca3af', marginLeft: 4 }} title="Vault-derived component">
-                    (📚{s.vault})
-                  </span>
-                )}
-              </span>
             </div>
-          ))}
-        </RpgCard>
-
-        {/* ── Add XP ── */}
-        <RpgCard>
-          <h3 className="pixel-text" style={{ fontSize: '0.75rem', color: '#ff9800', margin: '0 0 12px 0' }}>
-            ADD XP
-          </h3>
-          {/* Manual XP grants are hidden by default; product intent is unconfirmed (default applied by the orchestrator, owner not yet decided: D-P7-06). */}
-          <RpgButton variant="orange" onClick={() => setShowManualXp((v) => !v)}>
-            {showManualXp ? 'Hide manual XP' : 'Show manual XP'}
-          </RpgButton>
-          {showManualXp && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
-              <RpgButton variant="orange" onClick={() => handleAddXp(10)} disabled={addingXp}>
-                +10 XP
-              </RpgButton>
-              <RpgButton variant="orange" onClick={() => handleAddXp(50)} disabled={addingXp}>
-                +50 XP
-              </RpgButton>
-              <RpgButton variant="green" onClick={() => handleAddXp(100)} disabled={addingXp}>
-                +100 XP
-              </RpgButton>
-            </div>
-          )}
-          {xpError && (
-            <p role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '8px' }}>
-              {xpError}
-            </p>
-          )}
-        </RpgCard>
-      </div>
-    </RpgLayout>
+          );
+        }}
+      </PageState>
+    </div>
   );
 };

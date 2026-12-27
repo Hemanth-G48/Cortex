@@ -166,3 +166,10 @@
 /* Loading and empty-filter */
 .qc-skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .qc-empty-filter { padding: var(--ds-space-6) var(--ds-space-4); text-align: center; }
+
+/* Calendar event button (schedule chips) */
+.qc-event-btn { all: unset; cursor: pointer; color: var(--ds-text); overflow-wrap: anywhere; border-radius: var(--ds-radius-sm); }
+.qc-event-btn:focus-visible { outline: 2px solid var(--ds-focus-ring, var(--ds-primary)); outline-offset: 2px; }
+button.qc-month-cell { font: inherit; text-align: left; cursor: pointer; color: inherit; }
+button.qc-month-cell:hover { border-color: var(--ds-primary); }
+button.qc-month-cell:focus-visible { outline: 2px solid var(--ds-focus-ring, var(--ds-primary)); outline-offset: 2px; }

@@ -26,7 +26,7 @@ import type { StudyPlan, StudyPlanWeek } from '../types/study-plan'
 import type { DependencyGraph, KbConceptGap, RoadmapItem, SubjectProfile, SubjectProfileStatus, TimeBudgetResponse, TopicItem, TopicOutcome, TopicStatus, UnitMatchCandidate, UserPreference } from '../types/subject'
 import type { Summary, SummaryGenerateResponse } from '../types/summary'
 import type { Assignment, EisenhowerMatrix, Exam, Goal, Note, Project, ProjectSummary, ProjectTask, QuickTask, Reminder, Task } from '../types/task'
-import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, TutorTranscriptResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorSessionItem } from '../types/tutor'
+import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession, MistakeAnalysisResponse, MockAttemptItem, MockSubmitResponse, MockTestItem, PracticeAnswerResponse, PracticeGenerateResponse, PracticeQuestionItem, PracticeSessionResponse, TutorTranscriptResponse, ReviewAnalytics, ReviewQueueResponse, ReviewRating, ReviewResult, ImportCommitResult, ImportPreviewResult, SkillsExportResponse, SkillsResponse, TutorChatResponse, TutorDoubtResponse, TutorJournalSaveResponse, TutorSessionItem } from '../types/tutor'
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, DayPlanResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
@@ -908,6 +908,7 @@ export const endpoints = {
       transcript: (sessionId: number) => api.get<TutorTranscriptResponse>(`/kb/tutor/sessions/${sessionId}`),
       // W5-2: clears one of the caller's sessions and its messages.
       delete: (sessionId: number) => api.del<{ deleted: boolean }>(`/kb/tutor/sessions/${sessionId}`),
+      saveToJournal: (sessionId: number) => api.post<TutorJournalSaveResponse>(`/kb/tutor/sessions/${sessionId}/journal`, {}),
     },
     practice: {
       generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>

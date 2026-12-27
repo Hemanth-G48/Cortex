@@ -4,6 +4,7 @@
 - ``POST /api/kb/tutor/chat/stream`` — the same turn as server-sent events: ``sources``, ``token``s, ``done``.
 - ``POST /api/kb/tutor/doubt`` — gap-first doubt resolution (Idea 62).
 - ``GET /api/kb/tutor/sessions`` and ``GET /api/kb/tutor/sessions/{id}`` — list and reopen transcripts.
+- ``POST /api/kb/tutor/sessions/{id}/journal`` — save one session to the Learning Journal (one entry per session).
 
 All are user-scoped and budget-capped; deterministic fallbacks work with ``AI_ENABLED=false``.
 """
@@ -24,6 +25,7 @@ from app.database import get_db
 from app.models import TutorMessage, TutorSession, User
 from app.services.kb import KbService
 from app.services.kb import tutor as tutor_service
+from app.services.kb import tutor_journal
 from app.services.users import current_user
 
 logger = logging.getLogger(__name__)
@@ -199,6 +201,26 @@ def tutor_transcript(
             }
             for m in rows
         ],
+    }
+
+
+@router.post("/tutor/sessions/{session_id}/journal")
+def save_tutor_session_to_journal(
+    session_id: int,
+    current_user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """F1: create or refresh the one Learning Journal entry for this Tutor session."""
+    entry, created = tutor_journal.save_session_to_journal(db, current_user.id, session_id)
+    db.commit()
+    return {
+        "id": entry.id,
+        "date": entry.date.isoformat(),
+        "content": entry.content,
+        "mood": entry.mood,
+        "tags": entry.tags,
+        "user_id": entry.user_id,
+        "created": created,
     }
 
 

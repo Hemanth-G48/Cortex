@@ -1,188 +1,82 @@
 import { useState } from 'react';
-import { RpgCard } from './RpgCard';
-import { RpgButton } from './RpgButton';
+import { Button, DateInput, Dialog, Field, Input, Select, Textarea } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { Quest } from '../../services/api';
+import { QUEST_CATEGORIES } from '../questcentre/qcData';
+import '../questcentre/quest-centre.css';
 
-interface QuestCreateFormProps {
-  onCreated: (quest: Quest) => void;
-  onCancel?: () => void;
-  /** When set, the form is pre-filled and submits an update instead of a create. */
-  editing?: Quest;
+interface Props {
+  /** When set, the dialog edits this quest; otherwise it creates one. */
+  editing?: Quest | null;
+  onClose: () => void;
 }
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  backgroundColor: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  padding: '8px',
-  borderRadius: 6,
-  color: '#fff',
-  fontSize: 14,
-  boxSizing: 'border-box',
-  outline: 'none',
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  marginBottom: 4,
-  color: '#b0b0b0',
-  fontSize: 13,
-  fontFamily: 'monospace',
-};
-
-const fieldStyle: React.CSSProperties = { marginBottom: 12 };
-
-export const QuestCreateForm = ({ onCreated, onCancel, editing }: QuestCreateFormProps) => {
+/** Create / edit dialog for a quest. XP is a whole number above 0 and a blank field is refused, never defaulted. */
+export const QuestCreateForm = ({ editing, onClose }: Props) => {
   const [title, setTitle] = useState(editing?.title ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [category, setCategory] = useState(editing?.category ?? '');
   const [priority, setPriority] = useState(editing?.priority ?? 'Medium');
-  const [timeEstimate, setTimeEstimate] = useState(editing?.time_estimate ?? 30);
-  const [dueDate, setDueDate] = useState(editing?.due_date ?? '');
-  const [xpReward, setXpReward] = useState(editing?.xp_reward ?? 50);
-  const [submitting, setSubmitting] = useState(false);
+  const [minutes, setMinutes] = useState(editing?.time_estimate != null ? String(editing.time_estimate) : '30');
+  const [due, setDue] = useState(editing?.due_date ?? '');
+  const [xp, setXp] = useState(String(editing?.xp_reward ?? 50));
+  const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
-      alert('Title is required');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const payload = {
-        title,
-        description,
-        category: category || null,
-        priority,
-        time_estimate: timeEstimate,
-        due_date: dueDate || null,
-        xp_reward: xpReward,
-        status: editing?.status ?? 'Not started',
-      };
-      const savedQuest = editing
-        ? await endpoints.quests.update(editing.id, payload)
-        : await endpoints.quests.create(payload);
-      onCreated(savedQuest);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to create quest';
-      alert(message);
-    } finally {
-      setSubmitting(false);
-    }
+  const xpN = Number(xp);
+  const minN = Number(minutes);
+  const errors = {
+    title: title.trim() ? undefined : 'Enter a title for the quest.',
+    xp: xp.trim() !== '' && Number.isInteger(xpN) && xpN > 0 ? undefined : 'XP must be a whole number above 0.',
+    minutes: minutes.trim() === '' || (Number.isInteger(minN) && minN >= 5 && minN <= 480) ? undefined : 'Time estimate is 5 to 480 minutes.',
+  };
+
+  const save = useMutation(
+    () => {
+      const time = minutes.trim() === '' ? null : minN;
+      return editing
+        ? endpoints.quests.update(editing.id, { title: title.trim(), description: description.trim() || null, category: category || null, priority, time_estimate: time, due_date: due || null, xp_reward: xpN, status: editing.status })
+        : endpoints.quests.create({ title: title.trim(), description: description.trim() || null, category: category || null, priority, time_estimate: time, due_date: due || null, xp_reward: xpN, status: 'Not started' });
+    },
+    { invalidate: [['quests'], ['quest-centre']], success: editing ? 'Quest updated' : 'Quest created', error: "Couldn't save the quest" },
+  );
+
+  const submit = async () => {
+    setSubmitted(true);
+    if (errors.title || errors.xp || errors.minutes || save.isPending) return;
+    const res = await save.mutate();
+    if (res.ok) onClose();
   };
 
   return (
-    <RpgCard>
-      <h2 style={{ fontFamily: 'monospace', color: '#fff', marginBottom: 20 }}>{editing ? 'Edit Quest' : 'New Quest'}</h2>
-      <form onSubmit={handleSubmit}>
-        <div style={fieldStyle}>
-          <label style={labelStyle}>Title</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            style={inputStyle}
-          />
+    <Dialog
+      open
+      title={editing ? 'Edit quest' : 'New quest'}
+      onClose={onClose}
+      busy={save.isPending}
+      footer={<><Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button variant="primary" loading={save.isPending} onClick={() => void submit()}>{editing ? 'Save changes' : 'Create quest'}</Button></>}
+    >
+      <form className="qc-form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="Quest title" error={submitted ? errors.title : undefined}><Input aria-required="true" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+        <Field label="Description"><Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <div className="qc-form-grid">
+          <Field label="Category">
+            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">None</option>
+              {QUEST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </Field>
+          <Field label="Priority">
+            <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
+              <option>Low</option><option>Medium</option><option>High</option>
+            </Select>
+          </Field>
+          <Field label="XP reward" error={submitted ? errors.xp : undefined}><Input type="number" inputMode="numeric" min={1} value={xp} onChange={(e) => setXp(e.target.value)} /></Field>
+          <Field label="Time estimate (min)" error={submitted ? errors.minutes : undefined}><Input type="number" inputMode="numeric" min={5} max={480} value={minutes} onChange={(e) => setMinutes(e.target.value)} /></Field>
+          <Field label="Due date"><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
         </div>
-
-        <div style={fieldStyle}>
-          <label style={labelStyle}>Description</label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={3}
-            style={{ ...inputStyle, resize: 'vertical' }}
-          />
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>Category</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              style={inputStyle}
-            >
-              <option value="">--</option>
-              <option value="Work">Work</option>
-              <option value="Fitness">Fitness</option>
-              <option value="Personal">Personal</option>
-              <option value="Learning">Learning</option>
-              <option value="Social">Social</option>
-              <option value="Health">Health</option>
-            </select>
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>Priority</label>
-            <select
-              value={priority}
-              onChange={(e) => setPriority(e.target.value)}
-              style={inputStyle}
-            >
-              <option value="Low">Low</option>
-              <option value="Medium">Medium</option>
-              <option value="High">High</option>
-            </select>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>Time Estimate</label>
-            <input
-              type="number"
-              value={timeEstimate}
-              onChange={(e) => setTimeEstimate(Number(e.target.value))}
-              min={5}
-              max={480}
-              style={inputStyle}
-            />
-            <span style={{ color: '#b0b0b0', fontSize: 12, fontFamily: 'monospace' }}>min</span>
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={labelStyle}>XP Reward</label>
-            <input
-              type="number"
-              value={xpReward}
-              onChange={(e) => setXpReward(Number(e.target.value))}
-              min={0}
-              max={9999}
-              style={inputStyle}
-            />
-          </div>
-        </div>
-
-        <div style={fieldStyle}>
-          <label style={labelStyle}>Due Date</label>
-          <input
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-            style={inputStyle}
-          />
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            justifyContent: 'flex-end',
-            borderTop: '1px solid #3a3a3a',
-            paddingTop: 12,
-            marginTop: 8,
-          }}
-        >
-          <RpgButton type="button" onClick={onCancel} variant="ghost">
-            Cancel
-          </RpgButton>
-          <RpgButton type="submit" disabled={submitting}>
-            {submitting ? 'Saving...' : editing ? 'Update' : 'Create'}
-          </RpgButton>
-        </div>
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>
-    </RpgCard>
+    </Dialog>
   );
 };

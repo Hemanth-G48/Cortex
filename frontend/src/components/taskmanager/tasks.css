@@ -134,3 +134,33 @@
 .bd-addrow { display: flex; gap: var(--ds-space-2); align-items: flex-start; }
 .bd-addrow .ds-field { flex: 1; }
 .bd-heatmap-item { width: 17.5rem; }
+
+/* ---- Goals and Plan (gl-) ---- */
+.gl-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-card.is-done .gl-title { color: var(--ds-text-muted); }
+.gl-title { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.gl-meta { margin: 0; }
+.gl-bar { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.gl-bar .tk-progress { flex: 1; min-width: 4rem; }
+.gl-pct { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.gl-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); }
+.gl-stepper { display: inline-flex; gap: var(--ds-space-1); margin-right: auto; }
+.gl-done > summary { cursor: pointer; font-weight: var(--ds-weight-semibold); color: var(--ds-text); display: flex; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
+.gl-done[open] > summary { margin-bottom: var(--ds-space-3); }
+
+.gl-suggest { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.gl-group { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
+.gl-group-head h2 { margin: 0; }
+.gl-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.gl-row { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(8rem, 1fr) auto; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-bg); }
+.gl-row-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.gl-row-title { color: var(--ds-text); overflow-wrap: anywhere; }
+.gl-row.is-done .gl-row-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.gl-row-actions { display: flex; gap: var(--ds-space-1); }
+@media (max-width: 52rem) {
+  .gl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .gl-row .gl-bar { grid-column: 1 / -1; }
+}
+.gl-row-badge { min-width: 5.5rem; display: flex; justify-content: flex-start; }

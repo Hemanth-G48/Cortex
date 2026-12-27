@@ -1,17 +1,19 @@
 import { Fragment, useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MAX_ITEMS, toneStyle, type DashTone } from './dashUtils';
+import { Badge, Button, Skeleton } from '../../design/ui';
+import { MAX_ITEMS, badgeTone, type DashTone } from './dashUtils';
+import './dash.css';
 
 export interface DashItem {
   key: string;
   title: string;
   /** Row target. Without it the row is plain text. */
   to?: string;
-  /** Short chip on the right, e.g. "due today". */
+  /** Short badge on the right, e.g. "due today". The text carries the status. */
   chip?: { label: string; tone: DashTone };
   /** Control before the title, e.g. a completion checkbox. */
   leading?: ReactNode;
-  /** One quiet line under the row, e.g. the state label and reason (same as Today's items). */
+  /** One quiet line under the row, e.g. the state label and reason (same as My Day's items). */
   detail?: ReactNode;
 }
 
@@ -41,54 +43,59 @@ export const DashSection = ({
   const more = items.length - shown.length;
 
   return (
-    <section className="page-section" aria-labelledby={headId}>
-      <div className="dash-sec-head">
-        <h2 id={headId}>{title}</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-          {controls}
-          <Link className="btn btn-ghost btn-sm" to={viewAll.to}>
+    <section className="md-card" aria-labelledby={headId}>
+      <div className="md-card-head">
+        <h2 id={headId} className="md-card-title">{title}</h2>
+        <div className="md-card-tools">
+          {controls && <span className="md-card-controls">{controls}</span>}
+          <Link className="ds-btn ds-btn-ghost ds-btn-sm" to={viewAll.to}>
             {viewAll.label}{more > 0 ? ` (+${more})` : ''} →
           </Link>
         </div>
       </div>
-      <div className="card">
-        {loading ? (
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }} role="status">Loading…</p>
-        ) : error ? (
-          <div role="alert">
-            <p style={{ fontSize: '0.78rem', color: 'var(--danger)', margin: '0 0 0.5rem' }}>⚠ {error}</p>
-            {onRetry && <button type="button" className="btn btn-primary btn-sm" onClick={onRetry}>Retry</button>}
-          </div>
-        ) : (
-          <>
-            {summary && <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>{summary}</div>}
-            {shown.length === 0 ? (
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>{emptyText}</p>
-            ) : (
-              shown.map((it) => (
+      {loading ? (
+        <div role="status" aria-busy="true">
+          <span className="ds-sr-only">Loading…</span>
+          <Skeleton height="0.75rem" />
+          <div className="md-label" />
+          <Skeleton height="0.75rem" width="65%" />
+        </div>
+      ) : error ? (
+        <div role="alert" className="md-inline-status is-error">
+          {error}
+          {onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
+        </div>
+      ) : (
+        <>
+          {summary && <div className="md-meta">{summary}</div>}
+          {shown.length === 0 ? (
+            <p className="md-empty">{emptyText}</p>
+          ) : (
+            <ul className="md-list">
+              {shown.map((it) => (
                 <Fragment key={it.key}>
-                  <div className="dash-row">
-                    {it.leading}
+                  <li className="md-row">
+                    {it.leading && <span className="md-lead">{it.leading}</span>}
                     {it.to ? (
-                      <Link className="dash-row-title" to={it.to}>{it.title}</Link>
+                      <Link className="md-row-main" to={it.to}>{it.title}</Link>
                     ) : (
-                      <span className="dash-row-title">{it.title}</span>
+                      <span className="md-row-main">{it.title}</span>
                     )}
-                    {it.chip && <span className="dash-chip" style={toneStyle[it.chip.tone]}>{it.chip.label}</span>}
-                  </div>
-                  {it.detail && <div style={{ padding: '0 0 0.4rem 1.6rem' }}>{it.detail}</div>}
+                    {it.chip && <Badge tone={badgeTone[it.chip.tone]}>{it.chip.label}</Badge>}
+                  </li>
+                  {it.detail && <li className="md-row-detail">{it.detail}</li>}
                 </Fragment>
-              ))
-            )}
-            {notice && (
-              <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.4rem 0 0' }}>
-                {notice.text}{' '}
-                <button type="button" className="btn btn-ghost btn-sm" onClick={notice.onRetry}>Retry</button>
-              </p>
-            )}
-          </>
-        )}
-      </div>
+              ))}
+            </ul>
+          )}
+          {notice && (
+            <p className="md-note">
+              {notice.text}{' '}
+              <Button size="sm" variant="ghost" onClick={notice.onRetry}>Retry</Button>
+            </p>
+          )}
+        </>
+      )}
     </section>
   );
 };

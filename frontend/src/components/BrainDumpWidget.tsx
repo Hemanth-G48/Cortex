@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { brainDumpApi, endpoints, type KbSource } from '../services/api';
+import { Button, Field, Input, Select, Textarea } from '../design/ui';
+import { Check, CircleAlert, LoaderCircle } from '../design/icons';
+import './dashboard/dash.css';
 
 interface BrainDumpWidgetProps {
   className?: string;
@@ -60,7 +63,9 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
       .then((r) => {
         if (isMountedRef.current) setSources(r.items);
       })
-      .catch(() => {});
+      .catch(() => {
+        // best-effort: the select then only offers "No source (standalone)"
+      });
   }, [linkedDocId]);
 
   const debouncedSave = useCallback((value: string) => {
@@ -76,7 +81,7 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
           const nextLinked = res.linked_document_id ?? null;
           setLinkedDocId(nextLinked);
           // A *new* draft supersedes a previously filed note — reveal its filing
-          // card again instead of keeping the stale "Filed ✓" banner.
+          // card again instead of keeping the stale "Filed" banner.
           setFiledId((prev) => (prev != null && (nextLinked == null || nextLinked !== prev) ? null : prev));
         }
       } catch {
@@ -98,15 +103,18 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
     // StrictMode (dev) mounts → unmounts → remounts every component. The
     // cleanup below flips this ref off, so it MUST be flipped back on here —
     // otherwise the async load in the sibling effect resolves against a
-    // permanently-false guard and the saved dump never renders (dashboard
-    // audit: the widget showed an empty textarea while the API had content).
+    // permanently-false guard and the saved dump never renders.
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
       // Unmounted inside the debounce window: send the pending value now.
       // Nothing is mounted to show an error on, so a failed flush stays silent.
-      if (pendingRef.current !== null) void brainDumpApi.save(pendingRef.current).catch(() => {});
+      if (pendingRef.current !== null) {
+        void brainDumpApi.save(pendingRef.current).catch(() => {
+          // best-effort: the page is gone, there is nowhere to show the failure
+        });
+      }
       pendingRef.current = null;
     };
   }, []);
@@ -158,93 +166,81 @@ export const BrainDumpWidget = ({ className = '' }: BrainDumpWidgetProps) => {
     }
   };
 
-  const statusIcon = status === 'synced' ? '✅' : status === 'saving' ? '💾' : status === 'error' ? '⚠️' : '○';
+  const statusIcon = status === 'synced' ? <Check size={14} aria-hidden="true" />
+    : status === 'saving' ? <LoaderCircle size={14} className="ds-spin" aria-hidden="true" />
+      : status === 'error' ? <CircleAlert size={14} aria-hidden="true" /> : null;
   const statusLabel = status === 'synced' ? 'Synced' : status === 'saving' ? 'Saving…' : status === 'error' ? 'Error' : '';
 
   return (
-    <div className={`card ${className}`.trim()}>
-      <div className="card-header">
-        <span>Brain Dump</span>
-        <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>{statusIcon} {statusLabel}</span>
+    <section className={`md-card ${className}`.trim()} aria-label="Brain dump">
+      <div className="md-card-head">
+        <div>
+          <h2 className="md-card-title">Brain dump</h2>
+          <p className="md-card-sub">Autosaves to your vault</p>
+        </div>
+        <span className="md-meta md-save-status" role="status">{statusIcon} {statusLabel}</span>
       </div>
-      <textarea
+      <Textarea
         aria-label="Brain dump notes"
+        className="md-textarea"
         value={content}
         onChange={handleChange}
         disabled={loadFailed}
         placeholder="Dump your thoughts here…"
         rows={6}
-        style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit' }}
-        className="form-input"
       />
       {loadFailed && (
-        <button type="button" className="btn btn-sm btn-ghost" style={{ marginTop: '0.4rem' }} onClick={() => void load()}>
-          Retry
-        </button>
+        <div className="md-card-foot">
+          <Button size="sm" variant="secondary" onClick={() => void load()}>Retry</Button>
+        </div>
       )}
 
       {/* Phase 4 (Idea 40): draft → note filing card */}
       {filedId != null ? (
-        <div style={{ marginTop: '0.6rem', padding: '0.6rem 0.75rem', borderRadius: 8, background: 'var(--success-muted)', color: 'var(--success)', fontSize: '0.78rem' }}>
-          ✅ Filed as a note.
-          <Link to={`/knowledge-base?doc=${filedId}`} style={{ marginLeft: '0.4rem', fontWeight: 700 }}>
-            Open it →
-          </Link>
+        <div className="md-callout is-info">
+          Filed as a note.
+          <Link className="md-link" to={`/knowledge-base?doc=${filedId}`}> Open it →</Link>
         </div>
       ) : linkedDocId != null ? (
-        <div style={{ marginTop: '0.6rem', padding: '0.7rem 0.8rem', borderRadius: 'var(--radius-lg)', border: '1px dashed var(--border)', background: 'var(--bg-primary)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, marginBottom: '0.45rem', color: 'var(--text-secondary)' }}>
-            📝 File as note{content.length > 600 ? ' · split long dumps into sections' : ''}
+        <div className="md-callout is-info">
+          <div className="md-callout-title">
+            File as note{content.length > 600 ? ' · split long dumps into sections' : ''}
           </div>
-          <input
-            className="form-input"
-            style={{ width: '100%', fontSize: '0.78rem', marginBottom: '0.35rem' }}
-            placeholder="Note title (default: first line)"
-            value={fileTitle}
-            onChange={(e) => setFileTitle(e.target.value)}
-          />
-          <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-            <select
-              className="form-input"
-              style={{ flex: 1, minWidth: 140, fontSize: '0.78rem' }}
-              value={fileSourceId}
-              onChange={(e) => setFileSourceId(e.target.value)}
-            >
-              <option value="">No source (standalone)</option>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-            <input
-              className="form-input"
-              style={{ flex: 1, minWidth: 140, fontSize: '0.78rem' }}
-              placeholder="tags, comma, separated"
-              value={fileTags}
-              onChange={(e) => setFileTags(e.target.value)}
-            />
-          </div>
-          {notice && <div style={{ fontSize: '0.72rem', color: 'var(--accent)', marginBottom: '0.35rem' }}>{notice}</div>}
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={busy !== null}
-              onClick={() => void fileAsNote()}
-            >
-              {busy === 'file' ? 'Filing…' : 'File as note'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              disabled={busy !== null || content.length < 200}
-              title={content.length < 200 ? 'Needs ~200+ characters to split' : 'AI-assisted section splitting'}
-              onClick={() => void splitSections()}
-            >
-              {busy === 'split' ? 'Splitting…' : '✂️ Split sections'}
-            </button>
+          <div className="md-form">
+            <Field label="Note title" hideLabel>
+              <Input placeholder="Note title (default: first line)" value={fileTitle} onChange={(e) => setFileTitle(e.target.value)} />
+            </Field>
+            <div className="md-form-row">
+              <Field label="Source" hideLabel>
+                <Select value={fileSourceId} onChange={(e) => setFileSourceId(e.target.value)}>
+                  <option value="">No source (standalone)</option>
+                  {sources.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Tags" hideLabel>
+                <Input placeholder="tags, comma, separated" value={fileTags} onChange={(e) => setFileTags(e.target.value)} />
+              </Field>
+            </div>
+            {notice && <p role="status" className="md-note">{notice}</p>}
+            <div className="md-card-foot">
+              <Button size="sm" variant="primary" disabled={busy !== null} onClick={() => void fileAsNote()}>
+                {busy === 'file' ? 'Filing…' : 'File as note'}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy !== null || content.length < 200}
+                title={content.length < 200 ? 'Needs ~200+ characters to split' : 'AI-assisted section splitting'}
+                onClick={() => void splitSections()}
+              >
+                {busy === 'split' ? 'Splitting…' : 'Split sections'}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 };

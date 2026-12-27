@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { ArrowDown, ArrowUp, Minus } from '../icons';
 import { cx } from './cx';
 import { Skeleton } from './Feedback';
@@ -13,15 +13,17 @@ export interface PageHeaderProps {
   actions?: ReactNode;
   /** Below the title row: Tabs or FilterBar. */
   children?: ReactNode;
+  /** Ref to the h1 (tabIndex -1): the shell moves focus here after a route change. */
+  titleRef?: Ref<HTMLHeadingElement>;
   className?: string;
 }
 
-export const PageHeader = ({ title, description, breadcrumb, actions, children, className }: PageHeaderProps) => (
+export const PageHeader = ({ title, description, breadcrumb, actions, children, titleRef, className }: PageHeaderProps) => (
   <header className={cx('ds-page-header', className)}>
     {breadcrumb && <div className="ds-page-header-crumb">{breadcrumb}</div>}
     <div className="ds-page-header-row">
       <div className="ds-page-header-text">
-        <h1 className="ds-title-page">{title}</h1>
+        <h1 ref={titleRef} tabIndex={-1} className="ds-title-page">{title}</h1>
         {description && <p className="ds-page-header-desc">{description}</p>}
       </div>
       {actions && <div className="ds-page-header-actions">{actions}</div>}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import {
   Avatar, Badge, Breadcrumb, Button, ChartContainer, EmptyState, ErrorState, FilterBar, LoadingState, PageHeader, Pagination, SectionHeader,
   Skeleton, StatCard, TabPanel, Table, Tabs, Tag, type Column, type SortState,
@@ -192,6 +192,14 @@ describe('page structure', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Tasks' })).toBeInTheDocument();
     expect(screen.getByText('Everything due soon.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New task' })).toBeInTheDocument();
+  });
+
+  it('PageHeader h1 is a programmatic focus target (titleRef + tabIndex -1) for route-change focus', () => {
+    const ref = createRef<HTMLHeadingElement>();
+    render(<PageHeader title="Tasks" titleRef={ref} />);
+    expect(ref.current).toBe(screen.getByRole('heading', { level: 1 }));
+    ref.current?.focus();
+    expect(document.activeElement).toBe(ref.current);
   });
 
   it('SectionHeader uses the requested heading level', () => {

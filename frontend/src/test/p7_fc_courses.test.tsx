@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderE3 } from './e3Harness';
 import { Courses } from '../pages/Courses';
 import { endpoints } from '../services/api';
+import { ApiError } from '../data/errors';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -21,7 +22,8 @@ vi.mock('../components/NotificationsBell', () => ({
   NotificationsBell: () => null,
 }));
 
-const renderPage = () => render(<MemoryRouter><Courses /></MemoryRouter>);
+// The tab is header-less: its sync / new-course buttons live in the hub header, so it renders inside Page.
+const renderPage = () => renderE3(<Courses />, { hub: 'courses', tab: 'courses' });
 
 describe('Courses page load state and result notice (phase 7, F-C)', () => {
   beforeEach(() => {
@@ -52,24 +54,24 @@ describe('Courses page load state and result notice (phase 7, F-C)', () => {
     renderPage();
 
     // A failed load must not be presented as an empty list.
-    expect(await screen.findByText('Could not load courses')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load courses")).toBeInTheDocument();
     expect(screen.queryByText(/No courses yet/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Operating Systems')).toBeInTheDocument();
-    expect(screen.queryByText('Could not load courses')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load courses")).not.toBeInTheDocument();
   });
 
   it('still shows "No courses yet" when the list genuinely has no items', async () => {
     vi.mocked(endpoints.courses.list).mockResolvedValue([] as never);
     renderPage();
     expect(await screen.findByText(/No courses yet/)).toBeInTheDocument();
-    expect(screen.queryByText('Could not load courses')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load courses")).not.toBeInTheDocument();
   });
 
   it('p7_courses_result_notice_matches_kind', async () => {
     vi.mocked(endpoints.courses.list).mockResolvedValue([] as never);
-    vi.mocked(endpoints.courses.syncKb).mockRejectedValueOnce(new Error('Sync failed on the server'));
+    vi.mocked(endpoints.courses.syncKb).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 409, method: 'POST', detail: 'Sync failed on the server', message: 'API 409: Sync failed on the server' }));
     vi.mocked(endpoints.classroom.courses).mockResolvedValueOnce({ courses: [], source: 'mock' } as never);
 
     renderPage();
@@ -77,11 +79,11 @@ describe('Courses page load state and result notice (phase 7, F-C)', () => {
 
     // A failed KB sync is an error, so it must not use the info colour.
     fireEvent.click(screen.getByRole('button', { name: /Sync from Second Brain/ }));
-    expect(await screen.findByText('Sync failed on the server')).toHaveClass('notice-error');
+    expect((await screen.findAllByText('Sync failed on the server'))[0].closest('.crs-result')).toHaveClass('is-error');
 
     // The mock Classroom result is informational.
     fireEvent.click(screen.getByRole('button', { name: /Sync Google Classroom/ }));
-    expect(await screen.findByText(/nothing was imported/)).toHaveClass('notice-info');
+    expect((await screen.findByText(/nothing was imported/)).closest('.crs-result')).toHaveClass('is-info');
   });
 
   it('p7_courses_result_notice_success_for_kb_sync', async () => {
@@ -91,6 +93,6 @@ describe('Courses page load state and result notice (phase 7, F-C)', () => {
     renderPage();
     await screen.findByText(/No courses yet/);
     fireEvent.click(screen.getByRole('button', { name: /Sync from Second Brain/ }));
-    expect(await screen.findByText(/Second Brain synced/)).toHaveClass('notice-success');
+    expect((await screen.findByText(/Second Brain synced/)).closest('.crs-result')).toHaveClass('is-success');
   });
 });

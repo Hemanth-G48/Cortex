@@ -56,10 +56,11 @@ export const Exams = () => {
 
   const columns: Column<Exam>[] = [
     { id: 'title', header: 'Exam', cell: (e) => <span className="acad-title">{e.title}</span> },
-    { id: 'course', header: 'Course', cell: (e) => <span className="acad-muted">{courseName(e.course_id)}</span> },
+    { id: 'course', header: 'Course', width: '22%', cell: (e) => <span className="acad-muted">{courseName(e.course_id)}</span> },
     {
       id: 'date',
       header: 'Date',
+      width: '270px',
       cell: (e) => {
         const past = daysUntil(e.date) < 0;
         const u = urgency(e.date, 'In');
@@ -71,12 +72,13 @@ export const Exams = () => {
         );
       },
     },
-    { id: 'status', header: 'Status', cell: (e) => <Badge tone={statusTone(e.status)}>{e.status}</Badge> },
+    { id: 'status', header: 'Status', width: '130px', cell: (e) => <Badge tone={statusTone(e.status)}>{e.status}</Badge> },
     {
       id: 'actions',
       header: <span className="ds-sr-only">Actions</span>,
       headerLabel: 'Actions',
       align: 'end',
+      width: '120px',
       cell: (e) => (
         <div className="acad-actions">
           <Button size="sm" variant="ghost" leadingIcon={<Trash2 size={14} />} disabled={busyId === e.id} aria-label={`Delete ${e.title}`} onClick={() => void onDelete(e)}>

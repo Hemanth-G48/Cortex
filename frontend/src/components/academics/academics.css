@@ -19,3 +19,6 @@
 .acad-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3); }
 .acad-hidden-input { display: none; }
 @media (max-width: 640px) { .acad-form-row { grid-template-columns: 1fr; } }
+/* Same column grid in every group table; the tab strip's 1px underline overlap must not show a scrollbar (CR-E3-3). */
+.acad .ds-table { table-layout: fixed; }
+.acad .ds-tabs { scrollbar-width: none; }

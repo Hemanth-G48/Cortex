@@ -166,10 +166,11 @@ export const Assignments = () => {
         </div>
       ),
     },
-    { id: 'course', header: 'Course', cell: (a) => <span className="acad-muted">{courseName(a.course_id)}</span> },
+    { id: 'course', header: 'Course', width: '16%', cell: (a) => <span className="acad-muted">{courseName(a.course_id)}</span> },
     {
       id: 'due',
       header: 'Due',
+      width: '270px',
       cell: (a) => {
         const u = urgency(a.due_date);
         return (
@@ -180,12 +181,13 @@ export const Assignments = () => {
         );
       },
     },
-    { id: 'status', header: 'Status', cell: (a) => <Badge tone={statusTone(a.status)}>{a.status}</Badge> },
+    { id: 'status', header: 'Status', width: '130px', cell: (a) => <Badge tone={statusTone(a.status)}>{a.status}</Badge> },
     {
       id: 'actions',
       header: <span className="ds-sr-only">Actions</span>,
       headerLabel: 'Actions',
       align: 'end',
+      width: '210px',
       cell: (a) => (
         <div className="acad-actions">
           {a.file_url && (

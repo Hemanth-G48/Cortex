@@ -61,8 +61,8 @@
 /* Life areas */
 .qc-areas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--ds-space-3); }
 .qc-area { background: var(--ds-bg); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); padding: var(--ds-space-3); display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
-.qc-area-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-2); }
-.qc-area-name { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.qc-area-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-2); flex-wrap: wrap; }
+.qc-area-name { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); flex: 1 1 7rem; overflow-wrap: break-word; }
 .qc-area-actions { display: flex; gap: var(--ds-space-1); margin-top: auto; }
 
 /* Quick actions */

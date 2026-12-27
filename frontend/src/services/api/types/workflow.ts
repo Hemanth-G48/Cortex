@@ -104,7 +104,7 @@ export interface TodayOverview {
   priority_topics?: KbPriorityTopic[];
   due_revisions?: KbDueRevisionItem[];
   upcoming_assessments?: KbUpcomingAssessment[];
-  weak_areas?: { topic_id: number; topic_name: string; subject_id: number; score: number; classification: string }[];
+  weak_areas?: { topic_id: number; topic_name: string; subject_id: number; score: number; classification: string; state?: string }[];
   progress?: { today: KbProgressWindow; week: KbProgressWindow };
 }
 
@@ -263,6 +263,8 @@ export interface WeeklyReviewCapture {
 }
 
 export interface WeeklyReviewWeakTopic {
+  /** XP-F2: gate state; `classification` carries the same value. */
+  state?: string;
   topic_id: number;
   topic_name: string;
   subject_id: number | null;

@@ -73,7 +73,7 @@ class TestMasteryEndpoint:
         body = resp.json()
         assert body["topics_total"] == 0
         assert body["score_pct"] == 0.0
-        assert body["classification"] == "unknown"
+        assert body["classification"] == "not_assessed"  # XP-F2: gate vocabulary
         assert body["trend"] == []
 
     def test_scores_come_from_practice_events(self, client, db_session):
@@ -121,7 +121,7 @@ class TestMasteryEndpoint:
         ).json()
         assert body["subject_id"] is None
         assert body["topics_total"] == 0
-        assert body["classification"] == "unknown"
+        assert body["classification"] == "not_assessed"  # XP-F2: gate vocabulary
 
     def test_trend_has_one_point_per_active_day(self, client, db_session):
         token = _signup(client)

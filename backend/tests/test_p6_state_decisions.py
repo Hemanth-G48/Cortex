@@ -95,7 +95,7 @@ def test_p6_insufficient_evidence_makes_no_tier_claim(db_session):
     for _ in range(6):
         log_event(db_session, uid, event_type="quiz", topic_id=topic.id, value=1.0)
     db_session.commit()
-    assert mastery_by_topic(db_session, uid, [topic.id])[topic.id]["classification"] == "strong"
+    assert mastery_by_topic(db_session, uid, [topic.id])[topic.id]["state"] == "insufficient_evidence"  # XP-F2
     assert adaptive.select_tier(db_session, uid, topic.id)["tier"] == "M"
 
 
@@ -195,6 +195,6 @@ def test_p6_recompute_idempotent(temp_db):
     session.expire_all()
     legacy = mastery_by_topic(session, 1, [t.id for t in topics])
     for t in topics:
-        assert t.mastery_classification == legacy[t.id]["classification"]
+        assert t.mastery_state == legacy[t.id]["state"]  # XP-F2: stored gate state == the read-side state
         assert t.mastery_score == pytest.approx(legacy[t.id]["score"], abs=1e-4)
         assert t.mastery_classification == classify(legacy[t.id]["score"], legacy[t.id]["evidence"])

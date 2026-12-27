@@ -22,17 +22,9 @@ import { useMenuPopover } from '../shared/useMenuPopover'
 import type { CalendarEntry } from '../transport/api'
 import { MiniMonth } from './MiniMonth'
 
-export const CALENDAR_COLORS = [
-  '#2f6fde',
-  '#0f8b6c',
-  '#d9730d',
-  '#e03e3e',
-  '#8a5cc2',
-  '#c14c8a',
-  '#2b8bb3',
-  '#c29318',
-  '#787774',
-]
+import { CALENDAR_COLORS } from '../model/palette'
+
+export { CALENDAR_COLORS }
 
 export function calendarName(calendar: CalendarEntry, t: (key: string) => string): string {
   return calendar.is_default && !calendar.name ? t('My calendar') : calendar.name

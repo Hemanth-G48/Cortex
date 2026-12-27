@@ -29,6 +29,7 @@ import {
 } from '../model/items'
 import type { CalendarEntry, SearchHit } from '../transport/api'
 import { anchorOf, type Anchor } from './AnchoredPopover'
+import { DEFAULT_EVENT_COLOR } from '../model/palette'
 import { itemIcon, itemTitle } from './ItemChip'
 
 function timeLabel(
@@ -179,7 +180,7 @@ export function SearchResults({
               className="dt-cal-agenda-row"
               style={
                 {
-                  '--ev': hit.color ?? colors.get(hit.calendar_id) ?? '#2f6fde',
+                  '--ev': hit.color ?? colors.get(hit.calendar_id) ?? DEFAULT_EVENT_COLOR,
                 } as CSSProperties
               }
               onClick={event => onPick(hit, anchorOf(event.currentTarget)!)}

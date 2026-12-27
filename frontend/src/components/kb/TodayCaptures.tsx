@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { endpoints, type KbDailyNotes } from '../../services/api';
 
@@ -30,7 +30,9 @@ export const TodayCaptures = () => {
   const [loading, setLoading] = useState(true);
   const mountedRef = useRef(true);
 
-  const load = () => {
+  // Stable identity (refs and setters only). An unstable `load` in the effect
+  // deps re-ran the fetch on every setData re-render: a request loop on '/'.
+  const load = useCallback(() => {
     Promise.all([
       endpoints.kb.dailyNotes.today().catch(() => null),
       endpoints.dailyLogs.list().catch(() => []),
@@ -53,7 +55,7 @@ export const TodayCaptures = () => {
       setData(merged);
     }).catch(() => { if (mountedRef.current) setData(null); })
       .finally(() => { if (mountedRef.current) setLoading(false); });
-  };
+  }, []);
 
   useEffect(() => {
     // StrictMode (dev) remount gotcha: the cleanup below sets this ref false,

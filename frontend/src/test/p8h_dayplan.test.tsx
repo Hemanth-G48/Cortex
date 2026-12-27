@@ -37,11 +37,13 @@ describe('Daily planning (P8-03 view)', () => {
     vi.resetAllMocks();
   });
 
-  it('shows the honest empty state when there is no proposal (404)', async () => {
-    vi.mocked(endpoints.intel.planProposal).mockRejectedValue(new Error('API 404: Not Found'));
+  it('shows the honest empty state when there is no proposal (200 null), with no error and no retry', async () => {
+    vi.mocked(endpoints.intel.planProposal).mockResolvedValue(null as never);
     render(<DayPlanSection date={DATE} />);
     expect(await screen.findByText(/No plan proposed for today yet/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Propose plan' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(endpoints.intel.planProposal).toHaveBeenCalledTimes(1);
   });
 
   it('shows an error with retry when the proposal cannot be read', async () => {

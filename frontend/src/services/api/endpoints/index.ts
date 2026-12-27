@@ -1348,7 +1348,7 @@ export const endpoints = {
     riskCorrect: (itemId: string, body: { note?: string; due_date?: string }) =>
       api.post<IntelRiskCorrectionResult>(`/kb/risk/${encodeURIComponent(itemId)}/correct`, body),
     planPropose: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/propose?date=${date}`),
-    planProposal: (date: string) => api.get<IntelDayPlanProposal>(`/day/plan/proposal?date=${date}`),
+    planProposal: (date: string) => api.get<IntelDayPlanProposal | null>(`/day/plan/proposal?date=${date}`),
     planAccept: (date: string) => api.post<DayPlanResult>(`/day/plan/accept?date=${date}`),
     planReject: (date: string) => api.post<IntelDayPlanProposal>(`/day/plan/reject?date=${date}`),
     preferences: () => api.get<IntelPreferenceView>('/users/me/preferences'),

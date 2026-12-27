@@ -23,6 +23,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.models import (
     Assignment,
@@ -254,7 +255,7 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
         .all()
     )
     mastery = mastery_by_topic(db, user_id, [t.id for t in topics])
-    due = {d["topic_id"] for d in revision_service.due_reviews(db, user_id, on=date.today())}
+    due = {d["topic_id"] for d in revision_service.due_reviews(db, user_id, on=local_today())}
     out: list[dict] = []
     for topic in topics:
         m = mastery.get(topic.id, {})
@@ -548,7 +549,7 @@ def _ranked(db: Session, user_id: int, *, cap: int | None) -> list[dict]:
         else set()
     )
     # Preference switches are the four learning groups. A project belongs to "study" and a workload to "deadline".
-    items = [i for i in _all_items(db, user_id, date.today()) if PREF_GROUP.get(i["domain"], i["domain"]) not in off]
+    items = [i for i in _all_items(db, user_id, local_today()) if PREF_GROUP.get(i["domain"], i["domain"]) not in off]
     items = next_action_service.apply_suppression(db, user_id, items, now)
     minutes = view["values"]["session_length_mins"]
     ttl = settings.KB_INTEL_RECOMMENDATION_EXPIRY_DAYS
@@ -611,7 +612,7 @@ def record_impressions(
     Flushes only unless ``commit`` is set: a caller mid-turn (the tutor) keeps its own transaction boundary, and a
     GET route asks for ``commit`` so its impressions persist. Returns the number of new rows.
     """
-    day_str = (day or date.today()).isoformat()
+    day_str = (day or local_today()).isoformat()
     try:
         written = 0
         for item in items:
@@ -639,7 +640,7 @@ def record_impressions(
 
 
 def _find_current(db: Session, user_id: int, item_id: str) -> dict | None:
-    for item in _all_items(db, user_id, date.today()):
+    for item in _all_items(db, user_id, local_today()):
         if item["id"] == item_id:
             return item
     return None
@@ -696,7 +697,7 @@ def dismissed(db: Session, user_id: int, now: datetime | None = None) -> list[di
     now = now or utcnow()
     rows = next_action_service.suppressing_rows(db, user_id)
     out = []
-    for item in _all_items(db, user_id, date.today()):
+    for item in _all_items(db, user_id, local_today()):
         row = rows.get(item["id"])
         if row is None or row.status != "dismissed" or not next_action_service.is_suppressed(row, item["fingerprint"], now):
             continue

@@ -10,6 +10,7 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import (
     DietPlan,
     Expense,
@@ -74,7 +75,7 @@ def membership_info(user: Optional[User]) -> dict:
         return {"membership_status": "Active", "next_payment_date": None, "days_to_payment": None}
     days = None
     if user.next_payment_date:
-        days = (user.next_payment_date - date.today()).days
+        days = (user.next_payment_date - local_today()).days
     return {
         "membership_status": user.membership_status or "Active",
         "next_payment_date": str(user.next_payment_date) if user.next_payment_date else None,
@@ -89,7 +90,7 @@ def habit_heatmap_json(db: Session, habit: Habit, days: int = 49) -> list[dict]:
     ``heatmap_data`` JSON when present and fresh (same window), else derives
     from live HabitLog rows and refreshes the cache.
     """
-    today = date.today()
+    today = local_today()
     start = today - timedelta(days=days - 1)
     try:
         cached = json.loads(habit.heatmap_data) if habit.heatmap_data else None
@@ -183,7 +184,7 @@ def week_actuals(
     mentions a workout. Read-only and cheap; the frontend overlays it on the
     existing day cards without changing their layout.
     """
-    today = date.today()
+    today = local_today()
     start = week_start or (today - timedelta(days=today.weekday()))
 
     q = db.query(Workout).filter(Workout.date >= start, Workout.date < start + timedelta(days=7))

@@ -13,6 +13,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import Goal, KbConcept, SubjectProfile, Topic
 from app.services import ai_client, ai_fallback
 from app.services.kb import KbService, utcnow
@@ -299,7 +300,7 @@ def complete_outcome(db: Session, user_id: int, topic: Topic, index: int) -> Top
     if index < 0 or index >= len(outcomes):
         raise IndexError("Outcome index out of range")
     outcome = outcomes[index]
-    today = date.today()
+    today = local_today()
     if outcome["status"] == "done":
         outcome["status"] = "pending"
         outcome["completed_at"] = None

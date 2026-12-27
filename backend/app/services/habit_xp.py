@@ -11,6 +11,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import Character, Habit, HabitLog, LifeArea, User
 
 GOOD = "good"
@@ -89,7 +90,7 @@ def record_log(
     bump_streak(habit)
     log = HabitLog(
         habit_id=habit.id,
-        date=log_date or date.today(),
+        date=log_date or local_today(),
         completed=True,
         count=1,
         type=habit.habit_type,
@@ -117,7 +118,7 @@ def credit_life_area(db: Session, area: LifeArea, xp_change: int) -> None:
 # ---------------------------------------------------------------------------
 def habit_gamification_summary(db: Session) -> dict[str, Any]:
     """Aggregate ``{total_xp, level, current_streak, good_today, bad_today, xp_to_next}``."""
-    today = date.today()
+    today = local_today()
     user = db.query(User).order_by(User.id).first()
     char = _character_for(db, user) if user else None
 

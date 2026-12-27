@@ -32,6 +32,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.services.deeptutor.calendar.models import CalendarEvent, EventInput
 from app.services.deeptutor.calendar.recurrence import format_instant, parse_instant, zone
@@ -184,7 +185,7 @@ def legacy_row(store, event: CalendarEvent) -> dict[str, Any]:
 
 def today_legacy_rows(store, today: date | None = None) -> list[dict[str, Any]]:
     """Legacy dicts whose (zone-local) start date is ``today``."""
-    today = today or date.today()
+    today = today or local_today()
     rows = []
     for i, ev in enumerate(sorted_events(store)):
         row = event_to_legacy(ev, legacy_id=i + 1)

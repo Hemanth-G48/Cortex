@@ -13,6 +13,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import (
     CurriculumCourse,
     CurriculumSubject,
@@ -38,7 +39,7 @@ _TERM_NAME = {"spring", "summer", "fall", "autumn", "winter"}
 
 def current_term(today: date | None = None) -> str:
     """Default term from the server date (phrase 24)."""
-    today = today or date.today()
+    today = today or local_today()
     month = today.month
     if month in (1, 2, 3, 4):
         season = "Spring"

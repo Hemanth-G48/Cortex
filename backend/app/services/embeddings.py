@@ -17,10 +17,10 @@ import hashlib
 import logging
 import re
 import threading
-from datetime import datetime, timezone
 
 import numpy as np
 
+from app.services.kb.day_window import day_bounds_utc, local_today
 from app.config import settings
 from app.models.kb.embedding import KbEmbedding
 from app.services import ai_providers, outbound
@@ -447,9 +447,7 @@ def embedding_budget(db, user_id: int) -> dict:
     pattern. Local-fallback rows (model='local') are excluded because they cost
     nothing — offline use must never hit the cap.
     """
-    start = datetime.now(timezone.utc).replace(
-        hour=0, minute=0, second=0, microsecond=0, tzinfo=None
-    )
+    start = day_bounds_utc(local_today())[0]
     count = (
         db.query(KbEmbedding)
         .filter(

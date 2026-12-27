@@ -10,6 +10,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import (
     Assignment,
     Course,
@@ -105,7 +106,7 @@ def analytics_summary(db: Session, user_id: int) -> dict:
 def weekly_focus(db: Session, user_id: int, weeks: int = 8) -> list[dict]:
     """Focus minutes per ISO week for the last ``weeks`` weeks (for the bars)."""
     by_date = focus_minutes_by_day(db, user_id)
-    today = date.today()
+    today = local_today()
 
     buckets: list[dict] = []
     for offset in range(weeks - 1, -1, -1):
@@ -128,7 +129,7 @@ def focus_heatmap(db: Session, user_id: int, weeks: int = 52) -> list[dict]:
     """Per-day focus minutes for the last ``weeks``*7 days (GitHub-style)."""
     by_date = focus_minutes_by_day(db, user_id)
 
-    today = date.today()
+    today = local_today()
     days: list[dict] = []
     for i in range(weeks * 7 - 1, -1, -1):
         d = today - timedelta(days=i)

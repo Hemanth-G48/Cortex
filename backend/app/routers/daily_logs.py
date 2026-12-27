@@ -4,6 +4,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import DailyLog
 from app.schemas.daily_log import DailyLogCreate, DailyLogUpdate, DailyLogResponse
@@ -60,7 +61,7 @@ def delete_daily_log(log_id: int, db: Session = Depends(get_db)):
 
 @router.get("/daily-logs/stats")
 def daily_log_stats(db: Session = Depends(get_db)):
-    today = date.today()
+    today = local_today()
     first_of_month = today.replace(day=1)
     month_logs = db.query(DailyLog).filter(
         DailyLog.date >= first_of_month,

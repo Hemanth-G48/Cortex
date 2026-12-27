@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import Assignment, Course
 from app.services import google_oauth
 
@@ -134,7 +135,7 @@ def sync_classroom_assignments(db: Session, user_id: int) -> dict:
                         title=title,
                         description=w.get("description", "")[:500],
                         course_id=local.id,
-                        due_date=due or date.today() + timedelta(days=7),
+                        due_date=due or local_today() + timedelta(days=7),
                         status="Not started",
                         google_id=w["id"],
                     )

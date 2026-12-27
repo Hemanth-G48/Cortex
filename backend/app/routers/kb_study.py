@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import MicroSession, StudyPlan, SubjectProfile, Topic, User
 from app.services.kb import KbService
@@ -236,7 +237,7 @@ def get_due_reviews(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    return {"items": revision_service.due_reviews(db, current_user.id, on=date.today())}
+    return {"items": revision_service.due_reviews(db, current_user.id, on=local_today())}
 
 
 @router.post("/reviews/materialize")
@@ -244,7 +245,7 @@ def materialize_reviews(
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    created = revision_service.materialize_due(db, current_user.id, on=date.today())
+    created = revision_service.materialize_due(db, current_user.id, on=local_today())
     db.commit()
     return {"ok": True, "materialized": created}
 

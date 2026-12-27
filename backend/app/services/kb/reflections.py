@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.models import (
     Goal,
     LearningEvent,
@@ -45,7 +46,7 @@ logger = logging.getLogger(__name__)
 
 
 def week_start(d: date | None = None) -> date:
-    d = d or date.today()
+    d = d or local_today()
     return d - timedelta(days=d.weekday())
 
 
@@ -284,7 +285,7 @@ def derive_goals(db: Session, user_id: int, quarter: str | None = None, year: in
     the caller confirms via ``confirm_derived_goal``. Never overwrites existing
     goals for the same subject.
     """
-    today = date.today()
+    today = local_today()
     q = quarter or f"Q{(today.month - 1) // 3 + 1}"
     y = year or today.year
     profiles = (
@@ -328,7 +329,7 @@ def confirm_derived_goal(db: Session, user_id: int, proposal: dict) -> Goal:
         user_id=user_id,
         title=title[:200],
         quarter=str(proposal.get("quarter") or "Q1")[:10],
-        year=int(proposal.get("year") or date.today().year),
+        year=int(proposal.get("year") or local_today().year),
         subject_id=int(proposal["subject_id"]) if proposal.get("subject_id") else None,
         roadmap_id=int(proposal["roadmap_id"]) if proposal.get("roadmap_id") else None,
         target_date=_parse_date(proposal.get("target_date")),

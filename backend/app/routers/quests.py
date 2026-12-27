@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.services.kb.day_window import local_day, local_today
 from app.models import Character, Quest, QuestTask, User
 from app.schemas.quest import (
     QuestCreate, QuestResponse,
@@ -79,8 +80,8 @@ def complete_quest(quest_id: int, db: Session = Depends(get_db)):
             .order_by(Quest.updated_at.desc())
             .first()
         )
-        last_date = last_done.updated_at.date() if (last_done and last_done.updated_at) else None
-        today = date.today()
+        last_date = local_day(last_done.updated_at) if (last_done and last_done.updated_at) else None
+        today = local_today()
         if last_date is None or (today - last_date).days > 1:
             user.current_streak = 1
         else:

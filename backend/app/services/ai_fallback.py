@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+from app.services.kb.day_window import local_today
 
 # ---------------------------------------------------------------------------
 # Quiz
@@ -549,7 +550,7 @@ def local_chat_response(message: str, context: dict | None = None) -> dict:
     courses = context.get("courses") or []
     user = context.get("user") or {}
 
-    today = date.today()
+    today = local_today()
     pending = [a for a in assignments if a.get("status") != "Completed"]
     upcoming = sorted(
         [a for a in pending if a.get("due_date")],

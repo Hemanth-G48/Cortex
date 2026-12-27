@@ -15,6 +15,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.config import settings
 from app.models import Exam, Topic, TopicDependency
 from app.models.kb.intel_state import IntelState
@@ -165,12 +166,12 @@ def _exam_days(db: Session, subject_ids: set[int]) -> dict[int, int]:
     for subject_id in subject_ids:
         exams = (
             db.query(Exam)
-            .filter(Exam.course_id == subject_id, Exam.date >= date.today())
+            .filter(Exam.course_id == subject_id, Exam.date >= local_today())
             .order_by(Exam.date.asc())
             .all()
         )
         if exams:
-            out[subject_id] = max(1, (exams[0].date - date.today()).days)
+            out[subject_id] = max(1, (exams[0].date - local_today()).days)
     return out
 
 
@@ -180,7 +181,7 @@ def _nearest_exams(db: Session, subject_ids: set[int]) -> dict[int, tuple[int, d
     for subject_id in subject_ids:
         exam = (
             db.query(Exam)
-            .filter(Exam.course_id == subject_id, Exam.date >= date.today())
+            .filter(Exam.course_id == subject_id, Exam.date >= local_today())
             .order_by(Exam.date.asc(), Exam.id.asc())
             .first()
         )
@@ -292,7 +293,7 @@ def ranked_pool(
     )
     gates = gates_for_topics(db, user_id, topics + extra) if gates is None else gates
     names = {t.id: t.name for t in topics + extra}
-    due = {d["topic_id"] for d in due_reviews(db, user_id, on=date.today(), states=states)}
+    due = {d["topic_id"] for d in due_reviews(db, user_id, on=local_today(), states=states)}
     weights = settings.kb_recommend_weights
     gap_scores = _gap_scores(db, user_id)
     coverage = _subject_coverage(gates, topics)

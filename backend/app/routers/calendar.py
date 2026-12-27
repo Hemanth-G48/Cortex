@@ -10,11 +10,12 @@ this router to return an empty list when Google is not connected
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
+from app.services.kb import utcnow
 from app.database import get_db
 from app.services import google_oauth
 from app.services.deeptutor.calendar import adapter
@@ -43,8 +44,8 @@ def calendar_events(
             params["tz"],
         )
     params = {
-        "timeMin": datetime.now().isoformat() + "Z",
-        "timeMax": (datetime.now() + timedelta(days=30)).isoformat() + "Z",
+        "timeMin": utcnow().isoformat() + "Z",
+        "timeMax": (utcnow() + timedelta(days=30)).isoformat() + "Z",
         "singleEvents": "true",
         "orderBy": "startTime",
         "maxResults": 100,

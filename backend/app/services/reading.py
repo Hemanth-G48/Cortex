@@ -1,9 +1,9 @@
 """Reading tracker service: book insights computation."""
 
-from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_day, local_today
 from app.models.book import Book
 from app.schemas.book import BookInsights
 
@@ -23,13 +23,13 @@ def compute_book_insights(db: Session, user_id: int) -> BookInsights:
         per_author[author] = per_author.get(author, 0) + 1
 
     # Trend: books added in the current calendar month.
-    now = datetime.now()
+    today = local_today()
     added_this_month = sum(
         1
         for b in books
         if b.created_at is not None
-        and b.created_at.year == now.year
-        and b.created_at.month == now.month
+        and local_day(b.created_at).year == today.year
+        and local_day(b.created_at).month == today.month
     )
 
     return BookInsights(

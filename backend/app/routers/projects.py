@@ -1,9 +1,9 @@
-from datetime import date
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import Project, ProjectTask
 from app.schemas.project import (
@@ -106,7 +106,7 @@ def project_summaries_batch(db: Session = Depends(get_db)):
 
         days_to_go = None
         if project.deadline:
-            days_to_go = (project.deadline - date.today()).days
+            days_to_go = (project.deadline - local_today()).days
 
         if project.status == "Completed":
             deadline_status = "Completed"
@@ -138,7 +138,7 @@ def project_summary(project_id: int, db: Session = Depends(get_db)):
 
     days_to_go = None
     if project.deadline:
-        days_to_go = (project.deadline - date.today()).days
+        days_to_go = (project.deadline - local_today()).days
 
     if project.status == "Completed":
         deadline_status = "Completed"

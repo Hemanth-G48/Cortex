@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import local_today
 from app.database import get_db
 from app.models import DayReview, User
 from app.schemas.intel import DayPlanProposal
@@ -130,7 +131,7 @@ def put_review(
     db: Session = Depends(get_db),
 ) -> dict:
     """Create-or-update ``day``'s review with the owner's corrections."""
-    day = day or date.today()
+    day = day or local_today()
     fields = payload.model_dump(exclude_unset=True)
 
     row = (

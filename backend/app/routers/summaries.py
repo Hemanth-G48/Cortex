@@ -1,11 +1,11 @@
 """Summary generation and retrieval router."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import day_bounds_utc, local_today
 from app.config import settings
 from app.database import get_db
 from app.models import User, Summary
@@ -22,15 +22,13 @@ router = APIRouter(prefix="/api/summaries", tags=["summaries"])
 
 
 def _daily_generation_count(db: Session) -> int:
-    """Count summaries generated in the current UTC day.
+    """Count summaries generated in the current owner day.
 
     Global (not per-user): the local app is effectively single-user, and the
     cached hit path below never counts against the cap.
     """
     # created_at is stored naive (func.now on SQLite) → drop tzinfo for the comparison.
-    start = datetime.now(timezone.utc).replace(
-        hour=0, minute=0, second=0, microsecond=0, tzinfo=None
-    )
+    start = day_bounds_utc(local_today())[0]
     return db.query(Summary).filter(Summary.created_at >= start).count()
 
 

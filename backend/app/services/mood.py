@@ -12,6 +12,7 @@ from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.services.kb.day_window import day_bounds_utc, local_day, local_today
 from app.models import DailyLog, JournalEntry, MoodLog
 
 # ── Mood → session profile mapping (table-driven, per the plan) ─────────── #
@@ -51,7 +52,7 @@ def session_params(mood: str) -> dict:
 def analytics(db: Session, user_id: int = 1, days: int = 30) -> dict:
     """Aggregate mood history: total, avg energy, dominant mood, distribution,
     and a daily trend series."""
-    since = datetime.now() - timedelta(days=days)
+    since = day_bounds_utc(local_today() - timedelta(days=days - 1))[0]
     logs = (
         db.query(MoodLog)
         .filter(MoodLog.user_id == user_id, MoodLog.logged_at >= since)
@@ -79,7 +80,7 @@ def analytics(db: Session, user_id: int = 1, days: int = 30) -> dict:
     # Daily trend: average energy per day + most common mood that day.
     by_day: dict[date, list[MoodLog]] = {}
     for log in logs:
-        by_day.setdefault(log.logged_at.date(), []).append(log)
+        by_day.setdefault(local_day(log.logged_at), []).append(log)
 
     trend = []
     for day, day_logs in sorted(by_day.items()):
@@ -101,7 +102,7 @@ def analytics(db: Session, user_id: int = 1, days: int = 30) -> dict:
 
 def weekly(db: Session, user_id: int = 1, days: int = 7) -> list[dict]:
     """Return a day series ending today (zero-filled for missing days)."""
-    today = date.today()
+    today = local_today()
     start = today - timedelta(days=days - 1)
     logs = (
         db.query(MoodLog)
@@ -111,7 +112,7 @@ def weekly(db: Session, user_id: int = 1, days: int = 7) -> list[dict]:
 
     by_day: dict[date, list[MoodLog]] = {}
     for log in logs:
-        by_day.setdefault(log.logged_at.date(), []).append(log)
+        by_day.setdefault(local_day(log.logged_at), []).append(log)
 
     out = []
     for offset in range(days):
@@ -131,7 +132,7 @@ def weekly(db: Session, user_id: int = 1, days: int = 7) -> list[dict]:
 
 def insights(db: Session, user_id: int = 1, days: int = 7) -> list[dict]:
     """Pair each day's mood with a journal snippet + daily-log focus minutes."""
-    today = date.today()
+    today = local_today()
     start = today - timedelta(days=days - 1)
 
     logs = (
@@ -152,7 +153,7 @@ def insights(db: Session, user_id: int = 1, days: int = 7) -> list[dict]:
 
     by_day: dict[date, list[MoodLog]] = {}
     for log in logs:
-        by_day.setdefault(log.logged_at.date(), []).append(log)
+        by_day.setdefault(local_day(log.logged_at), []).append(log)
 
     out = []
     for offset in range(days):

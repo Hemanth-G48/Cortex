@@ -8,13 +8,13 @@ text built from the stored messages: no model call, no external service.
 from __future__ import annotations
 
 import re
-from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import JournalEntry, TutorMessage, TutorSession
 from app.services.kb import KbService
+from app.services.kb.day_window import local_day, local_today
 
 MAX_QUESTIONS = 10
 MAX_TAKEAWAYS = 8
@@ -91,7 +91,7 @@ def save_session_to_journal(db: Session, user_id: int, session_id: int) -> tuple
         entry.content = content
         db.flush()
         return entry, False
-    entry_date = session.created_at.date() if session.created_at else date.today()
+    entry_date = local_day(session.created_at) if session.created_at else local_today()
     entry = JournalEntry(user_id=user_id, date=entry_date, content=content, tags=tag)
     db.add(entry)
     db.flush()

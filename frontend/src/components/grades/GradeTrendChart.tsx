@@ -3,8 +3,10 @@ import type { Grade } from '../../services/api';
 import { PASS_PCT, gradePercent } from './gradeMath';
 import '../courses/courses.css';
 
-const PAD = { l: 40, r: 56, t: 16, b: 12 };
+const PAD = { l: 40, r: 68, t: 16, b: 12 };
 const LABEL_LIMIT = 14;
+/** Keeps the first and last point (and its label) clear of the axis ticks. */
+const INSET = 24;
 
 interface Props {
   grades: Grade[];
@@ -31,7 +33,7 @@ export const GradeTrendChart = ({ grades, height = 180 }: Props) => {
   const top = Math.max(100, Math.ceil(Math.max(0, ...pts.map((p) => p.pct)) / 10) * 10);
   const iw = width - PAD.l - PAD.r;
   const ih = height - PAD.t - PAD.b;
-  const x = (i: number) => PAD.l + (pts.length === 1 ? iw / 2 : (i * iw) / Math.max(1, pts.length - 1));
+  const x = (i: number) => PAD.l + (pts.length === 1 ? iw / 2 : INSET + (i * (iw - 2 * INSET)) / Math.max(1, pts.length - 1));
   const y = (v: number) => PAD.t + ih - (v / top) * ih;
   const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.pct)}`).join(' ');
   const area = pts.length > 1 ? `${line} L${x(pts.length - 1)},${y(0)} L${x(0)},${y(0)} Z` : '';

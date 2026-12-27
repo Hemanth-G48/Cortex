@@ -3,11 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script>
+      /* Pre-paint theme (no flash). Mirrors src/design/theme.ts: keep them in sync (covered by designTheme.test.ts). */
+      (function () {
+        try {
+          var d = document.documentElement, s = localStorage;
+          var p = s.getItem('cortex-theme'), a = s.getItem('cortex-accent'), l = s.getItem('student-os-theme');
+          var M = { 'student-os': 'rose', rpg: 'amber', vault: 'blue', 'life-planner': 'rose', 'quest-centre': 'amber', 'habit-tracker': 'amber', 'fitness-hub': 'blue', cyberpunk: 'teal', curriculum: 'indigo' };
+          if (p !== 'light' && p !== 'dark' && p !== 'system') p = 'dark'; /* DEFAULT_THEME_PREF */
+          if (!/^(indigo|blue|teal|green|rose|amber)$/.test(a || '')) a = (l && M[l]) || 'indigo';
+          var r = p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+          d.setAttribute('data-theme', r);
+          d.setAttribute('data-theme-pref', p);
+          d.setAttribute('data-accent', a);
+          d.style.colorScheme = r;
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0f1117" />
+    <meta name="theme-color" content="#0f1114" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="/icon-192.svg" />

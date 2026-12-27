@@ -1,74 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* Legacy :root tokens moved to design/compat.css (aliases onto design/tokens.css). Stage B. */
 
-:root {
-  /* Student Life OS — Dark Theme */
-  --bg-primary: #0d0e0f;
-  --bg-card: #181a1c;
-  --bg-hover: #1f2124;
-  --bg-sidebar: #111213;
-
-  --accent: #e8496d;
-  --accent-hover: #f05a7c;
-  --accent-glow: rgba(232, 73, 109, 0.25);
-  --accent-muted: rgba(232, 73, 109, 0.15);
-  /* F-09: accent as text on dark surfaces; #e8496d was 4.3:1 on the sidebar tint */
-  --accent-text: #f47a94;
-
-  --text-primary: #e8eaed;
-  --text-secondary: #9aa0a6;
-  --text-muted: #878a8e;
-
-  --border: #2a2c30;
-  --border-light: #333539;
-
-  --success: #4ecdc4;
-  --success-muted: rgba(78, 205, 196, 0.15);
-  /* F-09: text on the bright accent and success fills; white was 3.75:1 and 2.54:1 */
-  --on-accent: #0d0e0f;
-  --on-success: #0d0e0f;
-  --warning: #f9ca24;
-  --warning-muted: rgba(249, 202, 36, 0.15);
-  --danger: #f87171;
-  /* F-09: text tints, the saturated values were 3.1-3.6:1 on the dark cards */
-  --info: #a29bfe;
-  --info-muted: rgba(108, 92, 231, 0.15);
-
-  --radius: 8px;
-  --radius-lg: 12px;
-
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.35);
-  --shadow-glow: 0 0 20px rgba(232, 73, 109, 0.15);
-
-  /* Spacing scale */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2rem;
-
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  color-scheme: dark;
-
-  /* ── Productivity Vault design tokens ── */
-  --vault-bg-main: #0d0d0d;
-  --vault-bg-card: #181818;
-  --vault-text-primary: #f8f9fa;
-  --vault-text-muted: #9ca3af;
-  --vault-border: #262626;
-  --habit-blue: #60a5fa;
-  /* solid fills that carry white text (streak chip, completed week cells) */
-  --habit-blue-solid: #2563eb;
-  --habit-green: #22c55e;
-  --habit-orange: #f97316;
-  --habit-red: #f87171;
-  /* solid red fill that carries white text (archive Delete button) */
-  --habit-red-solid: #b91c1c;
-  --success-teal: #10b981;
-}
-
-/* color-scheme: dark makes unstyled buttons Chromium's light-grey ButtonFace (107,107,107); keep them on the dark surface */
+/* Unstyled buttons would take Chromium's ButtonFace grey; keep them on the surface token. */
 :where(button) {
   background-color: var(--bg-hover);
 }
@@ -887,30 +819,6 @@ input::placeholder, textarea::placeholder {
 
 /* ── Modal ── */
 
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
-.modal {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  min-width: 320px;
-  max-width: 90vw;
-}
-
-.modal-title {
-  font-size: 1.1rem;
-  margin-bottom: 1rem;
-}
-
 .modal-field {
   display: flex;
   align-items: center;
@@ -1158,53 +1066,6 @@ input::placeholder, textarea::placeholder {
 .empty-message a:hover { color: var(--accent-hover); }
 
 .empty-action { margin-top: 1rem; }
-
-/* ── Toast notifications ── */
-
-.toast-container {
-  position: fixed;
-  bottom: 1.5rem;
-  right: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  z-index: 9999;
-  pointer-events: none;
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  pointer-events: auto;
-  animation: toast-in 0.25s ease;
-  min-width: 220px;
-  max-width: 360px;
-}
-
-.toast-success { border-left: 3px solid var(--success); }
-.toast-error { border-left: 3px solid var(--danger); }
-.toast-warning { border-left: 3px solid var(--warning); }
-.toast-info { border-left: 3px solid var(--info); }
-
-.toast-icon { font-size: 1rem; flex-shrink: 0; }
-
-.toast-message {
-  font-size: 0.8rem;
-  color: var(--text-primary);
-  line-height: 1.3;
-}
-
-@keyframes toast-in {
-  from { transform: translateX(100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-}
 
 /* ── Utility animations ── */
 
@@ -1552,26 +1413,11 @@ textarea:focus-visible,
 
 /* ════════════════════════════════════════════════════════════
    ── Unified data-theme system (Life OS Group 5, Phase 14) ──
-   Shared tokens stay at :root (Student OS). Each module overrides
-   only its unique tokens. Set data-theme on <html> (ThemeSwitcher)
-   or on a wrapper element (LifePlannerDashboard).
+   MODULE ISLANDS: dark palettes scoped to a wrapper element a page sets itself
+   (life-planner, quest-centre, habit-tracker, fitness-hub). They are NOT global
+   themes any more: <html data-theme> is only light|dark (design/theme.ts). The
+   vault and rpg global themes were retired in Stage B (see DESIGN_SYSTEM.md §3).
    ════════════════════════════════════════════════════════════ */
-
-[data-theme='vault'] {
-  --bg-primary: #0d0d0d;
-  --bg-card: #181818;
-  --bg-hover: #1f2124;
-  --bg-sidebar: #111213;
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-glow: rgba(59, 130, 246, 0.25);
-  --accent-muted: rgba(59, 130, 246, 0.15);
-  --text-primary: #f8f9fa;
-  --text-secondary: #9ca3af;
-  --text-muted: #848a96;
-  --border: #262626;
-  --border-light: #333539;
-}
 
 [data-theme='life-planner'] {
   --bg-primary: #121212;
@@ -1587,13 +1433,6 @@ textarea:focus-visible,
   --text-muted: #8e8e8e;
   --border: #2a2a2a;
   --border-light: #3a3a3a;
-}
-
-[data-theme='rpg'] {
-  --accent: #ff9800;
-  --accent-hover: #ffb74d;
-  --accent-glow: rgba(255, 152, 0, 0.25);
-  --accent-muted: rgba(255, 152, 0, 0.15);
 }
 
 /* ── Quest Centre theme (gold palette, spec) ── */
@@ -1702,43 +1541,6 @@ textarea:focus-visible,
   --fh-red: #f87171;
   --fh-success: #10b981;
   --fh-border: #282a2d;
-}
-
-/* ── Theme switcher ── */
-
-.theme-switcher {
-  display: flex;
-  /* Nine buttons are wider than the 200px sidebar content box: wrap, never clip (VQA 7). */
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem 0.4rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  margin-bottom: 0.75rem;
-}
-
-.theme-switcher-btn {
-  flex: 1 0 1.9rem;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  padding: 0.3rem 0.15rem;
-  font-size: 0.95rem;
-  line-height: 1;
-  cursor: pointer;
-  opacity: 0.5;
-  transition: opacity 0.15s, background 0.15s, transform 0.15s;
-}
-
-.theme-switcher-btn:hover { opacity: 0.85; transform: scale(1.1); }
-
-.theme-switcher-btn.active {
-  opacity: 1;
-  background: var(--accent-muted);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 /* ════════════════════════════════════════════════════════════

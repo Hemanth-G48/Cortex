@@ -15,7 +15,7 @@
   --border: var(--border);
   --popover: var(--bg-card);
   --primary: var(--accent);
-  --primary-foreground: #0d0e0f;
+  --primary-foreground: var(--on-accent);
   --secondary: var(--bg-hover);
   --ring: var(--accent);
   --destructive: var(--danger);

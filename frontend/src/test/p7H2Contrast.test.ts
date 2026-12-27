@@ -3,15 +3,11 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
 import { JOB_COLORS } from '../components/kb/library/format';
+import { legacyTokens } from './cssTokens';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
-// Theme blocks live in the themes/ files as well as theme.css (same four files as p7DesignTokens).
-const themeCss = [
-  '../styles/theme.css',
-  '../themes/rpg-theme.css',
-  '../themes/cyberpunk-theme.css',
-  '../themes/curriculum-theme.css',
-]
+// Module-island blocks live in theme.css; the global tokens are light/dark through design/compat.css (Stage B).
+const themeCss = ['../styles/theme.css', '../themes/rpg-theme.css']
   .map((f) => read(f))
   .join('\n')
   .replace(/\/\*[\s\S]*?\*\//g, '');
@@ -23,10 +19,11 @@ const tokenBlocks = [...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
     Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])),
   ],
 );
-const root = tokenBlocks.filter(([sel]) => sel === ':root').reduce<Tokens>((acc, [, t]) => ({ ...acc, ...t }), {});
-// Every theme: the root tokens with its [data-theme] overrides on top.
+const root = legacyTokens('dark');
+// Every theme: light, dark, and each dark module island over the dark root.
 const themes: [string, Tokens][] = [
-  [':root', root],
+  ['light', legacyTokens('light')],
+  ['dark', root],
   ...tokenBlocks
     .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
     .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
@@ -47,6 +44,7 @@ const ratio = (a: number[], b: number[]) => {
  * Contrast of a text colour (hex or var(--token)) drawn on a surface (hex or var(--token)),
  * with an optional #RRGGBBaa tint painted behind the text, as the components do.
  */
+const resolveColor = (t: Tokens, v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
 const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
   const resolve = (v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
   const base = hex(resolve(surface));
@@ -63,7 +61,7 @@ const src = (rel: string) => read(rel);
 
 describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () => {
   it('finds every theme token set', () => {
-    expect(themes.length).toBeGreaterThanOrEqual(8);
+    expect(themes.length).toBeGreaterThanOrEqual(6);
   });
 
   // N-06: pending tag chips (DocumentTagsEditor) and the tag warnings (LibraryModals) used #b45309 (2.75:1).
@@ -91,10 +89,13 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
         expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  // N-07: the RUNNING job chip is Chip(color = JOB_COLORS.running) with a 0x1a tint: #3b82f6 was 4.20:1 on the card.
-  it('N-07: running job chip text reaches 4.5:1 on its tint', () => {
-    for (const [name, t] of themes)
-      for (const s of SURFACES)
-        expect(chipRatio(t, JOB_COLORS.running, s, `${JOB_COLORS.running}1a`), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  // N-07: the RUNNING job chip is Chip(color = JOB_COLORS.running) over a 10% tint (was hex #3b82f6, 4.20:1 on the card;
+  // Stage B made every job colour a theme token so light and dark both pass).
+  it('N-07: every job chip colour reaches 4.5:1 on its tint', () => {
+    // Job chips render on the Knowledge Base page, never inside a module island, so the global themes are the contract.
+    for (const color of Object.values(JOB_COLORS))
+      for (const [name, t] of themes.filter(([n]) => n === 'light' || n === 'dark'))
+        for (const s of SURFACES)
+          expect(chipRatio(t, color, s, `${resolveColor(t, color)}1a`), `${color} ${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 });

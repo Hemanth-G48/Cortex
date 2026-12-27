@@ -1,0 +1,310 @@
+/* ════════════════════════════════════════════════════════════════════
+   Cortex design tokens — the single source of truth (Stage B).
+   Every token is prefixed `--ds-`. Legacy variables live ONLY in compat.css
+   as aliases onto these. Documentation: DESIGN_SYSTEM.md.
+
+   Theme model (see theme.ts and the pre-paint script in index.html)
+     <html data-theme='light'|'dark'>      the RESOLVED theme (what is painted)
+     <html data-theme-pref='light'|'dark'|'system'>  the user's choice; 'system' follows prefers-color-scheme
+     <html data-accent='indigo|blue|teal|green|rose|amber'>  curated accent (indigo default)
+   :root with no attribute is light, so a page without JS is still readable.
+
+   No hex outside this file in the new layer. Contrast of every text/background pair is asserted by
+   src/test/designTokens.test.ts (4.5:1 text, 3:1 UI).
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ── Mode-independent tokens ── */
+:root {
+  /* Typography. System stack only: no network font (local-first). Per platform:
+     macOS/iOS -apple-system (SF), Windows Segoe UI Variable, Android Roboto, Linux system-ui/Cantarell/Ubuntu. */
+  --ds-font-sans: system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Ubuntu, Cantarell, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+  --ds-font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --ds-text-2xs: 0.6875rem; /* 11px: smallest allowed (badges, axis ticks). Nothing below. */
+  --ds-text-xs: 0.75rem; /* 12px metadata, captions */
+  --ds-text-sm: 0.8125rem; /* 13px dense UI: tables, controls */
+  --ds-text-md: 0.875rem; /* 14px body */
+  --ds-text-lg: 1rem; /* 16px section title, large body */
+  --ds-text-xl: 1.125rem; /* 18px */
+  --ds-text-2xl: 1.375rem; /* 22px page title */
+  --ds-text-3xl: 1.75rem; /* 28px display / big numbers */
+
+  --ds-weight-regular: 400;
+  --ds-weight-medium: 500;
+  --ds-weight-semibold: 600;
+  --ds-weight-bold: 700;
+
+  --ds-leading-tight: 1.2;
+  --ds-leading-snug: 1.35;
+  --ds-leading-normal: 1.5;
+  --ds-tracking-tight: -0.01em;
+  --ds-tracking-caps: 0.04em;
+
+  /* Spacing: 4px base. */
+  --ds-space-0: 0;
+  --ds-space-1: 0.25rem; /* 4 */
+  --ds-space-2: 0.5rem; /* 8 */
+  --ds-space-3: 0.75rem; /* 12 */
+  --ds-space-4: 1rem; /* 16 */
+  --ds-space-5: 1.25rem; /* 20 */
+  --ds-space-6: 1.5rem; /* 24 */
+  --ds-space-8: 2rem; /* 32 */
+  --ds-space-10: 2.5rem; /* 40 */
+  --ds-space-12: 3rem; /* 48 */
+  --ds-space-16: 4rem; /* 64 */
+
+  /* Control heights (dense by default). */
+  --ds-control-sm: 1.75rem; /* 28 */
+  --ds-control-md: 2.125rem; /* 34 */
+  --ds-control-lg: 2.5rem; /* 40 */
+
+  /* Radii */
+  --ds-radius-xs: 0.1875rem; /* 3 */
+  --ds-radius-sm: 0.25rem; /* 4 */
+  --ds-radius-md: 0.375rem; /* 6: controls */
+  --ds-radius-lg: 0.625rem; /* 10: cards, dialogs */
+  --ds-radius-xl: 0.875rem; /* 14 */
+  --ds-radius-full: 9999px;
+
+  /* Stacking layers (legacy overlay is 1000, toast 9999: ds layers sit in the same bands). */
+  --ds-z-base: 0;
+  --ds-z-sticky: 20;
+  --ds-z-sidebar: 100;
+  --ds-z-dropdown: 800;
+  --ds-z-overlay: 1000;
+  --ds-z-popover: 1100;
+  --ds-z-tooltip: 1200;
+  --ds-z-toast: 9999;
+
+  /* Motion */
+  --ds-duration-instant: 80ms;
+  --ds-duration-fast: 120ms;
+  --ds-duration-base: 180ms;
+  --ds-duration-slow: 280ms;
+  --ds-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ds-ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ds-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Focus ring (colour is mode-specific below) */
+  --ds-focus-width: 2px;
+  --ds-focus-offset: 2px;
+
+  /* Layout */
+  --ds-page-max: 80rem; /* 1280 */
+  --ds-reading-max: 44rem; /* ~70 characters */
+  --ds-sidebar-width: 15rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-duration-instant: 0.01ms;
+    --ds-duration-fast: 0.01ms;
+    --ds-duration-base: 0.01ms;
+    --ds-duration-slow: 0.01ms;
+  }
+}
+
+/* Accent swatches for the theme switcher only (same in both modes; each has a visible ring + a text name). */
+:root {
+  --ds-swatch-indigo: #6366f1;
+  --ds-swatch-blue: #3b82f6;
+  --ds-swatch-teal: #14b8a6;
+  --ds-swatch-green: #22c55e;
+  --ds-swatch-rose: #f43f5e;
+  --ds-swatch-amber: #f59e0b;
+}
+
+/* ── Accent sets: primary fill / hover / pressed / subtle / on-primary. Light values here, dark below. ── */
+:root,
+:root[data-accent='indigo'] {
+  --ds-primary: #4f46e5;
+  --ds-primary-hover: #4338ca;
+  --ds-primary-active: #3730a3;
+  --ds-primary-subtle: #eae9fc;
+  --ds-on-primary: #ffffff;
+}
+:root[data-accent='blue'] {
+  --ds-primary: #1d5fd1;
+  --ds-primary-hover: #194fb0;
+  --ds-primary-active: #143f8f;
+  --ds-primary-subtle: #e4ecf9;
+}
+:root[data-accent='teal'] {
+  --ds-primary: #0b6e68;
+  --ds-primary-hover: #095c57;
+  --ds-primary-active: #074a46;
+  --ds-primary-subtle: #e0eeed;
+}
+:root[data-accent='green'] {
+  --ds-primary: #17703a;
+  --ds-primary-hover: #125c2f;
+  --ds-primary-active: #0e4824;
+  --ds-primary-subtle: #e3eee7;
+}
+:root[data-accent='rose'] {
+  --ds-primary: #c0264f;
+  --ds-primary-hover: #a31f43;
+  --ds-primary-active: #861936;
+  --ds-primary-subtle: #f8e5eb;
+}
+:root[data-accent='amber'] {
+  --ds-primary: #8f5200;
+  --ds-primary-hover: #774400;
+  --ds-primary-active: #5f3600;
+  --ds-primary-subtle: #f4ebe1;
+}
+
+/* ── LIGHT (default) ── */
+:root {
+  color-scheme: light;
+
+  --ds-bg: #f6f7f9;
+  --ds-surface: #ffffff;
+  --ds-surface-raised: #ffffff;
+  --ds-surface-sunken: #eef0f3;
+  --ds-surface-hover: #f1f3f6;
+  --ds-surface-active: #e6e9ee;
+  --ds-overlay: rgba(15, 20, 28, 0.45);
+
+  --ds-border: #e1e5ea; /* decorative hairline: dividers, card edges. Not for identifying a control. */
+  --ds-border-strong: #7d8795; /* control borders and meaningful edges: >= 3:1 */
+
+  --ds-text: #14181f;
+  --ds-text-secondary: #3d4653;
+  --ds-text-muted: #596370;
+  --ds-text-disabled: #9aa3af; /* exempt from contrast (disabled) */
+
+  /* Secondary: a calm teal used for secondary emphasis and chart series 2. Never a per-module colour. */
+  --ds-secondary: #0b6e68;
+  --ds-secondary-subtle: #e0eeed;
+
+  --ds-success: #17703a;
+  --ds-on-success: #ffffff;
+  --ds-success-subtle: #e3eee7;
+  --ds-success-border: #9cc8ab;
+  --ds-warning: #8a5300;
+  --ds-on-warning: #ffffff;
+  --ds-warning-subtle: #f1eae0;
+  --ds-warning-border: #d7b88a;
+  --ds-danger: #b8222b;
+  --ds-on-danger: #ffffff;
+  --ds-danger-subtle: #f8e5e6;
+  --ds-danger-border: #e0a3a7;
+  --ds-info: #1c58bb;
+  --ds-on-info: #ffffff;
+  --ds-info-subtle: #e4ecf9;
+  --ds-info-border: #a6bfe8;
+
+  --ds-focus-ring: #2f5fe0;
+
+  --ds-chart-1: #3b5bdb;
+  --ds-chart-2: #0b8a7e;
+  --ds-chart-3: #c2410c;
+  --ds-chart-4: #a21caf;
+  --ds-chart-5: #4d7c0f;
+  --ds-chart-6: #be123c;
+  --ds-chart-grid: #d5dae1;
+
+  --ds-shadow-xs: 0 1px 1px rgba(16, 24, 40, 0.05);
+  --ds-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.08), 0 1px 1px rgba(16, 24, 40, 0.04);
+  --ds-shadow-md: 0 4px 10px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --ds-shadow-lg: 0 12px 24px -6px rgba(16, 24, 40, 0.14), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
+  --ds-shadow-xl: 0 24px 48px -12px rgba(16, 24, 40, 0.22);
+}
+
+/* ── DARK: a designed ladder (cool charcoal, lifted surfaces, softer accents), not an inversion ── */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ds-bg: #0f1114;
+  --ds-surface: #16191d;
+  --ds-surface-raised: #1c2025;
+  --ds-surface-sunken: #0b0d10;
+  --ds-surface-hover: #1e2328;
+  --ds-surface-active: #262c33;
+  --ds-overlay: rgba(0, 0, 0, 0.62);
+
+  --ds-border: #262b32;
+  --ds-border-strong: #6c7684;
+
+  --ds-text: #e8eaee;
+  --ds-text-secondary: #b7bdc7;
+  --ds-text-muted: #929aa7;
+  --ds-text-disabled: #5c6470;
+
+  --ds-secondary: #3cc4b6;
+  --ds-secondary-subtle: #1b2e2f;
+
+  --ds-success: #4cc77a;
+  --ds-on-success: #0b0d10;
+  --ds-success-subtle: #1c2e28;
+  --ds-success-border: #2f6b49;
+  --ds-warning: #e9b44c;
+  --ds-on-warning: #0b0d10;
+  --ds-warning-subtle: #2f2c23;
+  --ds-warning-border: #75602b;
+  --ds-danger: #f27878;
+  --ds-on-danger: #0b0d10;
+  --ds-danger-subtle: #302428;
+  --ds-danger-border: #7d3d44;
+  --ds-info: #6aa3f8;
+  --ds-on-info: #0b0d10;
+  --ds-info-subtle: #202a37;
+  --ds-info-border: #35557f;
+
+  --ds-focus-ring: #8ab4ff;
+
+  --ds-chart-1: #8aa4ff;
+  --ds-chart-2: #4cd0c0;
+  --ds-chart-3: #f59e5c;
+  --ds-chart-4: #d68af0;
+  --ds-chart-5: #a3d95a;
+  --ds-chart-6: #f27a9b;
+  --ds-chart-grid: #2c323a;
+
+  /* Dark shadows are heavier but the real elevation cue is the lighter surface + hairline. */
+  --ds-shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
+  --ds-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --ds-shadow-md: 0 6px 14px -2px rgba(0, 0, 0, 0.55);
+  --ds-shadow-lg: 0 14px 28px -6px rgba(0, 0, 0, 0.6);
+  --ds-shadow-xl: 0 28px 56px -12px rgba(0, 0, 0, 0.7);
+}
+
+:root[data-theme='dark'],
+:root[data-theme='dark'][data-accent='indigo'] {
+  --ds-primary: #8b87f5;
+  --ds-primary-hover: #a09df8;
+  --ds-primary-active: #b5b3fa;
+  --ds-primary-subtle: #242637;
+  --ds-on-primary: #0b0d10;
+}
+:root[data-theme='dark'][data-accent='blue'] {
+  --ds-primary: #6aa3f8;
+  --ds-primary-hover: #86b6fa;
+  --ds-primary-active: #a1c8fb;
+  --ds-primary-subtle: #202a37;
+}
+:root[data-theme='dark'][data-accent='teal'] {
+  --ds-primary: #3cc4b6;
+  --ds-primary-hover: #5cd0c4;
+  --ds-primary-active: #7bdbd1;
+  --ds-primary-subtle: #1b2e2f;
+}
+:root[data-theme='dark'][data-accent='green'] {
+  --ds-primary: #4cc77a;
+  --ds-primary-hover: #6bd393;
+  --ds-primary-active: #8adeab;
+  --ds-primary-subtle: #1c2e28;
+}
+:root[data-theme='dark'][data-accent='rose'] {
+  --ds-primary: #f2698f;
+  --ds-primary-hover: #f587a5;
+  --ds-primary-active: #f8a5bb;
+  --ds-primary-subtle: #30232b;
+}
+:root[data-theme='dark'][data-accent='amber'] {
+  --ds-primary: #e8a53a;
+  --ds-primary-hover: #eebb62;
+  --ds-primary-active: #f3cc86;
+  --ds-primary-subtle: #2f2a20;
+}

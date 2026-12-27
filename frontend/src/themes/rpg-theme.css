@@ -3,8 +3,6 @@
    Orange (#ff9800) / Green (#4caf50) accent palette
    ══════════════════════════════════════════════ */
 
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-
 .theme-rpg {
   /* ── Core palette ── */
   --rpg-bg-main: #121212;

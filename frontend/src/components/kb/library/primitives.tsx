@@ -9,7 +9,7 @@ export function Chip({ label, color }: { label: string; color: string }) {
         textTransform: 'uppercase',
         letterSpacing: '0.04em',
         color,
-        background: `${color}1a`,
+        background: `color-mix(in srgb, ${color} 10%, transparent)`,
         padding: '0.15rem 0.5rem',
         borderRadius: '999px',
         whiteSpace: 'nowrap',

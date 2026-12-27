@@ -576,7 +576,7 @@ function Chip({ label, color }: { label: string; color: string }) {
     <span
       style={{
         fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-        color, background: `${color}1a`, padding: '0.12rem 0.5rem', borderRadius: 999, whiteSpace: 'nowrap',
+        color, background: `color-mix(in srgb, ${color} 10%, transparent)`, padding: '0.12rem 0.5rem', borderRadius: 999, whiteSpace: 'nowrap',
       }}
     >
       {label}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { legacyTokens } from './cssTokens';
 // Vitest turns every CSS import (even ?raw) into an empty string, so read the files directly.
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
@@ -6,8 +7,6 @@ import { readFileSync } from 'node:fs';
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const themeCss = read('../styles/theme.css');
 const rpgCss = read('../themes/rpg-theme.css');
-const cyberCss = read('../themes/cyberpunk-theme.css');
-const curriculumCss = read('../themes/curriculum-theme.css');
 
 type Tokens = Record<string, string>;
 
@@ -30,10 +29,14 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const all = [themeCss, rpgCss, cyberCss, curriculumCss].flatMap(blocks);
-const root = all.find(([sel]) => sel === ':root')![1];
+// Stage B: the legacy :root block moved to design/compat.css (aliases onto design/tokens.css). The two real
+// global themes are light and dark (legacy names resolved through the aliases); the dark module islands that
+// pages still scope with data-theme on a wrapper are kept and checked on top of the dark base.
+const all = [themeCss, rpgCss].flatMap(blocks);
+const root = legacyTokens('dark');
 const themes: [string, Tokens][] = [
-  ['student-os (:root)', root],
+  ['light (legacy aliases)', legacyTokens('light')],
+  ['dark (legacy aliases)', root],
   ...all
     .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
     .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
@@ -61,7 +64,8 @@ const failures = (t: Tokens, fams: [string[], string[]][]) =>
 
 describe('p7_design_tokens_text_on_surface_aa', () => {
   it('finds the theme token sets it checks', () => {
-    expect(themes.length).toBeGreaterThanOrEqual(8);
+    // light + dark + the 4 module islands (life-planner, quest-centre, habit-tracker, fitness-hub)
+    expect(themes.length).toBeGreaterThanOrEqual(6);
   });
 
   it.each(themes)('%s: text tokens reach 4.5:1 on every surface token', (_name, t) => {

@@ -146,7 +146,7 @@ export function JobsSection({ jobs }: { jobs: KbJob[] }) {
               className="card"
               style={{ padding: '0.6rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}
             >
-              <Chip label={j.status} color={JOB_COLORS[j.status] ?? '#9ca3af'} />
+              <Chip label={j.status} color={JOB_COLORS[j.status] ?? 'var(--text-secondary)'} />
               <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>{j.job_type}</span>
               <div style={{ flex: 1, minWidth: 120 }}>
                 <div
@@ -161,7 +161,7 @@ export function JobsSection({ jobs }: { jobs: KbJob[] }) {
                     style={{
                       height: '100%',
                       width: `${progress(j)}%`,
-                      background: JOB_COLORS[j.status] ?? '#3b82f6',
+                      background: JOB_COLORS[j.status] ?? 'var(--info)',
                       transition: 'width 0.4s',
                     }}
                   />

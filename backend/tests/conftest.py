@@ -38,6 +38,11 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+# The calendar store's file, pinned once at import (W-L). A test module may rewrite
+# CALENDAR_DB_PATH in os.environ at collection time (tests/phase8_eval/runner.py does), so the
+# per-test reset must not re-read the env: that unlinked the wrong file and events leaked.
+_PINNED_CALENDAR_DB = Path(os.environ.get("CALENDAR_DB_PATH", ""))
+
 
 def override_get_db():
     db = TestingSessionLocal()
@@ -52,13 +57,10 @@ def db_session():
     """Create a clean database for each test."""
     Base.metadata.create_all(bind=engine)
     # The calendar store is a file, not a table: reset it alongside the
-    # SQLAlchemy schema so each test seeds into an empty store. The
-    # pinned test path comes from the CALENDAR_DB_PATH env var set above
-    # (settings already resolved it); re-read the env so a monkeypatched
-    # settings value in an earlier test cannot leak a different file in.
-    _cal = Path(os.environ.get("CALENDAR_DB_PATH", ""))
-    if str(_cal) and _cal.is_file():
-        _cal.unlink()
+    # SQLAlchemy schema so each test seeds into an empty store. Unlink the file
+    # pinned at import (_PINNED_CALENDAR_DB), the one the app's settings resolved.
+    if str(_PINNED_CALENDAR_DB) and _PINNED_CALENDAR_DB.is_file():
+        _PINNED_CALENDAR_DB.unlink()
     # Health results are cached in the service keyed by (engine, user); the
     # test engine is shared across the whole session and the seeded user id is
     # reused, so clear the cache per test or one test's score leaks into the

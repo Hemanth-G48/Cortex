@@ -16,7 +16,7 @@
 
 import { browserStorage } from '../shared/storage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Dialog, EmptyState, ErrorState, IconButton, Popover, SearchInput, Skeleton, TabPanel, Tabs, useConfirm, useToast } from '../../../design/ui'
+import { Button, Dialog, ErrorState, IconButton, Popover, SearchInput, Skeleton, TabPanel, Tabs, useConfirm, useToast } from '../../../design/ui'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from '../../../design/icons'
 import { PanelLeft } from 'lucide-react'
 import { usePageActions } from '../../../app/pageContext'
@@ -528,16 +528,13 @@ export default function CalendarPage() {
             <>
               {empty && (
                 <div className="dt-cal-empty-note" role="status">
-                  <EmptyState
-                    compact
-                    title={t('Nothing scheduled in this range')}
-                    description={t('Press C or use New event. Drag a task onto the grid to block time for it.')}
-                    action={
-                      <Button size="sm" variant="primary" leadingIcon={<Plus size={14} aria-hidden />} onClick={newEvent}>
-                        {t('New event')}
-                      </Button>
-                    }
-                  />
+                  <span>
+                    <strong>{t('Nothing scheduled in this range.')}</strong>{' '}
+                    {t('Press C or use New event. Drag a task onto the grid to block time for it.')}
+                  </span>
+                  <Button size="sm" variant="primary" leadingIcon={<Plus size={14} aria-hidden />} onClick={newEvent}>
+                    {t('New event')}
+                  </Button>
                 </div>
               )}
               {body}

@@ -84,11 +84,20 @@
   padding: var(--ds-space-4);
 }
 .dt-cal-empty-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-4);
   border-bottom: 1px solid var(--ds-border);
+  background: var(--ds-surface-sunken);
+  color: var(--ds-text-secondary);
+  font-size: var(--ds-text-sm);
   flex-shrink: 0;
 }
-.dt-cal-empty-note .ds-empty {
-  padding: var(--ds-space-3) var(--ds-space-4);
+.dt-cal-empty-note strong {
+  color: var(--ds-text);
+  font-weight: var(--ds-weight-semibold);
 }
 .dt-cal-empty {
   display: flex;

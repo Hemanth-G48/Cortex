@@ -687,6 +687,31 @@ def restore(db: Session, user_id: int, item_id: str) -> dict:
     }
 
 
+def dismissed(db: Session, user_id: int, now: datetime | None = None) -> list[dict]:
+    """Dismissals that still hide a current item, by the list's own rule (status, fingerprint, time).
+
+    Lets the owner restore an item after a reload. The item's title and reevaluation condition come
+    from the current candidate, so the list shows exactly what the list endpoint hides.
+    """
+    now = now or utcnow()
+    rows = next_action_service.suppressing_rows(db, user_id)
+    out = []
+    for item in _all_items(db, user_id, date.today()):
+        row = rows.get(item["id"])
+        if row is None or row.status != "dismissed" or not next_action_service.is_suppressed(row, item["fingerprint"], now):
+            continue
+        out.append({
+            "id": item["id"],
+            "title": item["title"],
+            "domain": item["domain"],
+            "dismissed_at": _iso(row.updated_at),
+            "reevaluate_after": _iso(row.reevaluate_after),
+            "reevaluate_when": "deadline_passed" if item.get("deadline") is not None else "evidence_changed",
+        })
+    out.sort(key=lambda d: d["dismissed_at"] or "", reverse=True)
+    return out
+
+
 def _state_result(row: IntelState) -> dict:
     return {
         "kind": row.kind,
@@ -784,6 +809,7 @@ def _resolved(db: Session, user_id: int, sources: list[str]) -> bool:
 __all__ = [
     "candidates",
     "dismiss",
+    "dismissed",
     "list_recommendations",
     "outcome_counts",
     "record_feedback",

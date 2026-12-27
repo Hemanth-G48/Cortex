@@ -478,12 +478,12 @@ def scan_and_ingest(
         return {}
     # Ensure the FTS index + sync triggers exist before any chunk is written
     # (Phase 3, Idea 21). Runs here — at scan dispatch, before the ingest
-    # transaction opens — so the FTS5 DDL (which uses its own engine connection
-    # on SQLite) never commits/pins the outer transaction mid-ingest.
+    # transaction opens. Uses the session's own connection (W-L): a pooled engine
+    # connection would roll back a write the caller still has pending on this session.
     try:
         from app.services.kb import fts
 
-        fts.ensure_fts_schema_for(db.bind)
+        fts.ensure_fts_schema_for(db.connection())
     except Exception:  # noqa: BLE001 — never let FTS setup break a scan
         pass
     summary = scan_source(db, source, subpath=subpath)

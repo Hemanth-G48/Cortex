@@ -68,7 +68,7 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
           {rec.dismissed.length > 0 && (
             <div style={{ marginTop: '0.6rem' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Dismissed this session ({rec.dismissed.length})
+                Dismissed, hidden until their evidence changes ({rec.dismissed.length})
               </div>
               {rec.dismissed.map((d) => (
                 <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', padding: '0.25rem 0' }}>

@@ -30,7 +30,7 @@ import type { InterviewAnswerResponse, InterviewFinishResponse, InterviewSession
 import type { DatabaseCounts, DatabaseRow, VaultCalendar, VaultSummary } from '../types/vault'
 import type { SleepAnalytics, SleepCreateInput, SleepLog, SleepRecommendation, SleepSummary } from '../types/sleep'
 import type { BackupRestoreResult, DayPlanResult, FocusBoard, HealthAudit, MicroSession, PlanResyncReport, PlanSessionItem, PlanSessionState, SessionPomodoroResult, TodayOverview, TriageBulkResult, TriageQueueResponse, TriageStats, WeeklyReflectionResult, WeeklyReviewResponse } from '../types/workflow'
-import type { IntelContextBundle, IntelDayPlanProposal, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskCorrectionResult, IntelRiskList, IntelStateResult } from '../types/intel'
+import type { IntelContextBundle, IntelDayPlanProposal, IntelDismissedList, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskCorrectionResult, IntelRiskList, IntelStateResult } from '../types/intel'
 
 // ----- API endpoint helpers -----
 export const endpoints = {
@@ -1342,6 +1342,7 @@ export const endpoints = {
       api.post<IntelStateResult>(`/kb/recommendations/${encodeURIComponent(itemId)}/dismiss`),
     recommendationRestore: (itemId: string) =>
       api.post<IntelStateResult>(`/kb/recommendations/${encodeURIComponent(itemId)}/restore`),
+    recommendationsDismissed: () => api.get<IntelDismissedList>('/kb/recommendations/dismissed'),
     recommendNext: (limit = 5) => api.get<{ items: IntelRecommendationItem[] }>(`/kb/recommend/next?limit=${limit}`),
     risk: () => api.get<IntelRiskList>('/kb/risk'),
     riskDismiss: (itemId: string) => api.post<IntelStateResult>(`/kb/risk/${encodeURIComponent(itemId)}/dismiss`),

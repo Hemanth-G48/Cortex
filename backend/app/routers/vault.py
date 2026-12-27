@@ -9,6 +9,7 @@ from app.models import (
     Goal, Habit, HabitLog, Project, ScheduleEvent, Task, User,
 )
 from app.schemas.task import TaskResponse
+from app.services.project_progress import task_counts
 
 router = APIRouter(prefix="/api/vault", tags=["vault"])
 
@@ -208,11 +209,12 @@ def vault_database_rows(db: Session = Depends(get_db)):
             "table": "tasks", "id": task.id, "label": task.title,
             "status": task.status or "Not started", "count": 0,
         })
+    project_totals = {pid: total for pid, (total, _) in task_counts(db).items()}
     for project in db.query(Project).all():
         rows.append({
             "table": "projects", "id": project.id, "label": project.name,
             "status": project.status or "Not started",
-            "count": db.query(Task).filter(Task.project_id == project.id).count(),
+            "count": project_totals.get(project.id, 0),
         })
     for goal in db.query(Goal).all():
         rows.append({

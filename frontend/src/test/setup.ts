@@ -1,4 +1,11 @@
 import '@testing-library/jest-dom/vitest';
+import { beforeEach } from 'vitest';
+import { resetRequestCache } from '../data/testing';
+
+// The request cache is module-level: without this a value cached by one test leaks into the next.
+beforeEach(() => {
+  resetRequestCache();
+});
 
 // sigma's bundle reads WebGL enum constants off these globals at module scope;
 // jsdom does not define them, so provide stubs carrying the values sigma uses.
@@ -15,3 +22,6 @@ globalThis.WebGL2RenderingContext = class {
   static UNSIGNED_INT = 0x1405;
   static FLOAT = 0x1406;
 } as unknown as typeof WebGL2RenderingContext;
+
+// jsdom logs "not implemented" for scrollTo; route-change code calls it.
+if (typeof window !== 'undefined') window.scrollTo = (() => {}) as typeof window.scrollTo; // some files run in the node environment

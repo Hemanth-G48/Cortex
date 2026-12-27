@@ -38,6 +38,8 @@ export const RewardCenter = () => {
   const openNew = () => setDialog({ reward: null });
   usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New reward</Button>);
 
+  // Offer the standard categories plus any already in use (the seed data has "Lifestyle").
+  const categories = [...new Set([...REWARD_CATEGORIES, ...[...(available.data ?? []), ...(claimed.data ?? [])].map((r) => r.category).filter((c): c is string => !!c)])];
   const filtersActive = [sort, category].filter(Boolean).length;
   const list = (rewards: Reward[]) => {
     const f = category ? rewards.filter((r) => r.category === category) : rewards;
@@ -64,7 +66,7 @@ export const RewardCenter = () => {
         </Select>
         <Select aria-label="Filter rewards by category" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">All categories</option>
-          {REWARD_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          {categories.map((c) => <option key={c}>{c}</option>)}
         </Select>
       </FilterBar>
 

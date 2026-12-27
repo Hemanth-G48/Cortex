@@ -173,3 +173,11 @@
 button.qc-month-cell { font: inherit; text-align: left; cursor: pointer; color: inherit; }
 button.qc-month-cell:hover { border-color: var(--ds-primary); }
 button.qc-month-cell:focus-visible { outline: 2px solid var(--ds-focus-ring, var(--ds-primary)); outline-offset: 2px; }
+
+/* Filter controls size to their content instead of filling the row */
+.qc-page .ds-filterbar-filters .ds-input { width: auto; min-width: 11rem; }
+/* Calendar legend swatches match the event borders; the words carry the meaning */
+.qc-legend span { border-left: 3px solid var(--ds-border); padding-left: var(--ds-space-2); }
+.qc-legend .is-quest { border-left-color: var(--ds-warning); }
+.qc-legend .is-mission { border-left-color: var(--ds-success); }
+.qc-legend .is-schedule { border-left-color: var(--ds-info); }

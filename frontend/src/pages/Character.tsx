@@ -5,7 +5,7 @@ import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
 import type { KbMastery, LifeArea } from '../services/api';
 import { QcProgress } from '../components/questcentre/Progress';
-import { XP_KEYS, useCharacter, useLifeAreas, useMastery, useOwnerId } from '../components/questcentre/qcData';
+import { XP_KEYS, useCharacter, useLifeAreas, useMastery, useOwnerId, xpLevel } from '../components/questcentre/qcData';
 import '../components/questcentre/quest-centre.css';
 
 /**
@@ -61,7 +61,7 @@ export const Character = () => {
     <div className="qc-page">
       <PageState request={character} what="character" empty={{ title: 'No character yet', description: 'Seed the RPG module to create one.' }} isEmpty={(c) => !c}>
         {(char) => {
-          const into = char.xp - (char.level - 1) * 1000;
+          const { into, toNext } = xpLevel(char.xp);
           const stats = STATS.map((s) => {
             const base = char[s.key];
             const vault = vaultAxis(areas.data ?? [], mastery.data ?? null, s.label);
@@ -81,8 +81,8 @@ export const Character = () => {
                   </div>
                 </div>
                 <div className="qc-xp">
-                  <div className="qc-xp-row"><span className="qc-xp-total">{char.xp} XP</span><span>{into} / 1000 to level {char.level + 1}</span></div>
-                  <QcProgress value={Math.min(1000, Math.max(0, into))} max={1000} label="XP to next level" valueText={`${into} of 1000 XP towards level ${char.level + 1}`} />
+                  <div className="qc-xp-row"><span className="qc-xp-total">{char.xp} XP total</span><span>{toNext} XP to level {char.level + 1}</span></div>
+                  <QcProgress value={into} max={1000} label="XP towards next level" valueText={`${into} / 1000`} />
                 </div>
               </section>
 

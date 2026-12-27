@@ -54,7 +54,7 @@ export function RewardCreateForm({ editing, onClose }: Props) {
           <Field label="Category">
             <Select value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">None</option>
-              {REWARD_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+              {(editing?.category && !REWARD_CATEGORIES.includes(editing.category) ? [...REWARD_CATEGORIES, editing.category] : REWARD_CATEGORIES).map((c) => <option key={c}>{c}</option>)}
             </Select>
           </Field>
           <Field label="XP cost" error={submitted ? errors.cost : undefined}><Input type="number" inputMode="numeric" min={1} value={cost} onChange={(e) => setCost(e.target.value)} /></Field>

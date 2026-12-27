@@ -42,7 +42,7 @@ export function filterQuests(quests: Quest[], tab: TabId, today: string): Quest[
 export const QuestCenter = () => {
   const [params, setParams] = useSearchParams();
   const category = params.get('category') ?? '';
-  const [tab, setTab] = useState<TabId>('inbox');
+  const [picked, setPicked] = useState<TabId | null>(null);
   const [search, setSearch] = useState('');
   const [priority, setPriority] = useState('');
   const [dialog, setDialog] = useState<{ quest: Quest | null } | null>(null);
@@ -80,6 +80,8 @@ export const QuestCenter = () => {
   const completedCount = b?.quests ? b.quests.completed : local.completed;
   const earnedXp = b?.characters ? Math.max(b.characters.total_xp, local.xp) : local.xp;
   const filtersActive = [category, priority, search].filter(Boolean).length;
+  // Until the user picks a tab, land on the first one that has quests (not an empty Inbox next to "In progress 2").
+  const tab: TabId = picked ?? TABS.find((t) => filterQuests(scoped, t.id, today).length > 0)?.id ?? 'inbox';
   const items = filterQuests(scoped, tab, today);
 
   return (
@@ -116,7 +118,7 @@ export const QuestCenter = () => {
             <Tabs
               label="Quest views"
               value={tab}
-              onChange={(next) => setTab(next as TabId)}
+              onChange={(next) => setPicked(next as TabId)}
               items={TABS.map((t) => ({ id: t.id, label: t.label, count: filterQuests(scoped, t.id, today).length }))}
             />
             {items.length === 0 ? (

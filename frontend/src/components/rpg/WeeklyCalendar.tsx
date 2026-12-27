@@ -169,7 +169,7 @@ export const WeeklyCalendar = ({ view: viewProp }: Props = {}) => {
         <p role="status" className="qc-note">Quests and missions could not be loaded, so only your events are shown. <button type="button" className="app-link-button" onClick={reload}>Retry</button></p>
       )}
       <div className="qc-legend" aria-label="Legend">
-        <span>Quest due</span><span>Mission due</span><span>Weekly event</span>
+        <span className="is-quest">Quest due</span><span className="is-mission">Mission due</span><span className="is-schedule">Weekly event</span>
       </div>
 
       <PageState request={schedule} what="schedule" isEmpty={() => false}>

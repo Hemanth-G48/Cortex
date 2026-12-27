@@ -8,7 +8,7 @@ import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import { WeeklyCalendar } from '../components/rpg/WeeklyCalendar';
 import { QcProgress } from '../components/questcentre/Progress';
-import { useCharacter, useLifeAreas, useMissions, useOwnerId, useQuests, useRewardsClaimed } from '../components/questcentre/qcData';
+import { useCharacter, useLifeAreas, useMissions, useOwnerId, useQuests, useRewardsClaimed, xpLevel } from '../components/questcentre/qcData';
 import { areaDocCount } from '../utils/vaultDomains';
 import '../components/questcentre/quest-centre.css';
 
@@ -59,9 +59,9 @@ export const RPGDashboard = () => {
       ) : (
         <div className="qc-stats">
           <StatCard label="Level" value={char?.level ?? '—'} loading={statsLoading} />
-          <StatCard label="XP to next level" value={char ? 1000 - (char.xp % 1000) : '—'} loading={statsLoading} />
+          <StatCard label="XP to next level" value={char ? xpLevel(char.xp).toNext : '—'} loading={statsLoading} />
           <StatCard label="Active quests" value={qs.length - doneQ} loading={statsLoading} />
-          <StatCard label="Completed" value={`${doneQ} quests / ${doneM} missions`} loading={statsLoading} />
+          <StatCard label="Completed" value={`${doneQ} / ${doneM}`} hint="quests / missions" loading={statsLoading} />
         </div>
       )}
 

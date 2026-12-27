@@ -55,21 +55,24 @@ def assess(
     placed: list[Labelled],
     unscheduled: list[tuple[str, int]],
     stored: list[Labelled] | None = None,
+    budget: int | None = None,
 ) -> dict:
     """Feasibility of ``placed`` inside ``window`` around ``fixed`` busy time.
 
-    ``feasible`` is ``scheduled_minutes <= available_minutes``. ``fixed`` is the
-    time the plan cannot use. ``stored`` is every row on the day, including the
-    planner rows a new plan replaces; overlaps among them go to ``conflicts``
-    (a replaced row still overlaps). Placed blocks never overlap ``fixed``, so
-    they are not checked again. Each unscheduled item gets one adjustment that names it.
+    ``feasible`` is ``scheduled_minutes <= available_minutes`` and, when
+    ``budget`` (planned-study minutes allowed) is given, ``scheduled_minutes <=
+    budget``. ``fixed`` is the time the plan cannot use. ``stored`` is every row
+    on the day, including the planner rows a new plan replaces; overlaps among
+    them go to ``conflicts`` (a replaced row still overlaps). Placed blocks never
+    overlap ``fixed``, so they are not checked again. Each unscheduled item gets
+    one adjustment that names it.
     """
     scheduled = sum(end - start for start, end, _ in placed)
     available = free_minutes(window, [(start, end) for start, end, _ in fixed])
     return {
         "scheduled_minutes": scheduled,
         "available_minutes": available,
-        "feasible": scheduled <= available,
+        "feasible": scheduled <= available and (budget is None or scheduled <= budget),
         "conflicts": find_conflicts(fixed if stored is None else stored),
         "adjustments": [
             f"Move '{label}' to another day, or shorten it to fit a free gap"

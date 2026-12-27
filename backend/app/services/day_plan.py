@@ -48,12 +48,16 @@ from app.services.deeptutor.calendar.store import get_calendar_store
 from app.services.kb import intel_state
 from app.services.kb.budget import budget_allows, record_generation
 from app.services.kb.plan_feasibility import assess, fmt
+from app.services.kb.preferences import get_preferences
 from app.services.kb.revision import due_reviews
 from app.services.schedule_catalog import parse_time_range
 
-# shortcut: fixed day window 08:00-22:00 (90% of days fit; make configurable later)
+# Fixed 08:00-22:00 window used by the risk and roadmap helpers. The planner itself uses
+# the owner's work_start..work_end preference (P8 fix plan, D3).
 DAY_START = 8 * 60
 DAY_END = 22 * 60
+# Workload tolerance: percent of max_daily_study_minutes the planner may fill. The rest is slack.
+WORKLOAD_PERCENT = {"low": 60, "medium": 80, "high": 100}
 _GAP_MINUTES = 10
 _MAX_ITEMS = 8
 # shortcut: one planner block is 15-120 minutes; longer work is not split across days yet
@@ -424,6 +428,12 @@ def _inputs(db: Session, user_id: int, day: date) -> dict:
     kept = _kept_rows(db, user_id, day)
     busy = busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace])
     replaced = [(*parsed, r.activity) for r in replace if (parsed := parse_time_range(r.time_range)) is not None]
+    prefs = get_preferences(db, user_id)
+    kept_minutes = sum(
+        parsed[1] - parsed[0]
+        for r in kept
+        if (parsed := parse_time_range(r.time_range)) is not None
+    )
     return {
         "candidates": _gather_candidates(db, user_id, day),
         "busy": busy,
@@ -433,11 +443,17 @@ def _inputs(db: Session, user_id: int, day: date) -> dict:
         "replace": [(r.id, r.activity, r.source_type, r.source_id, r.time_range) for r in replace],
         "kept": [(r.id, r.source_type, r.source_id, r.time_range, bool(r.locked)) for r in kept],
         "kept_keys": {f"{r.source_type}:{r.source_id}" for r in kept},
+        # Planned study already on the day counts against the same cap.
+        "kept_minutes": kept_minutes,
+        "prefs": {
+            field: prefs[field]
+            for field in ("work_start", "work_end", "max_daily_study_minutes", "workload_tolerance")
+        },
     }
 
 
 def _fingerprint(day: date, inputs: dict) -> str:
-    """Changes when a deadline, a finished task, an edit or a busy block changes."""
+    """Changes when a deadline, a finished task, an edit, a busy block or a planning preference changes."""
     return intel_state.fingerprint(
         {
             "day": day.isoformat(),
@@ -449,6 +465,7 @@ def _fingerprint(day: date, inputs: dict) -> str:
             "busy": sorted(inputs["busy"]),
             "replace": inputs["replace"],
             "kept": inputs["kept"],
+            "prefs": inputs["prefs"],
         }
     )
 
@@ -458,30 +475,56 @@ def _fingerprint(day: date, inputs: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _window(day: date) -> tuple[int, int]:
-    """The free-time window: the day start (or now, for today) to the day end."""
-    start = DAY_START
+def _hhmm(text: str) -> int:
+    """'HH:MM' to minutes from midnight. Preference values are validated before they reach here."""
+    hours, minutes = text.split(":")
+    return int(hours) * 60 + int(minutes)
+
+
+def _window(day: date, prefs: dict) -> tuple[int, int]:
+    """The owner's work hours (work_start..work_end); for today, no earlier than now."""
+    start = _hhmm(prefs["work_start"])
+    end = _hhmm(prefs["work_end"])
     if day == local_today():
         now = datetime.now(owner_zone())
         rounded = now.hour * 60 + ((now.minute + 14) // 15) * 15
         start = max(start, rounded)
-    return start, DAY_END
+    return start, end
+
+
+def _budget_minutes(prefs: dict, kept_minutes: int) -> int:
+    """Planned study minutes still allowed today: the cap times the workload percent, less kept rows."""
+    allowed = prefs["max_daily_study_minutes"] * WORKLOAD_PERCENT[prefs["workload_tolerance"]] // 100
+    return max(0, allowed - kept_minutes)
 
 
 def _place(
-    ordered: list[dict], busy: list[tuple[int, int]], day: date
+    ordered: list[dict],
+    busy: list[tuple[int, int]],
+    window: tuple[int, int],
+    budget: int | None = None,
 ) -> tuple[list[tuple[dict, int, int]], list[dict]]:
-    """Place ordered items into free gaps. Returns (placed as (candidate, start, end), unscheduled)."""
-    cursor = _window(day)[0]
+    """Place ordered items into free gaps inside ``window``, using at most ``budget`` planned minutes.
+
+    Returns (placed as (candidate, start, end), unscheduled). Each unscheduled
+    item carries ``blocked_by``: ``"budget"`` (with ``left``, the minutes still
+    allowed) or ``"window"``.
+    """
+    window_start, window_end = window
+    cursor = window_start
     placed: list[tuple[dict, int, int]] = []
     unscheduled: list[dict] = []
     spans = sorted(busy)
+    used = 0
     for candidate in ordered:
         minutes = candidate["minutes"]
+        if budget is not None and used + minutes > budget:
+            unscheduled.append({**candidate, "blocked_by": "budget", "left": budget - used})
+            continue
         start = cursor
         while True:
             end = start + minutes
-            if end > DAY_END:
+            if end > window_end:
                 break
             conflict = next(
                 (b for b in spans if start < b[1] and b[0] < end), None
@@ -490,12 +533,13 @@ def _place(
                 break
             start = conflict[1] + _GAP_MINUTES
         end = start + minutes
-        if end > DAY_END:
-            unscheduled.append(candidate)
+        if end > window_end:
+            unscheduled.append({**candidate, "blocked_by": "window"})
             continue
         placed.append((candidate, start, end))
         spans.append((start, end))
         spans.sort()
+        used += minutes
         cursor = end + _GAP_MINUTES
     return placed, unscheduled
 
@@ -520,25 +564,40 @@ def _reason(candidate: dict, day: date) -> str:
     return base
 
 
+def _blocked_reason(candidate: dict, prefs: dict) -> str:
+    """Why an item is unscheduled, naming the preference that blocked it."""
+    if candidate["blocked_by"] == "budget":
+        tolerance = prefs["workload_tolerance"]
+        return (
+            f"Daily study limit: {candidate['left']} more planned minutes allowed today "
+            f"(max_daily_study_minutes {prefs['max_daily_study_minutes']}; "
+            f"workload_tolerance {tolerance} plans up to {WORKLOAD_PERCENT[tolerance]}% of it)"
+        )
+    return (
+        f"No free {candidate['minutes']}-minute gap in your work hours "
+        f"{prefs['work_start']}-{prefs['work_end']} (work_start, work_end) "
+        "after timetable, events and kept blocks"
+    )
+
+
 def _outcome(day: date, inputs: dict, ordered: list[dict]) -> dict:
-    """Place the ordered items around the busy time and assess the result."""
+    """Place the ordered items around the busy time and assess the result, under the owner's limits."""
+    prefs = inputs["prefs"]
+    window = _window(day, prefs)
+    budget = _budget_minutes(prefs, inputs["kept_minutes"])
     todo = [c for c in ordered if c["key"] not in inputs["kept_keys"]]
-    placed, unscheduled = _place(todo, inputs["busy"], day)
+    placed, unscheduled = _place(todo, inputs["busy"], window, budget)
     feasibility = assess(
-        window=_window(day),
+        window=window,
         fixed=[(s, e, "Fixed time") for s, e in inputs["busy"]],
         placed=[(s, e, c["title"]) for c, s, e in placed],
         unscheduled=[(c["title"], c["minutes"]) for c in unscheduled],
         stored=inputs["stored"],
+        budget=budget,
     )
+    for candidate in unscheduled:
+        candidate["reason"] = _blocked_reason(candidate, prefs)
     return {"placed": placed, "unscheduled": unscheduled, "feasibility": feasibility}
-
-
-def _unscheduled_reason(candidate: dict) -> str:
-    return (
-        f"No free {candidate['minutes']}-minute gap before {fmt(DAY_END)} "
-        "after timetable, events and kept blocks"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -628,7 +687,7 @@ def _proposal_payload(day: date, inputs: dict, out: dict, ai_used: bool, fingerp
         status="proposed",
         blocks=blocks,
         unscheduled=[
-            {"label": c["title"], "minutes": c["minutes"], "reason": _unscheduled_reason(c)}
+            {"label": c["title"], "minutes": c["minutes"], "reason": c["reason"]}
             for c in out["unscheduled"]
         ],
         feasibility=out["feasibility"],
@@ -703,7 +762,7 @@ def plan_day(db: Session, user_id: int, day: date | None = None, mode: str = "ap
                 "title": c["title"],
                 "minutes": c["minutes"],
                 "label": c["title"],
-                "reason": _unscheduled_reason(c),
+                "reason": c["reason"],
             }
             for c in out["unscheduled"]
         ],

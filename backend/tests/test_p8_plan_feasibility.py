@@ -60,7 +60,7 @@ def _fixture_days(count: int = 60):
 
 def _assess_day(busy, candidates):
     ordered = sorted(candidates, key=lambda c: c["minutes"])
-    placed, unscheduled = day_plan._place(ordered, busy, PLAN_DAY)
+    placed, unscheduled = day_plan._place(ordered, busy, WINDOW)
     result = assess(
         window=WINDOW,
         fixed=[(s, e, "Fixed time") for s, e in busy],
@@ -167,7 +167,8 @@ def test_propose_reports_seeded_owner_overlap_in_feasibility(client, db_session,
     feas = body["feasibility"]
     assert feas["feasible"] is True
     assert any("18:00-19:00" in c and "18:30-19:30" in c for c in feas["conflicts"])
-    assert feas["available_minutes"] == (22 * 60 - 8 * 60) - 90
+    # Default work hours are 09:00-21:00 (preferences.defaults()), so 720 minutes minus the 90 fixed.
+    assert feas["available_minutes"] == (21 * 60 - 9 * 60) - 90
 
 
 def test_assess_reports_stored_overlaps_but_not_new_blocks():

@@ -1121,7 +1121,9 @@ def run_new_deadline(h: Harness, c, fx: dict) -> dict:  # noqa: ANN001
     rows = []
     for s in fx["new_deadline"]["scenarios"]:
         h.reset()
-        day = _today()
+        # Tomorrow, not today: today's window starts no earlier than now and ends at work_end,
+        # so the fit scenarios depended on the wall clock (P8 fix plan, D3).
+        day = _today() + timedelta(days=1)
         if s["existing"]:
             seed_assignments(h, s["existing"], course_title=f"Existing {s['id']}", base=day)
         c.post(f"/api/day/plan/propose?date={day.isoformat()}").raise_for_status()

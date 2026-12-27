@@ -72,8 +72,13 @@ export const Notes = () => {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [dirty, setDirty] = useState(false);
 
-  const create = useMutation((d: Partial<Note>) => endpoints.notes.create(d), { invalidate: [['notes']], success: 'Note created', error: 'Could not create the note' });
-  const update = useMutation((v: { id: number; d: Partial<Note> }) => endpoints.notes.update(v.id, v.d), { invalidate: [['notes']], error: 'Save failed' });
+  // Payloads are written out at the call so the API contract audit can read the keys sent.
+  const create = useMutation(() => endpoints.notes.create({ title: 'Untitled', content: '', course_id: courses.data?.[0]?.id ?? 0, created_date: localIso(), pinned: false }), { invalidate: [['notes']], success: 'Note created', error: 'Could not create the note' });
+  const update = useMutation(
+    (v: { id: number; title: string; content: string; courseId: number; createdDate: string }) =>
+      endpoints.notes.update(v.id, { title: v.title, content: v.content, course_id: v.courseId, created_date: v.createdDate }),
+    { invalidate: [['notes']], error: 'Save failed' },
+  );
   const pin = useMutation((n: Note) => endpoints.notes.pin(n.id), {
     invalidate: [['notes']],
     success: (_r, n) => (n.pinned ? `Unpinned “${n.title}”` : `Pinned “${n.title}”`),
@@ -116,7 +121,7 @@ export const Notes = () => {
     !dirty ||
     confirm({ title: 'Discard unsaved changes?', message: 'This note has edits that were not saved. They are lost if you continue.', confirmLabel: 'Discard changes', tone: 'danger' });
 
-  const list = notes.data ?? [];
+  const list = useMemo(() => notes.data ?? [], [notes.data]);
   const selected = list.find((n) => n.id === selectedId) ?? null;
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,7 +130,7 @@ export const Notes = () => {
 
   const newNote = async () => {
     if (!(await discardOk())) return;
-    const r = await createMutate({ title: 'Untitled', content: '', course_id: courses.data?.[0]?.id ?? 0, created_date: localIso(), pinned: false });
+    const r = await createMutate();
     if (r.ok) {
       opened.current = true;
       selectNote(r.data);
@@ -134,10 +139,7 @@ export const Notes = () => {
 
   const save = async () => {
     if (!selected) return;
-    const r = await updateMutate({
-      id: selected.id,
-      d: { title: title.trim() || 'Untitled', content, course_id: courseId, created_date: selected.created_date ?? localIso() },
-    });
+    const r = await updateMutate({ id: selected.id, title: title.trim() || 'Untitled', content, courseId, createdDate: selected.created_date ?? localIso() });
     // On failure the edits stay in the editor so the user can retry without retyping.
     if (r.ok) setDirty(false);
   };

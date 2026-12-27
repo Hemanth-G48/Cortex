@@ -44,7 +44,6 @@ const ratio = (a: number[], b: number[]) => {
  * Contrast of a text colour (hex or var(--token)) drawn on a surface (hex or var(--token)),
  * with an optional #RRGGBBaa tint painted behind the text, as the components do.
  */
-const resolveColor = (t: Tokens, v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
 const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
   const resolve = (v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
   const base = hex(resolve(surface));

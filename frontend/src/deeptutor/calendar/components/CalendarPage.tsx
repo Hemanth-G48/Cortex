@@ -1,32 +1,32 @@
 // Copyright 2025 Data Intelligence Lab, The University of Hong Kong
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/components/CalendarPage.tsx @ 1961fbe
-// Modified for Cortex: removed PageHeader/PageBar chrome, workspace
-// scope, the task board (cards), workspace layers
-// (reviews/automations/footprints) and the notification permission
-// state; toolbar/search/views/popovers are upstream. Data comes from
-// the Cortex calendar-store routes (/api/calendar), not the old
-// /api/calendar/events Google-sync mock. Cortex tasks dragged onto
-// the grid become task-linked blocks (step 4B, onTaskDrop); deadline
-// reminders (CalendarRuntime, app shell) check every 30s while a tab
-// is open.
+// Modified for Cortex: removed PageHeader/PageBar chrome, workspace scope, the
+// task board (cards), workspace layers (reviews/automations/footprints) and the
+// notification permission state; views and model logic are upstream. Data comes
+// from the Cortex calendar-store routes (/api/calendar) through the app's request
+// cache (data/useRequest) and mutations (data/useMutation: success and error toasts,
+// Undo on delete). The page header, dialogs and controls are the design system's:
+// the title and "New event" live in the hub's Page header, event details open in a
+// Drawer, the editor in a Dialog, deletes in a ConfirmDialog. Cortex tasks dragged
+// onto the grid, or scheduled with the task strip's dialog, become task-linked blocks;
+// deadline reminders (CalendarRuntime, app shell) check every 30s while a tab is open.
 
 'use client'
 
 import { browserStorage } from '../shared/storage'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, PanelLeft, Plus, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button, Dialog, EmptyState, ErrorState, IconButton, Popover, SearchInput, Skeleton, TabPanel, Tabs, useConfirm, useToast } from '../../../design/ui'
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from '../../../design/icons'
+import { PanelLeft } from 'lucide-react'
+import { usePageActions } from '../../../app/pageContext'
+import { useRequest } from '../../../data/useRequest'
+import { ApiError } from '../../../data/errors'
+import { useMutation } from '../../../data/useMutation'
 import { useTranslation } from '../shared/useTranslation'
-import HeaderActionButton from '../shared/HeaderActionButton'
 import * as api from '../transport/api'
 import { exportIcs } from '../transport/export'
-import {
-  noteCalendarRevision,
-  refreshCalendars,
-  startCalendarSync,
-  useCalendars,
-  useOccurrences,
-} from '../store/calendar-store'
+import { CALENDAR_KEY, useCalendars, useOccurrences } from '../store/calendar-store'
 import {
   addDays,
   addMonths,
@@ -40,15 +40,9 @@ import {
   startOfWeek,
   weekStartsOn,
 } from '../model/dates'
-import {
-  blankDraft,
-  draftChanges,
-  draftFromOccurrence,
-  draftToInput,
-  type EventDraft,
-} from '../model/draft'
+import { blankDraft, draftChanges, draftFromOccurrence, draftToInput, type EventDraft } from '../model/draft'
 import { buildItems, type CalendarItem, type EventItem } from '../model/items'
-import { AnchoredPopover, anchorOf, type Anchor } from './AnchoredPopover'
+import type { Anchor } from './AnchoredPopover'
 import { CalendarRail } from './CalendarRail'
 import { MonthYearPicker } from './MiniMonth'
 import { TimeGrid, type GridDraft } from './TimeGrid'
@@ -57,105 +51,170 @@ import { AgendaView, SearchResults } from './AgendaView'
 import { DayList, EventDetails } from './ItemDetails'
 import { ItemChip } from './ItemChip'
 import { EventEditor, ScopeSelect } from './EventEditor'
-import { setTaskDragData, type DraggedTask } from '../taskDrag'
+import { TaskStrip } from './TaskStrip'
+import { TaskCreateModal } from '../../../components/vault/TaskCreateModal'
 import { endpoints } from '../../../services/api'
+import type { DraggedTask } from '../taskDrag'
 import './calendar.css'
 
 type View = 'day' | 'week' | 'month' | 'agenda'
-type Panel = { anchor: Anchor } & (
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'day', label: 'Day' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'agenda', label: 'Agenda' },
+]
+type Panel =
   | { kind: 'detail'; item: CalendarItem }
   | { kind: 'edit'; draft: EventDraft; original?: EventItem }
   | { kind: 'delete'; item: EventItem }
-  | { kind: 'calendar-delete'; calendar: api.CalendarEntry }
   | { kind: 'move'; item: EventItem; start: Date; end: Date }
-  | { kind: 'jump' }
   | { kind: 'daylist'; day: Date; items: CalendarItem[] }
-)
-const center: Anchor = { top: 110, bottom: 140, left: 280, right: 280 }
+const unusedAnchor: Anchor = { top: 0, bottom: 0, left: 0, right: 0 }
+
+function CalendarSkeleton() {
+  return (
+    <div className="dt-cal-skeleton" aria-hidden="true">
+      <Skeleton height="1.5rem" width="30%" />
+      <Skeleton height="100%" />
+    </div>
+  )
+}
 
 export default function CalendarPage() {
   const { t, i18n } = useTranslation()
-  const { calendars, error: calendarError } = useCalendars()
+  const confirm = useConfirm()
+  const calendarsRequest = useCalendars()
+  const calendars = calendarsRequest.data
   const [cursor, setCursor] = useState(() => new Date())
   const [view, setView] = useState<View>('month')
   const [now, setNow] = useState(() => new Date())
   const [rail, setRail] = useState(true)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [scope, setScope] = useState<api.EditScope>('this')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const lock = useRef(false)
-  const [undo, setUndo] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<api.SearchHit[] | null>(null)
   const [searching, setSearching] = useState(false)
-  // Step 4B: open tasks offered as draggable chips above the time grid.
-  const [openTasks, setOpenTasks] = useState<DraggedTask[]>([])
-  const [taskNotice, setTaskNotice] = useState('')
+  const [searchError, setSearchError] = useState('')
+  const [searchNonce, setSearchNonce] = useState(0)
+  const [newTaskOpen, setNewTaskOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
   const weekStart = weekStartsOn(i18n.language)
   const weeks = useMemo(() => monthWeeks(cursor, weekStart), [cursor, weekStart])
   const first =
-    view === 'month'
-      ? weeks[0][0]
-      : view === 'week'
-        ? startOfWeek(cursor, weekStart)
-        : startOfDay(cursor)
-  const length =
-    view === 'month' ? weeks.length * 7 : view === 'week' ? 7 : view === 'agenda' ? 30 : 1
+    view === 'month' ? weeks[0][0] : view === 'week' ? startOfWeek(cursor, weekStart) : startOfDay(cursor)
+  const length = view === 'month' ? weeks.length * 7 : view === 'week' ? 7 : view === 'agenda' ? 30 : 1
   const last = addDays(first, length)
   const range = { start: first.toISOString(), end: last.toISOString(), tz: browserTimeZone() }
   const occurrences = useOccurrences(range)
-  const entries = calendars ?? []
-  const items = buildItems({
-    occurrences: occurrences.occurrences ?? [],
-    calendars: entries,
-  })
+  const entries = useMemo(() => calendars ?? [], [calendars])
+  const items = buildItems({ occurrences: occurrences.data ?? [], calendars: entries })
   const days = Array.from({ length: view === 'day' ? 1 : 7 }, (_, i) => addDays(first, i))
-  useEffect(() => startCalendarSync(), [])
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 700px)')
-    const update = () => setRail(!media.matches)
-    update()
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
+
+  // Open tasks to block time for. Same cache key as the Tasks page and the deadline reminders.
+  const tasks = useRequest(['tasks'], () => endpoints.tasks.list())
+  const openTasks = useMemo(
+    () =>
+      (tasks.data ?? [])
+        .filter(task => task.status !== 'Completed')
+        .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
+        .map(task => ({ id: task.id, title: task.title, due_date: task.due_date })),
+    [tasks.data],
+  )
+  // Projects only for the "New task" dialog.
+  const projects = useRequest(['projects'], () => endpoints.projects.list(), { enabled: newTaskOpen })
+
+  // ---- mutations: one invalidation of the calendar cache, toast on success and failure ----
+  const refetchCalendar = { invalidate: [[...CALENDAR_KEY]] }
+  const saveEvent = useMutation(
+    (v: { draft: EventDraft; scope: api.EditScope; original?: EventItem }) =>
+      v.original
+        ? api.updateEvent(
+            v.original.occurrence.event_id,
+            draftChanges(draftFromOccurrence(v.original.occurrence), v.draft),
+            { scope: v.scope, occurrence: v.original.occurrence.occurrence },
+          )
+        : api.createEvent(draftToInput(v.draft)),
+    { ...refetchCalendar, success: (_r, v) => (v.original ? 'Event updated' : 'Event created'), error: "Couldn't save the event" },
+  )
+  const moveEvent = useMutation(
+    (v: { item: EventItem; start: Date; end: Date; scope?: api.EditScope }) =>
+      api.updateEvent(
+        v.item.occurrence.event_id,
+        {
+          start: v.item.allDay ? dateKey(v.start) : v.start.toISOString(),
+          end: v.item.allDay ? dateKey(v.end) : v.end.toISOString(),
+        },
+        { scope: v.scope ?? 'all', occurrence: v.item.occurrence.occurrence },
+      ),
+    { ...refetchCalendar, success: 'Event moved', error: "Couldn't move the event" },
+  )
+  const removeEvent = useMutation(
+    (v: { item: EventItem; scope: api.EditScope }) =>
+      api.deleteEvent(v.item.occurrence.event_id, { scope: v.scope, occurrence: v.item.occurrence.occurrence }),
+    {
+      ...refetchCalendar,
+      success: 'Event deleted',
+      error: "Couldn't delete the event",
+      undo: result => api.restoreEvent(result.undo_token),
+    },
+  )
+  const updateCalendar = useMutation(
+    (v: { id: string; changes: Parameters<typeof api.updateCalendar>[1] }) => api.updateCalendar(v.id, v.changes),
+    { ...refetchCalendar, error: "Couldn't update the calendar" },
+  )
+  const createCalendar = useMutation((v: { name: string; color: string }) => api.createCalendar(v), {
+    ...refetchCalendar,
+    success: 'Calendar created',
+    error: "Couldn't create the calendar",
+  })
+  const deleteCalendar = useMutation((id: string) => api.deleteCalendar(id), {
+    ...refetchCalendar,
+    success: 'Calendar deleted',
+    error: "Couldn't delete the calendar",
+  })
+  const blockTask = useMutation(
+    (v: { task: DraggedTask; slot: { start: Date; end: Date } }) =>
+      api.createEvent({
+        title: v.task.title,
+        all_day: false,
+        start: v.slot.start.toISOString(),
+        end: v.slot.end.toISOString(),
+        tzid: browserTimeZone(),
+        task_id: String(v.task.id),
+      }),
+    {
+      ...refetchCalendar,
+      // Every drop makes one block: dropping the same task again makes a second one, so say so.
+      success: (_r, v) => `Blocked “${v.task.title}”. Each drop or Schedule makes one more block.`,
+      error: "Couldn't block time for the task",
+    },
+  )
+  const busy = [saveEvent, moveEvent, removeEvent, updateCalendar, createCalendar, deleteCalendar, blockTask].some(m => m.isPending)
+
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000)
     try {
       const prefs = JSON.parse(browserStorage.readRaw('local', 'cortex.calendar.preferences') ?? 'null')
       if (prefs) {
         if (['day', 'week', 'month', 'agenda'].includes(prefs.view)) setView(prefs.view)
+        if (typeof prefs.rail === 'boolean') setRail(prefs.rail)
       }
-    } catch {}
+    } catch {
+      /* unreadable preferences: keep the defaults */
+    }
+    // A narrow window starts with the sidebar closed so the grid keeps its room.
+    if (window.matchMedia?.('(max-width: 1100px)').matches) setRail(false)
     return () => clearInterval(timer)
   }, [])
   useEffect(() => {
-    browserStorage.writeRaw('local', 'cortex.calendar.preferences', JSON.stringify({ view }))
-  }, [view])
-  // Step 4B: open tasks to drag onto the grid (best-effort; a backend
-  // hiccup just leaves the strip empty).
-  useEffect(() => {
-    let cancelled = false
-    endpoints.tasks
-      .list()
-      .then(tasks => {
-        if (cancelled) return
-        setOpenTasks(
-          (tasks ?? [])
-            .filter(task => task.status !== 'Completed')
-            .map(task => ({ id: task.id, title: task.title })),
-        )
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    browserStorage.writeRaw('local', 'cortex.calendar.preferences', JSON.stringify({ view, rail }))
+  }, [view, rail])
+
   useEffect(() => {
     if (!query.trim()) {
       setHits(null)
+      setSearchError('')
       return
     }
     const controller = new AbortController()
@@ -166,12 +225,13 @@ export default function CalendarPage() {
         .then(r => {
           if (controller.signal.aborted) return
           setHits(r.events)
+          setSearchError('')
           setSearching(false)
         })
         .catch(() => {
           if (!controller.signal.aborted) {
             setSearching(false)
-            setError(t('Could not load calendar.'))
+            setSearchError(t('Could not search the calendar.'))
           }
         })
     }, 250)
@@ -179,39 +239,45 @@ export default function CalendarPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, t])
+  }, [query, searchNonce, t])
   useEffect(() => {
-    setError('')
     setScope('this')
   }, [panel?.kind])
+
   const close = () => {
-    if (!lock.current) setPanel(null)
+    if (!busy) setPanel(null)
   }
-  const create = (grid: GridDraft, anchor: Anchor = center) => {
-    setError('')
+  const create = (grid: GridDraft, _anchor: Anchor = unusedAnchor) => {
     setPanel({
       kind: 'edit',
-      anchor,
-      draft: blankDraft(
-        grid.start,
-        grid.end,
-        grid.allDay,
-        entries.find(c => c.is_default)?.id ?? null
-      ),
+      draft: blankDraft(grid.start, grid.end, grid.allDay, entries.find(c => c.is_default)?.id ?? null),
     })
   }
-  const newEvent = (anchor?: Anchor) => {
+  const newEvent = useCallback(() => {
     const start = atMinutes(cursor, now.getHours() * 60 + 60)
-    create({ start, end: new Date(start.getTime() + 3600_000), allDay: false }, anchor)
-  }
+    create({ start, end: new Date(start.getTime() + 3600_000), allDay: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- create only reads `entries`
+  }, [cursor, now, entries])
   const navigate = (direction: number) => {
     setPanel(null)
     setCursor(
       view === 'month'
         ? addMonths(cursor, direction)
-        : addDays(cursor, direction * (view === 'week' ? 7 : view === 'agenda' ? 30 : 1))
+        : addDays(cursor, direction * (view === 'week' ? 7 : view === 'agenda' ? 30 : 1)),
     )
   }
+
+  usePageActions(
+    <>
+      <Button variant="secondary" leadingIcon={<Plus size={16} aria-hidden />} onClick={() => setNewTaskOpen(true)}>
+        {t('New task')}
+      </Button>
+      <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden />} disabled={!calendars} onClick={newEvent}>
+        {t('New event')}
+      </Button>
+    </>,
+  )
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -220,6 +286,8 @@ export default function CalendarPage() {
         e.ctrlKey ||
         e.altKey ||
         panel ||
+        newTaskOpen ||
+        document.querySelector('[role="dialog"][aria-modal="true"]') ||
         (e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable="true"]')
       )
         return
@@ -228,11 +296,10 @@ export default function CalendarPage() {
         setCursor(new Date())
         e.preventDefault()
       } else if (k === 'c') {
-        newEvent()
+        if (calendars) newEvent()
         e.preventDefault()
       } else if (k === '/') {
-        setSearchOpen(true)
-        requestAnimationFrame(() => searchRef.current?.focus())
+        searchRef.current?.focus()
         e.preventDefault()
       } else if (k === 'arrowleft') {
         navigate(-1)
@@ -248,32 +315,18 @@ export default function CalendarPage() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
-  async function act(
-    operation: () => Promise<{ revision?: number; undo_token?: string } | unknown>,
-    done?: () => void
-  ) {
-    if (lock.current) return
-    lock.current = true
-    setBusy(true)
-    setError('')
+
+  const { toast } = useToast()
+  const downloadIcs = async (calendarId?: string) => {
     try {
-      const response = (await operation()) as { revision?: number; undo_token?: string }
-      if (response?.revision !== undefined) noteCalendarRevision(response.revision)
-      if (response?.undo_token) setUndo(response.undo_token)
-      done?.()
+      await exportIcs(calendarId)
     } catch (e) {
-      setError(
-        e instanceof api.CalendarRequestError && e.detail
-          ? e.detail
-          : t('Could not save calendar changes.')
-      )
-    } finally {
-      lock.current = false
-      setBusy(false)
+      const detail = e instanceof ApiError ? e.userMessage : ''
+      toast(`${t('Could not export the calendar.')}${detail ? ` ${detail}` : ''}`, 'error')
     }
   }
-  const openItem = (item: CalendarItem, anchor: Anchor) =>
-    setPanel({ kind: 'detail', item, anchor })
+
+  const openItem = (item: CalendarItem, _anchor?: Anchor) => setPanel({ kind: 'detail', item })
   const openDay = (day: Date) => {
     setCursor(day)
     setView('day')
@@ -281,50 +334,37 @@ export default function CalendarPage() {
     setPanel(null)
   }
   const move = (item: EventItem, start: Date, end: Date) => {
-    if (item.occurrence.recurring) setPanel({ kind: 'move', item, start, end, anchor: center })
-    else
-      void act(() =>
-        api.updateEvent(item.occurrence.event_id, {
-          start: item.allDay ? dateKey(start) : start.toISOString(),
-          end: item.allDay ? dateKey(end) : end.toISOString(),
-        })
-      )
+    if (item.occurrence.recurring) setPanel({ kind: 'move', item, start, end })
+    else void moveEvent.mutate({ item, start, end })
   }
-  const downloadIcs = async (calendarId?: string) => {
-    setError('')
-    try {
-      await exportIcs(calendarId)
-    } catch (e) {
-      setError(
-        e instanceof api.CalendarRequestError && e.detail
-          ? e.detail
-          : t('Could not export the calendar.')
-      )
+  const deleteItem = async (item: EventItem) => {
+    if (item.occurrence.recurring) {
+      setPanel({ kind: 'delete', item })
+      return
     }
+    setPanel(null)
+    const ok = await confirm({
+      title: t('Delete event?'),
+      message: `“${item.title || t('(No title)')}” will be removed from your calendar. You can undo this right after.`,
+      confirmLabel: t('Delete event'),
+      tone: 'danger',
+    })
+    if (ok) void removeEvent.mutate({ item, scope: 'all' })
   }
-  // Step 4B: a task dropped on the grid becomes one calendar event with
-  // task_id set (duration from the grid's default block length). Every
-  // drop creates a block — dropping the same task again makes a second
-  // block; the notice says so. Ticking the Today-plan block off still
-  // completes the task (Phase 0 rule, unchanged); the dragged block is
-  // the calendar-side link.
-  const createTaskBlock = (task: DraggedTask, slot: { start: Date; end: Date }) => {
-    void act(
-      () =>
-        api.createEvent({
-          title: task.title,
-          all_day: false,
-          start: slot.start.toISOString(),
-          end: slot.end.toISOString(),
-          tzid: browserTimeZone(),
-          task_id: String(task.id),
-        }),
-      () =>
-        setTaskNotice(
-          `Blocked “${task.title}”. Drag it again to make a second block — each drop creates one.`,
-        ),
-    )
+  const deleteCalendarEntry = async (calendar: api.CalendarEntry) => {
+    const ok = await confirm({
+      title: t('Delete calendar and its events?'),
+      message: `“${calendar.name || t('My calendar')}” and every event in it will be deleted. This cannot be undone.`,
+      confirmLabel: t('Delete calendar'),
+      tone: 'danger',
+    })
+    if (ok) void deleteCalendar.mutate(calendar.id)
   }
+  const blockTaskAt = async (task: DraggedTask, slot: { start: Date; end: Date }) => {
+    const res = await blockTask.mutate({ task, slot })
+    return res.ok
+  }
+
   const shared = {
     items,
     now,
@@ -335,269 +375,89 @@ export default function CalendarPage() {
   const editing = panel?.kind === 'edit' ? panel : null
   const gridProps = {
     ...shared,
-    draft: editing
-      ? { start: editing.draft.start, end: editing.draft.end, allDay: editing.draft.allDay }
-      : null,
+    draft: editing ? { start: editing.draft.start, end: editing.draft.end, allDay: editing.draft.allDay } : null,
     onCreate: create,
     onReschedule: move,
-    onTaskDrop: createTaskBlock,
+    onTaskDrop: (task: DraggedTask, slot: { start: Date; end: Date }) => void blockTaskAt(task, slot),
   }
   const heading = formatDate(cursor, i18n.language, {
     year: 'numeric',
     month: 'long',
     ...(view === 'day' ? { day: 'numeric' } : {}),
   })
-  const lead = (
-    <>
-      <HeaderActionButton icon={PanelLeft} label={t('Calendar sidebar')} active={rail} onClick={() => setRail(!rail)} />
-      <button
-        className="dt-cal-today"
-        onClick={() => {
-          setCursor(new Date())
-          setQuery('')
+
+  const loadError = calendarsRequest.error ?? occurrences.error
+  const loading = !loadError && (!calendars || (occurrences.data === undefined && occurrences.status === 'loading'))
+  const retry = () => {
+    calendarsRequest.reload()
+    occurrences.reload()
+  }
+  const empty = !loading && !loadError && items.length === 0 && !query.trim()
+
+  const body = query.trim() ? (
+    searchError ? (
+      <ErrorState compact title={searchError} onRetry={() => setSearchNonce(n => n + 1)} />
+    ) : (
+      <SearchResults
+        query={query}
+        hits={hits}
+        loading={searching}
+        calendars={entries}
+        onPick={hit => {
+          const start = hit.all_day ? fromDateKey(hit.next_start ?? hit.start) : new Date(hit.next_start ?? hit.start)
+          openDay(start)
         }}
-      >
-        {t('Today')}
-      </button>
-      <div className="dt-cal-step">
-        <HeaderActionButton icon={ChevronLeft} label={t('Previous')} onClick={() => navigate(-1)} />
-        <HeaderActionButton icon={ChevronRight} label={t('Next')} onClick={() => navigate(1)} />
-      </div>
-      <h2>
-        <button
-          type="button"
-          className="dt-cal-heading-button"
-          data-calendar-keep-popover
-          aria-expanded={panel?.kind === 'jump'}
-          onClick={event =>
-            setPanel(prev =>
-              prev?.kind === 'jump'
-                ? null
-                : { kind: 'jump', anchor: anchorOf(event.currentTarget) ?? center }
-            )
-          }
-        >
-          <span>{heading}</span>
-          <ChevronDown size={15} strokeWidth={1.8} aria-hidden />
-        </button>
-      </h2>
-    </>
-  )
-  const tools = (
+      />
+    )
+  ) : view === 'month' ? (
+    <MonthView
+      {...gridProps}
+      weeks={weeks}
+      month={cursor.getMonth()}
+      onShowMore={(day, dayItems) => setPanel({ kind: 'daylist', day, items: dayItems })}
+    />
+  ) : view === 'agenda' ? (
+    <AgendaView {...shared} from={first} days={30} />
+  ) : (
     <>
-      <div className={`dt-cal-search ${searchOpen || query ? 'is-open' : ''}`}>
-        {searchOpen || query ? (
-          <>
-            <Search size={14} aria-hidden />
-            <input
-              ref={searchRef}
-              autoFocus
-              aria-label={t('Search calendar')}
-              placeholder={t('Search events…')}
-              value={query}
-              maxLength={200}
-              onChange={e => setQuery(e.target.value)}
-              onBlur={() => {
-                if (!query) setSearchOpen(false)
-              }}
-              onKeyDown={e => {
-                if (e.key === 'Escape') {
-                  setQuery('')
-                  setSearchOpen(false)
-                }
-              }}
-            />
-            {query && (
-              <HeaderActionButton icon={X} label={t('Clear search')} onClick={() => {
-                setQuery('')
-                setSearchOpen(false)
-              }} />
-            )}
-          </>
-        ) : (
-          <HeaderActionButton
-            icon={Search}
-            label={t('Search calendar')}
-            title={`${t('Search calendar')}  /`}
-            onClick={() => setSearchOpen(true)}
-          />
-        )}
-      </div>
-      <div className="dt-cal-views" role="tablist" aria-label={t('Calendar view')}>
-        {(['day', 'week', 'month', 'agenda'] as const).map(v => (
-          <button
-            key={v}
-            role="tab"
-            aria-selected={view === v}
-            onClick={() => {
-              setView(v)
-              setPanel(null)
-            }}
-          >
-            {t({ day: 'Day', week: 'Week', month: 'Month', agenda: 'Agenda' }[v])}
-          </button>
-        ))}
-      </div>
-      <button
-        className="dt-cal-primary dt-cal-new"
-        disabled={!calendars}
-        onClick={event => newEvent(anchorOf(event.currentTarget) ?? undefined)}
-      >
-        <Plus size={15} strokeWidth={2} />
-        <span>{t('New event')}</span>
-      </button>
+      <TaskStrip tasks={openTasks} day={cursor} busy={blockTask.isPending} onSchedule={blockTaskAt} />
+      <TimeGrid {...gridProps} days={days} />
     </>
   )
+
   return (
-    <section className="dt-calendar" aria-label={t('Calendar')} aria-busy={busy}>
+    <section className="dt-calendar" aria-label={t('Calendar')} aria-busy={busy || loading}>
       <div className="dt-cal-toolbar">
-        {lead}
-        {tools}
-      </div>
-      {(calendarError || occurrences.error) && (
-        <div role="alert" className="dt-cal-alert is-error">
-          <span>{t('Could not load calendar.')}</span>
-          <button
-            onClick={() => {
-              void refreshCalendars()
-              occurrences.retry()
-            }}
-          >
-            {t('Retry')}
-          </button>
+        <IconButton
+          variant="ghost"
+          size="sm"
+          aria-label={t('Calendar sidebar')}
+          aria-pressed={rail}
+          onClick={() => setRail(!rail)}
+        >
+          <PanelLeft size={16} aria-hidden />
+        </IconButton>
+        <Button size="sm" variant="secondary" onClick={() => { setCursor(new Date()); setQuery('') }}>
+          {t('Today')}
+        </Button>
+        <div className="dt-cal-step">
+          <IconButton variant="ghost" size="sm" aria-label={t('Previous')} onClick={() => navigate(-1)}>
+            <ChevronLeft size={16} aria-hidden />
+          </IconButton>
+          <IconButton variant="ghost" size="sm" aria-label={t('Next')} onClick={() => navigate(1)}>
+            <ChevronRight size={16} aria-hidden />
+          </IconButton>
         </div>
-      )}
-      {error && !editing && (
-        <div role="alert" className="dt-cal-alert is-error">
-          <span>{error}</span>
-        </div>
-      )}
-      {/* Step 4C limit, stated in the UI: deadline reminders (09:00 on
-          the due date) only fire while a Cortex tab is open. */}
-      <div
-        role="note"
-        style={{ fontSize: '0.68rem', color: 'var(--text-muted)', padding: '0.15rem 0.6rem 0.35rem' }}
-      >
-        Deadline reminders fire at 09:00 on the due date — only while a Cortex tab is open.
-      </div>
-      {undo && (
-        <div role="status" className="dt-cal-alert">
-          <span>{t('Event deleted')}</span>
-          <button
-            disabled={busy}
-            onClick={() =>
-              void act(
-                () => api.restoreEvent(undo),
-                () => setUndo(null)
-              )
-            }
-          >
-            {t('Undo')}
-          </button>
-          <button onClick={() => setUndo(null)}>{t('Dismiss')}</button>
-        </div>
-      )}
-      <div className="dt-cal-workspace">
-        {rail && (
-          <CalendarRail
-            cursor={cursor}
-            range={[dateKey(first), dateKey(last)]}
-            weekStart={weekStart}
-            now={now}
-            onPick={openDay}
-            calendars={entries}
-            onUpdateCalendar={(c, changes) => void act(() => api.updateCalendar(c.id, changes))}
-            onCreateCalendar={(name, color) => void act(() => api.createCalendar({ name, color }))}
-            onDeleteCalendar={calendar =>
-              setPanel({ kind: 'calendar-delete', calendar, anchor: center })
-            }
-            onExportCalendar={calendar => void downloadIcs(calendar.id)}
-            onExportAll={() => void downloadIcs()}
-          />
-        )}
-        <main className="dt-cal-main">
-          {query.trim() ? (
-            <SearchResults
-              query={query}
-              hits={hits}
-              loading={searching}
-              calendars={entries}
-              onPick={hit => {
-                const start = hit.all_day
-                  ? fromDateKey(hit.next_start ?? hit.start)
-                  : new Date(hit.next_start ?? hit.start)
-                openDay(start)
-              }}
-            />
-          ) : view === 'month' ? (
-            <MonthView
-              {...gridProps}
-              weeks={weeks}
-              month={cursor.getMonth()}
-              onShowMore={(day, dayItems, anchor) =>
-                setPanel({ kind: 'daylist', day, items: dayItems, anchor })
-              }
-            />
-          ) : view === 'agenda' ? (
-            <AgendaView {...shared} from={first} days={30} />
-          ) : (
-            <>
-              {/* Step 4B: drag an open task onto the grid to block time for
-                  it. Each drop creates one task-linked event; dropping the
-                  same task again makes a second block (no dedupe). */}
-              {openTasks.length > 0 && (
-                <div
-                  className="dt-cal-task-strip"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', padding: '0.4rem 0.6rem', alignItems: 'center' }}
-                >
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    Drag a task onto the grid:
-                  </span>
-                  {openTasks.map(task => (
-                    <span
-                      key={task.id}
-                      draggable
-                      onDragStart={event => setTaskDragData(event.dataTransfer, task)}
-                      style={{
-                        fontSize: '0.72rem',
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: 999,
-                        border: '1px solid var(--border)',
-                        background: 'var(--card-bg, transparent)',
-                        cursor: 'grab',
-                        userSelect: 'none',
-                      }}
-                      title="Drag onto the calendar grid to block time"
-                    >
-                      {task.title}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {taskNotice && (
-                <div role="status" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', padding: '0 0.6rem 0.3rem' }}>
-                  {taskNotice}
-                </div>
-              )}
-              <TimeGrid {...gridProps} days={days} />
-            </>
-          )}
-        </main>
-      </div>
-      {panel && (
-        <AnchoredPopover
-          anchor={panel.anchor}
-          onClose={close}
-          width={panel.kind === 'edit' ? 410 : panel.kind === 'jump' ? 248 : 350}
-          label={t(
-            panel.kind === 'edit'
-              ? 'Edit event'
-              : panel.kind === 'jump'
-                ? 'Calendar'
-                : 'Calendar details'
+        <Popover
+          label={t('Jump to month')}
+          placement="bottom-start"
+          trigger={props => (
+            <Button size="sm" variant="ghost" className="dt-cal-heading" trailingIcon={<ChevronDown size={14} aria-hidden />} {...props}>
+              {heading}
+            </Button>
           )}
         >
-          {panel.kind === 'jump' ? (
+          {({ close: closePicker }) => (
             <div className="dt-cal-ym-popover">
               <MonthYearPicker
                 activeYear={cursor.getFullYear()}
@@ -608,131 +468,178 @@ export default function CalendarPage() {
                   const lastDay = new Date(year, month + 1, 0).getDate()
                   setCursor(new Date(year, month, Math.min(cursor.getDate(), lastDay)))
                   setQuery('')
-                  setPanel(null)
+                  closePicker()
                 }}
               />
-            </div>
-          ) : panel.kind === 'edit' ? (
-            <EventEditor
-              initial={panel.draft}
-              calendars={entries}
-              recurring={!!panel.original?.occurrence.recurring}
-              busy={busy}
-              error={error}
-              onClose={close}
-              onSave={(draft, chosen) =>
-                void act(
-                  () =>
-                    panel.original
-                      ? api.updateEvent(
-                          panel.original.occurrence.event_id,
-                          draftChanges(draftFromOccurrence(panel.original.occurrence), draft),
-                          { scope: chosen, occurrence: panel.original.occurrence.occurrence }
-                        )
-                      : api.createEvent(draftToInput(draft)),
-                  () => setPanel(null)
-                )
-              }
-            />
-          ) : panel.kind === 'daylist' ? (
-            <DayList
-              day={panel.day}
-              items={panel.items}
-              onOpen={(item, element) =>
-                setPanel({ kind: 'detail', item, anchor: anchorOf(element) ?? panel.anchor })
-              }
-              onClose={close}
-              renderChip={(item, onClick) => (
-                <ItemChip
-                  item={item}
-                  variant={item.allDay ? 'span' : 'line'}
-                  onClick={() => onClick(undefined as unknown as HTMLElement)}
-                />
-              )}
-            />
-          ) : panel.kind === 'detail' ? (
-            panel.item.kind === 'event' && (
-              <EventDetails
-                item={panel.item}
-                calendars={entries}
-                onClose={close}
-                onEdit={() => {
-                  if (panel.item.kind === 'event')
-                    setPanel({
-                      kind: 'edit',
-                      draft: draftFromOccurrence(panel.item.occurrence),
-                      original: panel.item,
-                      anchor: panel.anchor,
-                    })
-                }}
-                onDuplicate={() => {
-                  if (panel.item.kind === 'event')
-                    setPanel({
-                      kind: 'edit',
-                      draft: { ...draftFromOccurrence(panel.item.occurrence), rrule: null },
-                      anchor: panel.anchor,
-                    })
-                }}
-                onDelete={() => {
-                  if (panel.item.kind === 'event')
-                    setPanel({ kind: 'delete', item: panel.item, anchor: panel.anchor })
-                }}
-              />
-            )
-          ) : (
-            <div className="dt-cal-editor">
-              <strong>
-                {t(
-                  panel.kind === 'move'
-                    ? 'Reschedule event'
-                    : panel.kind === 'calendar-delete'
-                      ? 'Delete calendar and its events?'
-                      : 'Delete event?'
-                )}
-              </strong>
-              {panel.kind !== 'calendar-delete' && panel.item.occurrence.recurring && (
-                <ScopeSelect scope={scope} onChange={setScope} />
-              )}
-              <div className="dt-cal-editor-footer">
-                <button disabled={busy} onClick={close}>
-                  {t('Cancel')}
-                </button>
-                <button
-                  className="dt-cal-primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void act(
-                      () => {
-                        if (panel.kind === 'calendar-delete')
-                          return api.deleteCalendar(panel.calendar.id)
-                        if (panel.kind === 'delete')
-                          return api.deleteEvent(panel.item.occurrence.event_id, {
-                            scope,
-                            occurrence: panel.item.occurrence.occurrence,
-                          })
-                        if (panel.kind === 'move')
-                          return api.updateEvent(
-                            panel.item.occurrence.event_id,
-                            {
-                              start: panel.item.allDay
-                                ? dateKey(panel.start)
-                                : panel.start.toISOString(),
-                              end: panel.item.allDay ? dateKey(panel.end) : panel.end.toISOString(),
-                            },
-                            { scope, occurrence: panel.item.occurrence.occurrence }
-                          )
-                        return Promise.resolve()
-                      },
-                      () => setPanel(null)
-                    )
-                  }
-                >
-                  {t(panel.kind === 'move' ? 'Save' : 'Delete')}
-                </button>
-              </div>
             </div>
           )}
-        </AnchoredPopover>
+        </Popover>
+        <div className="dt-cal-toolbar-end">
+          <SearchInput
+            ref={searchRef}
+            size="sm"
+            className="dt-cal-search"
+            aria-label={t('Search calendar')}
+            placeholder={`${t('Search events…')}  /`}
+            maxLength={200}
+            value={query}
+            onValueChange={setQuery}
+          />
+          <Tabs
+            label={t('Calendar view')}
+            className="dt-cal-views"
+            items={VIEWS.map(v => ({ id: v.id, label: t(v.label) }))}
+            value={view}
+            onChange={id => {
+              setView(id as View)
+              setPanel(null)
+            }}
+          >
+            <TabPanel id={view} className="dt-cal-viewpanel">
+              {null}
+            </TabPanel>
+          </Tabs>
+        </div>
+      </div>
+
+      <div className="dt-cal-workspace">
+        {rail && calendars && (
+          <CalendarRail
+            cursor={cursor}
+            range={[dateKey(first), dateKey(last)]}
+            weekStart={weekStart}
+            now={now}
+            onPick={openDay}
+            calendars={entries}
+            footer={<p className="dt-cal-note">{t('Deadline reminders fire at 09:00 on the due date, only while a Cortex tab is open.')}</p>}
+            onUpdateCalendar={(c, changes) => void updateCalendar.mutate({ id: c.id, changes })}
+            onCreateCalendar={(name, color) => void createCalendar.mutate({ name, color })}
+            onDeleteCalendar={calendar => void deleteCalendarEntry(calendar)}
+            onExportCalendar={calendar => void downloadIcs(calendar.id)}
+            onExportAll={() => void downloadIcs()}
+          />
+        )}
+        <div className="dt-cal-main">
+          {loadError ? (
+            <ErrorState title={t('Could not load calendar.')} message={loadError.userMessage} onRetry={retry} retrying={calendarsRequest.isFetching || occurrences.isFetching} />
+          ) : loading ? (
+            <CalendarSkeleton />
+          ) : (
+            <>
+              {empty && (
+                <div className="dt-cal-empty-note" role="status">
+                  <EmptyState
+                    compact
+                    title={t('Nothing scheduled in this range')}
+                    description={t('Press C or use New event. Drag a task onto the grid to block time for it.')}
+                    action={
+                      <Button size="sm" variant="primary" leadingIcon={<Plus size={14} aria-hidden />} onClick={newEvent}>
+                        {t('New event')}
+                      </Button>
+                    }
+                  />
+                </div>
+              )}
+              {body}
+            </>
+          )}
+        </div>
+      </div>
+
+      {panel?.kind === 'detail' && panel.item.kind === 'event' && (
+        <EventDetails
+          item={panel.item}
+          calendars={entries}
+          busy={busy}
+          onClose={close}
+          onEdit={() => {
+            if (panel.item.kind === 'event')
+              setPanel({ kind: 'edit', draft: draftFromOccurrence(panel.item.occurrence), original: panel.item })
+          }}
+          onDuplicate={() => {
+            if (panel.item.kind === 'event')
+              setPanel({ kind: 'edit', draft: { ...draftFromOccurrence(panel.item.occurrence), rrule: null } })
+          }}
+          onDelete={() => {
+            if (panel.item.kind === 'event') void deleteItem(panel.item)
+          }}
+        />
+      )}
+      {panel?.kind === 'daylist' && (
+        <DayList
+          day={panel.day}
+          items={panel.items}
+          onOpen={item => setPanel({ kind: 'detail', item })}
+          onClose={close}
+          renderChip={(item, onClick) => (
+            <ItemChip item={item} variant={item.allDay ? 'span' : 'line'} onClick={() => onClick(undefined as unknown as HTMLElement)} />
+          )}
+        />
+      )}
+      {panel?.kind === 'edit' && (
+        <EventEditor
+          initial={panel.draft}
+          calendars={entries}
+          recurring={!!panel.original?.occurrence.recurring}
+          editing={!!panel.original}
+          busy={saveEvent.isPending}
+          error={saveEvent.error?.userMessage ?? ''}
+          onClose={() => {
+            saveEvent.reset()
+            close()
+          }}
+          onSave={(draft, chosen) => {
+            void saveEvent.mutate({ draft, scope: chosen, original: panel.original }).then(res => {
+              if (res.ok) setPanel(null)
+            })
+          }}
+        />
+      )}
+      {(panel?.kind === 'delete' || panel?.kind === 'move') && (
+        <Dialog
+          open
+          size="sm"
+          title={t(panel.kind === 'move' ? 'Reschedule event' : 'Delete event?')}
+          description={t(
+            panel.kind === 'move'
+              ? 'This event repeats. Choose which events the new time applies to.'
+              : 'This event repeats. Choose which events to delete. You can undo right after.',
+          )}
+          busy={busy}
+          onClose={close}
+          footer={
+            <>
+              <Button variant="secondary" onClick={close} disabled={busy}>
+                {t('Cancel')}
+              </Button>
+              <Button
+                variant={panel.kind === 'delete' ? 'danger' : 'primary'}
+                loading={busy}
+                onClick={() => {
+                  const run =
+                    panel.kind === 'move'
+                      ? moveEvent.mutate({ item: panel.item, start: panel.start, end: panel.end, scope })
+                      : removeEvent.mutate({ item: panel.item, scope })
+                  void run.then(res => {
+                    if (res.ok) setPanel(null)
+                  })
+                }}
+              >
+                {t(panel.kind === 'move' ? 'Save' : 'Delete')}
+              </Button>
+            </>
+          }
+        >
+          <ScopeSelect scope={scope} onChange={setScope} />
+        </Dialog>
+      )}
+      {newTaskOpen && (
+        <TaskCreateModal
+          projects={projects.data ?? []}
+          task={null}
+          onClose={() => setNewTaskOpen(false)}
+          onSaved={() => setNewTaskOpen(false)}
+        />
       )}
     </section>
   )

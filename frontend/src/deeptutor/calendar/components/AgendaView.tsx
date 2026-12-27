@@ -199,8 +199,7 @@ export function SearchResults({
                   aria-label={t('Repeats')}
                   size={12}
                   strokeWidth={1.8}
-                  className="shrink-0"
-                  style={{ color: 'var(--dt-cal-muted, var(--text-muted))' }}
+                  className="dt-cal-agenda-repeat"
                 />
               )}
             </button>

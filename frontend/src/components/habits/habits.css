@@ -104,5 +104,5 @@
 .hb-arch-head h2 { margin: 0; overflow-wrap: anywhere; }
 .hb-arch-reason { margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-text-sm); }
 .hb-arch-actions { display: flex; gap: var(--ds-space-2); margin-top: auto; justify-content: flex-end; }
-.hb-th-end { text-align: end; }
+.ds-table th.hb-th-end { text-align: end; }
 .hb-picker { min-width: 16rem; }

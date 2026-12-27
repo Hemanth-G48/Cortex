@@ -78,10 +78,11 @@ const DetailSkeleton = () => (
 /** `/habits/:habitId/report`: one habit's numbers, 30-day streak graph and log heatmap. */
 const ReportDetail = ({ habitId }: { habitId: number }) => {
   const habits = useHabits();
-  const stats = useRequest(['habits', habitId, 'stats'], () => endpoints.habits.stats(habitId));
-  // Defect #46: the real per-day log heatmap (30 days of HabitLog rows, vault-anchored logs included).
-  const heatmap = useRequest(['habits', habitId, 'heatmap'], () => endpoints.habits.heatmap(habitId));
   const habit: Habit | undefined = habits.data?.find((h) => h.id === habitId);
+  // Wait for the habit list: a deleted/unknown id would only earn two 404s.
+  const stats = useRequest(habit ? ['habits', habitId, 'stats'] : null, () => endpoints.habits.stats(habitId));
+  // Defect #46: the real per-day log heatmap (30 days of HabitLog rows, vault-anchored logs included).
+  const heatmap = useRequest(habit ? ['habits', habitId, 'heatmap'] : null, () => endpoints.habits.heatmap(habitId));
   useDocumentTitle(habit?.name);
 
   const title = habit?.name ?? 'Habit report';

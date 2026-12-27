@@ -68,11 +68,12 @@ describe('W8 accessibility: DomainDetail document cards', () => {
     );
     await waitFor(() => expect(screen.getByText('SQL Injection')).toBeInTheDocument());
 
-    const card = screen.getByText('SQL Injection').closest('.document-card') as HTMLElement;
-    expect(card).toHaveAttribute('role', 'button');
-    expect(card).toHaveAttribute('tabindex', '0');
+    // The card is a real link now: keyboard activation (Enter) is the browser's own behaviour.
+    const card = screen.getByRole('link', { name: /SQL Injection/ });
+    expect(card.tagName).toBe('A');
+    expect(card).toHaveAttribute('href', '/knowledge-base?doc=501');
 
-    fireEvent.keyDown(card, { key: 'Enter' });
+    fireEvent.click(card);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/knowledge-base?doc=501'));
   });
 });

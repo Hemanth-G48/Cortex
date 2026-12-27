@@ -101,7 +101,7 @@ describe('p7 NAV-4 cross-links (Fd)', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('link', { name: 'Open subject ↗' })).toHaveAttribute('href', '/subjects/5');
+    expect(await screen.findByRole('link', { name: 'Open subject' })).toHaveAttribute('href', '/subjects/5');
     expect(screen.getByRole('link', { name: 'Practice' })).toHaveAttribute('href', '/practice');
     expect(screen.getByRole('link', { name: 'Study plans' })).toHaveAttribute('href', '/study-plans');
     expect(screen.getByRole('link', { name: 'Exams' })).toHaveAttribute('href', '/exams');

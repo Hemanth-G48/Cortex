@@ -6,8 +6,8 @@ import type { Assignment, Course } from '../../services/api';
 import type { ApiError } from '../../data/errors';
 import './academics.css';
 
-export const ASSIGNMENT_TYPES = ['Homework', 'Quiz', 'Project', 'Test', 'Other'] as const;
-export const ASSIGNMENT_STATUSES = ['Not started', 'In progress', 'Completed'] as const;
+const ASSIGNMENT_TYPES = ['Homework', 'Quiz', 'Project', 'Test', 'Other'] as const;
+const ASSIGNMENT_STATUSES = ['Not started', 'In progress', 'Completed'] as const;
 
 interface FormState {
   title: string;

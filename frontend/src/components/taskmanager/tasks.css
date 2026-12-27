@@ -90,12 +90,6 @@
 /* Board (Projects hub, Board tab) */
 .bd-top { display: flex; flex-direction: column; gap: var(--ds-space-4); }
 .bd-subsection { margin-top: var(--ds-space-4); }
-.bd-summary { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-.bd-summary-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
-.bd-summary-title { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); margin-top: var(--ds-space-1); }
-.bd-streak { display: block; height: 3rem; }
-.bd-streak-area { fill: color-mix(in srgb, var(--ds-chart-1) 18%, transparent); stroke: none; }
-.bd-streak-line { fill: none; stroke: var(--ds-chart-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .bd-streaks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--ds-space-1) var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 .bd-links { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
 .bd-legacy-title { font-size: var(--ds-text-2xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); padding: var(--ds-space-3) 0; }

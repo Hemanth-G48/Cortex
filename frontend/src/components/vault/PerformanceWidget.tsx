@@ -1,5 +1,4 @@
-import { Badge } from '../../design/ui';
-import '../taskmanager/tasks.css';
+import './performance.css';
 
 interface StreakPoint {
   date: string;
@@ -40,17 +39,17 @@ const StreakLineGraph = ({ data }: { data: StreakPoint[] }) => {
 
 /** Board summary card: date, overdue counts (in words), streak mini-chart. */
 export const PerformanceWidget = ({ date, overdueTasks, overdueLastWeek, streakGraph }: PerformanceWidgetProps) => (
-  <div className="tk-panel bd-summary">
+  <div className="pw-panel bd-summary">
     <div className="bd-summary-head">
       <div>
-        <div className="tk-muted">{date}</div>
+        <div className="pw-muted">{date}</div>
         <div className="bd-summary-title">Good day! Here is where you stand.</div>
       </div>
       {overdueTasks > 0
-        ? <Badge tone="danger">Overdue Tasks: {overdueTasks}</Badge>
-        : <Badge tone="success">No overdue tasks</Badge>}
+        ? <span className="ds-badge ds-badge-danger ds-badge-subtle">Overdue Tasks: {overdueTasks}</span>
+        : <span className="ds-badge ds-badge-success ds-badge-subtle">No overdue tasks</span>}
     </div>
-    <div className="tk-muted">
+    <div className="pw-muted">
       {overdueLastWeek == null
         ? 'Tasks overdue last week: not available'
         : `You have ${overdueLastWeek} tasks overdue last week`}

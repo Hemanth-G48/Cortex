@@ -31,7 +31,7 @@ export function useGoalActions() {
 
   const save = useMutation(
     ({ id, input }: { id: number | null; input: GoalInput }) =>
-      id == null ? endpoints.goals.create({ ...input, is_completed: false }) : updateFresh(id, input),
+      id == null ? endpoints.goals.create({ title: input.title, quarter: input.quarter, year: input.year, habit_id: input.habit_id, target_date: input.target_date, progress_percentage: input.progress_percentage, is_completed: false }) : updateFresh(id, input),
     { invalidate: [['goals']], success: (_r, v) => (v.id == null ? 'Goal created' : 'Goal updated'), error: "Couldn't save the goal" },
   );
 

@@ -31,7 +31,7 @@ export const TaskCreateModal = ({ projects, task, onClose, onSaved }: TaskCreate
   const [showError, setShowError] = useState(false);
 
   const save = useMutation(
-    (body: Partial<Task>) => (task ? endpoints.tasks.update(task.id, body) : endpoints.tasks.create(body)),
+    (body: Partial<Task>) => (task ? endpoints.tasks.update(task.id, body) : endpoints.tasks.create({ title: body.title, subject_tag: body.subject_tag, project_id: body.project_id, priority_tag: body.priority_tag, due_date: body.due_date, status: body.status, user_id: body.user_id })),
     { invalidate: [['tasks'], ['projects']], success: task ? 'Task updated' : 'Task created', error: "Couldn't save the task" },
   );
 

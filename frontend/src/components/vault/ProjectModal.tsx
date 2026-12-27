@@ -23,7 +23,9 @@ export const ProjectModal = ({ project, onClose, onSaved }: ProjectModalProps) =
   const [showError, setShowError] = useState(false);
 
   const save = useMutation(
-    (body: Partial<Project>) => (project ? endpoints.projects.update(project.id, body) : endpoints.projects.create(body)),
+    (body: Partial<Project>) => (project
+      ? endpoints.projects.update(project.id, { name: body.name, description: body.description, status: body.status, deadline: body.deadline, user_id: body.user_id })
+      : endpoints.projects.create({ name: body.name, description: body.description, status: body.status, deadline: body.deadline, user_id: body.user_id })),
     { invalidate: [['projects'], ['tasks']], success: project ? 'Project updated' : 'Project created', error: "Couldn't save the project" },
   );
 

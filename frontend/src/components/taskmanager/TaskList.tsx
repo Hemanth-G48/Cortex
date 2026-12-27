@@ -39,7 +39,7 @@ export const TaskList = ({ tasks, onRefresh, projectNames, onEdit, filtered = fa
   // creates the task. The quick form has no date input, so "same date" means no due date.
   const [duplicateWarned, setDuplicateWarned] = useState(false);
 
-  const create = useMutation((body: Partial<Task>) => endpoints.tasks.create(body), {
+  const create = useMutation((body: Partial<Task>) => endpoints.tasks.create({ title: body.title, priority_tag: body.priority_tag, subject_tag: body.subject_tag, status: body.status, user_id: body.user_id }), {
     invalidate: [['tasks']], success: 'Task added', error: "Couldn't add the task",
   });
 

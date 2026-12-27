@@ -1,0 +1,162 @@
+/* Insights hub (G1). Tokens only: no hex, no font sizes below --ds-text-xs, spacing from --ds-space-*.
+   The only data-driven values are the custom properties --ig-w (meter), --ig-h (bar) and --ig-cols (heatmap). */
+
+.ig { display: flex; flex-direction: column; gap: var(--ds-space-5); min-width: 0; }
+.ig-intro { margin: 0; max-width: var(--ds-reading-max); color: var(--ds-text-secondary); font-size: var(--ds-text-sm); line-height: var(--ds-leading-normal); }
+
+/* ── layout helpers ── */
+.ig-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); min-width: 0; }
+.ig-top { align-items: flex-start; }
+.ig-stack { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.ig-grow { flex: 1 1 0; min-width: 0; }
+.ig-spacer { flex: 1 1 auto; }
+.ig-toolbar { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--ds-space-3); min-width: 0; }
+.ig-block, .ig-section { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.ig-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.ig-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--ds-space-4); align-items: start; }
+.ig-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.ig-list { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+
+.ig-card, .ig-panel {
+  display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0;
+  padding: var(--ds-space-4);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+}
+.ig-panel > h3 { margin: 0; }
+.ig-pad { padding: var(--ds-space-4); }
+.ig-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); min-width: 0; }
+.ig-body { color: var(--ds-text); font-size: var(--ds-text-sm); line-height: var(--ds-leading-normal); }
+.ig-field { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.ig-field-label { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-medium); color: var(--ds-text-secondary); }
+.ig-steps { margin: 0; padding-left: var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); }
+.ig-live { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.ig-link { color: var(--ds-primary); text-decoration: underline; text-underline-offset: 2px; }
+.ig-link:hover { color: var(--ds-primary-hover); }
+.ig-pre {
+  margin: 0; max-height: 50vh; overflow: auto; padding: var(--ds-space-3);
+  font-family: var(--ds-font-mono); font-size: var(--ds-text-xs); line-height: var(--ds-leading-normal);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md);
+}
+
+/* ── text utilities ── */
+.ig-muted { color: var(--ds-text-muted); }
+.ig-small { font-size: var(--ds-text-xs); line-height: var(--ds-leading-normal); }
+.ig-num { font-variant-numeric: tabular-nums; }
+.ig-mono { font-family: var(--ds-font-mono); }
+.ig-wrap { overflow-wrap: anywhere; }
+.ig-nowrap { white-space: nowrap; }
+
+/* ── chips ── */
+.ig-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.ig-chip {
+  display: inline-flex; align-items: center; gap: var(--ds-space-1);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  font-size: var(--ds-text-xs); color: var(--ds-text);
+  background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full);
+}
+.ig-chip-state { font-weight: var(--ds-weight-semibold); }
+
+/* ── meter ── */
+.ig-meter { display: block; flex: 1 1 auto; min-width: var(--ds-space-8); height: var(--ds-space-2); overflow: hidden; background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-full); }
+.ig-meter > span { display: block; width: var(--ig-w, 0%); height: 100%; background: var(--ds-primary); border-radius: inherit; transition: width var(--ds-duration-base) var(--ds-ease-standard); }
+.ig-meter-success > span { background: var(--ds-success); }
+.ig-meter-warning > span { background: var(--ds-warning); }
+.ig-meter-danger > span { background: var(--ds-danger); }
+.ig-meter-info > span { background: var(--ds-info); }
+
+/* ── notice ── */
+.ig-notice { display: flex; align-items: flex-start; gap: var(--ds-space-2); padding: var(--ds-space-3); font-size: var(--ds-text-sm); line-height: var(--ds-leading-normal); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-sunken); color: var(--ds-text); min-width: 0; }
+.ig-notice-icon { flex: none; display: inline-flex; margin-top: 2px; }
+.ig-notice-body { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.ig-notice-action { flex: none; }
+.ig-notice-info { background: var(--ds-info-subtle); border-color: var(--ds-info-border); }
+.ig-notice-info .ig-notice-icon { color: var(--ds-info); }
+.ig-notice-success { background: var(--ds-success-subtle); border-color: var(--ds-success-border); }
+.ig-notice-success .ig-notice-icon { color: var(--ds-success); }
+.ig-notice-warning { background: var(--ds-warning-subtle); border-color: var(--ds-warning-border); }
+.ig-notice-warning .ig-notice-icon { color: var(--ds-warning); }
+.ig-notice-danger { background: var(--ds-danger-subtle); border-color: var(--ds-danger-border); }
+.ig-notice-danger .ig-notice-icon { color: var(--ds-danger); }
+
+/* ── learning analytics metrics ── */
+.ig-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--ds-space-3); margin: 0; }
+.ig-metric { display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-3); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); min-width: 0; }
+.ig-metric-label { display: flex; align-items: center; gap: var(--ds-space-1); margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+.ig-metric-value { margin: 0; font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+
+/* ── heatmap ── */
+.ig-heat { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.ig-heat-grid { display: grid; grid-template-columns: repeat(var(--ig-cols, 26), minmax(2px, 14px)); gap: 3px; overflow-x: auto; padding-bottom: var(--ds-space-1); }
+.ig-heat-col { display: grid; grid-template-rows: auto repeat(7, 12px); gap: 3px; min-width: 0; }
+.ig-heat-month { height: var(--ds-space-4); font-size: var(--ds-text-xs); line-height: 1; color: var(--ds-text-muted); white-space: nowrap; overflow: visible; }
+.ig-heat-cell { position: relative; display: inline-block; width: 100%; min-width: 2px; height: 12px; border-radius: var(--ds-radius-xs); background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); box-sizing: border-box; }
+.ig-heat-cell.is-blank { background: transparent; border-color: transparent; }
+.ig-heat-cell.is-1 { background: color-mix(in srgb, var(--ds-primary) 25%, var(--ds-surface)); border-color: transparent; }
+.ig-heat-cell.is-2 { background: color-mix(in srgb, var(--ds-primary) 50%, var(--ds-surface)); border-color: transparent; }
+.ig-heat-cell.is-3 { background: color-mix(in srgb, var(--ds-primary) 75%, var(--ds-surface)); border-color: transparent; }
+.ig-heat-cell.is-4 { background: var(--ds-primary); border-color: transparent; }
+.ig-heat-cell.has-habit::after { content: ''; position: absolute; inset: 0; margin: auto; width: 4px; height: 4px; border-radius: var(--ds-radius-full); background: var(--ds-success); box-shadow: 0 0 0 1px var(--ds-surface); }
+.ig-heat-cell.has-note { box-shadow: 0 0 0 1px var(--ds-warning); }
+.ig-heat-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-3); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+.ig-heat-legend, .ig-heat-key { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+.ig-heat-legend .ig-heat-cell, .ig-heat-key .ig-heat-cell { width: 12px; flex: none; }
+
+/* ── weekly bars ── */
+.ig-bars { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
+.ig-bars-plot { display: flex; align-items: stretch; gap: var(--ds-space-1); height: 10rem; min-width: 0; }
+.ig-bar-col { flex: 1 1 0; min-width: 0; display: grid; grid-template-rows: auto 1fr auto; align-items: end; justify-items: center; gap: var(--ds-space-1); }
+.ig-bar-value { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); line-height: 1; white-space: nowrap; }
+.ig-bar { display: block; width: 100%; max-width: var(--ds-space-8); height: var(--ig-h, 0%); min-height: 2px; align-self: end; background: var(--ds-primary); border-radius: var(--ds-radius-xs) var(--ds-radius-xs) 0 0; }
+.ig-bar.is-zero { background: var(--ds-border-strong); }
+.ig-bar-label { font-size: var(--ds-text-xs); line-height: 1; color: var(--ds-text-muted); white-space: nowrap; min-height: var(--ds-space-3); }
+
+/* ── health tab ── */
+.ig-hero { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--ds-space-4); }
+.ig-score { display: flex; align-items: baseline; gap: var(--ds-space-2); }
+.ig-score-value { font-size: var(--ds-text-3xl); font-weight: var(--ds-weight-bold); line-height: var(--ds-leading-tight); font-variant-numeric: tabular-nums; }
+.ig-signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.ig-signal { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); min-width: 0; }
+.ig-signal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }
+.ig-signal-detail { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-secondary); line-height: var(--ds-leading-normal); }
+.ig-items { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.ig-items-tight { gap: var(--ds-space-1); }
+.ig-item { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-3); background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); min-width: 0; }
+.ig-item-main { flex: 1 1 14rem; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); overflow-wrap: anywhere; }
+.ig-item-meter { flex: 0 1 8rem; min-width: var(--ds-space-12); display: flex; align-items: center; gap: var(--ds-space-2); }
+.ig-item-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-left: auto; }
+.ig-memory { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.ig-memory-name { font-weight: var(--ds-weight-medium); overflow-wrap: anywhere; }
+.ig-spaces { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.ig-space { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); min-width: 0; }
+.ig-purge { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); background: var(--ds-danger-subtle); border: 1px solid var(--ds-danger-border); border-radius: var(--ds-radius-md); }
+
+/* ── gap analysis ── */
+.ig-summary { gap: var(--ds-space-2); }
+.ig-summary-text { margin: 0; font-size: var(--ds-text-md); line-height: var(--ds-leading-normal); max-width: var(--ds-reading-max); }
+.ig-domain { gap: var(--ds-space-2); }
+.ig-gap { display: flex; flex-direction: column; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); min-width: 0; }
+.ig-gap.is-open { border-color: var(--ds-border-strong); }
+.ig-gap-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); width: 100%; padding: var(--ds-space-3) var(--ds-space-4); text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: inherit; cursor: pointer; }
+.ig-gap-head:hover { background: var(--ds-surface-hover); }
+.ig-gap-head.is-static { cursor: default; }
+.ig-gap-head.is-static:hover { background: none; }
+.ig-gap-name { flex: 1 1 10rem; min-width: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); overflow-wrap: anywhere; }
+.ig-gap-body { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: 0 var(--ds-space-4) var(--ds-space-4); font-size: var(--ds-text-sm); line-height: var(--ds-leading-normal); }
+.ig-gap-why { margin: 0; color: var(--ds-text-secondary); max-width: var(--ds-reading-max); }
+.ig-path { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.ig-phase { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-4); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
+.ig-phase-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); }
+.ig-phase-items { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.ig-phase-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-3); }
+.ig-phase-num { flex: none; min-width: var(--ds-space-6); font-variant-numeric: tabular-nums; color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.ig-phase-name { flex: 1 1 10rem; min-width: 0; font-size: var(--ds-text-sm); overflow-wrap: anywhere; }
+.ig-phase-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.ig-history { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.ig-timeline { display: flex; flex-direction: column; gap: var(--ds-space-3); margin: 0; padding: 0 0 0 var(--ds-space-3); list-style: none; border-left: 2px solid var(--ds-border); }
+.ig-timeline-entry { display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); }
+
+/* ── skills ── */
+.ig-skill { gap: var(--ds-space-2); }

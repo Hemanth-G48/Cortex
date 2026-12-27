@@ -4,11 +4,10 @@ import { definePanels, named } from '../../app/hubPanels';
 import { ErrorBoundary } from '../../components/shared/ErrorBoundary';
 import { CrashFallback } from '../../components/shared/CrashFallback';
 
-// Hub stub (C1): every tab renders its existing page, so each old URL works from day one.
-// Owner E4 replaces a panel with its migrated, header-less component and clears `legacy`.
+// E4: both panels are header-less; the hub's Page renders the single h1 and the header actions.
 const panels = definePanels([
-  { id: 'plans', load: named(() => import('../StudyPlans'), 'StudyPlans') },
-  { id: 'paths', load: named(() => import('../LearningPlanner'), 'LearningPlanner'),
+  { id: 'plans', load: named(() => import('../StudyPlans'), 'StudyPlans'), legacy: false },
+  { id: 'paths', load: named(() => import('../LearningPlanner'), 'LearningPlanner'), legacy: false,
     wrap: (panel) => (
       <ErrorBoundary
         resetKey="learning-planner"

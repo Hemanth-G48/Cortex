@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { endpoints, type IntelDayPlanProposal } from '../../services/api';
-import { useSource, type Source } from '../../hooks/useDashboardData';
+import { useKeyedSource, type Source } from '../../hooks/useDashboardData';
 import { errorMessage, httpStatus } from '../../hooks/useIntel';
+import { Badge, Button } from '../../design/ui';
 import { SectionFrame } from './SectionFrame';
 
 // Callers: pages/Today.tsx (full view), keyed by date. Flow: propose -> preview -> Accept / Reject.
@@ -10,11 +11,8 @@ import { SectionFrame } from './SectionFrame';
 // The route answers 200 with null when no proposal exists: an honest empty state, not an error.
 const fetchProposal = (date: string) => Promise.resolve().then(() => endpoints.intel.planProposal(date));
 
-const chip = { fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.04em', padding: '0.1rem 0.45rem', borderRadius: 999 };
-const subhead = { fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginTop: '0.6rem' };
-
 export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: () => void }) => {
-  const src: Source<IntelDayPlanProposal | null> = useSource(() => fetchProposal(date));
+  const src: Source<IntelDayPlanProposal | null> = useKeyedSource(['day-plan', date], () => fetchProposal(date));
   // Local override: the proposal shown after propose/reject, or marked out of date after a 409.
   const [override, setOverride] = useState<IntelDayPlanProposal | null | undefined>(undefined);
   const [busy, setBusy] = useState<'propose' | 'accept' | 'reject' | null>(null);
@@ -82,8 +80,8 @@ export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: 
   return (
     <SectionFrame
       testId="today-day-plan"
-      title="🧭 Daily planning"
-      sub="Propose → preview → accept or reject"
+      title="Daily planning"
+      sub="Propose, preview, then accept or reject. Nothing changes until you accept."
       status={src.status}
       hasData={hasData}
       isEmpty={!previewing}
@@ -97,22 +95,22 @@ export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: 
       onRetry={src.reload}
       footer={
         <>
-          {error && <p role="alert" style={{ fontSize: '0.74rem', color: 'var(--danger)', margin: '0.4rem 0' }}>{error}</p>}
-          {notice && <p role="status" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.4rem 0' }}>{notice}</p>}
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+          {error && <p role="alert" className="md-note is-error">{error}</p>}
+          {notice && <p role="status" className="md-note">{notice}</p>}
+          <div className="md-card-foot">
             {previewing ? (
               <>
-                <button type="button" className="btn btn-sm btn-primary" data-testid="plan-accept" disabled={busy !== null || outOfDate} onClick={() => void accept()}>
+                <Button size="sm" variant="primary" data-testid="plan-accept" disabled={busy !== null || outOfDate} onClick={() => void accept()}>
                   {busy === 'accept' ? 'Accepting…' : 'Accept plan'}
-                </button>
-                <button type="button" className="btn btn-sm btn-ghost" data-testid="plan-reject" disabled={busy !== null} onClick={() => void reject()}>
+                </Button>
+                <Button size="sm" variant="ghost" data-testid="plan-reject" disabled={busy !== null} onClick={() => void reject()}>
                   {busy === 'reject' ? 'Rejecting…' : 'Reject plan'}
-                </button>
+                </Button>
               </>
             ) : null}
-            <button type="button" className="btn btn-sm btn-ghost" data-testid="plan-propose" disabled={busy !== null} onClick={() => void propose()}>
+            <Button size="sm" variant={previewing ? 'ghost' : 'secondary'} data-testid="plan-propose" disabled={busy !== null} onClick={() => void propose()}>
               {busy === 'propose' ? 'Proposing…' : previewing || outOfDate ? 'Propose again' : 'Propose plan'}
-            </button>
+            </Button>
           </div>
         </>
       }
@@ -120,22 +118,22 @@ export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: 
       {previewing && proposal && (
         <div data-testid="plan-preview">
           {outOfDate && (
-            <p data-testid="plan-out-of-date" style={{ fontSize: '0.74rem', color: 'var(--warning)', margin: '0.2rem 0 0.4rem' }}>
+            <p data-testid="plan-out-of-date" className="md-note is-warning">
               Plan out of date: your tasks or schedule changed since this was proposed. Accept is off until you propose again.
             </p>
           )}
-          <div style={subhead}>Blocks ({proposal.blocks.length})</div>
+          <div className="md-label">Blocks ({proposal.blocks.length})</div>
           {proposal.blocks.length === 0 ? (
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.3rem 0' }}>The plan has no blocks.</p>
+            <p className="md-empty">The plan has no blocks.</p>
           ) : (
-            <ul style={{ listStyle: 'none', margin: '0.2rem 0 0', padding: 0 }}>
+            <ul className="md-list">
               {proposal.blocks.map((b, i) => (
-                <li key={`${b.time_range}-${i}`} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.75rem', padding: '0.25rem 0', borderBottom: '1px solid var(--border)' }}>
-                  <span style={{ ...chip, background: 'var(--accent-muted)', color: 'var(--accent-text)' }}>{b.time_range}</span>
-                  <span style={{ flex: 1 }}>{b.activity}</span>
-                  <span style={{ color: 'var(--text-muted)' }}>{b.minutes} min</span>
+                <li key={`${b.time_range}-${i}`} className="md-row">
+                  <span className="md-time">{b.time_range}</span>
+                  <span className="md-row-main">{b.activity}</span>
+                  <span className="md-meta">{b.minutes} min</span>
                   {b.locked && (
-                    <span data-testid="plan-locked" style={{ ...chip, background: 'var(--info-muted)', color: 'var(--info)' }} title="Locked blocks are kept as they are and never overwritten">Locked</span>
+                    <span data-testid="plan-locked" title="Locked blocks are kept as they are and never overwritten"><Badge tone="info">Locked</Badge></span>
                   )}
                 </li>
               ))}
@@ -144,21 +142,21 @@ export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: 
 
           {feasibility && (
             <>
-              <div style={subhead}>Feasibility</div>
-              <p style={{ fontSize: '0.74rem', margin: '0.2rem 0' }}>
+              <div className="md-label">Feasibility</div>
+              <p className="md-body">
                 {feasibility.scheduled_minutes} of {feasibility.available_minutes} available minutes ·{' '}
                 {feasibility.feasible ? 'fits the day' : 'does not fit the day'}
               </p>
               {feasibility.conflicts.map((c) => (
-                <p key={c} style={{ fontSize: '0.72rem', color: 'var(--warning)', margin: '0.1rem 0' }}>{c}</p>
+                <p key={c} className="md-note is-warning">{c}</p>
               ))}
             </>
           )}
 
           {proposal.unscheduled.length > 0 && (
             <>
-              <div style={subhead}>Did not fit ({proposal.unscheduled.length})</div>
-              <ul style={{ margin: '0.2rem 0 0', paddingLeft: '1rem', fontSize: '0.72rem' }}>
+              <div className="md-label">Did not fit ({proposal.unscheduled.length})</div>
+              <ul className="md-ul">
                 {proposal.unscheduled.map((u, i) => (
                   <li key={`${u.label}-${i}`}>{u.label} ({u.minutes} min): {u.reason}</li>
                 ))}
@@ -166,8 +164,8 @@ export const DayPlanSection = ({ date, onApplied }: { date: string; onApplied?: 
             </>
           )}
 
-          <div style={subhead}>Changes</div>
-          <p style={{ fontSize: '0.74rem', margin: '0.2rem 0' }}>
+          <div className="md-label">Changes</div>
+          <p className="md-body">
             {proposal.diff.added.length} added · {proposal.diff.removed.length} removed · {proposal.diff.kept_locked} locked kept
           </p>
         </div>

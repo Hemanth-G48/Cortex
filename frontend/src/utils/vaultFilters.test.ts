@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { today, unrelated, thisWeek, inbox, completed } from './vaultFilters';
 import type { Task } from '../services/api';
+import { localIso } from './localDate';
 
 const d = new Date();
-const iso = (x: Date) => x.toISOString().split('T')[0];
+// Local dates, like the filters: toISOString() is UTC and is the previous day in IST mornings.
+const iso = (x: Date) => localIso(x);
 const todayD = iso(new Date());
 const monday = new Date(d);
 monday.setDate(d.getDate() - d.getDay() + (d.getDay() === 0 ? -6 : 1));

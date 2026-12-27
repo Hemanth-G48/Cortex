@@ -199,34 +199,12 @@ function useThemeTick(): number {
 }
 
 /**
- * Animate the camera so the graph bbox is visible with `padding` pixels of
- * margin. sigma v3 has no built-in `zoomToFit`; the target ratio is computed
- * from the live bbox and the current pixels-per-graph-unit.
+ * Fit the whole graph in view. sigma normalises graph coordinates itself, so a reset
+ * (x 0.5, y 0.5, ratio 1) is the fit; computing a target from the raw bbox puts the
+ * camera far outside the normalised space and the graph vanishes.
  */
-function fitGraph(renderer: Sigma, duration = 600, padding = 40): void {
-  const camera = renderer.getCamera();
-  const bbox = renderer.getBBox();
-  const container = renderer.getContainer();
-  const width = container.clientWidth || container.getBoundingClientRect().width || 600;
-  const height = container.clientHeight || container.getBoundingClientRect().height || 600;
-  const graphWidth = Math.max(bbox.x[1] - bbox.x[0], 1);
-  const graphHeight = Math.max(bbox.y[1] - bbox.y[0], 1);
-  const pxPerUnit = renderer.getGraphToViewportRatio();
-  const targetRatio =
-    camera.ratio *
-    Math.min(
-      (width - 2 * padding) / Math.max(graphWidth * pxPerUnit, 1),
-      (height - 2 * padding) / Math.max(graphHeight * pxPerUnit, 1),
-    );
-  camera.animate(
-    {
-      x: (bbox.x[0] + bbox.x[1]) / 2,
-      y: (bbox.y[0] + bbox.y[1]) / 2,
-      ratio: targetRatio,
-    },
-    { duration },
-    () => {},
-  );
+function fitGraph(renderer: Sigma, duration = 600): void {
+  void renderer.getCamera().animatedReset({ duration });
 }
 
 /**

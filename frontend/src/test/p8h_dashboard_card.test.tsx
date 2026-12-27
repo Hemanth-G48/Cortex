@@ -29,7 +29,7 @@ describe('Dashboard Phase 8 summary card (P8-08, decision 13)', () => {
     expect(screen.getByText('Topic 1')).toBeInTheDocument();
     expect(screen.getByText('Topic 3')).toBeInTheDocument();
     expect(screen.queryByText('Topic 4')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open Today/ })).toHaveAttribute('href', '/today');
+    expect(screen.getByRole('link', { name: /Open My Day/ })).toHaveAttribute('href', '/today');
   });
 
   it('shows loading while the dashboard sources are pending', () => {

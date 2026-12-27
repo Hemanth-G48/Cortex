@@ -61,8 +61,10 @@ describe('AI Tutor panel (F3)', () => {
     });
     renderTutor();
     ask('Explain gradients');
-    expect(await screen.findByText('Explain gradients')).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    // The question is in the thread at once (the textarea still holds it too), with a placeholder for the reply.
+    const stop = await screen.findByRole('button', { name: 'Stop' });
+    expect(screen.getAllByText('Explain gradients').length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(stop);
     await waitFor(() => expect(signal?.aborted).toBe(true));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument());
     // Nothing was added to the thread and the question stays in the box.

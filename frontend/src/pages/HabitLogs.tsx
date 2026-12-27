@@ -92,7 +92,7 @@ const LogsFor = ({ habitId, habitName, streak }: LogsForProps) => {
     },
   });
 
-  const list = logs.data ?? [];
+  const list = useMemo(() => logs.data ?? [], [logs.data]);
   const byDay = useMemo(() => {
     const m = new Map<string, HabitLog[]>();
     for (const l of list) m.set(l.date, [...(m.get(l.date) ?? []), l]);

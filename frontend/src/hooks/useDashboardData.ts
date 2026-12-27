@@ -1,37 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { endpoints } from '../services/api';
 
-export type SourceStatus = 'loading' | 'ok' | 'error';
-
-export interface Source<T> {
-  data: T | null;
-  status: SourceStatus;
-  reload: () => void;
-}
-
-/** One request with its own status, so a failure is never read as "empty". */
-export function useSource<T>(fetcher: () => Promise<T>): Source<T> {
-  const [state, setState] = useState<{ data: T | null; status: SourceStatus }>({ data: null, status: 'loading' });
-  const fetchRef = useRef(fetcher);
-  fetchRef.current = fetcher;
-  const seq = useRef(0);
-
-  const reload = useCallback(() => {
-    const mine = ++seq.current;
-    setState((s) => ({ data: s.data, status: 'loading' }));
-    fetchRef.current().then(
-      (data) => { if (mine === seq.current) setState({ data, status: 'ok' }); },
-      () => { if (mine === seq.current) setState({ data: null, status: 'error' }); },
-    );
-  }, []);
-
-  useEffect(() => {
-    reload();
-    return () => { seq.current += 1; }; // ignore a response that lands after unmount
-  }, [reload]);
-
-  return { data: state.data, status: state.status, reload };
-}
+// The hook moved to data/useSource (a thin wrapper over useRequest); re-exported so the Dashboard,
+// Today sections and useIntel keep importing it from here until D1 migrates them.
+export { useSource, type Source, type SourceStatus } from '../data/useSource';
+import { useSource } from '../data/useSource';
 
 /**
  * Every request the dashboard makes, persisted endpoints only (no AI call).

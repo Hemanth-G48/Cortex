@@ -313,10 +313,10 @@ const StudyView = ({ study, setStudy, onReviewed }: { study: Study; setStudy: (s
                         </Button>
                       ))}
                     </div>
-                    {lastGraded && <p className="pr-small pr-center" role="status">{lastGraded}</p>}
                     {gradeError && <Notice tone="danger" role="alert">{gradeError}</Notice>}
                   </div>
                 )}
+                {lastGraded && <p className="pr-small pr-center" role="status">{lastGraded}</p>}
                 {!flipped && <p className="pr-hint pr-center">Space flips the card. Once flipped, 1 to 4 rate it: Again, Hard, Good, Easy.</p>}
               </>
             ) : (

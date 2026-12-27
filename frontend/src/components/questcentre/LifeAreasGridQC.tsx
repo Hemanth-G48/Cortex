@@ -1,174 +1,105 @@
 import { useState } from 'react';
-import { useToast } from '../../hooks/useToast';
+import { Link } from 'react-router-dom';
+import { Badge, Button, Dialog, Field, Input } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { QuestCentreLifeArea } from '../../services/api';
+import { QcProgress } from './Progress';
+import { XP_KEYS } from './qcData';
+import './quest-centre.css';
 
 interface Props {
   areas: QuestCentreLifeArea[];
   onChanged?: () => void;
 }
 
-const AREA_ICONS: Record<string, string> = {
-  Work: '💼',
-  Fitness: '🏋️',
-  'Self Development': '📚',
-  Health: '💚',
+const subline = (a: QuestCentreLifeArea): string | null =>
+  a.status === 'Completed' ? 'Completed'
+  : a.complete_in_days != null ? `Complete in ${a.complete_in_days} day${a.complete_in_days === 1 ? '' : 's'}`
+  : a.target_days != null ? `${a.target_days} day goal`
+  : a.goal;
+
+const EditDialog = ({ area, onClose, onSaved }: { area: QuestCentreLifeArea; onClose: () => void; onSaved: () => void }) => {
+  const [name, setName] = useState(area.name);
+  const [goal, setGoal] = useState(area.goal ?? '');
+  const [days, setDays] = useState(area.target_days != null ? String(area.target_days) : '');
+  const [submitted, setSubmitted] = useState(false);
+  const save = useMutation(
+    () => endpoints.lifeAreas.update(area.id, { name: name.trim(), goal: goal.trim() || null, target_days: days ? Number(days) : null }),
+    { invalidate: [['life-areas'], ['quest-centre']], success: 'Life area updated', error: "Couldn't update the life area" },
+  );
+  const nameError = name.trim() ? undefined : 'Enter a name for the life area.';
+  const daysError = days === '' || (Number.isInteger(Number(days)) && Number(days) >= 1) ? undefined : 'Target days must be a whole number of 1 or more.';
+
+  const submit = async () => {
+    setSubmitted(true);
+    if (nameError || daysError || save.isPending) return;
+    const res = await save.mutate();
+    if (res.ok) { onSaved(); onClose(); }
+  };
+  return (
+    <Dialog
+      open
+      title="Edit life area"
+      onClose={onClose}
+      busy={save.isPending}
+      footer={<><Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button><Button variant="primary" loading={save.isPending} onClick={() => void submit()}>Save changes</Button></>}
+    >
+      <form className="qc-form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="Name" error={submitted ? nameError : undefined}><Input aria-required="true" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Goal"><Input value={goal} onChange={(e) => setGoal(e.target.value)} /></Field>
+        <Field label="Target days" error={submitted ? daysError : undefined}><Input type="number" inputMode="numeric" min={1} value={days} onChange={(e) => setDays(e.target.value)} /></Field>
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+      </form>
+    </Dialog>
+  );
 };
 
-const editInputStyle: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box',
-  background: '#2a2a2a', border: '1px solid #3a3a3a', color: '#fff',
-  padding: '6px 8px', borderRadius: 6, fontSize: 13, marginBottom: 8, outline: 'none',
-};
-const inputLabelStyle: React.CSSProperties = {
-  display: 'block', marginBottom: 4, color: '#b0b0b0', fontSize: 12, fontFamily: 'monospace',
-};
-
-/**
- * Row-1 life-area grid (spec): 4 cards with a pixel-art backdrop, title,
- * "Complete in X days" subtitle, status badge and a mark-complete action.
- */
+/** Life areas with progress, mark-complete and edit. The areas themselves are managed in Life › Areas. */
 export const LifeAreasGridQC = ({ areas, onChanged }: Props) => {
-  const { toast } = useToast();
-  const [completing, setCompleting] = useState<number | null>(null);
   const [editing, setEditing] = useState<QuestCentreLifeArea | null>(null);
-  const [name, setName] = useState('');
-  const [goal, setGoal] = useState('');
-  const [targetDays, setTargetDays] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const complete = async (id: number) => {
-    if (completing === id) return;
-    setCompleting(id);
-    try {
-      await endpoints.lifeAreas.complete(id);
-      toast('Life area completed! 🎉', 'success');
-      onChanged?.();
-    } catch {
-      toast('Could not complete life area', 'error');
-    } finally {
-      setCompleting(null);
-    }
-  };
-
-  const startEdit = (area: QuestCentreLifeArea) => {
-    setEditing(area);
-    setName(area.name);
-    setGoal(area.goal ?? '');
-    setTargetDays(area.target_days != null ? String(area.target_days) : '');
-  };
-
-  const saveEdit = async () => {
-    if (!editing || !name.trim()) return;
-    setSaving(true);
-    try {
-      await endpoints.lifeAreas.update(editing.id, {
-        name: name.trim(),
-        goal: goal.trim() || null,
-        target_days: targetDays ? Number(targetDays) : null,
-      });
-      toast('Life area updated', 'success');
-      setEditing(null);
-      onChanged?.();
-    } catch {
-      toast('Could not update life area', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (areas.length === 0) {
-    return (
-      <div className="qc-card">
-        <div className="qc-card-title">Life Areas</div>
-        <div className="qc-empty-pixel">
-          <span className="qc-empty-icon">➕</span>
-          <span>No life areas yet</span>
-        </div>
-      </div>
-    );
-  }
+  const complete = useMutation((id: number) => endpoints.lifeAreas.complete(id), {
+    invalidate: [['life-areas'], ['quest-centre']], success: 'Life area completed', error: "Couldn't complete the life area",
+  });
 
   return (
-    <div className="qc-card">
-      <div className="qc-card-title">Life Areas</div>
-      {editing && (
-        <div
-          style={{
-            marginBottom: '1rem', padding: '0.75rem',
-            background: '#1e1e1e', border: '1px solid #282a2d', borderRadius: 8,
-          }}
-        >
-          <div className="qc-card-title" style={{ fontSize: '0.8rem' }}>Edit Life Area</div>
-          <label style={inputLabelStyle}>Name</label>
-          <input style={editInputStyle} value={name} onChange={(e) => setName(e.target.value)} />
-          <label style={inputLabelStyle}>Goal</label>
-          <input style={editInputStyle} value={goal} onChange={(e) => setGoal(e.target.value)} />
-          <label style={inputLabelStyle}>Target days</label>
-          <input
-            style={editInputStyle}
-            type="number"
-            min={1}
-            value={targetDays}
-            onChange={(e) => setTargetDays(e.target.value)}
-          />
-          <div style={{ display: 'flex', gap: 8, marginTop: '0.75rem' }}>
-            <button type="button" className="qc-btn qc-btn-gold" onClick={() => void saveEdit()} disabled={saving}>
-              {saving ? 'Saving...' : 'Update'}
-            </button>
-            <button type="button" className="qc-btn" onClick={() => setEditing(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      <div className="qc-life-grid">
-        {areas.map((area) => {
-          const done = area.status === 'Completed';
-          const inProgress = area.status === 'In progress';
-          const sub =
-            done ? 'Completed'
-            : area.complete_in_days != null ? `Complete in ${area.complete_in_days} day${area.complete_in_days === 1 ? '' : 's'}`
-            : area.target_days != null ? `${area.target_days} day goal`
-            : area.goal ?? null;
-
-          return (
-            <div key={area.id} className="qc-life-card">
-              <div className="qc-life-backdrop" aria-hidden="true" />
-              <div className="qc-life-content">
-                <span className="qc-life-icon" aria-hidden="true">{AREA_ICONS[area.name] ?? '🎯'}</span>
-                <span className="qc-life-name">{area.name}</span>
-                {sub && <span className="qc-life-sub">{sub}</span>}
-                <span className={`qc-status-badge ${done ? 'completed' : inProgress ? 'in-progress' : ''}`}>
-                  {area.status}
-                </span>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
-                  <button
-                    type="button"
-                    className={`qc-life-complete-btn${done ? ' completed' : ''}`}
-                    onClick={() => void complete(area.id)}
-                    disabled={done}
-                  >
-                    {done ? '✓ Completed' : 'Complete'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(area)}
-                    aria-label={`Edit life area: ${area.name}`}
-                    style={{
-                      background: 'transparent', border: '1px solid #282a2d',
-                      color: 'var(--qc-gold, #fbbf24)', cursor: 'pointer', borderRadius: 6,
-                      padding: '4px 8px', fontSize: 13, minHeight: 30,
-                    }}
-                  >
-                    ✎
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
+    <section className="qc-card" aria-label="Life areas">
+      <div className="qc-card-head">
+        <h2 className="qc-card-title">Life areas</h2>
+        <Link to="/life-planner?tab=areas" className="qc-muted">Manage in Life</Link>
       </div>
-    </div>
+      {areas.length === 0 ? (
+        <p className="qc-note">No life areas yet. Add one in Life › Areas to track it here.</p>
+      ) : (
+        <ul className="qc-areas">
+          {areas.map((a) => {
+            const done = a.status === 'Completed';
+            return (
+              <li key={a.id} className="qc-area">
+                <div className="qc-area-head">
+                  <h3 className="qc-area-name">{a.name}</h3>
+                  <Badge tone={done ? 'success' : a.status === 'In progress' ? 'warning' : 'neutral'}>{a.status}</Badge>
+                </div>
+                {subline(a) && <p className="qc-card-sub">{subline(a)}</p>}
+                <QcProgress value={a.progress_percent || 0} label={a.name} showLabel={false} tone={done ? 'success' : 'primary'} />
+                <div className="qc-area-actions">
+                  <Button
+                    variant={done ? 'ghost' : 'secondary'}
+                    size="sm"
+                    disabled={done || complete.isPending}
+                    aria-label={done ? `${a.name} completed` : `Complete life area ${a.name}`}
+                    onClick={async () => { const r = await complete.mutate(a.id); if (r.ok) onChanged?.(); }}
+                  >
+                    {done ? 'Completed' : 'Complete'}
+                  </Button>
+                  <Button variant="ghost" size="sm" aria-label={`Edit life area: ${a.name}`} onClick={() => setEditing(a)}>Edit</Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {editing && <EditDialog area={editing} onClose={() => setEditing(null)} onSaved={() => onChanged?.()} />}
+    </section>
   );
 };

@@ -1,235 +1,138 @@
-import { useState, useEffect } from 'react';
-import { RpgTabs } from './RpgTabs';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Button, FilterBar, Input, Select, StatCard, Tabs } from '../../design/ui';
+import { Plus } from '../../design/icons';
+import { usePageActions } from '../../app/pageContext';
+import { PageState } from '../../app/PageState';
+import { localIso } from '../../utils/localDate';
+import type { Quest } from '../../services/api';
+import { PRIORITIES, QUEST_CATEGORIES, useBoard, useQuests } from '../questcentre/qcData';
 import { QuestCard } from './QuestCard';
 import { QuestCreateForm } from './QuestCreateForm';
-import { RpgButton } from './RpgButton';
-import { endpoints } from '../../services/api';
-import type { Quest } from '../../services/api';
+import '../questcentre/quest-centre.css';
 
-interface QuestCenterProps {
-  onXpAwarded?: () => void;
-}
-
-const TABS = [
+type TabId = 'inbox' | 'today' | 'in_progress' | 'overdue' | 'completed';
+const TABS: { id: TabId; label: string }[] = [
   { id: 'inbox', label: 'Inbox' },
   { id: 'today', label: 'Today' },
-  { id: 'in_progress', label: 'In Progress' },
+  { id: 'in_progress', label: 'In progress' },
   { id: 'overdue', label: 'Overdue' },
+  { id: 'completed', label: 'Completed' },
 ];
 
-function getToday(): string {
-  return new Date().toISOString().split('T')[0];
-}
+const EMPTY_COPY: Record<TabId, string> = {
+  inbox: 'No quests in your inbox.',
+  today: 'No quests due today.',
+  in_progress: 'No quests in progress.',
+  overdue: 'Nothing overdue.',
+  completed: 'No completed quests yet.',
+};
 
-function filterQuests(quests: Quest[], tab: string): Quest[] {
-  const today = getToday();
+export function filterQuests(quests: Quest[], tab: TabId, today: string): Quest[] {
   switch (tab) {
-    case 'inbox':
-      return quests.filter(
-        (q) => q.status === 'Not started' && (!q.due_date || q.due_date > today)
-      );
-    case 'today':
-      return quests.filter((q) => q.due_date === today && q.status !== 'Completed');
-    case 'in_progress':
-      return quests.filter((q) => q.status === 'In progress');
-    case 'overdue':
-      return quests.filter(
-        (q) => q.status !== 'Completed' && q.due_date != null && q.due_date < today
-      );
-    default:
-      return quests;
+    case 'inbox': return quests.filter((q) => q.status === 'Not started' && (!q.due_date || q.due_date > today));
+    case 'today': return quests.filter((q) => q.due_date === today && q.status !== 'Completed');
+    case 'in_progress': return quests.filter((q) => q.status === 'In progress');
+    case 'overdue': return quests.filter((q) => q.status !== 'Completed' && q.due_date != null && q.due_date < today);
+    case 'completed': return quests.filter((q) => q.status === 'Completed');
   }
 }
 
-const INPUT_STYLE: React.CSSProperties = {
-  width: '100%',
-  backgroundColor: '#2a2a2a',
-  border: '1px solid #3a3a3a',
-  padding: '8px 10px',
-  borderRadius: 6,
-  color: '#fff',
-  fontSize: 13,
-  boxSizing: 'border-box',
-  outline: 'none',
-};
+/** The one quest list: stat tiles, status tabs, search and filters, create / edit dialog. */
+export const QuestCenter = () => {
+  const [params, setParams] = useSearchParams();
+  const category = params.get('category') ?? '';
+  const [tab, setTab] = useState<TabId>('inbox');
+  const [search, setSearch] = useState('');
+  const [priority, setPriority] = useState('');
+  const [dialog, setDialog] = useState<{ quest: Quest | null } | null>(null);
+  const today = localIso();
 
-export const QuestCenter = ({ onXpAwarded }: QuestCenterProps) => {
-  const [quests, setQuests] = useState<Quest[]>([]);
-  const [activeTab, setActiveTab] = useState('inbox');
-  const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<Quest | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [priorityFilter, setPriorityFilter] = useState('');
+  const quests = useQuests();
+  const board = useBoard();
 
-  const fetchQuests = async () => {
-    setLoading(true);
-    try {
-      const data = await endpoints.quests.list();
-      setQuests(data);
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
-    }
-  };
+  const setCategory = (value: string) =>
+    setParams((p) => { const next = new URLSearchParams(p); if (value) next.set('category', value); else next.delete('category'); return next; }, { replace: true });
 
+  // `?new=1` (from the overview's quick actions) opens the create dialog once.
   useEffect(() => {
-    fetchQuests();
-  }, []);
+    if (params.get('new') !== '1') return;
+    setDialog({ quest: null });
+    setParams((p) => { const next = new URLSearchParams(p); next.delete('new'); return next; }, { replace: true });
+  }, [params, setParams]);
 
-  const tabFiltered = filterQuests(quests, activeTab);
+  const openNew = () => setDialog({ quest: null });
+  usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New quest</Button>);
 
-  const filtered = tabFiltered.filter((q) => {
-    if (searchQuery && !q.title.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    if (categoryFilter && q.category !== categoryFilter) return false;
-    if (priorityFilter && q.priority !== priorityFilter) return false;
+  const scoped = useMemo(() => (quests.data ?? []).filter((q) => {
+    if (category && q.category !== category) return false;
+    if (priority && q.priority !== priority) return false;
+    if (search && !q.title.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
-  });
+  }), [quests.data, category, priority, search]);
 
-  const tabsWithCounts = TABS.map((t) => ({
-    ...t,
-    count: filterQuests(quests, t.id).length,
-  }));
-
-  const handleComplete = (quest: Quest) => {
-    setQuests((prev) => prev.map((q) => (q.id === quest.id ? quest : q)));
-    onXpAwarded?.();
-  };
-
-  const handleDelete = (quest: Quest) => {
-    setQuests((prev) => prev.filter((q) => q.id !== quest.id));
-  };
-
-  const handleCreated = (newQuest: Quest) => {
-    setQuests((prev) => [...prev, newQuest]);
-    setShowForm(false);
-  };
-
-  const handleUpdated = (updated: Quest) => {
-    setQuests((prev) => prev.map((q) => (q.id === updated.id ? updated : q)));
-    setEditing(null);
-  };
+  const all = quests.data ?? [];
+  const local = { open: all.filter((q) => q.status !== 'Completed').length, completed: all.filter((q) => q.status === 'Completed').length, xp: all.filter((q) => q.status === 'Completed').reduce((s, q) => s + q.xp_reward, 0) };
+  const b = board.data;
+  // The board is account-wide; without it the tiles only count the loaded list.
+  const scope = b || !category ? 'all categories' : category;
+  const activeCount = b ? b.quests.open : local.open;
+  const completedCount = b ? b.quests.completed : local.completed;
+  const earnedXp = b ? Math.max(b.characters.total_xp, local.xp) : local.xp;
+  const filtersActive = [category, priority, search].filter(Boolean).length;
+  const items = filterQuests(scoped, tab, today);
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '16px',
-        }}
-      >
-        <h2 style={{ fontFamily: 'monospace', color: '#fff', margin: 0 }}>Quest Center</h2>
-        {!showForm && !editing && (
-          <RpgButton variant="orange" onClick={() => setShowForm(true)}>
-            + New Quest
-          </RpgButton>
-        )}
+    <div className="qc-page">
+      <div className="qc-stats">
+        <StatCard label={`Active Quests · ${scope}`} value={activeCount} />
+        <StatCard label={`Completed · ${scope}`} value={completedCount} />
+        <StatCard label={`Total XP Earned · ${scope}`} value={earnedXp} />
       </div>
 
-      {(showForm || editing) && (
-        <div style={{ marginBottom: '16px' }}>
-          <QuestCreateForm
-            editing={editing ?? undefined}
-            onCreated={editing ? handleUpdated : handleCreated}
-            onCancel={() => { setShowForm(false); setEditing(null); }}
-          />
-        </div>
-      )}
-
-      <RpgTabs tabs={tabsWithCounts} activeTab={activeTab} onChange={setActiveTab} />
-
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          marginBottom: '12px',
-          marginTop: '12px',
-          alignItems: 'center',
-        }}
+      <FilterBar
+        label="Quest filters"
+        search={<Input aria-label="Search quests" placeholder="Search quests" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        activeCount={filtersActive}
+        onClear={() => { setSearch(''); setPriority(''); setCategory(''); }}
       >
-        <input
-          type="text"
-          aria-label="Search quests"
-          placeholder="Search quests..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          style={{ ...INPUT_STYLE, maxWidth: 240 }}
-        />
-        <select
-          aria-label="Filter quests by category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          style={{ ...INPUT_STYLE, width: 140 }}
-        >
-          <option value="">All Categories</option>
-          <option value="Work">Work</option>
-          <option value="Fitness">Fitness</option>
-          <option value="Personal">Personal</option>
-          <option value="Learning">Learning</option>
-          <option value="Social">Social</option>
-          <option value="Health">Health</option>
-        </select>
-        <select
-          aria-label="Filter quests by priority"
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-          style={{ ...INPUT_STYLE, width: 130 }}
-        >
-          <option value="">All Priorities</option>
-          <option value="High">High</option>
-          <option value="Medium">Medium</option>
-          <option value="Low">Low</option>
-        </select>
-        {(searchQuery || categoryFilter || priorityFilter) && (
-          <button
-            onClick={() => { setSearchQuery(''); setCategoryFilter(''); setPriorityFilter(''); }}
-            style={{
-              background: 'transparent',
-              border: '1px solid #3a3a3a',
-              color: '#b0b0b0',
-              padding: '6px 10px',
-              borderRadius: 6,
-              cursor: 'pointer',
-              fontSize: 12,
-              fontFamily: 'monospace',
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+        <Select aria-label="Filter quests by category" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories</option>
+          {QUEST_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+        </Select>
+        <Select aria-label="Filter quests by priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <option value="">All priorities</option>
+          {PRIORITIES.map((p) => <option key={p}>{p}</option>)}
+        </Select>
+      </FilterBar>
 
-      {loading ? (
-        <div className="rpg-empty">
-          <p className="rpg-empty-text">Loading quests...</p>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rpg-empty">
-          <div className="rpg-empty-icon">📭</div>
-          <p className="rpg-empty-text">
-            {activeTab === 'inbox' && 'No quests in your inbox. Add a new quest!'}
-            {activeTab === 'today' && 'No quests due today. Enjoy your free day!'}
-            {activeTab === 'in_progress' && 'No quests in progress. Start one!'}
-            {activeTab === 'overdue' && 'Nothing overdue. Great work!'}
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
-          {filtered.map((quest) => (
-            <QuestCard
-              key={quest.id}
-              quest={quest}
-              onComplete={handleComplete}
-              onDelete={handleDelete}
-              onEdit={(q) => { setEditing(q); setShowForm(false); }}
+      <PageState
+        request={quests}
+        what="quests"
+        empty={{ title: 'No quests yet', description: 'Create your first quest to start earning XP.', action: <Button variant="primary" onClick={openNew}>New quest</Button> }}
+      >
+        {() => (
+          <div className="qc-col">
+            <Tabs
+              label="Quest views"
+              value={tab}
+              onChange={(next) => setTab(next as TabId)}
+              items={TABS.map((t) => ({ id: t.id, label: t.label, count: filterQuests(scoped, t.id, today).length }))}
             />
-          ))}
-        </div>
-      )}
+            {items.length === 0 ? (
+              <p className="qc-card qc-empty-filter qc-muted" role="status">
+                {filtersActive > 0 ? 'No quests match these filters.' : EMPTY_COPY[tab]}
+              </p>
+            ) : (
+              <ul className="qc-list" aria-label={`${TABS.find((t) => t.id === tab)?.label} quests`}>
+                {items.map((q) => <QuestCard key={q.id} quest={q} today={today} onEdit={(quest) => setDialog({ quest })} />)}
+              </ul>
+            )}
+          </div>
+        )}
+      </PageState>
+
+      {dialog && <QuestCreateForm editing={dialog.quest} onClose={() => setDialog(null)} />}
     </div>
   );
 };

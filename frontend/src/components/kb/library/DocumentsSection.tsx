@@ -1,147 +1,100 @@
 import { useEffect, useState } from 'react';
-import { EmptyState } from '../../shared/EmptyState';
+import { Badge, Button, FilterBar, IconButton, Pagination, SearchInput, SectionHeader, Select, Table, type Column } from '../../../design/ui';
+import { RefreshCw, Trash2 } from '../../../design/icons';
+import { PageState } from '../../../app/PageState';
+import type { UseRequestResult } from '../../../data/useRequest';
 import type { KbDocument, KbSource } from '../../../services/api';
 import { DOCUMENT_STATUSES } from '../../../hooks/kb/useKbFilters';
-import type { KbLibraryRow } from '../../../hooks/kb/useKbLibrary';
-import { STATUS_COLORS, mutedText } from './format';
-import { Chip, InlineError } from './primitives';
-
-const rowStyle = {
-  padding: '0.75rem 1rem',
-  display: 'flex',
-  alignItems: 'center',
-  gap: '0.75rem',
-  flexWrap: 'wrap',
-  cursor: 'pointer',
-} as const;
-
-// The title is the row's keyboard target; it looks like text, not a button.
-const titleButton = {
-  background: 'none',
-  border: 'none',
-  padding: 0,
-  font: 'inherit',
-  fontSize: '0.9rem',
-  fontWeight: 700,
-  color: 'inherit',
-  textAlign: 'left',
-  cursor: 'pointer',
-} as const;
+import { LIBRARY_PAGE_SIZE, type KbLibraryRow } from '../../../hooks/kb/useKbLibrary';
+import { STATUS_TONE } from './format';
+import '../secondBrain.css';
 
 interface RowActions {
   onOpen: (doc: KbDocument) => void;
   onOpenById: (id: number) => void;
   onReindex: (id: number) => void;
-  onRemove: (id: number) => void;
+  onRemove: (id: number, name: string) => void;
 }
 
-function DocumentRow({ doc: d, actions }: { doc: KbDocument; actions: RowActions }) {
-  const name = d.title ?? d.path_rel ?? `Document #${d.id}`;
-  return (
-    <li className="card" style={rowStyle} onClick={() => actions.onOpen(d)}>
-      <div style={{ flex: 1, minWidth: 180 }}>
-        <button type="button" style={titleButton}>
-          {name}
-        </button>
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          {d.doc_type.toUpperCase()} · {d.char_count.toLocaleString()} chars · {d.chunk_count} chunks
-          {d.path_rel ? ` · ${d.path_rel}` : ''}
+type DocRow = Extract<KbLibraryRow, { kind: 'document' }>;
+type HitRow = Extract<KbLibraryRow, { kind: 'hit' }>;
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const docName = (d: KbDocument) => d.title ?? d.path_rel ?? `Document #${d.id}`;
+
+function columns(actions: RowActions): Column<DocRow>[] {
+  return [
+    {
+      id: 'title',
+      header: 'Document',
+      cell: ({ doc: d }) => (
+        <div className="sb-item-main">
+          <button type="button" className="sb-item-title" onClick={() => actions.onOpen(d)}>{docName(d)}</button>
+          {d.path_rel && <span className="sb-meta">{d.path_rel}</span>}
+          {d.source_url && (
+            <a className="sb-meta sb-link" href={d.source_url} target="_blank" rel="noopener noreferrer">{d.source_url}</a>
+          )}
+          {d.status === 'failed' && (
+            <span className="sb-error-text">Couldn’t index: {d.last_error ?? 'no reason recorded. Reindex to retry.'}</span>
+          )}
+          {d.metadata?.wikilinks?.length ? (
+            <span className="sb-meta">Links: {d.metadata.wikilinks.slice(0, 4).join(', ')}{d.metadata.wikilinks.length > 4 ? '…' : ''}</span>
+          ) : null}
         </div>
-        {d.source_url && (
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
-            🔗{' '}
-            <a
-              href={d.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {d.source_url}
-            </a>
-          </div>
-        )}
-        {d.status === 'failed' && (
-          <div style={{ fontSize: '0.72rem', color: '#f87171' }}>
-            Couldn’t index: {d.last_error ?? 'no reason recorded — press ⟳ to retry'}
-          </div>
-        )}
-        {d.metadata?.wikilinks?.length ? (
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-            🔗 {d.metadata.wikilinks.slice(0, 4).join(', ')}
-            {d.metadata.wikilinks.length > 4 ? '…' : ''}
-          </div>
-        ) : null}
-      </div>
-      <div style={{ display: 'flex', gap: '0.3rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Chip label={d.status} color={STATUS_COLORS[d.status] ?? '#6b7280'} />
-        {d.ocr_used && <Chip label="OCR" color="#8b5cf6" />}
-        {d.needs_ocr && !d.ocr_used && <Chip label="needs OCR" color="#f59e0b" />}
-      </div>
-      <div style={{ display: 'flex', gap: '0.35rem' }}>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          title="Reindex"
-          aria-label={`Reindex ${name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            actions.onReindex(d.id);
-          }}
-        >
-          ⟳
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          title="Delete"
-          aria-label={`Delete ${name}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            actions.onRemove(d.id);
-          }}
-        >
-          🗑
-        </button>
-      </div>
-    </li>
-  );
+      ),
+    },
+    { id: 'type', header: 'Type', width: '5rem', cell: ({ doc: d }) => <span className="sb-secondary">{d.doc_type.toUpperCase()}</span> },
+    {
+      id: 'status',
+      header: 'Status',
+      width: '11rem',
+      cell: ({ doc: d }) => (
+        <span className="sb-badges">
+          <Badge tone={STATUS_TONE[d.status] ?? 'neutral'}>{cap(d.status)}</Badge>
+          {d.ocr_used && <Badge tone="neutral" icon={false}>OCR</Badge>}
+          {d.needs_ocr && !d.ocr_used && <Badge tone="warning">Needs OCR</Badge>}
+        </span>
+      ),
+    },
+    { id: 'size', header: 'Size', numeric: true, width: '10rem', cell: ({ doc: d }) => `${d.char_count.toLocaleString()} chars · ${d.chunk_count} chunks` },
+    {
+      id: 'actions',
+      header: <span className="ds-sr-only">Actions</span>,
+      headerLabel: 'Actions',
+      align: 'end',
+      width: '6rem',
+      cell: ({ doc: d }) => (
+        <span className="sb-item-actions">
+          <IconButton aria-label={`Reindex ${docName(d)}`} size="sm" onClick={() => actions.onReindex(d.id)}>
+            <RefreshCw size={14} aria-hidden="true" />
+          </IconButton>
+          <IconButton aria-label={`Delete ${docName(d)}`} size="sm" onClick={() => actions.onRemove(d.id, docName(d))}>
+            <Trash2 size={14} aria-hidden="true" />
+          </IconButton>
+        </span>
+      ),
+    },
+  ];
 }
 
-function HitRow({ row, onOpenById }: { row: Extract<KbLibraryRow, { kind: 'hit' }>; onOpenById: (id: number) => void }) {
+function Hit({ row, onOpenById }: { row: HitRow; onOpenById: (id: number) => void }) {
   return (
-    <li className="card" style={rowStyle} onClick={() => onOpenById(row.id)}>
-      <div style={{ flex: 1, minWidth: 180 }}>
-        <button type="button" style={titleButton}>
-          {row.title}
-        </button>
-        <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          {row.docType.toUpperCase()}
-          {row.path ? ` · ${row.path}` : ''}
-        </div>
-        {row.sourceUrl && (
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
-            🔗 {row.sourceUrl}
-          </div>
-        )}
-        {row.snippet && (
-          <div style={{ fontSize: '0.75rem', opacity: 0.85, marginTop: '0.15rem' }}>
-            {row.snippet.slice(0, 220)}
-            {row.snippet.length > 220 ? '…' : ''}
-          </div>
-        )}
+    <li className="sb-item">
+      <div className="sb-item-main">
+        <button type="button" className="sb-item-title" onClick={() => onOpenById(row.id)}>{row.title}</button>
+        <span className="sb-meta">{row.docType.toUpperCase()}{row.path ? ` · ${row.path}` : ''}</span>
+        {row.sourceUrl && <span className="sb-meta">{row.sourceUrl}</span>}
+        {row.snippet && <span className="sb-snippet">{row.snippet.slice(0, 220)}{row.snippet.length > 220 ? '…' : ''}</span>}
       </div>
-      <Chip label="match" color="#3b82f6" />
+      <Badge tone="info" icon={false}>Match</Badge>
     </li>
   );
 }
 
 interface DocumentsSectionProps extends RowActions {
-  rows: KbLibraryRow[];
-  /** Number of documents matching the filters, which can exceed `rows`. */
-  total: number;
-  loading: boolean;
-  error: string | null;
-  onRetry: () => void;
+  docs: UseRequestResult<{ rows: KbLibraryRow[]; total: number }>;
+  page: number;
+  onPageChange: (page: number) => void;
   sources: KbSource[];
   source: string;
   status: string;
@@ -153,92 +106,54 @@ interface DocumentsSectionProps extends RowActions {
 }
 
 export function DocumentsSection({
-  rows,
-  total,
-  loading,
-  error,
-  onRetry,
-  sources,
-  source,
-  status,
-  query,
-  onSourceChange,
-  onStatusChange,
-  onQueryChange,
-  onClearFilters,
-  ...actions
+  docs, page, onPageChange, sources, source, status, query,
+  onSourceChange, onStatusChange, onQueryChange, onClearFilters, ...actions
 }: DocumentsSectionProps) {
-  // What is typed; `query` is what was last submitted.
+  // What is typed; `query` is what was last submitted (each search is recorded in the search history).
   const [draft, setDraft] = useState(query);
-  useEffect(() => {
-    setDraft(query);
-  }, [query]);
+  useEffect(() => setDraft(query), [query]);
 
   const searching = query !== '';
-  const filtered = source !== '' || status !== '';
+  const activeCount = (source ? 1 : 0) + (status ? 1 : 0) + (query ? 1 : 0);
 
-  let empty: React.ReactNode = null;
-  if (searching) {
-    empty = (
-      <EmptyState
-        icon="🔍"
-        title="No matches"
-        message={`Nothing in your knowledge base matches “${query}”.`}
-        vaultAware={false}
-        action={
-          <button type="button" className="btn btn-ghost" onClick={() => onQueryChange('')}>
-            Clear search
-          </button>
-        }
-      />
-    );
-  } else if (filtered) {
-    empty = (
-      <EmptyState
-        icon="📄"
-        title="No documents match these filters"
-        message="Try another source or status."
-        vaultAware={false}
-        action={
-          <button type="button" className="btn btn-ghost" onClick={onClearFilters}>
-            Clear filters
-          </button>
-        }
-      />
-    );
-  } else {
-    empty = (
-      <EmptyState
-        icon="📄"
-        title="No documents"
-        message="Scan a source or upload a file to populate your knowledge base."
-      />
-    );
-  }
+  // Leaving a page past the last one (after deletes) lands on the last page instead of an empty table.
+  const total = docs.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / LIBRARY_PAGE_SIZE));
+  useEffect(() => {
+    if (!searching && docs.data && page > pageCount) onPageChange(pageCount);
+  }, [searching, docs.data, page, pageCount, onPageChange]);
+
+  const empty = searching
+    ? { title: 'No matches', description: `Nothing in your Second Brain matches “${query}”.`, action: <Button onClick={() => onQueryChange('')}>Clear search</Button> }
+    : activeCount > 0
+      ? { title: 'No documents match these filters', description: 'Try another source or status.', action: <Button onClick={onClearFilters}>Clear filters</Button> }
+      : { title: 'No documents yet', description: 'Scan a source or upload a file to populate your Second Brain.' };
 
   return (
-    <section aria-labelledby="kb-documents-heading">
-      <h3 id="kb-documents-heading" style={{ margin: '1.25rem 0 0.5rem', fontSize: '0.95rem' }}>
-        📄 Documents
-      </h3>
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-        <select
-          className="form-input"
-          style={{ maxWidth: 200 }}
-          aria-label="Filter by source"
-          value={source}
-          onChange={(e) => onSourceChange(e.target.value)}
-        >
+    <section className="sb-section" aria-label="Documents">
+      <SectionHeader level={2} title="Documents" description="Everything ingested from your sources, uploads and clips." />
+      <FilterBar
+        label="Document filters"
+        activeCount={activeCount}
+        onClear={onClearFilters}
+        search={
+          <form className="sb-row" onSubmit={(e) => { e.preventDefault(); onQueryChange(draft); }}>
+            <SearchInput
+              className="sb-grow"
+              aria-label="Search documents"
+              placeholder="Search your notes…"
+              value={draft}
+              onValueChange={(v) => { setDraft(v); if (v === '' && query) onQueryChange(''); }}
+            />
+            <Button type="submit">Search</Button>
+          </form>
+        }
+      >
+        <Select aria-label="Filter by source" value={source} onChange={(e) => onSourceChange(e.target.value)}>
           <option value="">All sources</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className="form-input"
-          style={{ maxWidth: 160 }}
+          {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Select>
+        <Select
           aria-label="Filter by status"
           value={status}
           // Search results are not filtered by index status.
@@ -247,70 +162,48 @@ export function DocumentsSection({
           onChange={(e) => onStatusChange(e.target.value)}
         >
           <option value="">Any status</option>
-          {DOCUMENT_STATUSES.map((st) => (
-            <option key={st} value={st}>
-              {st}
-            </option>
-          ))}
-        </select>
-        <form
-          role="search"
-          style={{ display: 'flex', gap: '0.4rem', flex: 1, minWidth: 220 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            onQueryChange(draft);
-          }}
-        >
-          <input
-            className="form-input"
-            type="search"
-            style={{ minWidth: 160, flex: 1 }}
-            placeholder="Search your notes…"
-            aria-label="Search documents"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button type="submit" className="btn btn-ghost">
-            Search
-          </button>
-          {searching && (
-            <button type="button" className="btn btn-ghost" onClick={() => onQueryChange('')}>
-              Clear
-            </button>
-          )}
-        </form>
-      </div>
+          {DOCUMENT_STATUSES.map((st) => <option key={st} value={st}>{cap(st)}</option>)}
+        </Select>
+      </FilterBar>
 
-      {error ? (
-        <InlineError message={`Could not load documents: ${error}`} onRetry={onRetry} />
-      ) : loading ? (
-        // Also shown while a filter or search change loads, so rows from the
-        // previous view are never shown under the new one's label.
-        <p role="status" style={mutedText}>
-          Loading documents…
-        </p>
-      ) : rows.length === 0 ? (
-        empty
-      ) : (
-        <>
-          <p role="status" style={{ ...mutedText, fontSize: '0.72rem', margin: '0 0 0.4rem' }}>
-            {searching
-              ? `${rows.length} document${rows.length === 1 ? '' : 's'} match “${query}”`
-              : total > rows.length
-                ? `Showing ${rows.length} of ${total.toLocaleString()} documents — filter or search to narrow down`
-                : `${rows.length} document${rows.length === 1 ? '' : 's'}`}
-          </p>
-          <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', listStyle: 'none', margin: 0, padding: 0 }}>
-            {rows.map((row) =>
-              row.kind === 'document' ? (
-                <DocumentRow key={row.id} doc={row.doc} actions={actions} />
-              ) : (
-                <HitRow key={row.id} row={row} onOpenById={actions.onOpenById} />
-              ),
-            )}
-          </ul>
-        </>
-      )}
+      <PageState
+        request={docs}
+        what="documents"
+        isEmpty={(d) => d.rows.length === 0}
+        empty={empty}
+        skeleton={<Table caption="Loading documents" columns={columns(actions)} rows={[]} rowKey={(r) => r.id} loading loadingRows={5} />}
+      >
+        {({ rows, total: n }) => {
+          const from = (page - 1) * LIBRARY_PAGE_SIZE + 1;
+          if (searching) {
+            return (
+              <div className="sb-stack-tight">
+                <p className="sb-docs-count" role="status">{rows.length} document{rows.length === 1 ? '' : 's'} match “{query}”</p>
+                <ul className="sb-list sb-panel sb-panel-flush">
+                  {rows.map((row) => row.kind === 'hit' && <Hit key={row.id} row={row} onOpenById={actions.onOpenById} />)}
+                </ul>
+              </div>
+            );
+          }
+          return (
+            <div className="sb-stack-tight">
+              <Table
+                className="sb-docs-table"
+                caption="Documents"
+                columns={columns(actions)}
+                rows={rows.filter((r): r is DocRow => r.kind === 'document')}
+                rowKey={(r) => r.id}
+              />
+              <Pagination
+                page={page}
+                pageCount={Math.max(1, Math.ceil(n / LIBRARY_PAGE_SIZE))}
+                onPageChange={onPageChange}
+                summary={`Showing ${from.toLocaleString()}–${Math.min(n, from + rows.length - 1).toLocaleString()} of ${n.toLocaleString()} documents`}
+              />
+            </div>
+          );
+        }}
+      </PageState>
     </section>
   );
 }

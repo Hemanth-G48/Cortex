@@ -43,7 +43,7 @@ describe('W8 accessibility: Practice tabs', () => {
 
     const selected = tabs.filter((t) => t.getAttribute('aria-selected') === 'true');
     expect(selected).toHaveLength(1);
-    expect(selected[0]).toHaveTextContent('Question Bank');
+    expect(selected[0]).toHaveTextContent('Questions');
   });
 
   it('p7_tabs_arrow_keys_move_focus', async () => {

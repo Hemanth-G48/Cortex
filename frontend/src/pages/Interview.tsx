@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { EmptyState } from '../components/shared/EmptyState';
+import { useMutation } from '../data/useMutation';
+import { Badge, Button, Field, Input, Textarea, useConfirm, type Tone } from '../design/ui';
+import { Notice } from '../components/practice/Notice';
+import { useSession } from '../components/practice/sessionStore';
+import { useLeaveWarning } from '../components/practice/useDrillKeys';
+import { inlineError } from '../components/practice/helpers';
+import '../components/practice/practice.css';
 import {
   endpoints,
   type InterviewSession,
@@ -31,183 +36,151 @@ const SKILL_SUGGESTIONS = [
 
 const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 
-const scoreColor = (s: number) => (s >= 8 ? '#10b981' : s >= 6 ? '#f59e0b' : '#f87171');
+/** A running interview. Kept in the session store so a hub tab change does not lose the answers or the scores. */
+interface Run {
+  session: InterviewSession;
+  answers: Record<number, string>;
+  graded: Record<number, InterviewAnswerResponse>;
+  current: number;
+  summary: InterviewFinishResponse | null;
+}
 
+const scoreTone = (s: number): Tone => (s >= 8 ? 'success' : s >= 6 ? 'warning' : 'danger');
+
+const Feedback = ({ g }: { g: InterviewAnswerResponse }) => (
+  <div className="pr-bullets-block">
+    <p className="pr-small"><strong>Strengths: </strong>{g.strengths.join(' · ') || '—'}</p>
+    <p className="pr-small"><strong>Misconceptions: </strong>{g.misconceptions.join(' · ') || 'none'}</p>
+    <p className="pr-small"><strong>Next: </strong>{g.action_items.join(' · ') || '—'}</p>
+  </div>
+);
+
+/** Interview panel: simulate a skill interview, grade each answer, finish to lock in the score. Header-less hub tab. */
 export const Interview = () => {
   const [skill, setSkill] = useState('');
   const [level, setLevel] = useState<string>('intermediate');
-  const [session, setSession] = useState<InterviewSession | null>(null);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [graded, setGraded] = useState<Record<number, InterviewAnswerResponse>>({});
-  const [current, setCurrent] = useState(0);
-  const [summary, setSummary] = useState<InterviewFinishResponse | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [run, setRun] = useSession<Run>('practice-interview');
   const [error, setError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  // A finished interview is already saved on the server, so only an unfinished one needs the warning.
+  useLeaveWarning(run != null && run.summary == null);
+
+  const startMut = useMutation(
+    (v: { skill: string; level: string }) => endpoints.kb.interview.start(v),
+    { error: "Couldn't start the interview" },
+  );
+  const answerMut = useMutation(
+    (v: { id: number; index: number; text: string }) => endpoints.kb.interview.answer(v.id, v.index, v.text),
+    { error: "Couldn't grade that answer" },
+  );
+  const finishMut = useMutation((id: number) => endpoints.kb.interview.finish(id), { error: "Couldn't finish the interview" });
+  const busy = startMut.isPending || answerMut.isPending || finishMut.isPending;
 
   const start = async () => {
     if (!skill.trim()) return;
-    setBusy(true);
     setError(null);
-    try {
-      const res = await endpoints.kb.interview.start({ skill: skill.trim(), level });
-      setSession(res.session);
-      setAnswers({});
-      setGraded({});
-      setCurrent(0);
-      setSummary(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    const r = await startMut.mutate({ skill: skill.trim(), level });
+    if (r.ok) setRun({ session: r.data.session, answers: {}, graded: {}, current: 0, summary: null });
+    else setError(inlineError(r.error));
   };
 
-  const submitAnswer = async (index: number, text: string) => {
-    if (!session || !text.trim()) return;
-    setBusy(true);
+  const submitAnswer = async (r0: Run) => {
+    const text = (r0.answers[r0.current] ?? '').trim();
+    if (!text || busy) return;
+    const index = r0.current;
     setError(null);
-    try {
-      const res = await endpoints.kb.interview.answer(session.id, index, text);
-      setGraded((g) => ({ ...g, [index]: res }));
-      setSession((s) => {
-        if (!s) return s;
-        const total = Object.values({ ...graded, [index]: res }).reduce((acc, r) => acc + r.score, 0);
-        return { ...s, total_score: total };
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    const r = await answerMut.mutate({ id: r0.session.id, index, text });
+    if (r.ok) setRun((cur) => (cur ? { ...cur, graded: { ...cur.graded, [index]: r.data } } : cur));
+    else setError(inlineError(r.error));
   };
 
-  const finish = async () => {
-    if (!session) return;
-    setBusy(true);
+  const finish = async (r0: Run) => {
+    if (busy) return;
     setError(null);
-    try {
-      const res = await endpoints.kb.interview.finish(session.id);
-      setSummary(res);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const reset = () => {
-    setSession(null);
-    setSummary(null);
-    setGraded({});
-    setAnswers({});
+    const r = await finishMut.mutate(r0.session.id);
+    if (r.ok) setRun((cur) => (cur ? { ...cur, summary: r.data } : cur));
+    else setError(inlineError(r.error));
   };
 
   // Quitting discards every answer and score, so it asks first.
-  const quit = () => {
-    if (window.confirm('Quit this interview? Your answers and scores will be lost.')) reset();
+  const quit = async () => {
+    const ok = await confirm({
+      title: 'Quit this interview?',
+      message: 'Your answers and scores will be lost.',
+      confirmLabel: 'Quit interview',
+      tone: 'danger',
+    });
+    if (ok) {
+      setRun(null);
+      setError(null);
+    }
   };
 
   // ── Summary view ──
-  if (summary && session) {
+  if (run?.summary) {
+    const { session, summary, graded } = run;
     return (
-      <div className="page-section">
-        <Header title="Interview complete" />
-        <div
-          className="card"
-          style={{
-            padding: '1.25rem',
-            marginBottom: '1rem',
-            textAlign: 'center',
-            background: 'linear-gradient(135deg, var(--bg-card), var(--bg-hover))',
-          }}
-        >
-          <div style={{ fontSize: '2.8rem', fontWeight: 900, lineHeight: 1 }}>
+      <div className="pr">
+        <div className="pr-card pr-score">
+          <div className="pr-score-value">
             {summary.total_score}
-            <span style={{ fontSize: '1.1rem', color: 'var(--text-muted)' }}> / {session.questions.length * 10}</span>
+            <span className="pr-score-unit"> / {session.questions.length * 10}</span>
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
+          <p className="pr-small">
             {summary.skill} · {summary.level} · {summary.answered} of {session.questions.length} answered
-          </div>
-          <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setSkill('')} disabled>
-              ✓ Scored
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>← New interview</button>
-          </div>
+          </p>
+          <Button variant="secondary" onClick={() => setRun(null)}>New interview</Button>
         </div>
 
-        <h3 style={{ fontSize: '0.85rem', margin: '0 0 0.5rem' }}>Question review</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        <h2 className="pr-card-title">Question review</h2>
+        <ul className="pr-list">
           {session.questions.map((q, i) => {
             const g = graded[i];
             return (
-              <div key={i} className="card" style={{ padding: '0.85rem 1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
-                  <span style={{ fontSize: '0.66rem', fontWeight: 700, color: g ? scoreColor(g.score) : 'var(--text-muted)', background: g ? `${scoreColor(g.score)}1f` : 'var(--bg-hover)', borderRadius: 999, padding: '0.1rem 0.5rem' }}>
-                    {g ? `${g.score}/10` : 'unanswered'}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Q{i + 1}</span>
+              <li key={i} className="pr-card">
+                <div className="pr-q-meta">
+                  <Badge tone={g ? scoreTone(g.score) : 'neutral'}>{g ? `${g.score}/10` : 'unanswered'}</Badge>
+                  <span className="pr-small">Q{i + 1}</span>
                 </div>
-                <div style={{ fontSize: '0.82rem', lineHeight: 1.45, marginBottom: '0.4rem' }}>{q.question}</div>
-                {g && (
-                  <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <div><strong style={{ color: '#10b981' }}>Strengths: </strong>{g.strengths.join(' · ') || '—'}</div>
-                    <div><strong style={{ color: '#f87171' }}>Misconceptions: </strong>{g.misconceptions.join(' · ') || 'none'}</div>
-                    <div><strong style={{ color: '#f59e0b' }}>Next: </strong>{g.action_items.join(' · ')}</div>
-                  </div>
-                )}
-              </div>
+                <p className="pr-q-text">{q.question}</p>
+                {g && <Feedback g={g} />}
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     );
   }
 
   // ── In-progress view ──
-  if (session) {
+  if (run) {
+    const { session, graded, current } = run;
+    const total = session.questions.length;
     const q = session.questions[current];
-    const text = answers[current] ?? '';
+    const text = run.answers[current] ?? '';
     const done = Object.keys(graded).length;
-    const allDone = done >= session.questions.length;
-
-    if (!q && allDone) {
-      return (
-        <div className="page-section">
-          <Header title="Interview" />
-          <EmptyState icon="🏁" title="All questions answered" message="Finish the interview to lock in your score." />
-          <button type="button" className="btn btn-primary" onClick={() => void finish()} disabled={busy} style={{ marginTop: '0.75rem' }}>
-            {busy ? 'Scoring…' : '🏁 Finish interview'}
-          </button>
-        </div>
-      );
-    }
+    const g = graded[current];
+    const patch = (p: Partial<Run>) => setRun((cur) => (cur ? { ...cur, ...p } : cur));
 
     return (
-      <div className="page-section">
-        <Header title={`${session.skill} interview`} />
-        <div className="card" style={{ padding: '0.75rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--accent)', background: 'var(--accent-muted)', borderRadius: 999, padding: '0.12rem 0.55rem' }}>{session.level}</span>
-          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-            Question {current + 1} of {session.questions.length}
-          </span>
-          <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>answered {done}</span>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.3rem' }}>
+      <div className="pr pr-narrow">
+        <div className="pr-card">
+          <div className="pr-session-head">
+            <h2 className="pr-card-title">{session.skill} interview</h2>
+            <Badge tone="primary">{session.level}</Badge>
+            <span className="pr-small">Question {current + 1} of {total}</span>
+            <span className="pr-small" aria-live="polite">{done} answered</span>
+            <Button variant="ghost" size="sm" className="pr-spacer" onClick={() => void quit()}>Quit</Button>
+          </div>
+          <div className="pr-qgrid" role="group" aria-label="Questions">
             {session.questions.map((_, i) => (
               <button
                 key={i}
                 type="button"
-                onClick={() => setCurrent(i)}
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 6,
-                  fontSize: '0.62rem',
-                  cursor: 'pointer',
-                  background: graded[i] ? 'var(--accent)' : current === i ? 'var(--bg-hover)' : 'transparent',
-                  color: graded[i] ? '#fff' : 'var(--text-secondary)',
-                  border: '1px solid var(--border)',
-                }}
+                className={`pr-qdot${graded[i] ? ' is-done' : ''}${current === i ? ' is-current' : ''}`}
+                aria-label={`Question ${i + 1}${graded[i] ? ', answered' : ''}`}
+                aria-current={current === i ? 'step' : undefined}
+                onClick={() => patch({ current: i })}
               >
                 {i + 1}
               </button>
@@ -215,59 +188,57 @@ export const Interview = () => {
           </div>
         </div>
 
-        {error && (
-          <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
-            {error}
+        {error && <Notice tone="danger" role="alert">{error}</Notice>}
+
+        {q ? (
+          <div className="pr-card">
+            <p className="pr-q-text is-large">{q.question}</p>
+            <Field label="Your answer" help="Answer as you would in the real interview. Ctrl+Enter submits.">
+              <Textarea
+                value={text}
+                rows={6}
+                disabled={!!g}
+                onChange={(e) => patch({ answers: { ...run.answers, [current]: e.target.value } })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    void submitAnswer(run);
+                  }
+                }}
+              />
+            </Field>
+            <div className="pr-row">
+              <Button variant="primary" onClick={() => void submitAnswer(run)} disabled={busy || !text.trim() || !!g}>
+                {answerMut.isPending ? 'Grading…' : g ? 'Answered' : 'Submit answer'}
+              </Button>
+              {g && current < total - 1 && (
+                <Button variant="secondary" onClick={() => patch({ current: current + 1 })}>Next question</Button>
+              )}
+              {g && current === total - 1 && (
+                <Button variant="secondary" onClick={() => void finish(run)} disabled={busy}>
+                  {finishMut.isPending ? 'Scoring…' : 'Finish interview'}
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="pr-card">
+            <p className="pr-q-text">All questions answered. Finish the interview to lock in your score.</p>
+            <div className="pr-row">
+              <Button variant="primary" onClick={() => void finish(run)} disabled={busy}>
+                {finishMut.isPending ? 'Scoring…' : 'Finish interview'}
+              </Button>
+            </div>
           </div>
         )}
 
-        <div className="card" style={{ padding: '1.1rem' }}>
-          <div style={{ fontSize: '0.95rem', lineHeight: 1.55, marginBottom: '0.9rem' }}>{q.question}</div>
-          <textarea
-            value={text}
-            onChange={(e) => setAnswers((a) => ({ ...a, [current]: e.target.value }))}
-            rows={6}
-            placeholder="Answer as you would in the real interview…"
-            style={{ width: '100%', fontSize: '0.83rem', resize: 'vertical', marginBottom: '0.75rem' }}
-          />
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => void submitAnswer(current, text)}
-              disabled={busy || !text.trim() || !!graded[current]}
-            >
-              {graded[current] ? '✓ Answered' : busy ? 'Grading…' : 'Submit answer'}
-            </button>
-            {graded[current] && current < session.questions.length - 1 && (
-              <button type="button" className="btn btn-ghost" onClick={() => setCurrent((c) => c + 1)}>
-                Next question →
-              </button>
-            )}
-            {graded[current] && current === session.questions.length - 1 && (
-              <button type="button" className="btn btn-ghost" onClick={() => void finish()} disabled={busy}>
-                {busy ? 'Scoring…' : '🏁 Finish interview'}
-              </button>
-            )}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={quit} style={{ marginLeft: 'auto' }}>
-              ✕ Quit
-            </button>
-          </div>
-        </div>
-
-        {graded[current] && (
-          <div className="card" style={{ padding: '0.9rem 1rem', marginTop: '0.75rem', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-              <span style={{ fontSize: '1.4rem', fontWeight: 900, color: scoreColor(graded[current].score) }}>{graded[current].score}/10</span>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                {graded[current].ai_used ? '✨ AI grader' : '⚙️ offline grader'}
-              </span>
+        {g && (
+          <div className="pr-result" role="status" aria-label="Answer feedback">
+            <div className="pr-q-meta">
+              <Badge tone={scoreTone(g.score)}>{g.score}/10</Badge>
+              <span className="pr-small">{g.ai_used ? 'Graded by AI' : 'Graded by the offline grader'}</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-              <div><strong style={{ color: '#10b981' }}>Strengths: </strong>{graded[current].strengths.join(' · ') || '—'}</div>
-              <div><strong style={{ color: '#f87171' }}>Misconceptions: </strong>{graded[current].misconceptions.join(' · ') || 'none'}</div>
-              <div><strong style={{ color: '#f59e0b' }}>Action items: </strong>{graded[current].action_items.join(' · ')}</div>
-            </div>
+            <Feedback g={g} />
           </div>
         )}
       </div>
@@ -276,66 +247,41 @@ export const Interview = () => {
 
   // ── Start view ──
   return (
-    <div className="page-section">
-      <Header title="Interview Prep" />
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-        Simulate a real skill interview — answer questions grounded in your vault, get a grade with strengths,
-        misconceptions, and concrete next steps, then finish to grow your skill profile.
+    <div className="pr pr-narrow">
+      <p className="pr-intro">
+        Simulate a real skill interview. Answer questions grounded in your vault, get a grade with strengths,
+        misconceptions and concrete next steps, then finish to grow your skill profile.
       </p>
-
-      {error && (
-        <div role="alert" style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
-          {error}
-        </div>
-      )}
-
-      <div className="card" style={{ padding: '1.1rem', maxWidth: 480 }}>
-        <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
-          Skill to be interviewed on
-        </label>
-        <input
-          value={skill}
-          onChange={(e) => setSkill(e.target.value)}
-          list="interview-skills"
-          aria-label="Skill to practise"
-          placeholder="e.g. Machine Learning Foundations"
-          style={{ width: '100%', fontSize: '0.85rem', marginBottom: '0.75rem' }}
-        />
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <div className="pr-card">
+        <Field label="Skill to be interviewed on">
+          <Input
+            value={skill}
+            onChange={(e) => setSkill(e.target.value)}
+            list="interview-skills"
+            aria-label="Skill to practise"
+            placeholder="e.g. Machine Learning Foundations"
+          />
+        </Field>
         <datalist id="interview-skills">
           {SKILL_SUGGESTIONS.map((s) => (
             <option key={s} value={s} />
           ))}
         </datalist>
-
-        <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '0.25rem' }}>
-          Difficulty level
-        </label>
-        <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1rem' }}>
+        <div className="pr-card-head">
+          <span className="pr-small" id="interview-level">Difficulty level</span>
+        </div>
+        <div className="pr-diff" role="group" aria-labelledby="interview-level">
           {LEVELS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => setLevel(l)}
-              style={{
-                flex: 1,
-                padding: '0.45rem',
-                fontSize: '0.78rem',
-                borderRadius: 8,
-                border: `1px solid ${level === l ? 'var(--accent)' : 'var(--border)'}`,
-                background: level === l ? 'var(--accent-muted)' : 'var(--bg-hover)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-                textTransform: 'capitalize',
-              }}
-            >
-              {l}
+            <button key={l} type="button" className="pr-diff-chip" aria-pressed={level === l} onClick={() => setLevel(l)}>
+              {l[0].toUpperCase() + l.slice(1)}
             </button>
           ))}
         </div>
-
-        <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={busy || !skill.trim()} style={{ width: '100%' }}>
-          {busy ? 'Preparing questions…' : '▶ Start interview'}
-        </button>
+        <Button variant="primary" onClick={() => void start()} disabled={busy || !skill.trim()}>
+          {startMut.isPending ? 'Preparing questions…' : 'Start interview'}
+        </Button>
+        <p className="pr-hint">Question generation can take up to a minute when AI is on.</p>
       </div>
     </div>
   );

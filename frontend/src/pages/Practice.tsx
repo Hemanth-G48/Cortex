@@ -1,576 +1,479 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import type { KeyboardEvent } from 'react';
-import { Header } from '../components/layout/Header';
-import { EmptyState } from '../components/shared/EmptyState';
+import { useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, EmptyState, Field, Select, Skeleton, TabPanel, Tabs, Textarea, type Tone } from '../design/ui';
+import { Check, CircleCheck, CircleX, Clock, Plus, RefreshCw, X } from '../design/icons';
+import { ChoiceList } from '../components/practice/ChoiceList';
+import { Notice } from '../components/practice/Notice';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
 import { ReviewQueuePanel } from '../components/practice/ReviewQueuePanel';
+import { useSession } from '../components/practice/sessionStore';
+import { useDrillKeys } from '../components/practice/useDrillKeys';
+import { inlineError, letterOf, pct } from '../components/practice/helpers';
+import '../components/practice/practice.css';
 import {
   endpoints,
-  type SubjectProfile,
-  type TopicItem,
+  type AdaptiveSession,
+  type MistakeAnalysisResponse,
+  type PracticeAnswerResponse,
+  type PracticeGenerateResponse,
   type PracticeQuestionItem,
   type PublicPracticeQuestion,
-  type AdaptiveSession,
-  type PracticeAnswerResponse,
-  type MistakeAnalysisResponse,
+  type SubjectProfile,
+  type TopicItem,
 } from '../services/api';
 
-type Tab = 'bank' | 'adaptive' | 'review' | 'mistakes';
+type Mode = 'bank' | 'adaptive' | 'review' | 'mistakes';
 
-const difficultyColor = (d: string) =>
-  d === 'E' ? '#10b981' : d === 'H' ? '#f87171' : '#f59e0b';
+const MODES = [
+  { id: 'bank', label: 'Questions' },
+  { id: 'adaptive', label: 'Adaptive' },
+  { id: 'review', label: 'Review' },
+  { id: 'mistakes', label: 'Mistakes' },
+];
 
-// Arrow keys move between tabs and select the tab they land on (automatic activation).
-const moveTabFocus = (e: KeyboardEvent<HTMLElement>) => {
-  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-  const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-  const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
-  if (i < 0) return;
-  e.preventDefault();
-  const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-  next.focus();
-  next.click();
+const DIFFICULTY: Record<string, { label: string; tone: Tone }> = {
+  E: { label: 'Easy', tone: 'success' },
+  M: { label: 'Medium', tone: 'warning' },
+  H: { label: 'Hard', tone: 'danger' },
+};
+const difficultyOf = (d: string) => DIFFICULTY[d] ?? { label: d, tone: 'neutral' as Tone };
+
+/** The adaptive drill survives a hub tab change: it lives in the session store, not in the component. */
+interface Drill {
+  topicId: number;
+  session: AdaptiveSession;
+  question: PublicPracticeQuestion | null;
+  interactionId: number | null;
+  result: PracticeAnswerResponse | null;
+}
+
+const readDeepLinkTopic = (value: string | null): number | null => {
+  const tid = Number(value);
+  return value && Number.isInteger(tid) && tid > 0 ? tid : null;
 };
 
-const readDeepLinkTopic = (): number | null => {
-  if (typeof window === 'undefined') return null;
-  const param = new URLSearchParams(window.location.search).get('topic');
-  if (!param) return null;
-  const tid = Number(param);
-  return Number.isInteger(tid) && tid > 0 ? tid : null;
-};
-
+/** Question bank panel: bank, adaptive drill, spaced review of mistakes, mistake analysis (header-less hub tab). */
 export const Practice = () => {
-  const deepLinkTopicRef = useRef<number | null>(readDeepLinkTopic());
-  const [subjects, setSubjects] = useState<SubjectProfile[]>([]);
-  const [subjectId, setSubjectId] = useState<number | null>(null);
-  const [topics, setTopics] = useState<TopicItem[]>([]);
-  const [topicId, setTopicId] = useState<number | null>(deepLinkTopicRef.current);
-  const [tab, setTab] = useState<Tab>(deepLinkTopicRef.current != null ? 'adaptive' : 'bank');
+  const [params] = useSearchParams();
+  const [deepLink, setDeepLink] = useState<number | null>(() => readDeepLinkTopic(params.get('topic')));
+  const [mode, setMode] = useState<Mode>(deepLink != null ? 'adaptive' : 'bank');
+  const [subjectChoice, setSubjectChoice] = useState<number | null>(null);
+  const [topicChoice, setTopicChoice] = useState<number | null>(null);
 
-  // Bank state
-  const [bank, setBank] = useState<PracticeQuestionItem[]>([]);
-  const [generating, setGenerating] = useState(false);
+  const subjectsReq = useRequest<SubjectProfile[]>(['practice', 'subjects'], async () => {
+    const res = await endpoints.subjects.list();
+    return (res.items ?? []).filter((s) => s.status === 'confirmed');
+  });
+  const subjects = subjectsReq.data ?? [];
+  const subjectId = subjectChoice ?? subjects[0]?.id ?? null;
+
+  const topicsReq = useRequest<TopicItem[]>(
+    ['practice', 'topics', subjectId],
+    async () => ((await endpoints.subjects.topics.list(subjectId as number)).items ?? []).filter((t) => t.status === 'confirmed'),
+    { enabled: subjectId != null },
+  );
+  const topics = topicsReq.data ?? [];
+  // A deep-linked topic stays selected even when the default subject's list does not include it.
+  const topicId = topicChoice ?? deepLink ?? topics[0]?.id ?? null;
+
+  const onSubject = (v: string) => {
+    setDeepLink(null);
+    setTopicChoice(null);
+    setSubjectChoice(Number(v) || null);
+  };
+  const onTopic = (v: string) => {
+    setDeepLink(null);
+    setTopicChoice(Number(v) || null);
+  };
+
+  return (
+    <div className="pr">
+      <p className="pr-intro">Generate a question bank from your topics, drill adaptively, and learn from every mistake.</p>
+      <PageState
+        request={subjectsReq}
+        what="subjects"
+        skeleton={<Skeleton height="4.5rem" />}
+        empty={{
+          title: 'No confirmed subjects yet',
+          description: 'Practice works on the topics of a confirmed subject. Confirm a subject first.',
+          action: <Link className="ds-btn ds-btn-primary ds-btn-md" to="/subjects">Open Subjects</Link>,
+        }}
+      >
+        {() => (
+          <>
+            <div className="pr-card">
+              <div className="pr-scope">
+                <Field label="Subject">
+                  <Select value={subjectId ?? ''} onChange={(e) => onSubject(e.target.value)}>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>{s.parsed?.title ?? `Subject #${s.id}`}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Topic" help={topicsReq.status === 'error' ? 'Topics did not load. Pick the subject again to retry.' : undefined}>
+                  <Select value={topicId ?? ''} onChange={(e) => onTopic(e.target.value)}>
+                    {topics.map((t) => (
+                      <option key={t.id} value={t.id}>{t.name}</option>
+                    ))}
+                    {topicId != null && !topics.some((t) => t.id === topicId) && <option value={topicId}>Topic #{topicId}</option>}
+                  </Select>
+                </Field>
+              </div>
+            </div>
+            <Tabs items={MODES} value={mode} onChange={(id) => setMode(id as Mode)} label="Practice sections">
+              <TabPanel id="bank"><Bank topicId={topicId} topicsLoading={topicsReq.status === 'loading'} /></TabPanel>
+              <TabPanel id="adaptive"><Adaptive topicId={topicId} subjectId={subjectId} /></TabPanel>
+              <TabPanel id="review">
+                {topicId != null ? <ReviewQueuePanel topicId={topicId} /> : <EmptyState title="Pick a topic" description="The review queue is shown per topic." />}
+              </TabPanel>
+              <TabPanel id="mistakes"><Mistakes topicId={topicId} /></TabPanel>
+            </Tabs>
+          </>
+        )}
+      </PageState>
+    </div>
+  );
+};
+
+/* ───────────────────────── Question bank ───────────────────────── */
+
+const QUESTION_TYPES = [
+  { value: 'choice', label: 'Multiple choice' },
+  { value: 'short_answer', label: 'Short answer' },
+  { value: 'fill_in_blank', label: 'Fill in the blank' },
+  { value: 'numeric', label: 'Numeric' },
+];
+
+const Bank = ({ topicId, topicsLoading }: { topicId: number | null; topicsLoading: boolean }) => {
+  const bank = useRequest<PracticeQuestionItem[]>(
+    ['practice', 'bank', topicId],
+    async () => (await endpoints.kb.practice.questions({ topic_id: topicId as number })).items ?? [],
+    { enabled: topicId != null },
+  );
   const [importOpen, setImportOpen] = useState(false);
   // GAP-06: the question type asked for, and a notice when template questions were used.
-  const [questionType, setQuestionType] = useState<string>('choice');
-  const [generationNote, setGenerationNote] = useState<string | null>(null);
-
-  // Adaptive state
-  const [session, setSession] = useState<AdaptiveSession | null>(null);
-  const [currentQ, setCurrentQ] = useState<PublicPracticeQuestion | null>(null);
-  // The server-issued interaction that owns the served question (GAP-03/04).
-  const [interactionId, setInteractionId] = useState<number | null>(null);
-  const [loadingQuestion, setLoadingQuestion] = useState(false);
-  const [lastResult, setLastResult] = useState<PracticeAnswerResponse | null>(null);
-  const [selected, setSelected] = useState<string>('');
-  const [typedAnswer, setTypedAnswer] = useState('');
-  const [grading, setGrading] = useState(false);
-
-  // Mistakes state
-  const [mistakeQ, setMistakeQ] = useState<PracticeQuestionItem | null>(null);
-  const [studentAnswer, setStudentAnswer] = useState('');
-  const [analysis, setAnalysis] = useState<MistakeAnalysisResponse | null>(null);
-  const [analyzing, setAnalyzing] = useState(false);
-
-  const [busy, setBusy] = useState(false);
+  const [questionType, setQuestionType] = useState('choice');
+  const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const run = useRef(0);
 
-  const loadSubjects = useCallback(async () => {
-    try {
-      const res = await endpoints.subjects.list();
-      const confirmed = (res.items ?? []).filter((s) => s.status === 'confirmed');
-      setSubjects(confirmed);
-      if (confirmed.length && subjectId == null) setSubjectId(confirmed[0].id);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, [subjectId]);
-
-  useEffect(() => {
-    void loadSubjects();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadTopics = useCallback(async (sid: number) => {
-    try {
-      const res = await endpoints.subjects.topics.list(sid);
-      const confirmed = (res.items ?? []).filter((t) => t.status === 'confirmed');
-      setTopics(confirmed);
-      // Keep a deep-linked (or user-chosen) topic when it's still available;
-      // a URL deep link (M8) is preserved even when the default subject's
-      // topic list does not include it.
-      setTopicId((prev) => {
-        if (prev != null && (confirmed.some((t) => t.id === prev) || prev === deepLinkTopicRef.current)) {
-          return prev;
-        }
-        return confirmed.length ? confirmed[0].id : null;
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (subjectId != null) void loadTopics(subjectId);
-  }, [subjectId, loadTopics]);
-
-  const loadBank = useCallback(async (tid: number) => {
-    try {
-      const res = await endpoints.kb.practice.questions({ topic_id: tid });
-      setBank(res.items ?? []);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (topicId != null && tab === 'bank') void loadBank(topicId);
-  }, [topicId, tab, loadBank]);
-
+  const gen = useMutation(
+    () => endpoints.kb.practice.generate({ topic_id: topicId as number, count: 5, question_types: [questionType] }),
+    { invalidate: [['practice', 'bank']], error: "Couldn't generate questions" },
+  );
   const generate = async () => {
     if (topicId == null) return;
+    const mine = ++run.current;
     setGenerating(true);
     setError(null);
-    try {
-      const res = await endpoints.kb.practice.generate({
-        topic_id: topicId,
-        count: 5,
-        question_types: [questionType],
-      });
-      const pipeline = res.pipeline;
-      setGenerationNote(
-        pipeline?.mode === 'fallback'
-          ? `Template questions were used instead of model-written ones (${(pipeline.fallback_reason ?? 'unavailable').replace(/_/g, ' ')}).`
-          : null,
-      );
-      await loadBank(topicId);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setGenerating(false);
-    }
+    setNote(null);
+    const r = await gen.mutate();
+    if (mine !== run.current) return; // the learner stopped waiting; the server may still finish
+    setGenerating(false);
+    if (!r.ok) { setError(inlineError(r.error)); return; }
+    const pipeline = (r.data as PracticeGenerateResponse).pipeline;
+    setNote(
+      pipeline?.mode === 'fallback'
+        ? `Template questions were used instead of model-written ones (${(pipeline.fallback_reason ?? 'unavailable').replace(/_/g, ' ')}).`
+        : null,
+    );
+  };
+  const stopWaiting = () => {
+    run.current += 1;
+    setGenerating(false);
   };
 
-  const review = async (id: number, action: 'approve' | 'reject') => {
-    try {
-      if (action === 'approve') await endpoints.kb.practice.approve(id);
-      else await endpoints.kb.practice.reject(id);
-      if (topicId != null) await loadBank(topicId);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const review = useMutation(
+    (v: { id: number; action: 'approve' | 'reject' }) =>
+      v.action === 'approve' ? endpoints.kb.practice.approve(v.id) : endpoints.kb.practice.reject(v.id),
+    {
+      invalidate: [['practice', 'bank']],
+      success: (_r, v) => (v.action === 'approve' ? 'Question approved' : 'Question rejected'),
+      error: "Couldn't update the question",
+    },
+  );
+  const decide = async (id: number, action: 'approve' | 'reject') => {
+    setBusyId(id);
+    await review.mutate({ id, action });
+    setBusyId(null);
   };
 
-  const startAdaptive = async () => {
+  if (topicId == null) {
+    return <EmptyState title={topicsLoading ? 'Loading topics…' : 'Pick a topic'} description="The question bank belongs to a topic of a confirmed subject." />;
+  }
+  const pending = (bank.data ?? []).filter((q) => q.status !== 'approved');
+  const approved = (bank.data ?? []).filter((q) => q.status === 'approved');
+  return (
+    <div className="pr">
+      <div className="pr-toolbar">
+        <Field label="Question type">
+          <Select value={questionType} onChange={(e) => setQuestionType(e.target.value)} disabled={generating}>
+            {QUESTION_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </Select>
+        </Field>
+        <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => void generate()} disabled={generating}>
+          {generating ? 'Generating…' : 'Generate 5 questions'}
+        </Button>
+        <Button onClick={() => setImportOpen(true)}>Import questions</Button>
+        {pending.length > 0 && (
+          <Button variant="ghost" leadingIcon={<RefreshCw size={14} />} onClick={bank.reload}>Refresh</Button>
+        )}
+      </div>
+      {generating && (
+        <Notice tone="info" action={<Button size="sm" onClick={stopWaiting}>Stop waiting</Button>}>
+          Writing questions from this topic&apos;s notes. With an AI model this can take up to a minute. Stopping only stops the wait: a request already sent can still finish, and its questions appear after a refresh.
+        </Notice>
+      )}
+      {note && <p role="status" className="pr-small">{note}</p>}
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <PageState
+        request={bank}
+        what="questions"
+        skeleton={<div className="pr-list"><Skeleton height="6rem" /><Skeleton height="6rem" /></div>}
+        empty={{
+          title: 'No questions yet',
+          description: 'Generate your first question set. Each question is grounded in the topic’s notes.',
+          action: <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => void generate()} disabled={generating}>Generate 5 questions</Button>,
+        }}
+      >
+        {(data) => (
+          <>
+            <p className="pr-summary"><span><strong>{approved.length}</strong> approved</span><span><strong>{pending.length}</strong> pending review</span><span><strong>{data.length}</strong> in this topic</span></p>
+            <ul className="pr-list">
+              {data.map((q) => {
+                const d = difficultyOf(q.difficulty);
+                const ok = q.status === 'approved';
+                return (
+                  <li key={q.id} className="pr-card">
+                    <div className="pr-q-meta">
+                      <Badge tone={d.tone}>{d.label}</Badge>
+                      {q.bloom_level && <Badge>{q.bloom_level}</Badge>}
+                      <span className="pr-spacer" />
+                      {ok ? <Badge tone="success">Approved</Badge> : <Badge tone="warning" icon={false}><Clock size={12} aria-hidden="true" /> Pending review</Badge>}
+                    </div>
+                    <p className="pr-q-text">{q.question}</p>
+                    {q.options.length > 0 && (
+                      <ul className="pr-q-options">
+                        {q.options.map((o, i) => <li key={i}>{letterOf(i)}. {o}</li>)}
+                      </ul>
+                    )}
+                    {!ok && (
+                      <div className="pr-q-actions">
+                        <Button variant="primary" size="sm" leadingIcon={<Check size={14} />} disabled={busyId === q.id} aria-label={`Approve: ${q.question}`} onClick={() => void decide(q.id, 'approve')}>Approve</Button>
+                        <Button size="sm" variant="ghost" leadingIcon={<X size={14} />} disabled={busyId === q.id} aria-label={`Reject: ${q.question}`} onClick={() => void decide(q.id, 'reject')}>Reject</Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </PageState>
+      {importOpen && <QuestionImportModal topicId={topicId} onImported={() => bank.reload()} onClose={() => setImportOpen(false)} />}
+    </div>
+  );
+};
+
+/* ───────────────────────── Adaptive drill ───────────────────────── */
+
+const Adaptive = ({ topicId, subjectId }: { topicId: number | null; subjectId: number | null }) => {
+  const [stored, setDrill] = useSession<Drill>('practice-adaptive');
+  const drill = stored && stored.topicId === topicId ? stored : null;
+  const [selected, setSelected] = useState<number | null>(null);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [grading, setGrading] = useState(false);
+
+  const start = useMutation((tid: number) => endpoints.kb.practice.session(tid), { error: "Couldn't start the session" });
+  const answer = useMutation(
+    (v: { interactionId: number; answer: string }) =>
+      // One key per served question: a double-click or a retry replays the same result.
+      endpoints.kb.practice.answer({ interaction_id: v.interactionId, answer: v.answer, idempotency_key: `q${v.interactionId}` }),
+    { error: "Couldn't check your answer" },
+  );
+
+  const next = async () => {
     if (topicId == null) return;
-    setBusy(true);
-    setLoadingQuestion(true);
+    setLoading(true);
     setError(null);
-    setLastResult(null);
-    setSelected('');
-    setTypedAnswer('');
-    setInteractionId(null);
-    try {
-      const res = await endpoints.kb.practice.session(topicId);
-      setSession(res.session);
-      setCurrentQ(res.question);
-      setInteractionId(res.interaction_id);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoadingQuestion(false);
-      setBusy(false);
-    }
+    setSelected(null);
+    setTyped('');
+    const r = await start.mutate(topicId);
+    setLoading(false);
+    if (!r.ok) { setError(inlineError(r.error)); return; }
+    setDrill({ topicId, session: r.data.session, question: r.data.question, interactionId: r.data.interaction_id, result: null });
   };
 
-  /** Submit the learner's answer; the server grades it and returns the verdict (GAP-04). */
-  const submitAnswer = async () => {
-    if (interactionId == null || currentQ == null) return;
-    const answer = (selected || typedAnswer).trim();
-    if (!answer) {
-      setError('Type or select an answer first.');
-      return;
-    }
+  const q = drill?.question ?? null;
+  const options = q?.options ?? [];
+  const given = options.length > 0 ? (selected != null ? options[selected] : '') : typed.trim();
+
+  const submit = async () => {
+    if (!drill || !q || drill.interactionId == null || !given) return;
     setGrading(true);
     setError(null);
-    try {
-      // One key per served question: a double-click or a retry replays the same result.
-      const res = await endpoints.kb.practice.answer({
-        interaction_id: interactionId,
-        answer,
-        idempotency_key: `q${interactionId}`,
-      });
-      setLastResult(res);
-      setSession((s) => (s ? { ...s, tier: res.tier, streak: res.streak } : s));
-      setCurrentQ(null);
-      setInteractionId(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setGrading(false);
-    }
+    const r = await answer.mutate({ interactionId: drill.interactionId, answer: given });
+    setGrading(false);
+    if (!r.ok) { setError(inlineError(r.error)); return; }
+    setDrill({ ...drill, session: { ...drill.session, tier: r.data.tier, streak: r.data.streak }, question: null, interactionId: null, result: r.data });
   };
 
-  const runMistakeAnalysis = async () => {
-    if (!mistakeQ || !studentAnswer.trim()) return;
+  useDrillKeys({
+    enabled: q != null,
+    onChoose: (i) => { if (i < options.length) setSelected(i); },
+    onSubmit: () => void submit(),
+  });
+
+  if (topicId == null) return <EmptyState title="Pick a topic" description="Adaptive practice drills one topic at a time." />;
+
+  if (!drill) {
+    return (
+      <div className="pr-card pr-narrow">
+        <h3 className="pr-card-title">Adaptive session</h3>
+        <p className="pr-small">Adaptive practice picks the difficulty from your mastery and adjusts the tier as you answer: up on streaks, down on slips. Answers are checked on the server.</p>
+        {error && <Notice tone="danger" role="alert">{error}</Notice>}
+        <div>
+          <Button variant="primary" onClick={() => void next()} disabled={loading}>{loading ? 'Starting…' : 'Start adaptive session'}</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const tier = difficultyOf(drill.session.tier);
+  const head = (
+    <div className="pr-session-head">
+      <Badge tone={tier.tone}>Tier {drill.session.tier} · {tier.label}</Badge>
+      <span className="pr-small">Streak {drill.session.streak}</span>
+      {drill.session.reason && <span className="pr-small pr-muted pr-spacer">{drill.session.reason.replace(/_/g, ' ')}</span>}
+    </div>
+  );
+
+  if (q) {
+    return (
+      <div className="pr-card pr-narrow">
+        {head}
+        <p className="pr-q-text is-large">{q.question}</p>
+        {options.length > 0 ? (
+          <ChoiceList options={options} selected={selected} onSelect={setSelected} label="Answer options" disabled={grading} />
+        ) : (
+          <Field label="Your answer" help="Checked on the server against your notes.">
+            <Textarea value={typed} onChange={(e) => setTyped(e.target.value)} rows={3} disabled={grading} placeholder="Write your answer" />
+          </Field>
+        )}
+        {error && <Notice tone="danger" role="alert">{error}</Notice>}
+        <div className="pr-row">
+          <Button variant="primary" onClick={() => void submit()} disabled={grading || loading || !given}>{grading ? 'Checking…' : 'Submit answer'}</Button>
+          <Button variant="ghost" className="pr-spacer" leadingIcon={<RefreshCw size={14} />} onClick={() => void next()} disabled={loading || grading}>{loading ? 'Loading…' : 'New question'}</Button>
+        </div>
+        {options.length > 0 && <p className="pr-hint">Keys: 1 to {options.length} choose, Enter submits</p>}
+      </div>
+    );
+  }
+
+  const r = drill.result;
+  return (
+    <div className="pr-card pr-narrow">
+      {head}
+      {r && (
+        <div className={`pr-result ${r.verdict === 'correct' ? 'is-correct' : 'is-wrong'}`} role="status">
+          <p className="pr-verdict">
+            {r.verdict === 'correct' ? <CircleCheck size={20} aria-hidden="true" /> : <CircleX size={20} aria-hidden="true" />}
+            {r.verdict === 'correct' ? 'Correct' : 'Not quite'}
+          </p>
+          {r.feedback && <p className="pr-small">{r.feedback}</p>}
+          <p className="pr-small">Correct answer: <strong>{r.correct_answer}</strong></p>
+          {r.explanation && <p className="pr-small">{r.explanation}</p>}
+          <p className="pr-small">
+            {r.tier_moved
+              ? `Tier moved up! Accuracy at this tier: ${pct(r.accuracy_at_tier * 100)}%`
+              : `Recorded — accuracy at this tier: ${pct(r.accuracy_at_tier * 100)}%`}
+          </p>
+          {r.counts_toward_mastery === false && (
+            <Notice tone="warning">Unverified practice: does not count toward mastery</Notice>
+          )}
+          {/* No topic route exists; the subject page lists this topic. */}
+          {subjectId != null && <p className="pr-small"><Link className="pr-link" to={`/subjects/${subjectId}`}>Open subject</Link></p>}
+        </div>
+      )}
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <div>
+        <Button variant="primary" onClick={() => void next()} disabled={loading}>{loading ? 'Loading…' : 'Next question'}</Button>
+      </div>
+    </div>
+  );
+};
+
+/* ───────────────────────── Mistake analysis ───────────────────────── */
+
+const Mistakes = ({ topicId }: { topicId: number | null }) => {
+  const bank = useRequest<PracticeQuestionItem[]>(
+    ['practice', 'bank', topicId],
+    async () => (await endpoints.kb.practice.questions({ topic_id: topicId as number })).items ?? [],
+    { enabled: topicId != null },
+  );
+  const approved = (bank.data ?? []).filter((q) => q.status === 'approved');
+  const [questionId, setQuestionId] = useState<number | null>(null);
+  const [answer, setAnswer] = useState('');
+  const [analysis, setAnalysis] = useState<MistakeAnalysisResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  const analyze = useMutation(
+    (v: { question_id: number; student_answer: string }) => endpoints.kb.practice.mistakeAnalysis(v),
+    { invalidate: [['tasks']], error: "Couldn't analyze the mistake" },
+  );
+  const run = async () => {
+    if (questionId == null || !answer.trim()) return;
     setAnalyzing(true);
     setError(null);
     setAnalysis(null);
-    try {
-      const res = await endpoints.kb.practice.mistakeAnalysis({
-        question_id: mistakeQ.id,
-        student_answer: studentAnswer,
-      });
-      setAnalysis(res);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setAnalyzing(false);
-    }
+    const r = await analyze.mutate({ question_id: questionId, student_answer: answer });
+    setAnalyzing(false);
+    if (r.ok) setAnalysis(r.data);
+    else setError(inlineError(r.error));
   };
 
-  const pending = bank.filter((q) => q.status !== 'approved');
-  const approved = bank.filter((q) => q.status === 'approved');
-
+  if (topicId == null) return <EmptyState title="Pick a topic" description="Mistake analysis uses the approved questions of a topic." />;
   return (
-    <div className="page-section">
-      <Header title="Practice" />
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-        Generate a question bank from your topics, drill adaptively, and learn from every mistake.
-      </p>
-
-      {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
-          {error}
-        </div>
-      )}
-
-      {/* Subject + topic pickers */}
-      <div className="card" style={{ padding: '0.9rem', marginBottom: '1rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          Subject
-          <select
-            value={subjectId ?? ''}
-            onChange={(e) => {
-              deepLinkTopicRef.current = null;
-              setSubjectId(Number(e.target.value) || null);
-            }}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: 220 }}
-          >
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.parsed?.title ?? `Subject #${s.id}`}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-          Topic
-          <select
-            value={topicId ?? ''}
-            onChange={(e) => {
-              deepLinkTopicRef.current = null;
-              setTopicId(Number(e.target.value) || null);
-            }}
-            style={{ display: 'block', marginTop: '0.25rem', minWidth: 240 }}
-          >
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-            {topicId != null && !topics.some((t) => t.id === topicId) && (
-              <option value={topicId}>Topic #{topicId}</option>
-            )}
-          </select>
-        </label>
+    <div className="pr-card pr-narrow">
+      <h3 className="pr-card-title">Explain my mistake</h3>
+      <p className="pr-small">Paste your actual answer to an approved bank question and get a precise divergence analysis with revision tasks.</p>
+      <Field label="Question">
+        <Select
+          value={questionId ?? ''}
+          disabled={bank.status !== 'ready'}
+          onChange={(e) => { setQuestionId(Number(e.target.value) || null); setAnalysis(null); }}
+        >
+          <option value="">{bank.status === 'error' ? 'Questions did not load' : approved.length === 0 && bank.status === 'ready' ? 'No approved questions in this topic' : 'Choose an approved question'}</option>
+          {approved.map((q) => <option key={q.id} value={q.id}>{q.question.slice(0, 80)}</option>)}
+        </Select>
+      </Field>
+      <Field label="Your answer" help="As you wrote it.">
+        <Textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={3} />
+      </Field>
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+      <div>
+        <Button variant="primary" onClick={() => void run()} disabled={analyzing || questionId == null || !answer.trim()}>{analyzing ? 'Analyzing…' : 'Analyze my mistake'}</Button>
       </div>
-
-      {/* Tabs */}
-      <div role="tablist" aria-label="Practice sections" onKeyDown={moveTabFocus} style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)', marginBottom: '1rem' }}>
-        {(
-          [
-            ['bank', '🗂️ Question Bank'],
-            ['adaptive', '🎯 Adaptive'],
-            ['review', '🔁 Review'],
-            ['mistakes', '🩺 Mistakes'],
-          ] as [Tab, string][]
-        ).map(([t, label]) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            tabIndex={tab === t ? 0 : -1}
-            onClick={() => setTab(t)}
-            style={{
-              padding: '0.45rem 1rem',
-              fontSize: '0.8rem',
-              border: 'none',
-              cursor: 'pointer',
-              background: tab === t ? 'var(--accent)' : 'transparent',
-              color: tab === t ? 'var(--on-accent)' : 'var(--text-secondary)',
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Question Bank ── */}
-      {tab === 'bank' && (
-        <>
-          {importOpen && topicId != null && (
-            <QuestionImportModal
-              topicId={topicId}
-              onImported={() => void loadBank(topicId)}
-              onClose={() => setImportOpen(false)}
-            />
-          )}
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-            <select
-              aria-label="Question type"
-              value={questionType}
-              onChange={(e) => setQuestionType(e.target.value)}
-              style={{ fontSize: '0.8rem' }}
-            >
-              <option value="choice">Multiple choice</option>
-              <option value="short_answer">Short answer</option>
-              <option value="fill_in_blank">Fill in the blank</option>
-              <option value="numeric">Numeric</option>
-            </select>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => void generate()} disabled={generating || topicId == null}>
-              {generating ? 'Generating…' : '＋ Generate 5 questions'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImportOpen(true)} disabled={topicId == null}>
-              ⇪ Import questions
-            </button>
-            {generationNote && (
-              <span role="status" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', alignSelf: 'center' }}>{generationNote}</span>
-            )}
-            {pending.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => topicId != null && void loadBank(topicId)}>↻ Refresh</button>}
-          </div>
-
-          {bank.length === 0 ? (
-            <EmptyState icon="🗂️" title="No questions yet" message="Pick a topic and generate your first question set — each is grounded in the topic’s notes." />
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-              {bank.map((q) => (
-                <div key={q.id} className="card" style={{ padding: '0.85rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: difficultyColor(q.difficulty), background: `${difficultyColor(q.difficulty)}1f`, borderRadius: 999, padding: '0.1rem 0.5rem' }}>
-                      {q.difficulty}
-                    </span>
-                    <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{q.bloom_level}</span>
-                    <span style={{ fontSize: '0.62rem', color: q.status === 'approved' ? '#10b981' : '#f59e0b', marginLeft: 'auto' }}>
-                      {q.status === 'approved' ? '✓ approved' : '⏳ pending review'}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '0.83rem', lineHeight: 1.45 }}>{q.question}</div>
-                  {q.options.length > 0 && (
-                    <div style={{ marginTop: '0.35rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                      {q.options.map((o, i) => (
-                        <div key={i} style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-                          {String.fromCharCode(65 + i)}. {o}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {q.status !== 'approved' && (
-                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem' }}>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void review(q.id, 'approve')}>✓ Approve</button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void review(q.id, 'reject')}>✕ Reject</button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* ── Adaptive ── */}
-      {tab === 'adaptive' && (
-        <div className="card" style={{ padding: '1rem' }}>
-          {session == null ? (
+      {analysis && (
+        <div className="pr" aria-live="polite">
+          <p className="pr-small"><strong>Divergence: </strong>{analysis.divergence}</p>
+          {analysis.missed_points.length > 0 && (
             <>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Adaptive practice picks the difficulty from your mastery and adjusts the tier as you answer — up on streaks, down on slips.
-              </p>
-              <button type="button" className="btn btn-primary" onClick={() => void startAdaptive()} disabled={busy || topicId == null}>
-                {busy ? 'Starting…' : '▶ Start adaptive session'}
-              </button>
+              <p className="pr-block-title">Missed points</p>
+              <ul className="pr-bullets">{analysis.missed_points.map((m, i) => <li key={i}>{m}</li>)}</ul>
             </>
-          ) : currentQ ? (
-            <div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.66rem', fontWeight: 700, color: difficultyColor(currentQ.difficulty), background: `${difficultyColor(currentQ.difficulty)}1f`, borderRadius: 999, padding: '0.12rem 0.55rem' }}>
-                  Tier {session.tier}
-                </span>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>🔥 streak {session.streak}</span>
-                <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>{session.reason}</span>
-              </div>
-              <div style={{ fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '0.75rem' }}>{currentQ.question}</div>
-              {currentQ.options.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.75rem' }}>
-                  {currentQ.options.map((o, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSelected(o)}
-                      style={{
-                        textAlign: 'left',
-                        fontSize: '0.8rem',
-                        padding: '0.5rem 0.75rem',
-                        borderRadius: 8,
-                        border: `1px solid ${selected === o ? 'var(--accent)' : 'var(--border)'}`,
-                        background: selected === o ? 'var(--accent-muted)' : 'var(--bg-hover)',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {String.fromCharCode(65 + i)}. {o}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {currentQ.options.length === 0 && (
-                <textarea
-                  value={typedAnswer}
-                  onChange={(e) => setTypedAnswer(e.target.value)}
-                  rows={3}
-                  placeholder="Write your answer — it is checked on the server against your notes"
-                  style={{ width: '100%', fontSize: '0.8rem', marginBottom: '0.6rem' }}
-                />
-              )}
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-primary" onClick={() => void submitAnswer()} disabled={busy || grading}>
-                  {grading ? 'Checking…' : 'Submit answer'}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void startAdaptive()} disabled={busy} style={{ marginLeft: 'auto' }}>
-                  {loadingQuestion ? 'Loading…' : '↻ New question'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>Current tier</span>
-                <span style={{ fontSize: '0.85rem', fontWeight: 800, color: difficultyColor(session.tier) }}>{session.tier}</span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>🔥 streak {session.streak}</span>
-              </div>
-              {lastResult && (
-                <div
-                  style={{
-                    fontSize: '0.82rem',
-                    marginBottom: '0.75rem',
-                    padding: '0.6rem 0.85rem',
-                    borderRadius: 8,
-                    background: lastResult.tier_moved ? 'rgba(16,185,129,0.1)' : 'var(--bg-hover)',
-                    border: `1px solid ${lastResult.tier_moved ? 'rgba(16,185,129,0.3)' : 'var(--border)'}`,
-                  }}
-                >
-                  <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>
-                    {lastResult.verdict === 'correct' ? '✅ Correct' : '❌ Not quite'}
-                  </div>
-                  {lastResult.feedback && <div style={{ marginBottom: '0.25rem' }}>{lastResult.feedback}</div>}
-                  <div style={{ fontSize: '0.78rem', marginBottom: '0.25rem' }}>
-                    Correct answer: <strong>{lastResult.correct_answer}</strong>
-                  </div>
-                  {lastResult.explanation && (
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>{lastResult.explanation}</div>
-                  )}
-                  {lastResult.tier_moved
-                    ? `🎉 Tier moved up! Accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`
-                    : `Recorded — accuracy at this tier: ${Math.round(lastResult.accuracy_at_tier * 100)}%`}
-                  {lastResult.counts_toward_mastery === false && (
-                    <div style={{ fontSize: '0.75rem', color: '#f59e0b', marginTop: '0.25rem' }}>
-                      Unverified practice: does not count toward mastery
-                    </div>
-                  )}
-                  {/* No topic route exists; the subject page lists this topic. */}
-                  {subjectId != null && (
-                    <div style={{ marginTop: '0.35rem' }}><Link to={`/subjects/${subjectId}`}>Open subject</Link></div>
-                  )}
-                </div>
-              )}
-              <button type="button" className="btn btn-primary" onClick={() => void startAdaptive()} disabled={busy}>
-                {loadingQuestion ? 'Loading…' : '▶ Next question'}
-              </button>
-            </div>
           )}
-        </div>
-      )}
-
-      {/* ── Review queue (GAP-05) ── */}
-      {tab === 'review' && topicId != null && <ReviewQueuePanel topicId={topicId} />}
-
-      {/* ── Mistakes ── */}
-      {tab === 'mistakes' && (
-        <div className="card" style={{ padding: '1rem' }}>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}>
-            Explain my mistake — paste your actual answer to a bank question and get a precise divergence analysis with revision tasks.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '0.75rem' }}>
-            <select
-              value={mistakeQ?.id ?? ''}
-              onChange={(e) => {
-                const q = approved.find((x) => x.id === Number(e.target.value)) ?? null;
-                setMistakeQ(q);
-                setAnalysis(null);
-              }}
-              style={{ minWidth: 280 }}
-            >
-              <option value="">— choose an approved question —</option>
-              {approved.map((q) => (
-                <option key={q.id} value={q.id}>{q.question.slice(0, 80)}</option>
-              ))}
-            </select>
-            <textarea
-              value={studentAnswer}
-              onChange={(e) => setStudentAnswer(e.target.value)}
-              placeholder="Your answer to this question (as you wrote it)…"
-              rows={3}
-              style={{ fontSize: '0.82rem', resize: 'vertical' }}
-            />
-            <div>
-              <button type="button" className="btn btn-primary" onClick={() => void runMistakeAnalysis()} disabled={analyzing || !mistakeQ || !studentAnswer.trim()}>
-                {analyzing ? 'Analyzing…' : '🔍 Analyze my mistake'}
-              </button>
-            </div>
-          </div>
-
-          {analysis && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
-              <div style={{ fontSize: '0.78rem', lineHeight: 1.5 }}>
-                <strong style={{ color: 'var(--accent)' }}>Divergence: </strong>
-                {analysis.divergence}
-              </div>
-              {analysis.missed_points.length > 0 && (
-                <div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.25rem' }}>Missed points</div>
-                  <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.76rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                    {analysis.missed_points.map((m, i) => <li key={i}>{m}</li>)}
-                  </ul>
-                </div>
-              )}
-              {analysis.concept_definition && (
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', background: 'var(--bg-hover)', borderRadius: 8, padding: '0.5rem 0.7rem' }}>
-                  <strong>Concept: </strong>
-                  {analysis.concept_definition}
-                </div>
-              )}
-              <div style={{ fontSize: '0.78rem', lineHeight: 1.45, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)', borderRadius: 8, padding: '0.55rem 0.7rem' }}>
-                <strong style={{ color: '#f59e0b' }}>Recommendation: </strong>
-                {analysis.recommendation}
-              </div>
-              {analysis.revision_task_created && (
-                <div style={{ fontSize: '0.72rem', color: '#10b981' }}>✓ A revision task was added to your tasks.</div>
-              )}
-            </div>
-          )}
+          {analysis.concept_definition && <Notice tone="info"><strong>Concept: </strong>{analysis.concept_definition}</Notice>}
+          <Notice tone="warning"><strong>Recommendation: </strong>{analysis.recommendation}</Notice>
+          {analysis.revision_task_created && <p className="pr-small"><Check size={14} aria-hidden="true" /> A revision task was added to your tasks.</p>}
         </div>
       )}
     </div>

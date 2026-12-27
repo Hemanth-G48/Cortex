@@ -10,6 +10,7 @@ import { DayPlanSection } from '../components/today/DayPlanSection';
 import { LearningProgressSection } from '../components/today/LearningProgressSection';
 import { InsightsSection } from '../components/today/InsightsSection';
 import { useToast } from '../hooks/useToast';
+import { loadErrorText } from '../hooks/useIntel';
 import { endpoints, dayApi, dailyScheduleApi, type MicroSession, type TodayOverview } from '../services/api';
 
 const styles = {
@@ -33,7 +34,7 @@ const styles = {
 export const Today = () => {
   const [data, setData] = useState<TodayOverview | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; detail: string | undefined } | null>(null);
   const [session, setSession] = useState<MicroSession | null>(null);
   const [startingId, setStartingId] = useState<number | null>(null);
   const [sessionBusy, setSessionBusy] = useState(false);
@@ -50,7 +51,7 @@ export const Today = () => {
       setData(await endpoints.kb.today.overview());
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load today');
+      setError(loadErrorText(e, 'Failed to load today'));
     } finally {
       setLoading(false);
     }
@@ -171,7 +172,7 @@ export const Today = () => {
 
       {error && (
         <div className="notice notice-error" role="alert" style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <span>Could not load today: {error}</span>
+          <span title={error.detail}>Could not load today: {error.text}</span>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>Retry</button>
         </div>
       )}

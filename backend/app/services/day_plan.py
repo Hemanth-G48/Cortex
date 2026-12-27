@@ -421,9 +421,13 @@ def _inputs(db: Session, user_id: int, day: date) -> dict:
     """Everything a plan depends on. No model call, no write."""
     replace = _replaceable(db, user_id, day)
     kept = _kept_rows(db, user_id, day)
+    busy = busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace])
+    replaced = [(*parsed, r.activity) for r in replace if (parsed := parse_time_range(r.time_range)) is not None]
     return {
         "candidates": _gather_candidates(db, user_id, day),
-        "busy": busy_intervals(db, user_id, day, exclude_ids=[r.id for r in replace]),
+        "busy": busy,
+        # Every row on the day: the planner rows a plan replaces still overlap each other.
+        "stored": [(s, e, "Fixed time") for s, e in busy] + replaced,
         "replace_ids": [r.id for r in replace],
         "replace": [(r.id, r.activity, r.source_type, r.source_id, r.time_range) for r in replace],
         "kept": [(r.id, r.source_type, r.source_id, r.time_range, bool(r.locked)) for r in kept],
@@ -524,6 +528,7 @@ def _outcome(day: date, inputs: dict, ordered: list[dict]) -> dict:
         fixed=[(s, e, "Fixed time") for s, e in inputs["busy"]],
         placed=[(s, e, c["title"]) for c, s, e in placed],
         unscheduled=[(c["title"], c["minutes"]) for c in unscheduled],
+        stored=inputs["stored"],
     )
     return {"placed": placed, "unscheduled": unscheduled, "feasibility": feasibility}
 

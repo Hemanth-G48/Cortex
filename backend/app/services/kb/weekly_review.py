@@ -28,6 +28,7 @@ from app.models import (
     Quest,
     Reflection,
 )
+from app.services.kb import study_priority
 from app.services.kb.mastery import mastery_by_topic
 from app.services.kb.reflections import (
     derive_goals,
@@ -64,6 +65,7 @@ def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | N
     topics = (
         db.query(Topic)
         .filter(Topic.user_id == user_id, Topic.status.in_(("pending", "confirmed")))
+        .order_by(Topic.id)
         .all()
     )
     if not topics:
@@ -81,7 +83,9 @@ def _weak_topics(db: Session, user_id: int, limit: int = 8, *, mastery: dict | N
         for t in topics
         if mastery[t.id]["classification"] in ("weak", "unknown")
     ]
-    weak.sort(key=lambda x: x["score"])
+    # One study-priority order (P6-18, rank_topics), not the mastery sort: Today shows this list as weak topics.
+    priority = study_priority.topic_priorities(db, user_id, topics)
+    weak.sort(key=lambda x: -priority[x["topic_id"]]["score"])  # stable: ties keep topic id order
     return weak[:limit]
 
 

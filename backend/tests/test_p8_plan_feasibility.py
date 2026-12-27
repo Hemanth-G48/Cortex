@@ -168,3 +168,42 @@ def test_propose_reports_seeded_owner_overlap_in_feasibility(client, db_session,
     assert feas["feasible"] is True
     assert any("18:00-19:00" in c and "18:30-19:30" in c for c in feas["conflicts"])
     assert feas["available_minutes"] == (22 * 60 - 8 * 60) - 90
+
+
+def test_assess_reports_stored_overlaps_but_not_new_blocks():
+    # Stored planner rows that a new plan replaces still overlap each other: report that.
+    # A new block placed over a row it replaces is not a conflict.
+    result = assess(
+        window=WINDOW,
+        fixed=[],
+        placed=[(600, 660, "New block")],
+        unscheduled=[],
+        stored=[(840, 930, "Planner A"), (900, 960, "Planner B"), (600, 660, "Planner C")],
+    )
+    assert len(result["conflicts"]) == 1
+    assert "Planner A" in result["conflicts"][0] and "Planner B" in result["conflicts"][0]
+
+
+def test_propose_reports_overlapping_planner_rows_it_would_replace(client, db_session, monkeypatch):
+    monkeypatch.setattr(ai_client, "ai_available", lambda: False)
+    from app.models import DailyScheduleItem, User
+
+    resp = client.post(
+        "/api/auth/signup",
+        json={"name": "Planner User", "username": "planner-user", "email": "planner@test.com", "password": "pass123", "role": "student"},
+    )
+    assert resp.status_code == 201, resp.text
+    token = resp.json()["token"]
+    uid = db_session.query(User).filter(User.username == "planner-user").one().id
+    db_session.add_all(
+        [
+            DailyScheduleItem(user_id=uid, date=PLAN_DAY, time_range="14:00-15:30", activity="Planner A", category="Study Time", source_type="assignment"),
+            DailyScheduleItem(user_id=uid, date=PLAN_DAY, time_range="15:00-16:00", activity="Planner B", category="Study Time", source_type="assignment"),
+        ]
+    )
+    db_session.flush()
+
+    body = client.post(
+        f"/api/day/plan/propose?date={PLAN_DAY.isoformat()}", headers={AUTH: f"Bearer {token}"}
+    ).json()
+    assert any("14:00-15:30" in c and "15:00-16:00" in c for c in body["feasibility"]["conflicts"])

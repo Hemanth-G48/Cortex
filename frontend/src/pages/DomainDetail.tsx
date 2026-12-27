@@ -81,7 +81,7 @@ export const DomainDetail = () => {
               <Button size="sm" leadingIcon={<RefreshCw size={14} />} loading={reanalyze.isPending} disabled={gaps.status !== 'ready'} onClick={() => void onReanalyze()} title="Recompute this analysis from your latest Second Brain data">Re-analyze</Button>
             </div>
             {gaps.data?.cached && (
-              <p className={`crs-result ${(gaps.data.new_notes_since_analysis ?? 0) > 0 ? 'is-info' : ''}`} data-testid="domain-gaps-cached-notice">
+              <p className={`crs-result ${(gaps.data.new_notes_since_analysis ?? 0) > 0 ? 'is-warning' : 'is-info'}`} data-testid="domain-gaps-cached-notice">
                 <Info size={16} aria-hidden="true" />
                 <span>
                   Showing your saved analysis from <strong>{formatTime(gaps.data.analyzed_at)}</strong>; it is reused, not recomputed.

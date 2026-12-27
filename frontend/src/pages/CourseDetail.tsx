@@ -188,7 +188,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
                 </div>
               </div>
               {gaps.data?.cached && (
-                <p className={`crs-result ${(gaps.data.new_notes_since_analysis ?? 0) > 0 ? 'is-info' : ''}`} data-testid="gaps-cached-notice">
+                <p className={`crs-result ${(gaps.data.new_notes_since_analysis ?? 0) > 0 ? 'is-warning' : 'is-info'}`} data-testid="gaps-cached-notice">
                   <Info size={16} aria-hidden="true" />
                   <span>
                     Showing your saved analysis from <strong>{formatTime(gaps.data.analyzed_at)}</strong>; it is reused, not recomputed.
@@ -314,7 +314,6 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
           <section className="crs-section">
             <SectionHeader title="Course information" />
             <dl className="crs-info" style={accent}>
-              {course.description && (<><dt>Description</dt><dd>{course.description}</dd></>)}
               {course.color && (<><dt>Accent</dt><dd><span className="crs-swatch" aria-hidden="true" />{course.color}</dd></>)}
               <dt>Source</dt><dd>{SOURCE_LABEL[source]}</dd>
               {course.curriculum_subject_id != null && (<><dt>Subject</dt><dd><Link className="crs-link" to={`/subjects/${course.curriculum_subject_id}`}>Open subject</Link></dd></>)}

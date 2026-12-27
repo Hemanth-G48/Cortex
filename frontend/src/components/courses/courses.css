@@ -17,6 +17,8 @@
 .crs-result.is-success svg { color: var(--ds-success); }
 .crs-result.is-info { background: var(--ds-info-subtle); border-color: var(--ds-info-border); }
 .crs-result.is-info svg { color: var(--ds-info); }
+.crs-result.is-warning { background: var(--ds-warning-subtle); border-color: var(--ds-warning-border); }
+.crs-result.is-warning svg { color: var(--ds-warning); }
 .crs-result.is-error { background: var(--ds-danger-subtle); border-color: var(--ds-danger-border); }
 .crs-result.is-error svg { color: var(--ds-danger); }
 

@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Badge, Button, IconButton, SectionHeader } from '../../design/ui';
+import { X } from '../../design/icons';
+import { PageState } from '../../app/PageState';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
 import { endpoints, type KbQualityResult } from '../../services/api';
+import './secondBrain.css';
 
 interface Props {
   documentId: number;
@@ -13,115 +18,77 @@ const COMPONENT_LABELS: Record<string, string> = {
   coverage: 'Concept coverage',
 };
 
-const scoreColor = (score: number) =>
-  score >= 75 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--danger)';
-
-const styles = {
-  card: {
-    border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
-    background: 'var(--bg-card)', padding: '0.85rem 1rem', marginTop: '0.75rem',
-  },
-  header: { display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' },
-  score: { fontSize: '1.6rem', fontWeight: 800, lineHeight: 1 },
-  bar: {
-    height: 6, borderRadius: 3, background: 'var(--bg-hover)', overflow: 'hidden', flex: 1,
-  },
-  row: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem', fontSize: '0.7rem' },
-};
+/** The band is spelled out so the score never relies on colour alone. */
+const band = (score: number) =>
+  score >= 75 ? { label: 'Good', tone: 'success' as const } : score >= 50 ? { label: 'Fair', tone: 'warning' as const } : { label: 'Needs work', tone: 'danger' as const };
 
 export const QualityPanel = ({ documentId }: Props) => {
-  const [data, setData] = useState<KbQualityResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const quality = useRequest(['kb', 'doc', documentId, 'quality'], () => endpoints.kb.quality.document(documentId));
+  const { mutate: setQuality } = quality;
 
-  const load = () => {
-    setLoading(true);
-    setError(null);
-    endpoints.kb.quality
-      .document(documentId)
-      .then(setData)
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
+  const generate = useMutation(() => endpoints.kb.quality.generateSuggestions(documentId), {
+    success: (res) => `${res.items?.length ?? 0} suggestion${res.items?.length === 1 ? '' : 's'} generated`,
+    error: 'Could not generate suggestions',
+  });
+  const dismiss = useMutation((id: number) => endpoints.kb.quality.dismissSuggestion(id), { error: 'Could not dismiss the suggestion' });
+  const { mutate: generateMutate } = generate;
+  const { mutate: dismissMutate } = dismiss;
+
+  const onGenerate = async () => {
+    const r = await generateMutate();
+    if (r.ok) setQuality((prev) => ({ ...(prev as KbQualityResult), suggestions: [...(r.data.items ?? []), ...((prev as KbQualityResult).suggestions ?? [])] }));
   };
-
-  useEffect(load, [documentId]);
-
-  const generate = async () => {
-    setBusy(true);
-    try {
-      const res = await endpoints.kb.quality.generateSuggestions(documentId);
-      setData((prev) =>
-        prev ? { ...prev, suggestions: [...(res.items ?? []), ...(prev.suggestions ?? [])] } : prev,
-      );
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const dismiss = async (id: number) => {
-    await endpoints.kb.quality.dismissSuggestion(id);
-    setData((prev) => (prev ? { ...prev, suggestions: prev.suggestions.filter((s) => s.id !== id) } : prev));
+  const onDismiss = async (id: number) => {
+    const r = await dismissMutate(id);
+    if (r.ok) setQuality((prev) => ({ ...(prev as KbQualityResult), suggestions: (prev as KbQualityResult).suggestions.filter((s) => s.id !== id) }));
   };
 
   return (
-    <div className="card" style={styles.card}>
-      <div style={styles.header}>
-        <h4 style={{ fontSize: '0.85rem', fontWeight: 700, margin: 0, flex: 1 }}>🏆 Note quality</h4>
-        {loading ? (
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>…</span>
-        ) : data ? (
-          <span style={{ ...styles.score, color: scoreColor(data.score) }}>{data.score}</span>
-        ) : null}
-      </div>
-
-      {loading ? (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Scoring…</p>
-      ) : error ? (
-        <p style={{ fontSize: '0.72rem', color: 'var(--danger)' }}>{error}</p>
-      ) : data ? (
-        <>
-          {Object.entries(data.components ?? {}).map(([key, value]) => (
-            <div key={key} style={styles.row}>
-              <span style={{ width: 110, color: 'var(--text-secondary)' }}>
-                {COMPONENT_LABELS[key] ?? key}
-              </span>
-              <div style={styles.bar}>
-                <div
-                  style={{ height: '100%', width: `${Math.round((value ?? 0) * 100)}%`, background: scoreColor(data.score), transition: 'width 0.4s' }}
-                />
+    <section className="sb-stack-tight" aria-label="Note quality">
+      <SectionHeader level={3} title="Note quality" />
+      <PageState request={quality} isEmpty={() => false} what="the quality score" skeleton={<p className="sb-hint" role="status">Scoring…</p>}>
+        {(data) => {
+          const b = band(data.score);
+          return (
+            <div className="sb-stack-tight">
+              <div className="sb-row">
+                <span className="sb-score sb-num">{data.score}</span>
+                <Badge tone={b.tone} icon={false}>{b.label}</Badge>
               </div>
-              <span style={{ width: 34, textAlign: 'right', color: 'var(--text-muted)' }}>
-                {Math.round((value ?? 0) * 100)}%
-              </span>
+              <ul className="sb-list">
+                {Object.entries(data.components ?? {}).map(([key, value]) => {
+                  const pct = Math.round((value ?? 0) * 100);
+                  return (
+                    <li key={key} className="sb-edge">
+                      <span className="sb-quality-label">{COMPONENT_LABELS[key] ?? key}</span>
+                      <progress className="sb-progress" max={100} value={pct} aria-label={COMPONENT_LABELS[key] ?? key} />
+                      <span className="sb-meta sb-num">{pct}%</span>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="sb-row">
+                <h4 className="ds-title-card sb-grow">Suggestions ({data.suggestions?.length ?? 0})</h4>
+                <Button size="sm" loading={generate.isPending} onClick={() => void onGenerate()}>{generate.isPending ? 'Generating…' : 'Generate'}</Button>
+              </div>
+              {(data.suggestions ?? []).length === 0 ? (
+                <p className="sb-hint">No suggestions yet. Generate coaching ideas.</p>
+              ) : (
+                <ul className="sb-list">
+                  {(data.suggestions ?? []).map((s) => (
+                    <li key={s.id} className="sb-edge">
+                      <Badge tone="primary" icon={false}>{s.action}</Badge>
+                      <span className="sb-secondary sb-grow">{s.detail}</span>
+                      <IconButton size="sm" aria-label={`Dismiss suggestion: ${s.action}`} onClick={() => void onDismiss(s.id)}><X size={14} aria-hidden="true" /></IconButton>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          ))}
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0.6rem 0 0.3rem' }}>
-            <span style={{ fontSize: '0.72rem', fontWeight: 700, flex: 1 }}>💡 Suggestions ({data.suggestions?.length ?? 0})</span>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void generate()}>
-              {busy ? 'Generating…' : '✨ Generate'}
-            </button>
-          </div>
-          {(data.suggestions ?? []).length === 0 ? (
-            <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-              No suggestions yet — generate coaching ideas.
-            </p>
-          ) : (
-            (data.suggestions ?? []).map((s) => (
-              <div key={s.id} style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start', marginBottom: '0.25rem' }}>
-                <span style={{ fontSize: '0.68rem', background: 'var(--accent-muted)', color: 'var(--accent)', padding: '0.05rem 0.45rem', borderRadius: 999, whiteSpace: 'nowrap' }}>
-                  {s.action}
-                </span>
-                <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', flex: 1 }}>{s.detail}</span>
-                <button type="button" className="btn btn-sm btn-ghost" style={{ padding: 0, minWidth: 0, fontSize: '0.65rem' }} title="Dismiss" onClick={() => void dismiss(s.id)}>✕</button>
-              </div>
-            ))
-          )}
-        </>
-      ) : null}
-    </div>
+          );
+        }}
+      </PageState>
+    </section>
   );
 };

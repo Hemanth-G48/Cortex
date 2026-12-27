@@ -1,36 +1,25 @@
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../../design/ui';
+import './quest-centre.css';
 
-const ACTIONS: { label: string; icon: string; route: string }[] = [
-  { label: 'Add New Quest', icon: '⚔️', route: '/quests' },
-  { label: 'Add New Mission', icon: '🎯', route: '/missions' },
-  { label: 'Add New Life Area', icon: '🌱', route: '/life-areas' },
-  { label: 'Add New Reward', icon: '🏆', route: '/rewards' },
+// Each action opens the create dialog on the tab that owns it (`?new=1`), or the life-area planner.
+const ACTIONS: { label: string; to: string }[] = [
+  { label: 'New quest', to: '/quest-centre?tab=quests&new=1' },
+  { label: 'New mission', to: '/quest-centre?tab=missions&new=1' },
+  { label: 'New reward', to: '/quest-centre?tab=rewards&new=1' },
+  { label: 'Life areas', to: '/life-planner?tab=areas' },
 ];
 
-/**
- * Quick-action grid: each button navigates to the page hosting the matching
- * create modal (the create forms live there already).
- */
 export const QuickActionsQC = () => {
   const navigate = useNavigate();
-
   return (
-    <div className="qc-card">
-      <div className="qc-card-title">Quick Actions</div>
-      <div className="qc-qa-grid">
+    <section className="qc-card" aria-label="Quick actions">
+      <h2 className="qc-card-title">Quick actions</h2>
+      <div className="qc-actions-grid">
         {ACTIONS.map((a) => (
-          <button
-            key={a.route}
-            type="button"
-            className="qc-qa-btn"
-            onClick={() => navigate(a.route)}
-            aria-label={a.label}
-          >
-            <span className="qc-qa-icon" aria-hidden="true">{a.icon}</span>
-            <span className="qc-qa-label">{a.label}</span>
-          </button>
+          <Button key={a.to} variant="secondary" onClick={() => navigate(a.to)}>{a.label}</Button>
         ))}
       </div>
-    </div>
+    </section>
   );
 };

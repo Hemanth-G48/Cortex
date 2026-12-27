@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { Character } from '../pages/Character';
 import { endpoints } from '../services/api';
 
@@ -18,12 +18,7 @@ vi.mock('../services/api', () => ({
   },
 }));
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <Character />
-    </MemoryRouter>,
-  );
+const renderPage = () => renderInHub(<Character />, { hub: 'quest-centre', tab: 'character' });
 
 describe('FN-05 Character page', () => {
   beforeEach(() => {

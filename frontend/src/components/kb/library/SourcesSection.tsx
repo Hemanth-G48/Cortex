@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { EmptyState } from '../../shared/EmptyState';
+import { Badge, Button, Dialog, EmptyState, ErrorState, Field, IconButton, Input, Menu, SectionHeader, Skeleton } from '../../../design/ui';
+import { Ellipsis, Plus } from '../../../design/icons';
 import type { KbSource } from '../../../services/api';
 import type { KbSyncStatus } from '../../../hooks/kb/useKbSources';
-import { formatDateTime, mutedText, smallInput } from './format';
-import { Chip, InlineError } from './primitives';
+import { formatDateTime } from './format';
+import '../secondBrain.css';
 
 export interface SourceActions {
   scan: (id: number, folder?: string) => void;
@@ -11,8 +12,13 @@ export interface SourceActions {
   saveSyncPath: (id: number, path: string) => void;
   reindex: (id: number) => void;
   toggle: (source: KbSource) => void;
-  remove: (id: number) => void;
+  remove: (source: KbSource) => void;
 }
+
+const isKnowledgeRoot = (path: string | null | undefined) =>
+  path?.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase() === 'notes';
+
+type SourceDialog = 'folder' | 'vault' | null;
 
 interface SourceCardProps {
   source: KbSource;
@@ -21,139 +27,120 @@ interface SourceCardProps {
   actions: SourceActions;
 }
 
-const isKnowledgeRoot = (path: string | null | undefined) =>
-  path?.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase() === 'notes';
-
 function SourceCard({ source: s, busy, syncStatus, actions }: SourceCardProps) {
+  const [dialog, setDialog] = useState<SourceDialog>(null);
   // Folder to scan, relative to the source root. Blank scans the whole source.
   const [folder, setFolder] = useState('');
   // External vault mirrored by the "local" adapter (Copy Recent Notes).
   const [syncPath, setSyncPath] = useState<string | null>(null);
   const syncPathValue = syncPath ?? s.sync_source_path ?? '';
-  const scanFolder = folder.trim();
   const scanning = busy === `scan-${s.id}`;
+  const syncLabel = s.sync_type === 'local' ? 'Copy recent notes' : 'Sync now';
+
+  const menu = [
+    { id: 'folder', label: 'Scan a folder…', onSelect: () => setDialog('folder') },
+    ...(s.sync_type !== 'none'
+      ? [{ id: 'sync', label: busy === `sync-${s.id}` ? 'Syncing…' : syncLabel, disabled: busy === `sync-${s.id}`, onSelect: () => actions.sync(s.id) }]
+      : []),
+    ...(s.sync_type === 'local' ? [{ id: 'vault', label: 'External vault…', onSelect: () => setDialog('vault') }] : []),
+    { id: 'reindex', label: busy === `reindex-${s.id}` ? 'Reindexing…' : 'Reindex source', disabled: busy === `reindex-${s.id}`, onSelect: () => actions.reindex(s.id) },
+    { id: 'toggle', label: s.enabled ? 'Pause source' : 'Resume source', disabled: busy === `toggle-${s.id}`, onSelect: () => actions.toggle(s) },
+    { id: 'remove', label: 'Remove source…', danger: true, disabled: busy === `remove-${s.id}`, onSelect: () => actions.remove(s) },
+  ];
 
   return (
-    <div className="card" style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>{s.name}</strong>
-        <Chip label={s.enabled ? 'enabled' : 'disabled'} color={s.enabled ? '#10b981' : '#9ca3af'} />
+    <li className="sb-panel sb-source">
+      <div className="sb-source-head">
+        <span className="sb-source-name">{s.name}</span>
+        <Badge tone={s.enabled ? 'success' : 'neutral'} icon={s.enabled}>{s.enabled ? 'Live' : 'Paused'}</Badge>
       </div>
-      <code style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
-        {s.root_path}
-      </code>
-      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+      <code className="sb-mono">{s.root_path}</code>
+      <div className="sb-meta">
         {s.document_count} docs · {s.files_seen} files · last scan {formatDateTime(s.last_scanned_at)}
-        {s.enabled ? (
-          <span style={{ marginLeft: '0.5rem', color: '#10b981', fontWeight: 600 }}>● live</span>
-        ) : (
-          <span style={{ marginLeft: '0.5rem', fontWeight: 600 }}>○ paused</span>
-        )}
       </div>
-      {isKnowledgeRoot(s.root_path) && (
-        <span style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>
-          📚 knowledge root — daily-life/ excluded
-        </span>
-      )}
+      {isKnowledgeRoot(s.root_path) && <div className="sb-meta">Knowledge root: the daily-life folder is excluded.</div>}
       {s.sync_type !== 'none' && (
-        <div style={{ fontSize: '0.72rem', color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <Chip label={s.sync_type === 'local' ? 'external vault' : s.sync_type} color="#7c3aed" />
-          <span>last sync {formatDateTime(syncStatus?.last_scanned_at)}</span>
+        <div className="sb-row">
+          <Badge tone="info" icon={false}>{s.sync_type === 'local' ? 'External vault' : s.sync_type}</Badge>
+          <span className="sb-meta">last sync {formatDateTime(syncStatus?.last_scanned_at)}</span>
         </div>
       )}
-      {s.sync_type === 'local' && (
-        <form
-          style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            actions.saveSyncPath(s.id, syncPathValue);
-          }}
+      <div className="sb-source-foot">
+        <Button
+          variant="primary"
+          size="sm"
+          loading={scanning}
+          title="Ingest new and changed files from the whole source"
+          onClick={() => actions.scan(s.id)}
         >
-          <input
-            value={syncPathValue}
-            onChange={(e) => setSyncPath(e.target.value)}
-            placeholder="/path/to/your/Obsidian vault (source of truth)"
-            aria-label={`External vault path for ${s.name}`}
-            style={{ ...smallInput, flex: 1, minWidth: 200 }}
-          />
-          <button
-            type="submit"
-            className="btn btn-sm btn-ghost"
-            disabled={busy === `syncpath-${s.id}`}
-            title="Save this folder as the external vault that Copy Recent Notes mirrors into notes/"
-          >
-            {busy === `syncpath-${s.id}` ? 'Saving…' : '💾 Save'}
-          </button>
-        </form>
-      )}
-      <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
-        {s.sync_type !== 'none' && (
-          <button
-            type="button"
-            className="btn btn-sm btn-ghost"
-            disabled={busy === `sync-${s.id}`}
-            onClick={() => actions.sync(s.id)}
-          >
-            {busy === `sync-${s.id}` ? 'Syncing…' : s.sync_type === 'local' ? '📋 Copy Recent Notes' : '🔁 Sync now'}
-          </button>
-        )}
-        {/* One scan control: the whole source, or just the folder typed here. */}
-        <form
-          style={{ display: 'flex', gap: '0.4rem', flex: 1, minWidth: 240, flexWrap: 'wrap' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            actions.scan(s.id, scanFolder || undefined);
-          }}
-        >
-          <input
-            value={folder}
-            onChange={(e) => setFolder(e.target.value)}
-            placeholder="folder… (blank = whole source)"
-            aria-label={`Folder of ${s.name} to scan (blank scans everything)`}
-            style={{ ...smallInput, flex: 1, minWidth: 150 }}
-          />
-          <button
-            type="submit"
-            className="btn btn-sm btn-primary"
-            disabled={scanning}
-            title="Ingest new and changed files from the whole source, or only from the folder typed here"
-          >
-            {scanning ? 'Scanning…' : scanFolder ? '📁 Scan folder' : '▶ Scan now'}
-          </button>
-        </form>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          disabled={busy === `reindex-${s.id}`}
-          onClick={() => actions.reindex(s.id)}
-        >
-          {busy === `reindex-${s.id}` ? 'Reindexing…' : '⟳ Reindex'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          disabled={busy === `toggle-${s.id}`}
-          onClick={() => actions.toggle(s)}
-        >
-          {s.enabled ? 'Pause' : 'Resume'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-ghost"
-          aria-label={`Remove source ${s.name}`}
-          title="Remove source"
-          disabled={busy === `remove-${s.id}`}
-          onClick={() => actions.remove(s.id)}
-        >
-          🗑
-        </button>
+          {scanning ? 'Scanning…' : 'Scan now'}
+        </Button>
+        <Menu
+          label={`More actions for ${s.name}`}
+          items={menu}
+          placement="bottom-end"
+          trigger={(p) => (
+            <IconButton aria-label={`More actions for ${s.name}`} size="sm" {...p}>
+              <Ellipsis size={16} aria-hidden="true" />
+            </IconButton>
+          )}
+        />
       </div>
-    </div>
+
+      <Dialog
+        open={dialog === 'folder'}
+        title={`Scan a folder of ${s.name}`}
+        description="Ingest new and changed files from one folder, relative to the source root."
+        onClose={() => setDialog(null)}
+        busy={scanning}
+        size="sm"
+        footer={
+          <>
+            <Button onClick={() => setDialog(null)} disabled={scanning}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={scanning}
+              onClick={() => { actions.scan(s.id, folder.trim() || undefined); setDialog(null); }}
+            >
+              {folder.trim() ? 'Scan folder' : 'Scan whole source'}
+            </Button>
+          </>
+        }
+      >
+        <Field label="Folder" help="Leave blank to scan the whole source.">
+          <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="e.g. courses/algorithms" />
+        </Field>
+      </Dialog>
+
+      <Dialog
+        open={dialog === 'vault'}
+        title="External vault"
+        description="The folder that Copy recent notes mirrors into this source. Your external vault stays the source of truth."
+        onClose={() => setDialog(null)}
+        busy={busy === `syncpath-${s.id}`}
+        footer={
+          <>
+            <Button onClick={() => setDialog(null)}>Cancel</Button>
+            <Button
+              variant="primary"
+              loading={busy === `syncpath-${s.id}`}
+              onClick={() => { actions.saveSyncPath(s.id, syncPathValue); setDialog(null); }}
+            >
+              Save path
+            </Button>
+          </>
+        }
+      >
+        <Field label={`External vault path for ${s.name}`}>
+          <Input value={syncPathValue} onChange={(e) => setSyncPath(e.target.value)} placeholder="/path/to/your/Obsidian vault" />
+        </Field>
+      </Dialog>
+    </li>
   );
 }
 
 interface SourcesSectionProps {
-  sources: KbSource[];
+  sources: KbSource[] | undefined;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -163,46 +150,39 @@ interface SourcesSectionProps {
   onAddSource: () => void;
 }
 
-export function SourcesSection({
-  sources,
-  loading,
-  error,
-  onRetry,
-  busy,
-  syncStatuses,
-  actions,
-  onAddSource,
-}: SourcesSectionProps) {
+export function SourcesSection({ sources, loading, error, onRetry, busy, syncStatuses, actions, onAddSource }: SourcesSectionProps) {
+  let body;
+  if (loading) {
+    body = (
+      <div className="sb-source-grid" aria-busy="true">
+        <Skeleton height="7rem" />
+        <Skeleton height="7rem" />
+      </div>
+    );
+  } else if (error && !sources) {
+    body = <ErrorState compact title="Couldn’t load sources" message={error} onRetry={onRetry} />;
+  } else if (!sources || sources.length === 0) {
+    body = (
+      <EmptyState
+        compact
+        title="No knowledge sources yet"
+        description="Register your Obsidian vault folder (or any notes directory) to start ingesting."
+        action={<Button variant="primary" leadingIcon={<Plus size={14} aria-hidden="true" />} onClick={onAddSource}>Add source</Button>}
+      />
+    );
+  } else {
+    body = (
+      <ul className="sb-source-grid">
+        {sources.map((s) => (
+          <SourceCard key={s.id} source={s} busy={busy} syncStatus={syncStatuses[s.id]} actions={actions} />
+        ))}
+      </ul>
+    );
+  }
   return (
-    <section aria-labelledby="kb-sources-heading">
-      <h3 id="kb-sources-heading" style={{ margin: '0.75rem 0 0.5rem', fontSize: '0.95rem' }}>
-        🗂️ Sources
-      </h3>
-      {error && <InlineError message={`Could not load sources: ${error}`} onRetry={onRetry} />}
-      {loading ? (
-        <p role="status" style={mutedText}>
-          Loading…
-        </p>
-      ) : sources.length === 0 ? (
-        !error && (
-          <EmptyState
-            icon="🗂️"
-            title="No knowledge sources"
-            message="Register your Obsidian vault folder (or any notes directory) to start ingesting."
-            action={
-              <button type="button" className="btn btn-primary" onClick={onAddSource}>
-                Add Source
-              </button>
-            }
-          />
-        )
-      ) : (
-        <div className="card-grid">
-          {sources.map((s) => (
-            <SourceCard key={s.id} source={s} busy={busy} syncStatus={syncStatuses[s.id]} actions={actions} />
-          ))}
-        </div>
-      )}
+    <section className="sb-section" aria-label="Sources">
+      <SectionHeader level={2} title="Sources" description="Folders and vaults Cortex reads from." />
+      {body}
     </section>
   );
 }

@@ -31,7 +31,7 @@ from app.services.kb import review_strategies
 from app.services.kb import revision as revision_service
 from app.services.kb import sessions as sessions_service
 from app.services.kb import study_priority
-from app.services.kb.mastery import mastery_by_topic, progress_payload
+from app.services.kb.mastery import WEAK_LIST_STATES, mastery_by_topic, progress_payload
 from app.services.users import current_user
 
 router = APIRouter(prefix="/api", tags=["kb-study"])
@@ -335,11 +335,12 @@ def weak_topics(
             "topic_name": t.name,
             "subject_id": t.subject_id,
             "score": mastery[t.id]["score"],
-            "classification": mastery[t.id]["classification"],
+            "classification": mastery[t.id]["state"],
+            "state": mastery[t.id]["state"],
             "evidence": mastery[t.id]["evidence"],
         }
         for t in topics
-        if mastery[t.id]["classification"] in ("weak", "unknown")
+        if mastery[t.id]["state"] in WEAK_LIST_STATES
     ]
     # The one study-priority order (P6-18, rank_topics): the weakest-first mastery sort is not used here.
     priority = study_priority.topic_priorities(db, current_user.id, topics)

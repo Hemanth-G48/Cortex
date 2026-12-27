@@ -13,7 +13,7 @@ from app.models.kb.learning_event import LearningEvent
 from app.routers import kb_study
 from app.services.kb import study_priority as sp
 from app.services.kb import weekly_review
-from app.services.kb.mastery import mastery_by_topic
+from app.services.kb.mastery import WEAK_LIST_STATES, mastery_by_topic
 
 # (name, prerequisite, [(days ago, value), ...]) as in followup_scenarios.json, order
 TOPICS = [
@@ -66,7 +66,7 @@ def test_weak_topic_route_follows_rank_topics(db_session):
     db = db_session
     user, topics = _world(db)
     mastery = mastery_by_topic(db, user.id, [t.id for t in topics])
-    weak_ids = {t.id for t in topics if mastery[t.id]["classification"] in ("weak", "unknown")}
+    weak_ids = {t.id for t in topics if mastery[t.id]["state"] in WEAK_LIST_STATES}
     mastery_order = sorted(weak_ids, key=lambda i: mastery[i]["score"])
 
     body = kb_study.weak_topics(subject_id=None, limit=50, current_user=user, db=db)
@@ -81,7 +81,7 @@ def test_today_weak_areas_follow_rank_topics(db_session):
     db = db_session
     user, topics = _world(db)
     mastery = mastery_by_topic(db, user.id, [t.id for t in topics])
-    weak_ids = {t.id for t in topics if mastery[t.id]["classification"] in ("weak", "unknown")}
+    weak_ids = {t.id for t in topics if mastery[t.id]["state"] in WEAK_LIST_STATES}
 
     weak = [item["topic_id"] for item in weekly_review._weak_topics(db, user.id, limit=50)]
 

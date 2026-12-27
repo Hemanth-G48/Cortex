@@ -42,7 +42,7 @@ from app.services.kb import next_action as next_action_service
 from app.services.kb import revision as revision_service
 from app.services.kb import utcnow
 from app.services.kb.intel_state import delete_state, get_state, payload_of, put_state
-from app.services.kb.mastery import gates_for_topics, mastery_by_topic
+from app.services.kb.mastery import WEAK_LIST_STATES, gates_for_topics, mastery_by_topic
 from app.services.kb.preferences import preference_view
 
 logger = logging.getLogger(__name__)
@@ -277,7 +277,7 @@ def _practice_candidates(db: Session, user_id: int) -> list[dict]:
         c["readiness"] = 0.9
         c["reason"] = "because this weak topic has a ready practice set"
         c["confidence"] = CONF_PRACTICE
-        c["facts"] = {"classification": m.get("classification")}
+        c["facts"] = {"classification": m.get("state")}
         c["evidence_sources"] = [[f"topics:{topic.id}", _iso(topic.mastery_updated_at), f"Topic: {topic.name}"]]
         out.append(c)
     return out[:3]

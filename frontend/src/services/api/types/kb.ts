@@ -203,7 +203,9 @@ export interface KbMasteryTopic {
   name: string;
   score: number;
   score_pct: number;
+  /** XP-F2: gate state (the label users see). */
   classification: string;
+  state?: string;
   evidence: number;
 }
 

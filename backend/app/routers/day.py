@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import DayReview, User
+from app.schemas.intel import DayPlanProposal
 from app.services.day_plan import (
     _review_payload,
     accept_plan,
@@ -44,17 +45,14 @@ def post_plan_propose(
     return plan_day(db, current_user.id, day, mode="propose")
 
 
-@router.get("/plan/proposal")
+@router.get("/plan/proposal", response_model=DayPlanProposal | None)
 def get_plan_proposal(
     day: date | None = Query(default=None, alias="date"),
     current_user: User = Depends(current_user),
     db: Session = Depends(get_db),
-) -> dict:
-    """The stored proposal for ``day``, or 404."""
-    proposal = get_proposal(db, current_user.id, day)
-    if proposal is None:
-        raise HTTPException(status_code=404, detail="No plan proposal for this day")
-    return proposal
+) -> dict | None:
+    """The stored proposal for ``day`` (any status), or null when none exists."""
+    return get_proposal(db, current_user.id, day)
 
 
 @router.post("/plan/accept")

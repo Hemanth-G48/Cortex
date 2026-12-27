@@ -7,11 +7,30 @@ once and nothing is deduplicated.
 """
 
 from collections import defaultdict
-from typing import Dict, Iterable, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
 from app.models import ProjectTask, Task
+
+
+def checklist(db: Session, project_id: int) -> List[dict]:
+    """A project's checklist: its ProjectTask rows, then its Task rows, each listed once.
+
+    Rows are keyed by (kind, id). They are not matched by title: two different tasks can share
+    a title, and the two tables have no link key to say which rows are the same.
+    """
+    items = [
+        {"kind": "project_task", "id": t.id, "project_id": t.project_id,
+         "title": t.title, "completed": bool(t.completed)}
+        for t in db.query(ProjectTask).filter(ProjectTask.project_id == project_id).order_by(ProjectTask.id)
+    ]
+    items += [
+        {"kind": "task", "id": t.id, "project_id": t.project_id,
+         "title": t.title, "completed": t.status == "Completed"}
+        for t in db.query(Task).filter(Task.project_id == project_id).order_by(Task.id)
+    ]
+    return items
 
 
 def task_counts(db: Session, project_ids: Optional[Iterable[int]] = None) -> Dict[int, Tuple[int, int]]:

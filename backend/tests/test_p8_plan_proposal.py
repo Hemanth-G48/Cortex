@@ -284,13 +284,15 @@ def test_apply_supersedes_pending_proposal(client, db_session, monkeypatch):
     _seed_mixed(db_session, uid)
     client.post(f"/api/day/plan/propose?date={DAY}", headers=_auth(token))
     assert client.post(f"/api/day/plan?date={DAY}", headers=_auth(token)).status_code == 200
-    assert client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token)).status_code == 404
+    got = client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token))
+    assert got.status_code == 200 and got.json() is None  # applied: no pending proposal
 
 
-def test_no_pending_proposal_is_404_and_409(client, db_session, monkeypatch):
+def test_no_pending_proposal_is_200_null_and_accept_409(client, db_session, monkeypatch):
     _no_ai(monkeypatch)
     token = _signup(client)
-    assert client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token)).status_code == 404
+    got = client.get(f"/api/day/plan/proposal?date={DAY}", headers=_auth(token))
+    assert got.status_code == 200 and got.json() is None  # explicit "no proposal", not an error
     assert client.post(f"/api/day/plan/accept?date={DAY}", headers=_auth(token)).status_code == 409
 
 

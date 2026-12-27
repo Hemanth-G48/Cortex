@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -42,3 +42,15 @@ class ProjectTaskUpdate(BaseModel):
 class ProjectTaskResponse(ProjectTaskBase):
     id: int
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProjectChecklistItem(BaseModel):
+    """One checklist row: a ProjectTask (kind "project_task") or a Task linked by project_id ("task").
+
+    ``id`` is unique only within its kind, so the pair (kind, id) identifies the row.
+    """
+    kind: Literal["project_task", "task"]
+    id: int
+    project_id: int
+    title: str
+    completed: bool

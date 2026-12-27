@@ -604,6 +604,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   text-align: left;
   overflow: hidden;
   border: 0;
@@ -619,11 +620,17 @@
   gap: var(--ds-space-1);
   max-width: 100%;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .dt-cal-block-time {
   font-size: var(--ds-text-xs);
+  line-height: var(--ds-leading-snug);
   color: var(--ds-text-secondary);
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dt-cal-block[data-compact] .dt-cal-block-body {
   padding-top: 0;

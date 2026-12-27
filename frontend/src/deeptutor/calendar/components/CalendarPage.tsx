@@ -112,7 +112,7 @@ export default function CalendarPage() {
   const days = Array.from({ length: view === 'day' ? 1 : 7 }, (_, i) => addDays(first, i))
 
   // Open tasks to block time for. Same cache key as the Tasks page and the deadline reminders.
-  const tasks = useRequest(['tasks'], () => endpoints.tasks.list())
+  const tasks = useRequest(['tasks'], () => endpoints.tasks.list(), { staleTime: 15_000 })
   const openTasks = useMemo(
     () =>
       (tasks.data ?? [])

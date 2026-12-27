@@ -36,7 +36,8 @@ function browserNotify(title: string, body: string): void {
 /** Mounted once in the app shell. Renders nothing: reminders appear as design toasts. */
 export function CalendarRuntime() {
   const { toast } = useToast()
-  const opts = { pollMs: CHECK_INTERVAL_MS }
+  // staleTime: a page that mounts a moment later (Calendar, Tasks) reuses the list instead of refetching it.
+  const opts = { pollMs: CHECK_INTERVAL_MS, staleTime: 15_000 }
   const tasks = useRequest(['tasks'], () => endpoints.tasks.list(), opts)
   const assignments = useRequest(['assignments'], () => endpoints.assignments.list(), opts)
   const exams = useRequest(['exams'], () => endpoints.exams.list(), opts)

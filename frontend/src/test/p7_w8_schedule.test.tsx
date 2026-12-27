@@ -1,16 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { Schedule } from '../pages/Schedule';
 import { endpoints } from '../services/api';
-
-vi.mock('../components/layout/Header', () => ({ Header: () => null }));
-vi.mock('../components/timetable/TimetableGrid', () => ({ TimetableGrid: () => null }));
+import { renderE3 } from './e3Harness';
 
 vi.mock('../services/api', () => ({
   endpoints: {
-    schedule: { list: vi.fn(), create: vi.fn(), delete: vi.fn() },
-    courses: { list: vi.fn() },
+    schedule: { list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    courses: { list: vi.fn(), content: vi.fn() },
   },
 }));
 
@@ -22,19 +19,16 @@ describe('W8 accessibility: Schedule form', () => {
   });
 
   it('p7_form_fields_have_labels', async () => {
-    render(
-      <MemoryRouter>
-        <Schedule />
-      </MemoryRouter>,
-    );
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /New Event/ })[0]).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: /New Event/ })[0]);
+    renderE3(<Schedule />, { hub: 'courses', tab: 'timetable' });
+    fireEvent.click(await screen.findByRole('button', { name: 'New event' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New event' });
 
-    expect(screen.getByLabelText('Event title')).toBeInTheDocument();
-    expect(screen.getByLabelText('Day of week')).toBeInTheDocument();
-    expect(screen.getByLabelText('Start time')).toBeInTheDocument();
-    expect(screen.getByLabelText('End time')).toBeInTheDocument();
-    expect(screen.getByLabelText('Event type')).toBeInTheDocument();
-    expect(screen.getByLabelText('Location (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Event title/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Day of week')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Start time')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('End time')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Event type')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Location (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Course/)).toBeInTheDocument();
   });
 });

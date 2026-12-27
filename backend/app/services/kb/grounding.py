@@ -651,6 +651,13 @@ _CITE_MARK_RE = re.compile(r"\[source:\s*[^\]]+\]|\[\d+\]", re.IGNORECASE)
 _CLAIM_SPLIT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 # The app's own name is not a claim about the student's data ("in your Cortex data").
 _APP_TERMS = frozenset({"cortex"})
+# A number word that counts or names a source ("Note two", "two notes") labels the source; it is not a
+# data claim. Left in, it reads as the number 2 and fails numbers_match, which strips a cited conflict.
+_SOURCE_COUNT_RE = re.compile(
+    r"\b(?:notes?|sources?|documents?)\s+(?:one|two|three|four|five|six|seven|eight|nine|ten)\b"
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:notes?|sources?|documents?)\b",
+    re.IGNORECASE,
+)
 
 
 # Status claims: "was submitted", "handed in", "is mastered", "passed". Negated or question sentences are not claims.
@@ -703,6 +710,7 @@ def unsupported_data_claims(answer: str | None, evidence: str, facts: str | None
     for sentence in _CLAIM_SPLIT_RE.split(answer or ""):
         # A bullet marker is not a sentence start, so strip it before the capitalisation test in named_terms.
         claim = _LIST_LEAD_RE.sub("", _CITE_MARK_RE.sub("", sentence)).strip()
+        claim = _SOURCE_COUNT_RE.sub(" ", claim)
         if not claim:
             continue
         if _status_claim(claim) and not _status_supported(claim, fact_lines):

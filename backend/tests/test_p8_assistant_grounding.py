@@ -411,6 +411,20 @@ class TestClaimCheck:
         answer = "The essay is due 2026-01-15. Nodes hold values. The grade was 90."
         assert grounding.unsupported_data_claims(answer, evidence) == ["The essay is due 2026-01-15.", "The grade was 90."]
 
+    def test_source_count_words_are_not_data_claims(self):
+        # "two" in "Note two" or "Two notes" labels a source; it must not read as an unsupported number.
+        evidence = "The exam is on 12 March.\nThe exam is on 19 March."
+        kept = (
+            "Two notes give different dates: 12 March [source: notes/a.md] and 19 March [source: notes/b.md]. "
+            "Note two: the exam is on 19 March [source: notes/b.md]."
+        )
+        assert grounding.unsupported_data_claims(kept, evidence) == []
+        # Invented data is still caught, with or without a source word.
+        assert grounding.unsupported_data_claims("Two notes say the exam is on 2 May.", evidence) == [
+            "Two notes say the exam is on 2 May."]
+        assert grounding.unsupported_data_claims("Note two: the grade was 90.", "The grade was 85.") == [
+            "Note two: the grade was 90."]
+
 
 # --------------------------------------------------------------------------- #
 # No provider, KB_LOCAL_ONLY, budget exhausted

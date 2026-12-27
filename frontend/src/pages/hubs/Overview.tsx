@@ -1,10 +1,10 @@
 import { Hub } from '../../app/Hub';
 import { definePanels, named } from '../../app/hubPanels';
 
-// Hub stub (C1): every tab renders its existing page, so each old URL works from day one.
-// Owner D1 replaces a panel with its migrated, header-less component and clears `legacy`.
+// D1: the Overview renders header-less inside the hub's Page (title "Overview"; its actions come through
+// usePageActions), so `legacy` is off.
 const panels = definePanels([
-  { id: 'main', load: named(() => import('../Dashboard'), 'Dashboard') },
+  { id: 'main', load: named(() => import('../Dashboard'), 'Dashboard'), legacy: false },
 ]);
 
 export const OverviewHub = () => <Hub id="overview" panels={panels} />;

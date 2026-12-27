@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { RiskSection } from '../components/today/RiskSection';
+import { resetRequestCache } from '../data/testing';
 import { endpoints, type IntelRiskItem } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -69,6 +70,8 @@ describe('Academic risk (P8-04 view)', () => {
     const { unmount } = render(<RiskSection />);
     expect(screen.getByTestId('today-risk-loading')).toBeInTheDocument();
     unmount();
+    // The shared request cache would let the second mount join the first (never-resolving) request.
+    resetRequestCache();
 
     render(<RiskSection />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this section');

@@ -31,21 +31,25 @@ export const Sidebar = () => {
   useEffect(() => {
     endpoints.vault.summary().then(setSummary).catch(() => {});
     endpoints.habits.list().then((habits) => {
-      if (habits[0]) {
-        endpoints.habits.stats(habits[0].id)
-          .then((s) => setStreakGraph(s.streak_graph))
-          .catch(() => {});
-      }
+      // One stats request per habit: the first habit's streak graph comes from the same response
+      // as its statistics (it used to be fetched twice).
       Promise.all(
         habits.slice(0, 4).map((h) =>
           endpoints.habits.stats(h.id).then((s) => ({
-            habit: h.name,
-            records_this_month: s.records_this_month,
-            days_missed: s.days_missed,
-            is_new_record: s.is_new_record,
-          })),
+            stat: {
+              habit: h.name,
+              records_this_month: s.records_this_month,
+              days_missed: s.days_missed,
+              is_new_record: s.is_new_record,
+            },
+            graph: s.streak_graph,
+          })).catch(() => null), // one habit failing must not hide the others
         ),
-      ).then(setStats).catch(() => {});
+      ).then((rows) => {
+        const ok = rows.filter((r): r is NonNullable<typeof r> => r !== null);
+        setStats(ok.map((r) => r.stat));
+        if (rows[0]) setStreakGraph(rows[0].graph);
+      });
     }).catch(() => {});
 
     // Initial load of jobs + health.

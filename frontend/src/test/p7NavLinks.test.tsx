@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ContextType } from 'react';
 import { NavLinks } from '../components/widgets/NavLinks';
 import ProfileContext from '../context/ProfileContext';
+import { routePaths } from '../app/routes/table';
 
 // Routes that are not nav targets, placed by their parent (INFORMATION_ARCHITECTURE.md §3.1).
 // '/kb' is the legacy redirect (IA §5, R4).
@@ -18,6 +19,8 @@ const PLACED_ROUTES = new Set([
   '/book-gaps/:bookId',
   '/complete-profile',
   '/kb',
+  '/dashboard', // C1: redirect for URLs the backend search emits (no sidebar link)
+  '/curriculum', // C1: same
   '/design-system', // Stage B dev reference for the design layer: deliberately not in the navigation
 ]);
 
@@ -58,14 +61,8 @@ const readNav = (container: HTMLElement): NavEntry[] =>
     };
   });
 
-const appRoutePaths = (): string[] => {
-  const sources = import.meta.glob('../App.tsx', { query: '?raw', import: 'default', eager: true }) as Record<
-    string,
-    string
-  >;
-  const source = Object.values(sources)[0];
-  return [...source.matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
-};
+// C1: the route list moved from App.tsx source text to the app route table (app/routes).
+const appRoutePaths = (): string[] => routePaths();
 
 describe('NavLinks information architecture', () => {
   it('p7_nav_every_route_is_listed_or_placed', () => {

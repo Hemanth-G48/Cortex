@@ -1,0 +1,18 @@
+/* App frame: Page, Hub, PageState, NotFound. Tokens only. */
+.app-page { display: flex; flex-direction: column; min-width: 0; }
+.app-page-context {
+  display: flex; flex-direction: column; gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-3);
+}
+.app-page-context-title {
+  font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold);
+  color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: var(--ds-tracking-caps);
+}
+.app-hub-panel { padding-top: var(--ds-space-3); min-width: 0; }
+.app-hub-panel.is-legacy { padding-top: var(--ds-space-2); }
+.app-stale-note { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin-bottom: var(--ds-space-3); }
+.app-link-button {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--ds-primary);
+  text-decoration: underline; cursor: pointer;
+}
+.app-not-found { display: flex; flex-direction: column; gap: var(--ds-space-4); }

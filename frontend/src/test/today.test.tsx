@@ -287,3 +287,36 @@ describe('Today (daily loop)', () => {
     await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
   });
 });
+
+describe('Today load banner (P8-GD-A)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('says the server cannot be reached for a 502 and keeps the status only in a title', async () => {
+    vi.mocked(endpoints.kb.today.overview).mockRejectedValue(new Error('API 502: Bad Gateway'));
+    renderPage();
+    const text = await screen.findByText(/Could not load today/);
+    expect(text).toHaveTextContent('Cortex cannot reach the server. Check that it is running.');
+    expect(text.textContent).not.toContain('API 502');
+    expect(text).toHaveAttribute('title', 'API 502: Bad Gateway');
+  });
+
+  it('gives a 503 and a 504 the same plain wording', async () => {
+    vi.mocked(endpoints.kb.today.overview).mockRejectedValue(new Error('API 503: Service Unavailable'));
+    renderPage();
+    expect(await screen.findByText(/Cortex cannot reach the server/)).toHaveAttribute('title', 'API 503: Service Unavailable');
+  });
+
+  it('treats a network failure (no response at all) as unreachable', async () => {
+    vi.mocked(endpoints.kb.today.overview).mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    expect(await screen.findByText(/Cortex cannot reach the server/)).toBeInTheDocument();
+  });
+
+  it('keeps the real message for other errors', async () => {
+    vi.mocked(endpoints.kb.today.overview).mockRejectedValue(new Error('API 500: boom'));
+    renderPage();
+    expect(await screen.findByText('Could not load today: API 500: boom')).toBeInTheDocument();
+  });
+});

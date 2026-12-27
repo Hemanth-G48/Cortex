@@ -38,6 +38,28 @@ export const httpStatus = (e: unknown): number | null => {
   return m ? Number(m[1]) : null;
 };
 
+export const OFFLINE_TEXT = 'Cortex cannot reach the server. Check that it is running.';
+
+/**
+ * Text for a failed load. A 502, 503 or 504 (the server or its proxy is down) and a network failure
+ * mean the server cannot be reached: the plain wording shows and the raw message goes in `detail`
+ * (a title attribute). Any other error keeps its own message.
+ * shortcut: a network failure is matched by its message ("Failed to fetch", "NetworkError", "Load failed"), upgrade if a new browser words it differently.
+ */
+export const loadErrorText = (e: unknown, fallback: string): { text: string; detail: string | undefined } => {
+  const status = httpStatus(e);
+  const unreachable =
+    status === 502 || status === 503 || status === 504 ||
+    (e instanceof TypeError && /fetch|network|load failed/i.test(e.message));
+  if (!unreachable) return { text: errorMessage(e, fallback), detail: undefined };
+  return { text: OFFLINE_TEXT, detail: e instanceof Error ? e.message : undefined };
+};
+
+const ID_LIKE = /^[0-9a-f-]{16,}$/i;
+
+/** A title a person can read. An id or hash from the API shows as a plain label instead. */
+export const readableTitle = (title: string): string => (ID_LIKE.test(title.trim()) ? 'Untitled item' : title);
+
 export interface DismissedRecommendation {
   id: string;
   title: string;

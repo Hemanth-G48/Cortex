@@ -70,6 +70,7 @@ button.sj-card:hover { background: var(--ds-surface-hover); }
   border: 2px dashed var(--ds-border-strong); border-radius: var(--ds-radius-lg); background: var(--ds-surface);
   transition: background var(--ds-duration-fast) var(--ds-ease-standard), border-color var(--ds-duration-fast) var(--ds-ease-standard);
 }
+.sj-drop-compact { padding: var(--ds-space-4) var(--ds-space-4); }
 .sj-drop.is-over { border-color: var(--ds-primary); background: var(--ds-primary-subtle); }
 .sj-drop-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
 .sj-drop-hint { font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
@@ -107,8 +108,6 @@ button.sj-card:hover { background: var(--ds-surface-hover); }
 .sj-material-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .sj-material-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-medium); color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sj-upload { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-.sj-progress { height: var(--ds-space-1); border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden; width: 100%; max-width: 20rem; }
-.sj-progress > span { display: block; height: 100%; width: var(--sj-progress, 0%); background: var(--ds-primary); transition: width var(--ds-duration-slow) var(--ds-ease-standard); }
 .sj-pager { display: flex; justify-content: center; }
 
 /* Topics (syllabus profile workspace) */

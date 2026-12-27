@@ -1,168 +1,133 @@
-import { useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { useSubject } from '../hooks/useSubject';
-import { useToast } from '../hooks/useToast';
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Page } from '../app/Page';
+import { PageState } from '../app/PageState';
+import { useDocumentTitle } from '../app/useRouteMeta';
+import { useMutation } from '../data/useMutation';
+import { Badge, Breadcrumb, Button, Checkbox, EmptyState, SectionHeader, Skeleton } from '../design/ui';
+import { useSubject, type SubjectUnit } from '../hooks/useSubject';
+import { Summary } from '../components/summary/Summary';
 import { endpoints } from '../services/api';
 import type { SummaryGenerateResponse } from '../services/api';
-import { Summary } from '../components/summary/Summary';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
+import '../components/curriculum/curriculum.css';
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Curriculum subject page: its units, and one combined summary of the units you tick. Routed at /subjects/:id. */
 export const Subject = () => {
   const { id } = useParams<{ id: string }>();
   const subjectId = Number(id);
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  const { subject, units, loading, error } = useSubject(subjectId);
-
+  const { subject, units } = useSubject(subjectId);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [generating, setGenerating] = useState(false);
   const [summary, setSummary] = useState<SummaryGenerateResponse | null>(null);
+  useDocumentTitle(subject.data?.name);
 
-  const toggle = (unitId: number) => {
+  const generate = useMutation((ids: number[]) => endpoints.summaries.generate(ids), {
+    success: (r) => (r.cached ? 'Loaded the saved summary' : 'Summary generated'),
+    error: "Couldn't generate the summary",
+  });
+
+  const toggle = (unitId: number) =>
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(unitId)) next.delete(unitId);
       else next.add(unitId);
       return next;
     });
-  };
 
-  const generateSummary = async () => {
+  const onGenerate = async () => {
     const ids = [...selected].sort((a, b) => a - b);
     if (ids.length === 0) return;
-    setGenerating(true);
     setSummary(null);
-    try {
-      const res = await endpoints.summaries.generate(ids);
-      setSummary(res);
-      toast(res.cached ? 'Loaded from cache' : 'Summary generated', res.cached ? 'info' : 'success');
-    } catch {
-      toast('Could not generate summary', 'error');
-    } finally {
-      setGenerating(false);
-    }
+    const r = await generate.mutate(ids);
+    if (r.ok) setSummary(r.data);
   };
 
-  if (loading) {
-    return (
-      <div className="fade-in">
-        <Header title="Subject" />
-        <SkeletonCard />
-      </div>
-    );
-  }
+  const unitRows: SubjectUnit[] = useMemo(() => units.data ?? [], [units.data]);
+  const s = subject.data;
+  const breadcrumb = (
+    <Breadcrumb items={[{ label: 'Subjects', to: '/subjects' }, { label: 'Catalogue', to: '/subjects?tab=catalogue' }, { label: s?.code ?? 'Subject' }]} />
+  );
 
-  if (error || !subject) {
+  if (subject.status === 'error' && subject.error?.status === 404) {
     return (
-      <div className="fade-in">
-        <Header title="Subject" />
-        <EmptyState icon="📘" title="Subject not found" message={error || 'This subject may have been removed.'}
-          action={<Link className="btn btn-primary" to="/browse">Back to browse</Link>} />
-      </div>
+      <Page title="Subject" breadcrumb={breadcrumb}>
+        <EmptyState
+          title="Subject not found"
+          description="This subject may have been removed from the catalogue."
+          action={<Link className="ds-btn ds-btn-primary ds-btn-md" to="/subjects?tab=catalogue"><span className="ds-btn-label">Back to the catalogue</span></Link>}
+        />
+      </Page>
     );
   }
 
   return (
-    <div className="fade-in">
-      <Header title={subject.name} />
-
-      <nav aria-label="Breadcrumb" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem', display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Link to="/browse" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Browse</Link>
-        <span>/</span>
-        <span>{subject.code}</span>
-      </nav>
-
-      <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{subject.name}</div>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-              <span className="badge" style={{ color: 'var(--info)' }}>{subject.code}</span>
-              {subject.semester != null && <span>Semester {subject.semester}</span>}
-              <span>{subject.credits} credits</span>
-              <span>{subject.unit_count} units</span>
+    <Page title={s?.name ?? 'Subject'} description={s?.description ?? undefined} breadcrumb={breadcrumb}>
+      <div className="sj">
+        <PageState request={subject} what="subject" skeleton={<Skeleton height="2rem" width="50%" />} isEmpty={() => false}>
+          {(sub) => (
+            <div className="sj-meta">
+              <Badge icon={false} variant="outline">{sub.code}</Badge>
+              {sub.semester != null && <span className="sj-meta-item">Semester {sub.semester}</span>}
+              <span className="sj-meta-item">{plural(sub.credits, 'credit')}</span>
+              <span className="sj-meta-item">{plural(sub.unit_count, 'unit')}</span>
             </div>
-          </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('/browse')}>← Back</button>
-        </div>
-        {subject.description && (
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.75rem', lineHeight: 1.5 }}>{subject.description}</p>
-        )}
-      </div>
-
-      {/* Units */}
-      <div className="page-section">
-        <h2>Units</h2>
-        {!units || units.length === 0 ? (
-          <EmptyState icon="📚" title="No units yet" message="This subject has no units — check back soon." />
-        ) : (
-          <div className="card-grid">
-            {units.map((u) => {
-              const checked = selected.has(u.id);
-              return (
-                <div key={u.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                    <span className="badge" style={{ background: 'var(--bg-hover)' }}>Unit {u.unit_number}</span>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select unit ${u.unit_number} for summary`}
-                        checked={checked}
-                        onChange={() => toggle(u.id)}
-                      />
-                      Summarize
-                    </label>
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{u.name}</div>
-                  {u.description && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {u.description}
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{u.material_count} materials</span>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate(`/units/${u.id}`)}>
-                      Open →
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Multi-unit summary */}
-      <div className="page-section">
-        <h2>Generate Summary</h2>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '1rem' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-            {selected.size === 0 ? 'Tick units above to combine into one summary.' : `${selected.size} unit${selected.size > 1 ? 's' : ''} selected`}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => void generateSummary()}
-            disabled={selected.size === 0 || generating}
-          >
-            {generating ? 'Generating…' : '✨ Generate Summary'}
-          </button>
-          {selected.size > 0 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(new Set())}>Clear</button>
           )}
-        </div>
-        {summary && (
-          <Summary
-            title={selected.size > 1 ? `Summary of ${selected.size} units` : `Unit ${(units ?? []).find((u) => u.id === [...selected][0])?.unit_number ?? ''}`.trim()}
-            content={summary.summary.content}
-            keyPoints={summary.summary.key_points}
-            cached={summary.cached}
-          />
+        </PageState>
+
+        <section className="sj-section" aria-label="Units">
+          <SectionHeader level={2} title="Units" description="Open a unit for its materials, quiz and summary, or tick units to summarise them together." />
+          <PageState
+            request={units}
+            what="units"
+            skeleton={<div className="sj-units-grid">{[0, 1, 2].map((k) => <Skeleton key={k} height="7rem" />)}</div>}
+            empty={{ title: 'No units yet', description: 'This subject has no units. Units are added by the owner account.' }}
+          >
+            {(rows) => (
+              <div className="sj-units-grid">
+                {rows.map((u) => (
+                  <div key={u.id} className={`sj-unit-card${selected.has(u.id) ? ' is-selected' : ''}`}>
+                    <div className="sj-unit-card-top">
+                      <Badge icon={false} variant="outline">{`Unit ${u.unit_number}`}</Badge>
+                      <Checkbox label="Summarize" aria-label={`Select unit ${u.unit_number} for summary`} checked={selected.has(u.id)} onChange={() => toggle(u.id)} />
+                    </div>
+                    <span className="sj-unit-card-name">{u.name}</span>
+                    {u.description && <span className="sj-unit-card-desc">{u.description}</span>}
+                    <div className="sj-unit-card-foot">
+                      <span className="sj-meta-item sj-muted">{u.material_count === null ? 'Materials unavailable' : `${u.material_count} materials`}</span>
+                      <Link className="ds-btn ds-btn-secondary ds-btn-sm" to={`/units/${u.id}`} aria-label={`Open unit ${u.unit_number}: ${u.name}`}>
+                        <span className="ds-btn-label">Open</span>
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </PageState>
+        </section>
+
+        {unitRows.length > 0 && (
+          <section className="sj-section" aria-label="Combined summary">
+            <SectionHeader level={2} title="Generate a summary" description="Combine the ticked units into one summary. The result is saved, so asking again for the same units is instant." />
+            <div className="sj-row">
+              <Button variant="primary" loading={generate.isPending} disabled={selected.size === 0} onClick={() => void onGenerate()}>Generate summary</Button>
+              {selected.size > 0 && <Button variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>}
+              <span className="sj-note" role="status">
+                {selected.size === 0 ? 'Tick units above to combine them into one summary.' : `${plural(selected.size, 'unit')} selected`}
+              </span>
+            </div>
+            {summary && (
+              <Summary
+                title={selected.size > 1 ? `Summary of ${selected.size} units` : `Unit ${unitRows.find((u) => u.id === [...selected][0])?.unit_number ?? ''}`.trim()}
+                content={summary.summary.content}
+                keyPoints={summary.summary.key_points}
+                cached={summary.cached}
+              />
+            )}
+          </section>
         )}
       </div>
-    </div>
+    </Page>
   );
 };
 

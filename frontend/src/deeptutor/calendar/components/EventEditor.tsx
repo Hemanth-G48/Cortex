@@ -158,11 +158,13 @@ export function EventEditor({
         </div>
 
         <div className="dt-cal-form-grid">
-          <Switch
-            label={t('All day')}
-            checked={draft.allDay}
-            onChange={e => setDraft(withAllDay(draft, e.target.checked))}
-          />
+          <div className="dt-cal-switch">
+            <Switch
+              label={t('All day')}
+              checked={draft.allDay}
+              onChange={e => setDraft(withAllDay(draft, e.target.checked))}
+            />
+          </div>
           <Field label={t('Repeat')}>
             <Select
               value={preset}
@@ -274,17 +276,17 @@ export function EventEditor({
           </fieldset>
         )}
 
-        <Field label={t('Calendar')}>
-          <Select value={calendarId} onChange={e => change({ calendarId: e.target.value })}>
-            {calendars.map(c => (
-              <option key={c.id} value={c.id}>
-                {calendarName(c, t)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <div className="dt-cal-colors" role="radiogroup" aria-label={t('Event color')}>
+        <div className="dt-cal-form-grid">
+          <Field label={t('Calendar')}>
+            <Select value={calendarId} onChange={e => change({ calendarId: e.target.value })}>
+              {calendars.map(c => (
+                <option key={c.id} value={c.id}>
+                  {calendarName(c, t)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="dt-cal-colors" role="radiogroup" aria-label={t('Event color')}>
           <button
             type="button"
             role="radio"
@@ -309,12 +311,13 @@ export function EventEditor({
             />
           ))}
         </div>
+        </div>
 
         <Field label={t('Location')}>
           <Input placeholder={t('Add location')} value={draft.location} maxLength={300} onChange={e => change({ location: e.target.value })} />
         </Field>
         <Field label={t('Notes')}>
-          <Textarea placeholder={t('Add notes')} rows={3} maxLength={5000} value={draft.notes} onChange={e => change({ notes: e.target.value })} />
+          <Textarea placeholder={t('Add notes')} rows={2} maxLength={5000} value={draft.notes} onChange={e => change({ notes: e.target.value })} />
         </Field>
 
         <div className="dt-cal-reminders" role="group" aria-label={t('Reminders')}>

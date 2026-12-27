@@ -131,6 +131,9 @@
 .dt-cal-rail-foot {
   margin-top: auto;
 }
+.dt-cal-rail > .dt-cal-rail-section > .ds-btn {
+  align-self: flex-start;
+}
 .dt-cal-note {
   font-size: var(--ds-text-xs);
   line-height: var(--ds-leading-snug);
@@ -362,13 +365,14 @@
 .dt-cal-tasks {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2) var(--ds-space-3);
+  gap: var(--ds-space-3);
   padding: var(--ds-space-2) var(--ds-space-4);
   border-bottom: 1px solid var(--ds-border);
   flex-shrink: 0;
 }
 .dt-cal-tasks-label {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: var(--ds-text-xs);
   font-weight: var(--ds-weight-semibold);
   text-transform: uppercase;
@@ -378,13 +382,16 @@
 .dt-cal-tasks-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--ds-space-1);
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   gap: var(--ds-space-2);
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .dt-cal-task {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: var(--ds-space-1);
@@ -412,7 +419,8 @@
   white-space: nowrap;
 }
 .dt-cal-tasks-hint {
-  margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: var(--ds-text-xs);
   color: var(--ds-text-muted);
 }
@@ -902,7 +910,16 @@
 .dt-cal-form {
   display: flex;
   flex-direction: column;
-  gap: var(--ds-space-4);
+  gap: var(--ds-space-3);
+  /* The dialog never outgrows a 768px-high window: the form scrolls, the footer stays. */
+  max-height: calc(100dvh - 14rem);
+  overflow-y: auto;
+  padding: 2px;
+}
+.dt-cal-switch {
+  display: flex;
+  align-items: center;
+  min-height: var(--ds-control-md);
 }
 .dt-cal-form-grid {
   display: grid;

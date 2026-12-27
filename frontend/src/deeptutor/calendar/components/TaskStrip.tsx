@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import { Button, Dialog, Field, IconButton, Input, Select, Tooltip } from '../../../design/ui'
 import { Calendar } from '../../../design/icons'
 import { localIso } from '../../../utils/localDate'
+import { formatDate, fromDateKey } from '../model/dates'
 import { setTaskDragData, TASK_BLOCK_MINUTES, type DraggedTask } from '../taskDrag'
 
 export interface StripTask extends DraggedTask {
@@ -36,7 +37,9 @@ export function TaskStrip({
   const shown = tasks.slice(0, SHOWN)
   return (
     <section className="dt-cal-tasks" aria-label="Tasks to schedule">
-      <h2 className="dt-cal-tasks-label">Tasks to schedule</h2>
+      <h2 className="dt-cal-tasks-label" title="Drag a task onto the grid, or press its calendar button to pick a time">
+        Tasks to schedule
+      </h2>
       <ul className="dt-cal-tasks-list">
         {shown.map(task => (
           <li
@@ -48,7 +51,9 @@ export function TaskStrip({
             <span className="dt-cal-task-title" title={task.title}>
               {task.title}
             </span>
-            {task.due_date && <span className="dt-cal-task-due">Due {task.due_date}</span>}
+            {task.due_date && (
+              <span className="dt-cal-task-due">Due {formatDate(fromDateKey(task.due_date), 'en', { month: 'short', day: 'numeric' })}</span>
+            )}
             <Tooltip content="Schedule on the calendar">
               <IconButton
                 size="sm"
@@ -63,11 +68,10 @@ export function TaskStrip({
         ))}
       </ul>
       <p className="dt-cal-tasks-hint">
-        Drag a task onto the grid, or use Schedule.
+        <span className="ds-sr-only">Drag a task onto the grid, or press its calendar button to pick a time. </span>
         {tasks.length > SHOWN && (
           <>
-            {' '}
-            {tasks.length - SHOWN} more in <Link to="/tasks">Tasks</Link>.
+            +{tasks.length - SHOWN} more in <Link to="/tasks">Tasks</Link>
           </>
         )}
       </p>

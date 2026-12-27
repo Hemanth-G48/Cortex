@@ -59,8 +59,8 @@ export function CalendarRail({
       <section className="dt-cal-rail-section" aria-labelledby="dt-cal-calendars-label">
         <div className="dt-cal-rail-label">
           <h2 id="dt-cal-calendars-label">{t('Calendars')}</h2>
-          <Button size="sm" variant="ghost" leadingIcon={<Download size={14} aria-hidden />} onClick={onExportAll}>
-            {t('Export all calendars')}
+          <Button size="sm" variant="ghost" aria-label={t('Export all calendars')} leadingIcon={<Download size={14} aria-hidden />} onClick={onExportAll}>
+            {t('Export all')}
           </Button>
         </div>
         <ul className="dt-cal-calendar-list">

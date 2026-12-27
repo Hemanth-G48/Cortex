@@ -63,14 +63,14 @@ export function EventDetails({
       onClose={onClose}
       footer={
         <>
-          <Button variant="danger" leadingIcon={<Trash2 size={16} aria-hidden />} onClick={onDelete} disabled={busy}>
-            {t('Delete event')}
+          <Button variant="danger" aria-label={t('Delete event')} leadingIcon={<Trash2 size={16} aria-hidden />} onClick={onDelete} disabled={busy}>
+            {t('Delete')}
           </Button>
           <Button variant="secondary" leadingIcon={<Copy size={16} aria-hidden />} onClick={onDuplicate} disabled={busy}>
             {t('Duplicate')}
           </Button>
-          <Button variant="primary" leadingIcon={<Pencil size={16} aria-hidden />} onClick={onEdit} disabled={busy}>
-            {t('Edit event')}
+          <Button variant="primary" aria-label={t('Edit event')} leadingIcon={<Pencil size={16} aria-hidden />} onClick={onEdit} disabled={busy}>
+            {t('Edit')}
           </Button>
         </>
       }

@@ -1,4 +1,6 @@
 import type { ProgressReport } from '../../services/api';
+import { QcProgress } from './Progress';
+import './quest-centre.css';
 
 interface Props {
   progress: ProgressReport | null;
@@ -11,26 +13,14 @@ const BARS: { key: keyof ProgressReport; label: string }[] = [
   { key: 'day', label: 'Day' },
 ];
 
-/**
- * Macroscopic progress bars (Year / Month / Week / Day) fed by the
- * /quest-centre/progress endpoint.
- */
-export const ProgressBarsQC = ({ progress }: Props) => {
-  return (
-    <div className="qc-card qc-progress-bars">
-      <div className="qc-card-title">Progress</div>
-      {BARS.map(({ key, label }) => {
-        const value = progress ? progress[key] : 0;
-        return (
-          <div key={key} className="qc-pb-row">
-            <span className="qc-pb-label">{label}</span>
-            <div className="qc-xp-bar" role="progressbar" aria-label={`${label} progress`} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-              <div className="qc-xp-fill" style={{ width: `${value}%` }} />
-            </div>
-            <span className="qc-pb-value">{value}%</span>
-          </div>
-        );
-      })}
+/** Year / Month / Week / Day progress from /quest-centre/progress. Renders its own card and title. */
+export const ProgressBarsQC = ({ progress }: Props) => (
+  <section className="qc-card" aria-label="Progress">
+    <h2 className="qc-card-title">Progress</h2>
+    <div className="qc-bars">
+      {BARS.map(({ key, label }) => (
+        <QcProgress key={key} value={progress ? progress[key] : 0} label={label} />
+      ))}
     </div>
-  );
-};
+  </section>
+);

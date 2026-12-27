@@ -1,0 +1,163 @@
+/* D2 (Tasks, Projects, Board, Goals): tokens only. Prefixes: tk- tasks, pj- projects, bd- board, gl- goals. */
+
+/* Page rhythm */
+.tk-page { display: flex; flex-direction: column; gap: var(--ds-space-5); min-width: 0; }
+.tk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+.tk-panel {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4); min-width: 0;
+}
+.tk-panel-flush { padding: 0; overflow: hidden; }
+.tk-muted { color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
+.tk-note { color: var(--ds-text-secondary); font-size: var(--ds-text-sm); margin: 0; }
+
+/* Forms (task / project / goal dialogs) */
+.tk-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.tk-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3) var(--ds-space-4); }
+@media (max-width: 36rem) { .tk-form-grid { grid-template-columns: 1fr; } }
+
+/* List head + quick add */
+.tk-list-head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-4); border-bottom: 1px solid var(--ds-border);
+}
+.tk-list-count { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); font-variant-numeric: tabular-nums; }
+.tk-quickadd {
+  display: flex; flex-direction: column; gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-4); background: var(--ds-surface-sunken); border-bottom: 1px solid var(--ds-border);
+}
+.tk-quickadd-row { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; align-items: center; }
+.tk-quickadd-row .ds-input { flex: 1 1 12rem; min-width: 0; }
+.tk-quickadd-msg { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); margin: 0; }
+.tk-quickadd-msg.is-error { color: var(--ds-danger); }
+
+/* Task rows */
+.tk-items { list-style: none; margin: 0; padding: 0; }
+.tk-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-4); border-bottom: 1px solid var(--ds-border);
+  transition: background var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.tk-row:last-child { border-bottom: 0; }
+.tk-row:hover { background: var(--ds-surface-hover); }
+.tk-row[draggable='true'] { cursor: grab; }
+.tk-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.tk-main .ds-choice { min-width: 0; }
+.tk-title { font-size: var(--ds-text-md); color: var(--ds-text); overflow-wrap: anywhere; }
+.tk-row.is-done .tk-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.tk-sub { font-size: var(--ds-text-xs); color: var(--ds-text-muted); padding-left: var(--ds-space-6); }
+.tk-meta { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; justify-content: flex-end; }
+.tk-due { font-size: var(--ds-text-xs); color: var(--ds-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tk-actions { display: flex; align-items: center; gap: var(--ds-space-1); }
+.tk-done { border-top: 1px solid var(--ds-border); }
+.tk-done > summary {
+  cursor: pointer; padding: var(--ds-space-3) var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-secondary);
+  border-radius: var(--ds-radius-md);
+}
+.tk-done > summary:hover { background: var(--ds-surface-hover); }
+.tk-empty-filter { padding: var(--ds-space-6) var(--ds-space-4); text-align: center; }
+
+/* Loading skeleton */
+.tk-skeleton-rows { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+
+/* Vault captures (read-only) */
+.tk-captures { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: var(--ds-space-3) 0 0; padding: 0; list-style: none; }
+.tk-captures li { font-size: var(--ds-text-sm); color: var(--ds-text); padding: var(--ds-space-1) 0; border-bottom: 1px solid var(--ds-border); }
+.tk-captures li:last-child { border-bottom: 0; }
+
+@media (max-width: 52rem) {
+  .tk-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tk-meta { grid-column: 1 / -1; justify-content: flex-start; padding-left: var(--ds-space-6); }
+}
+
+/* Progress bar (projects, goals). Width comes from --tk-pct set inline as data. Percentage is also given in words next to it. */
+.tk-progress { height: var(--ds-space-2); border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden; }
+.tk-progress-fill { display: block; height: 100%; width: var(--tk-pct, 0%); background: var(--ds-primary); border-radius: var(--ds-radius-full); transition: width var(--ds-duration-base) var(--ds-ease-standard); }
+.tk-progress.is-done .tk-progress-fill { background: var(--ds-success); }
+
+/* Projects */
+.pj-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: var(--ds-space-4); }
+.pj-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.pj-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
+.pj-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pj-link { color: var(--ds-text); text-decoration: none; }
+.pj-link:hover { color: var(--ds-primary); text-decoration: underline; }
+.pj-desc { margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-text-sm); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pj-meta { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; min-height: var(--ds-space-5); }
+.pj-progress-wrap { display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.pj-actions { display: flex; justify-content: flex-end; gap: var(--ds-space-1); margin-top: auto; }
+
+/* Board (Projects hub, Board tab) */
+.bd-top { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.bd-subsection { margin-top: var(--ds-space-4); }
+.bd-streaks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--ds-space-1) var(--ds-space-4); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.bd-links { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+.bd-legacy-title { font-size: var(--ds-text-2xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); padding: var(--ds-space-3) 0; }
+
+.bd-tasks { list-style: none; margin: var(--ds-space-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.bd-task {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3);
+  padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-bg);
+}
+.bd-task-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.bd-task-title { color: var(--ds-text); overflow-wrap: anywhere; }
+.bd-task.is-done .bd-task-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.bd-task-side { display: flex; align-items: center; gap: var(--ds-space-2); flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+
+.bd-weekstrip { list-style: none; margin: 0 0 var(--ds-space-3); padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-2); }
+.bd-weekday { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-1); text-align: center; }
+.bd-weekday-name { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); }
+
+.bd-week { list-style: none; margin: var(--ds-space-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-2); }
+.bd-week-link { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.bd-day { background: var(--ds-bg); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); padding: var(--ds-space-2); min-height: 7.5rem; min-width: 0; }
+.bd-day.is-today { border-color: var(--ds-primary); background: var(--ds-primary-subtle); }
+.bd-day-label { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); margin-bottom: var(--ds-space-2); }
+.bd-day-today { color: var(--ds-primary); }
+.bd-day-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.bd-chip { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-2); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); font-size: var(--ds-text-xs); min-width: 0; }
+.bd-chip-title { color: var(--ds-text); overflow-wrap: anywhere; }
+.bd-chip.is-done .bd-chip-title { color: var(--ds-text-muted); text-decoration: line-through; }
+
+.bd-projects-section { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.bd-project { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.bd-detail { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.bd-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.bd-checklist li.is-done .tk-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.bd-addrow { display: flex; gap: var(--ds-space-2); align-items: flex-start; }
+.bd-addrow .ds-field { flex: 1; }
+.bd-heatmap-item { width: 17.5rem; }
+
+/* ---- Goals and Plan (gl-) ---- */
+.gl-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-card.is-done .gl-title { color: var(--ds-text-muted); }
+.gl-title { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.gl-meta { margin: 0; }
+.gl-bar { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.gl-bar .tk-progress { flex: 1; min-width: 4rem; }
+.gl-pct { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.gl-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ds-space-2); }
+.gl-stepper { display: inline-flex; gap: var(--ds-space-1); }
+.gl-foot { display: flex; justify-content: flex-end; gap: var(--ds-space-1); border-top: 1px solid var(--ds-border); padding-top: var(--ds-space-2); margin-top: auto; }
+.gl-done > summary { cursor: pointer; font-weight: var(--ds-weight-semibold); color: var(--ds-text); display: flex; align-items: center; gap: var(--ds-space-2); margin-bottom: var(--ds-space-3); }
+.gl-done[open] > summary { margin-bottom: var(--ds-space-3); }
+
+.gl-suggest { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.gl-group { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.gl-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap; }
+.gl-group-head h2 { margin: 0; }
+.gl-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.gl-row { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(8rem, 1fr) auto; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-bg); }
+.gl-row-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.gl-row-title { color: var(--ds-text); overflow-wrap: anywhere; }
+.gl-row.is-done .gl-row-title { color: var(--ds-text-muted); text-decoration: line-through; }
+.gl-row-actions { display: flex; gap: var(--ds-space-1); }
+@media (max-width: 52rem) {
+  .gl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .gl-row .gl-bar { grid-column: 1 / -1; }
+}
+.gl-row-badge { min-width: 5.5rem; display: flex; justify-content: flex-start; }
+
+/* Selects in a FilterBar size to their content (the base control is full width and would stack). */
+.tk-page .ds-filterbar .ds-select { width: auto; }

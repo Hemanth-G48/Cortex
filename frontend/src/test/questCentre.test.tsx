@@ -38,9 +38,9 @@ describe('StatusWindowWidget', () => {
     );
 
     expect(screen.getByText('Alex')).toBeInTheDocument();
-    expect(screen.getByLabelText('Level 3')).toBeInTheDocument();
+    expect(screen.getByText('Level 3')).toBeInTheDocument();
     expect(screen.getByText('1,250')).toBeInTheDocument();
-    expect(screen.getByLabelText('3 day streak')).toBeInTheDocument();
+    expect(screen.getByText('3 day streak')).toBeInTheDocument();
     expect(screen.getByText('750 XP left to next level')).toBeInTheDocument();
   });
 

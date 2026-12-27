@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import { Skeleton } from '../../design/ui';
 import type { NextAction } from './dashUtils';
+import './dash.css';
 
 interface NextBestActionProps {
   action: NextAction | null;
@@ -12,38 +14,37 @@ interface NextBestActionProps {
 export const NextBestAction = ({ action, loading, incomplete }: NextBestActionProps) => {
   let body;
   if (loading) {
-    body = <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }} role="status">Finding your next action…</p>;
+    body = (
+      <div role="status" aria-busy="true">
+        <span className="ds-sr-only">Finding your next action…</span>
+        <Skeleton height="1.25rem" width="40%" />
+      </div>
+    );
   } else if (action) {
     body = (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '1rem', fontWeight: 700 }}>{action.title}</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
+      <div className="md-next-row">
+        <div>
+          <div className="md-next-title">{action.title}</div>
+          <div className="md-body">
             Why: {action.reason}{action.meta ? ` · ${action.meta}` : ''}
           </div>
         </div>
-        <Link className="btn btn-primary btn-sm" to={action.cta.to}>▶ {action.cta.label}</Link>
+        <Link className="ds-btn ds-btn-primary ds-btn-md" to={action.cta.to}>{action.cta.label}</Link>
       </div>
     );
   } else if (incomplete) {
     body = (
-      <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--danger)' }} role="alert">
+      <p className="md-inline-status is-error" role="alert">
         Some data did not load, so there is no suggestion yet. Retry the failed sections below.
       </p>
     );
   } else {
-    body = <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Nothing urgent. Pick something to study or plan tomorrow.</p>;
+    body = <p className="md-body">Nothing urgent. Pick something to study or plan tomorrow.</p>;
   }
 
   return (
-    <section
-      className="card"
-      aria-label="Next best action"
-      style={{ padding: '0.9rem 1.25rem', marginBottom: '1rem', borderLeft: '3px solid var(--accent)' }}
-    >
-      <div style={{ fontSize: '0.7rem', fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
-        🎯 Next best action
-      </div>
+    <section className="md-card is-accent" aria-label="Next best action">
+      <div className="ds-eyebrow">Next best action</div>
       {body}
     </section>
   );

@@ -4,10 +4,12 @@
  * keyboard access. Basic rendering is covered by knowledgeBase.test.tsx.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { KnowledgeBase } from '../pages/KnowledgeBase';
 import { usePolling } from '../hooks/usePolling';
+import { renderSb } from './renderSecondBrain';
+import { ApiError } from '../data/errors';
 
 const api = vi.hoisted(() => {
   const source = {
@@ -120,12 +122,15 @@ vi.mock('../services/api', () => ({
 
 const Location = () => <output data-testid="location">{useLocation().search}</output>;
 
+// The library is a hub tab: it renders inside the hub's Page (header actions) at `?tab=library` plus the given params.
 const renderPage = (url = '/knowledge-base') =>
-  render(
-    <MemoryRouter initialEntries={[url]}>
+  renderSb(
+    <>
       <KnowledgeBase />
       <Location />
-    </MemoryRouter>,
+    </>,
+    'library',
+    url.split('?')[1],
   );
 
 const search = () => screen.getByTestId('location').textContent ?? '';
@@ -284,6 +289,8 @@ describe('Knowledge Base URL state', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'hello' });
     expect(api.documentsGet).toHaveBeenCalledWith(10);
+    // Chunks load with the Content tab; the drawer opens on Overview.
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'Content' }));
     expect(await within(dialog).findByText('chunk text')).toBeInTheDocument();
     expect(search()).toContain('status=unchanged');
   });
@@ -316,7 +323,7 @@ describe('Knowledge Base search', () => {
     await screen.findByText('hello');
 
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'firewall' } });
-    fireEvent.submit(screen.getByRole('search'));
+    fireEvent.submit(screen.getByLabelText('Search documents').closest('form')!);
 
     await waitFor(() =>
       expect(api.searchRun).toHaveBeenCalledWith('firewall', expect.objectContaining({ source_id: 1 })),
@@ -339,7 +346,7 @@ describe('Knowledge Base search', () => {
     await screen.findByText('hello');
 
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'firewall' } });
-    fireEvent.submit(screen.getByRole('search'));
+    fireEvent.submit(screen.getByLabelText('Search documents').closest('form')!);
 
     expect(await screen.findByText('Loading documents…')).toBeInTheDocument();
     expect(screen.queryByText('hello')).not.toBeInTheDocument();
@@ -375,24 +382,26 @@ describe('Knowledge Base search', () => {
 
 describe('Knowledge Base states', () => {
   it('shows an error with retry when documents fail to load, not an empty vault', async () => {
-    api.documentsList.mockRejectedValueOnce(new Error('server down'));
+    api.documentsList.mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'server down', message: 'API 400: server down' }));
     renderPage();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not load documents: server down');
+    // Scoped to the Documents section: the Intelligence panel can show its own error on this page.
+    const alert = within(await screen.findByRole('region', { name: 'Documents' })).getByRole('alert');
+    expect(alert).toHaveTextContent('server down');
+    expect(alert).toHaveTextContent(/Couldn.t load documents/);
     expect(screen.queryByText('No documents')).not.toBeInTheDocument();
 
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('hello')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn.t load documents/)).not.toBeInTheDocument();
   });
 
   it('shows an error with retry when sources fail to load', async () => {
-    api.sourcesList.mockRejectedValueOnce(new Error('offline'));
+    api.sourcesList.mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'offline', message: 'API 400: offline' }));
     renderPage();
 
-    const alert = await screen.findByText(/Could not load sources: offline/);
+    const alert = await screen.findByText(/offline/);
     expect(screen.queryByText('No knowledge sources')).not.toBeInTheDocument();
 
     fireEvent.click(within(alert.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Retry' }));
@@ -418,7 +427,8 @@ describe('Knowledge Base states', () => {
     api.documentsList.mockResolvedValue({ items: [api.doc], total: 1572, page: 1, page_size: 100 });
     renderPage();
 
-    expect(await screen.findByText(/Showing 1 of 1,572 documents/)).toBeInTheDocument();
+    // Pages of 50 with a pager (the old list silently stopped at 100).
+    expect(await screen.findByText(/of 1,572 documents/)).toBeInTheDocument();
   });
 });
 
@@ -432,7 +442,7 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'hello' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveFocus();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement); // focus moves into the drawer
     expect(search()).toContain('doc=10');
     expect(api.documentsGet).not.toHaveBeenCalled(); // opened from the list's copy
 
@@ -445,9 +455,10 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
 
   it('keeps Tab inside the dialog', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Import arXiv Paper/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Import arXiv Paper' });
-    const input = within(dialog).getByLabelText('arXiv ID or URL');
+    fireEvent.click(await screen.findByRole('button', { name: 'Import' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Import an arXiv paper/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import arXiv paper' });
+    const input = within(dialog).getByLabelText(/arXiv ID or URL/);
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
 
     cancel.focus(); // last enabled control: Import is disabled while the box is empty
@@ -464,7 +475,9 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
 
     expect(screen.getByRole('button', { name: 'Reindex hello' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete hello' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove source Obsidian Vault' })).toBeInTheDocument();
+    // Source actions (including Remove) sit in one named menu.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Obsidian Vault' }));
+    expect(await screen.findByRole('menuitem', { name: /Remove source/ })).toBeInTheDocument();
   });
 
   it('scans a folder from the single scan control', async () => {
@@ -473,8 +486,10 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
     await screen.findByText('/home/me/vault');
     expect(screen.getAllByRole('button', { name: /Scan now/ })).toHaveLength(1);
 
-    fireEvent.change(screen.getByLabelText(/Folder of Obsidian Vault to scan/), { target: { value: 'security' } });
-    fireEvent.click(screen.getByRole('button', { name: /Scan folder/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Obsidian Vault' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Scan a folder/ }));
+    fireEvent.change(await screen.findByLabelText('Folder'), { target: { value: 'security' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Scan folder' }));
 
     await waitFor(() => expect(api.scan).toHaveBeenCalledWith(1, 'security'));
     expect(await screen.findByText(/Scan of “security” — 2 added, 1 changed/)).toBeInTheDocument();
@@ -482,9 +497,10 @@ describe('Knowledge Base keyboard and dialog behaviour', () => {
 
   it('opens the Clip Web Page dialog from the toolbar and cancels it', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Clip Web Page/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Import' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Clip a web page/ }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Clip Web Page' });
+    const dialog = await screen.findByRole('dialog', { name: 'Clip web page' });
     expect(within(dialog).getByLabelText('Page URL')).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

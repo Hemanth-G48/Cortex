@@ -28,6 +28,6 @@ describe('Projects (P7 W6)', () => {
     mockLoad(() => Promise.resolve({}));
     render(<MemoryRouter><Projects /></MemoryRouter>);
     const link = await screen.findByRole('link', { name: 'Alpha' });
-    expect(link).toHaveAttribute('href', '/vault?project=1');
+    expect(link).toHaveAttribute('href', '/projects?tab=board&project=1');
   });
 });

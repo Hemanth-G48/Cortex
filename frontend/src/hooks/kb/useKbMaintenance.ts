@@ -1,117 +1,81 @@
-import { useCallback, useEffect, useState } from 'react';
-import { endpoints, type KbAutomationJob, type KbDuplicateItem } from '../../services/api';
-import { errorMessage, type Flash } from './useNotice';
+import { useCallback, useState } from 'react';
+import { useConfirm } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { endpoints } from '../../services/api';
+
+const libraryKeys = [['kb', 'sources'], ['kb', 'stats'], ['kb', 'documents'], ['kb', 'jobs']];
 
 /** Near-duplicate review queue and the automation job catalogue. */
-export function useKbMaintenance(flash: Flash, refresh: () => Promise<void>) {
-  const [duplicates, setDuplicates] = useState<KbDuplicateItem[]>([]);
-  // The API caps the list; `total` is the real number of pairs.
-  const [duplicatesTotal, setDuplicatesTotal] = useState(0);
-  const [scanning, setScanning] = useState(false);
-  const [autoJobs, setAutoJobs] = useState<KbAutomationJob[]>([]);
+export function useKbMaintenance() {
+  const confirm = useConfirm();
+
+  const duplicates = useRequest(['kb', 'duplicates'], () => endpoints.kb.duplicates.list());
+  const automation = useRequest(['kb', 'automation', 'jobs'], () => endpoints.kb.automation.jobs().then((r) => r.jobs ?? []));
   const [autoRunning, setAutoRunning] = useState<string | null>(null);
 
-  const loadDuplicates = useCallback(async () => {
-    try {
-      const res = await endpoints.kb.duplicates.list();
-      setDuplicates(res.items);
-      setDuplicatesTotal(res.total ?? res.items.length);
-    } catch {
-      setDuplicates([]);
-      setDuplicatesTotal(0);
-    }
-  }, []);
+  const scan = useMutation(() => endpoints.kb.duplicates.scan(), {
+    invalidate: [['kb', 'duplicates'], ['kb', 'stats']],
+    success: (res) => `Near-duplicate scan done: ${res.total} pair${res.total === 1 ? '' : 's'} found`,
+    error: 'Scan failed',
+  });
+  const merge = useMutation((v: { keepId: number; mergeId: number }) => endpoints.kb.duplicates.merge(v.keepId, [v.mergeId]), {
+    invalidate: [['kb', 'duplicates'], ...libraryKeys],
+    success: (_r, v) => `Merged #${v.mergeId} into #${v.keepId}`,
+    error: 'Merge failed',
+  });
+  const archive = useMutation((docId: number) => endpoints.kb.duplicates.archive(docId), {
+    invalidate: [['kb', 'duplicates'], ['kb', 'stats'], ['kb', 'documents']],
+    success: (_r, id) => `Archived #${id}`,
+    error: 'Archive failed',
+  });
+  const run = useMutation((name: string) => endpoints.kb.automation.run({ mode: 'one', name, force: true }), {
+    invalidate: [['kb', 'automation'], ...libraryKeys],
+    success: (res, name) => {
+      if (res.skipped) return `Automation “${name}” skipped${res.reason ? `: ${res.reason}` : ''}`;
+      if (res.status === 'queued') return `Automation “${name}” queued. It runs in the background; watch Recent jobs.`;
+      return `Automation “${name}” done`;
+    },
+    error: 'Automation failed',
+  });
 
-  const loadAutoJobs = useCallback(async () => {
-    try {
-      const res = await endpoints.kb.automation.jobs();
-      setAutoJobs(res.jobs ?? []);
-    } catch {
-      setAutoJobs([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadDuplicates();
-    void loadAutoJobs();
-  }, [loadDuplicates, loadAutoJobs]);
-
-  const scanDuplicates = useCallback(async () => {
-    setScanning(true);
-    try {
-      const res = await endpoints.kb.duplicates.scan();
-      setDuplicates(res.items);
-      setDuplicatesTotal(res.total ?? res.items.length);
-      flash(`Near-dup scan done — ${res.total} pair${res.total === 1 ? '' : 's'} found`);
-    } catch (e) {
-      flash(`Scan failed: ${errorMessage(e)}`);
-    } finally {
-      setScanning(false);
-    }
-  }, [flash]);
+  const { mutate: mergeMutate } = merge;
+  const { mutate: runMutate } = run;
+  const { mutate: scanMutate } = scan;
+  const { mutate: archiveMutate } = archive;
 
   const mergeDuplicate = useCallback(
     async (keepId: number, mergeId: number) => {
-      if (
-        !window.confirm(
-          `Merge document #${mergeId} into #${keepId}? Chunks, tags and versions will be reassigned.`,
-        )
-      )
-        return;
-      try {
-        await endpoints.kb.duplicates.merge(keepId, [mergeId]);
-        flash(`Merged #${mergeId} into #${keepId}`);
-        await Promise.all([loadDuplicates(), refresh()]);
-      } catch (e) {
-        flash(`Merge failed: ${errorMessage(e)}`);
-      }
+      const ok = await confirm({
+        title: `Merge document #${mergeId} into #${keepId}?`,
+        message: 'Chunks, tags and versions are reassigned to the document you keep. This cannot be undone.',
+        confirmLabel: 'Merge documents',
+        tone: 'danger',
+      });
+      if (ok) await mergeMutate({ keepId, mergeId });
     },
-    [flash, loadDuplicates, refresh],
-  );
-
-  const archiveDuplicate = useCallback(
-    async (docId: number) => {
-      try {
-        await endpoints.kb.duplicates.archive(docId);
-        flash(`Archived #${docId}`);
-        await loadDuplicates();
-      } catch (e) {
-        flash(`Archive failed: ${errorMessage(e)}`);
-      }
-    },
-    [flash, loadDuplicates],
+    [confirm, mergeMutate],
   );
 
   const runAutoJob = useCallback(
     async (name: string) => {
       setAutoRunning(name);
       try {
-        const res = await endpoints.kb.automation.run({ mode: 'one', name, force: true });
-        if (res.skipped) {
-          flash(`Automation “${name}” skipped${res.reason ? ` — ${res.reason}` : ''}`);
-        } else if (res.status === 'queued') {
-          flash(`Automation “${name}” queued — running in background (watch Jobs below)`);
-        } else {
-          flash(`Automation “${name}” done`);
-        }
-        await Promise.all([refresh(), loadAutoJobs()]);
-      } catch (e) {
-        flash(`Automation failed: ${errorMessage(e)}`);
+        await runMutate(name);
       } finally {
         setAutoRunning(null);
       }
     },
-    [flash, refresh, loadAutoJobs],
+    [runMutate],
   );
 
   return {
     duplicates,
-    duplicatesTotal,
-    scanning,
-    scanDuplicates,
+    scanning: scan.isPending,
+    scanDuplicates: useCallback(() => void scanMutate(), [scanMutate]),
     mergeDuplicate,
-    archiveDuplicate,
-    autoJobs,
+    archiveDuplicate: useCallback((docId: number) => void archiveMutate(docId), [archiveMutate]),
+    automation,
     autoRunning,
     runAutoJob,
   };

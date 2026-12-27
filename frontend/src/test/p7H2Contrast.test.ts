@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 // Vitest turns every CSS import into an empty string, so read the files directly (same as p7DesignTokens).
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
-import { JOB_COLORS } from '../components/kb/library/format';
-import { legacyTokens } from './cssTokens';
+import { JOB_TONE, STATUS_TONE } from '../components/kb/library/format';
+import { contrast, designTokens, legacyTokens, readCss } from './cssTokens';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 // Module-island blocks live in theme.css; the global tokens are light/dark through design/compat.css (Stage B).
@@ -44,7 +44,6 @@ const ratio = (a: number[], b: number[]) => {
  * Contrast of a text colour (hex or var(--token)) drawn on a surface (hex or var(--token)),
  * with an optional #RRGGBBaa tint painted behind the text, as the components do.
  */
-const resolveColor = (t: Tokens, v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
 const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
   const resolve = (v: string) => (v.startsWith('var(') ? t[v.slice(4, -1)] : v);
   const base = hex(resolve(surface));
@@ -89,13 +88,18 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
         expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  // N-07: the RUNNING job chip is Chip(color = JOB_COLORS.running) over a 10% tint (was hex #3b82f6, 4.20:1 on the card;
-  // Stage B made every job colour a theme token so light and dark both pass).
-  it('N-07: every job chip colour reaches 4.5:1 on its tint', () => {
-    // Job chips render on the Knowledge Base page, never inside a module island, so the global themes are the contract.
-    for (const color of Object.values(JOB_COLORS))
-      for (const [name, t] of themes.filter(([n]) => n === 'light' || n === 'dark'))
-        for (const s of SURFACES)
-          expect(chipRatio(t, color, s, `${resolveColor(t, color)}1a`), `${color} ${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  // N-07: job and document-status badges (Badge tone="subtle") are text over an opaque tint. Stage B made every tone a theme token,
+  // so the contract is that each tone's text token reaches 4.5:1 on its own subtle fill in light and dark. (Ported from the JOB_COLORS chip.)
+  it('N-07: every job and status badge tone reaches 4.5:1 on its tint', () => {
+    const css = readCss('../design/tokens.css');
+    const tones = new Set([...Object.values(JOB_TONE), ...Object.values(STATUS_TONE)]);
+    for (const mode of ['light', 'dark'] as const) {
+      const t = designTokens(css, mode);
+      for (const tone of tones) {
+        // The neutral badge is secondary text on the active surface (see .ds-badge-neutral.ds-badge-subtle).
+        const [fg, bg] = tone === 'neutral' ? ['--ds-text-secondary', '--ds-surface-active'] : [`--ds-${tone}`, `--ds-${tone}-subtle`];
+        expect(contrast(t[fg], t[bg]), `${tone} ${mode}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

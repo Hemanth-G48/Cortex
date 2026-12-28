@@ -810,24 +810,52 @@ def test_gate6_pipeline_summary_verify_and_hallucinated_completion_rates():
     )
 
 
-def test_nl_start_run_matches_frozen_p9f_router_interface(db_session):
-    """P9-F calls nl.start_run(db, uid, workflow_key, params, request_text=...)."""
+def test_nl_start_run_matches_frozen_p9f_router_interface(db_session, monkeypatch):
+    """P9-F calls nl.start_run(db, uid, workflow_key, params, request_text=..., now=...)."""
+    from datetime import datetime, timezone
+
     db = db_session
     uid = _uid(db)
     _seed_for_workflow(db, uid, "daily_startup")
-    run = nl.start_run(db, uid, "daily_startup", {}, request_text="Plan my day")
+    calls = _spy_nl_execution(monkeypatch)
+    fixed_now = datetime(2031, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+    runs_before = db.query(WorkflowRun).count()
+    # invalid workflow / invalid params (incl. a supplied level) raise ValueError (router 422)
+    with pytest.raises(ValueError):
+        nl.start_run(db, uid, "bogus_workflow", {})
+    with pytest.raises(ValueError):
+        nl.start_run(db, uid, "daily_startup", {"level": 3})
+    with pytest.raises(ValueError):
+        nl.start_run(db, uid, "daily_startup", {"date": "not-a-date"})
+    assert db.query(WorkflowRun).count() == runs_before
+
+    run = nl.start_run(
+        db, uid, "daily_startup", {}, request_text="Plan my day", now=fixed_now
+    )
     assert isinstance(run, WorkflowRun)
     assert run.workflow_key == "daily_startup" and run.trigger == "user"
     assert run.request_text == "Plan my day"
+    assert run.created_at is not None and run.created_at.year == 2031
     assert run.status == "awaiting_approval"
+    # the fixed template plan was written through runs.create_run, not a model plan
+    plan = json.loads(run.plan_json)
+    assert [step["tool"] for step in plan] == [
+        "context.bundle",
+        "recommendations.list",
+        "plan.propose_day",
+        "plan.apply_day",
+    ]
+    assert [step.tool for step in db.query(WorkflowStep).filter_by(run_id=run.id).order_by(WorkflowStep.ordinal.asc()).all()] == [step["tool"] for step in plan]
+    assert calls["execute_run"] >= 1, "start_run must dispatch through executor.execute_run for the run"
+    assert calls["invokes"] and all(
+        rid == int(run.id) and sid is not None for rid, sid, _tool, _wf in calls["invokes"]
+    )
     final = _drive_nl_run(db, uid, int(run.id))
     assert final.status == "completed"
     report = nl.report_for_run(db, int(run.id))
     assert report is not None
     assert report["all_mutating_verified"] is True
     assert report["terminal"] is True
-    with pytest.raises(ValueError):
-        nl.start_run(db, uid, "bogus_workflow", {})
 
 
 def test_nl_pipeline_context_unavailable_is_not_empty(db_session, monkeypatch):

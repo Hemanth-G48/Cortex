@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { EmptyState, LoadingState, TabPanel, Tabs } from '../design/ui';
+import { EmptyState, ErrorState, LoadingState, TabPanel, Tabs } from '../design/ui';
 import { PageLoader } from '../components/shared/PageLoader';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { CrashFallback } from '../components/shared/CrashFallback';
@@ -11,7 +11,7 @@ import type { Panel } from './hubPanels';
 
 export function Hub({ id, panels }: { id: string; panels: Panel[] }) {
   const hub = HUB_BY_ID[id];
-  const { profile, loading } = useProfile();
+  const { profile, loading, error, refresh } = useProfile();
   const [params, setParams] = useSearchParams();
 
   if (!hub) throw new Error(`Unknown hub "${id}" (add it to app/nav.ts)`);
@@ -48,9 +48,21 @@ export function Hub({ id, panels }: { id: string; panels: Panel[] }) {
 
   if (adminBlocked) {
     if (loading) return <Page title={hub.label}><LoadingState /></Page>;
+    // 403/404 means the profile says this is not the owner account: keep the empty state.
+    // Any other failure (5xx, network) cannot prove admin access, so show the error + Retry.
+    const unavailable = error && (error.status === 403 || error.status === 404);
     return (
       <Page title={hub.label}>
-        <EmptyState title="Not available" description="This section is only available to the owner account." />
+        {error && !unavailable ? (
+          <ErrorState
+            title="Couldn't check admin access"
+            message={error.userMessage}
+            onRetry={() => void refresh()}
+            retrying={loading}
+          />
+        ) : (
+          <EmptyState title="Not available" description="This section is only available to the owner account." />
+        )}
       </Page>
     );
   }

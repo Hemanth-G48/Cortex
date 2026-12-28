@@ -5,6 +5,7 @@ import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import { FITNESS_KEYS } from '../../hooks/useFitnessHubData';
 import type { SpecHabitHeatmap } from '../../services/api';
+import { plural } from '../../utils/insights';
 
 interface Props {
   habits: SpecHabitHeatmap[];
@@ -86,8 +87,8 @@ export const FhHabitHeatmaps = ({ habits, onChanged }: Props) => {
                   <Button size="sm" variant="ghost" aria-label={`Edit goal for ${h.name}`} onClick={() => { setEditingGoal(h.id); setGoalDraft(h.goal ?? ''); }}>Edit</Button>
                 </div>
               )}
-              <p className="fh-muted"><strong>{h.days_completed}</strong> days completed</p>
-              <div className="fh-heat-cells" role="img" aria-label={`${h.name}: ${h.days_completed} days completed in the last 49 days`}>
+              <p className="fh-muted"><strong>{h.days_completed}</strong> {h.days_completed === 1 ? 'day' : 'days'} completed</p>
+              <div className="fh-heat-cells" role="img" aria-label={`${h.name}: ${plural(h.days_completed, 'day')} completed in the last 49 days`}>
                 {h.heatmap_7x7.map((cell) => (
                   <div key={cell.date} className={`fh-heat-cell filled-${intensity(cell.count, cell.completed)}`} title={`${cell.date}${cell.completed ? ': done' : ''}`} />
                 ))}

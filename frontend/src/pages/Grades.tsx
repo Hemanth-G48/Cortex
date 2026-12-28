@@ -41,7 +41,7 @@ export const Grades = () => {
 
   const [trendCourse, setTrendCourse] = useState<number | null>(null);
   const [newCourse, setNewCourse] = useState(false);
-  const [gradeFor, setGradeFor] = useState<{ open: boolean; courseId?: number }>({ open: false });
+  const [gradeFor, setGradeFor] = useState<{ open: boolean; courseId?: number; grade?: Grade | null }>({ open: false });
   const [weightsFor, setWeightsFor] = useState<GPACourse | null>(null);
 
   const gpaCourses = gpa.data?.courses;
@@ -141,8 +141,13 @@ export const Grades = () => {
       header: <span className="ds-sr-only">Actions</span>,
       headerLabel: 'Actions',
       align: 'end',
-      width: '7rem',
-      cell: (g) => <Button size="sm" variant="ghost" aria-label={`Delete ${g.title}`} onClick={() => void onDeleteGrade(g)}>Delete</Button>,
+      width: '13rem',
+      cell: (g) => (
+        <div className="crs-actions">
+          <Button size="sm" variant="ghost" aria-label={`Edit ${g.title}`} onClick={() => setGradeFor({ open: true, courseId: g.course_id, grade: g })}>Edit</Button>
+          <Button size="sm" variant="ghost" aria-label={`Delete ${g.title}`} onClick={() => void onDeleteGrade(g)}>Delete</Button>
+        </div>
+      ),
     },
   ];
 
@@ -222,7 +227,14 @@ export const Grades = () => {
       </section>
 
       <CourseDialog open={newCourse} onClose={() => setNewCourse(false)} />
-      <GradeDialog key={gradeFor.courseId ?? 'any'} open={gradeFor.open} courses={courses} courseId={gradeFor.courseId} onClose={() => setGradeFor({ open: false })} />
+      <GradeDialog
+        key={gradeFor.grade ? `grade-${gradeFor.grade.id}` : gradeFor.courseId ?? 'any'}
+        open={gradeFor.open}
+        courses={courses}
+        courseId={gradeFor.courseId}
+        grade={gradeFor.grade}
+        onClose={() => setGradeFor({ open: false })}
+      />
       <WeightsDialog open={!!weightsFor} courseId={weightsFor?.course_id ?? 0} courseTitle={weightsFor?.title ?? ''} onClose={() => setWeightsFor(null)} />
     </div>
   );

@@ -826,12 +826,15 @@ def test_run_control_transitions_pause_resume_cancel_retry(client, db_session):
     assert retried.status_code == 200
     assert retried.json()["status"] == "completed"
 
-    # queued: pause / resume / cancel are all refused
+    # queued: pause / resume are refused; cancel is queued -> cancelled (A-21)
     r_queued = runs.create_run(
         db, user_id=uid, workflow_key="weekly_review", steps=steps, template_version_hash=TEMPLATE
     )
-    for action in ("pause", "resume", "cancel"):
+    for action in ("pause", "resume"):
         assert client.post(f"/api/automation/runs/{r_queued.id}/{action}").status_code == 409
+    cancelled_queued = client.post(f"/api/automation/runs/{r_queued.id}/cancel")
+    assert cancelled_queued.status_code == 200
+    assert cancelled_queued.json()["status"] == "cancelled"
     # unknown run -> 404 on every control
     for action in ("pause", "resume", "cancel", "retry"):
         assert client.post(f"/api/automation/runs/999999/{action}").status_code == 404

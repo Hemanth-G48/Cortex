@@ -23,10 +23,10 @@ Route handlers call the service layer only:
 * event dead-letter retry goes through the P9-D ``events`` module
   (``manual_retry``).
 
-P9-E and P9-D land in the same Wave 4 as this router, so both modules are
-imported lazily inside their handlers (P9-F brief; orchestrator ruling on
-2026-12-28: the interface is ``nl.classify_intent`` / ``nl.start_run`` and
-``events.manual_retry``).
+P9-E and P9-D are merged in the same Wave 4 as this router; both modules are
+imported lazily inside the handlers and called by their frozen entry names
+(``nl.classify_intent`` / ``nl.start_run``, ``events.list_events`` /
+``events.manual_retry``). No fallback path to any other name or table exists.
 
 Identity (R2, A-9, decision 16): the backend is local-only and tokenless —
 ``services.users.current_user`` returns the single owner, so the rules,
@@ -259,40 +259,27 @@ def _resume_after_decision(db: Session, user_id: int, run_id: int) -> None:
 
 
 def _nl_module():
-    """P9-E NL pipeline module, imported lazily (Wave 4 lands beside P9-F)."""
+    """P9-E NL pipeline module, imported lazily."""
     from app.services.autonomy import nl
 
     return nl
 
 
 def _events_module():
-    """P9-D events module, imported lazily (Wave 4 lands beside P9-F)."""
+    """P9-D events module, imported lazily."""
     from app.services.autonomy import events
 
     return events
 
 
-def _events_module_if_present():
-    try:
-        return _events_module()
-    except ImportError:
-        return None
-
-
 def _start_workflow_run(nl, db: Session, user_id: int, workflow_key: str, params: dict, request_text: str | None):
-    """Call the P9-E run entry (agreed name ``nl.start_run``; live name ``start_workflow_run``)."""
-    starter = getattr(nl, "start_run", None) or getattr(nl, "start_workflow_run", None)
-    if starter is None:
-        raise HTTPException(status_code=503, detail={"reason": "nl_planner_unavailable"})
-    return starter(db, user_id, workflow_key, params, request_text=request_text)
+    """Call the frozen P9-E run entry ``nl.start_run``."""
+    return nl.start_run(db, user_id, workflow_key, params, request_text=request_text)
 
 
 def _manual_retry_event(events, db: Session, user_id: int, event_id: int):
-    """Call the P9-D manual retry entry (agreed ``manual_retry``; live ``retry_event``)."""
-    retry = getattr(events, "manual_retry", None) or getattr(events, "retry_event", None)
-    if retry is None:
-        raise HTTPException(status_code=503, detail={"reason": "events_module_unavailable"})
-    return retry(db, user_id, event_id)
+    """Call the frozen P9-D manual retry entry ``events.manual_retry``."""
+    return events.manual_retry(db, user_id, event_id)
 
 
 def _validate_workflow_params(workflow_key: str, params: Mapping[str, Any]) -> dict[str, Any]:
@@ -300,14 +287,10 @@ def _validate_workflow_params(workflow_key: str, params: Mapping[str, Any]) -> d
 
     Frozen P9-E/P9-F contract (orchestrator, 2026-12-28): ``template.params_model``
     validates the params before the P9-E run entry; extra keys (including a
-    supplied ``level``) are rejected here with 422. When the P9-E workflow
-    catalog is not present on this base, ``nl.start_run`` validates the params
-    itself and reports the same 422 through the ValueError/ValidationError path.
+    supplied ``level``) are rejected here with 422.
     """
-    try:
-        from app.services.autonomy.workflows import get_workflow
-    except ImportError:
-        return dict(params)
+    from app.services.autonomy.workflows import get_workflow
+
     template = get_workflow(workflow_key)
     if template is None:
         raise HTTPException(
@@ -764,27 +747,13 @@ def list_events(
 ) -> list[EventOut]:
     """Event history and dead letters, optionally filtered by status.
 
-    Uses the P9-D ``events.list_events`` helper (scan-cursor rows excluded by
-    default) when merged; otherwise reads ``automation_events`` directly with
-    the same exclusions.
+    Reads through the P9-D ``events.list_events`` helper (scan-cursor rows
+    excluded by default).
     """
     uid = int(current_user.id)
     status_value = status.value if status is not None else None
-    events = _events_module_if_present()
-    if events is not None and hasattr(events, "list_events"):
-        rows = events.list_events(db, uid, status=status_value)
-        return [EventOut.model_validate(row) for row in rows]
-    query = db.query(AutomationEvent).filter(
-        AutomationEvent.user_id == uid,
-        AutomationEvent.event_type != SCAN_CURSOR_EVENT_TYPE,
-    )
-    if status_value is not None:
-        query = query.filter(AutomationEvent.status == status_value)
-    rows = (
-        query.order_by(AutomationEvent.created_at.desc(), AutomationEvent.id.desc())
-        .populate_existing()
-        .all()
-    )
+    events = _events_module()
+    rows = events.list_events(db, uid, status=status_value)
     return [EventOut.model_validate(row) for row in rows]
 
 

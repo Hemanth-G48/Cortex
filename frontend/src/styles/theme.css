@@ -237,7 +237,7 @@ input::placeholder, textarea::placeholder {
   left: 50%;
   transform: translateX(-50%);
   padding: 0.25rem 0.5rem;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--ds-text);
   background: var(--ds-surface-hover);
@@ -273,7 +273,7 @@ input::placeholder, textarea::placeholder {
 .heatmap { display: flex; flex-direction: column; gap: 6px; }
 
 .heatmap-label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;

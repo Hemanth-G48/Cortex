@@ -50,6 +50,7 @@ from app.routers import (
     kb_risk,
     leaderboard,
     writer,
+    automation,
 )
 from app.seed import is_fresh_database, seed_database
 from app.seed.student_planar import seed_student_planar
@@ -94,6 +95,10 @@ async def lifespan(app: FastAPI):
 
         kb_watcher_module.start_watcher()
         kb_watcher = kb_watcher_module
+    # Phase 9 startup recovery (A-18): runs.recover_on_startup() after the watcher.
+    from app.services.autonomy import runs as autonomy_runs
+
+    autonomy_runs.recover_on_startup()
     # Warm the local embedding model so the first search/reindex after boot
     # isn't stalled by a lazy load (fastembed/ONNX, ~seconds). Never in tests.
     if "pytest" not in sys.modules:
@@ -253,6 +258,7 @@ app.include_router(kb_mastery.router)
 app.include_router(kb_risk.router)
 app.include_router(leaderboard.router)
 app.include_router(writer.router)
+app.include_router(automation.router)
 
 
 @app.get("/api/health")

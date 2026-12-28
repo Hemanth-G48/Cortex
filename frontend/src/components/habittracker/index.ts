@@ -1,5 +1,3 @@
-export { HtHeader } from './HtHeader';
-export { HtTabs } from './HtTabs';
 export { HtStatusWindow } from './HtStatusWindow';
 export { HtPomodoro } from './HtPomodoro';
 export { HtRewards } from './HtRewards';

@@ -252,3 +252,40 @@ describe('Settings load state and export (phase 7, F-C)', () => {
     expect(downloads[0]).toBe('slos-data-2026-12-25.json');
   });
 });
+
+describe('AI providers tab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('empty state offers one Add provider action; the dialog validates before it creates', async () => {
+    vi.mocked(endpoints.ai.providers.create).mockResolvedValue({ id: 'p1', name: 'Local', provider_type: 'custom', base_url: 'http://localhost:11434/v1', enabled: true, is_default: false, has_api_key: false, models: [] } as never);
+    renderAI();
+    expect(await screen.findByText('No providers configured yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add provider' })).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
+    expect(await within(dialog).findByText('Give this provider a name.')).toBeInTheDocument();
+    expect(endpoints.ai.providers.create).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: 'Local' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save provider' }));
+    await waitFor(() => expect(endpoints.ai.providers.create).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(endpoints.ai.providers.create).mock.calls[0][0]).toMatchObject({ name: 'Local', base_url: 'http://localhost:11434/v1' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('removing a provider asks first and does nothing on cancel', async () => {
+    const p = { id: 'p1', name: 'Local', provider_type: 'custom', base_url: 'http://localhost:11434/v1', enabled: true, is_default: true, has_api_key: false, models: [] };
+    vi.mocked(endpoints.ai.providers.list).mockResolvedValue({ providers: [p], active_id: 'p1' } as never);
+    renderAI();
+    fireEvent.click(await screen.findByRole('button', { name: /Remove/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Cancel/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(endpoints.ai.providers.remove).not.toHaveBeenCalled();
+  });
+});

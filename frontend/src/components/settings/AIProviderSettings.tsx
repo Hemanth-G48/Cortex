@@ -187,7 +187,7 @@ export default function AIProviderSettings() {
       title="AI providers"
       description="Point Cortex at any model: local (Ollama, LM Studio, a custom URL on your machine) or cloud (OpenAI, Anthropic, Google). The default provider serves every AI feature."
       badges={request.status === 'ready' ? <Badge tone={count > 0 ? 'success' : 'neutral'}>{count > 0 ? `${count} configured` : 'None configured'}</Badge> : undefined}
-      actions={<Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openAdd}>Add provider</Button>}
+      actions={count > 0 ? <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openAdd}>Add provider</Button> : undefined}
     >
       <PageState
         request={request}

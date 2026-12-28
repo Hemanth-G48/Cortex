@@ -12,7 +12,7 @@
 .ig-spacer { flex: 1 1 auto; }
 .ig-toolbar { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--ds-space-3); min-width: 0; }
 .ig-block, .ig-section { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
-.ig-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.ig-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
 .ig-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--ds-space-4); align-items: start; }
 .ig-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
 .ig-list { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
@@ -48,6 +48,7 @@
 .ig-mono { font-family: var(--ds-font-mono); }
 .ig-wrap { overflow-wrap: anywhere; }
 .ig-nowrap { white-space: nowrap; }
+.ig-row.ig-nowrap { flex-wrap: nowrap; }
 
 /* ── chips ── */
 .ig-chips { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
@@ -160,3 +161,6 @@
 
 /* ── skills ── */
 .ig-skill { gap: var(--ds-space-2); }
+
+/* Empty/error states inside a card panel stay compact (PageState has no compact option). */
+.ig-panel .ds-empty, .ig-card .ds-empty { padding: var(--ds-space-6) var(--ds-space-4); }

@@ -108,7 +108,7 @@ export const QualityList = () => {
               rowKey={(d) => d.document_id}
               sort={sort}
               onSortChange={(s) => { setSort(s); setPage(1); }}
-              density="comfortable"
+              density="compact"
               empty={<p className="ig-muted ig-small ig-pad">No notes match these filters.</p>}
             />
             <Pagination

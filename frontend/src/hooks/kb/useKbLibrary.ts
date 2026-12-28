@@ -3,6 +3,7 @@ import { useConfirm } from '../../design/ui';
 import { useMutation } from '../../data/useMutation';
 import { useRequest } from '../../data/useRequest';
 import { endpoints, type KbDocument, type KbJob } from '../../services/api';
+import { isLiveJob } from '../../utils/kbJobs';
 
 /** A line in the documents list: a stored document, or a search hit. */
 export type KbLibraryRow =
@@ -27,7 +28,7 @@ const BACKGROUND_REFRESH_MS = 60_000;
 /** Cache keys the library reads; a change anywhere in the library invalidates these. */
 const libraryKeys = [['kb', 'sources'], ['kb', 'stats'], ['kb', 'documents'], ['kb', 'jobs']];
 
-const isActive = (job: KbJob) => job.status === 'queued' || job.status === 'running';
+const isActive = (job: KbJob) => isLiveJob(job);
 const stripMarks = (text: string) => text.replace(/<\/?mark>/g, '');
 
 interface Filters {

@@ -50,7 +50,7 @@ const api = vi.hoisted(() => {
     indexed_at: '2026-08-05T10:00:00',
     chunk_count: 2,
   };
-  const job = (status: string) => ({
+  const job = (status: string, created_at: string = new Date().toISOString()) => ({
     id: 5,
     job_type: 'scan',
     status,
@@ -58,7 +58,7 @@ const api = vi.hoisted(() => {
     processed_items: status === 'done' ? 4 : 1,
     error: null,
     summary: null,
-    created_at: '2026-08-05T10:00:00',
+    created_at,
     finished_at: null,
   });
   return {
@@ -201,6 +201,19 @@ describe('Knowledge Base polling', () => {
     const jobCalls = api.jobsList.mock.calls.length;
     await advance(6_000);
     expect(api.jobsList).toHaveBeenCalledTimes(jobCalls); // polling stopped
+  });
+
+  it('does not fast-poll a stale running job left behind by a dead process', async () => {
+    vi.useFakeTimers();
+    api.jobsList.mockResolvedValue({ items: [api.job('running', '2026-08-05T10:00:00')], total: 1 });
+    renderPage();
+    await settle();
+
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
+    await advance(10_000);
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
+    expect(api.sourcesList).toHaveBeenCalledTimes(1);
+    expect(api.documentsList).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes in the background once a minute', async () => {

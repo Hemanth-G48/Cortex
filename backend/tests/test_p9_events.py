@@ -745,7 +745,7 @@ def test_backoff_schedule_dead_letter_and_manual_retry(h, monkeypatch):
 
     # Manual retry re-arms the row to `new` (audited) for the next dispatch pass.
     monkeypatch.setattr(events, "build_dispatch_steps", original_build)
-    reset = events.retry_event(h.db, h.uid, event.id, now=NOW + timedelta(minutes=91))
+    reset = events.manual_retry(h.db, h.uid, event.id, now=NOW + timedelta(minutes=91))
     assert reset.id == event.id and reset.status == "new" and reset.attempts == 0
     assert reset.next_attempt_at is None and reset.last_error is None
     assert _runs(h) == []
@@ -1135,14 +1135,35 @@ def test_cancellation_of_scheduled_work_cancels_queued_runs_and_keeps_history(h,
         h, dedupe_key="weekly:2026-W03", status="dead", attempts=3, last_error="RuntimeError: boom"
     )
 
+    # Occupy the single active-run slot with another running run (A-21: cancelling
+    # queued event runs must work directly via runs.cancel_queued, not by claiming
+    # the slot; the old claim/transition/cancel workaround would defer here).
+    active = runs.create_run(
+        h.db,
+        user_id=h.uid,
+        workflow_key="missed_task_recovery",
+        steps=[{"tool": "tasks.overdue", "inputs": {}}],
+        trigger="user",
+        template_version_hash=TEMPLATE,
+    )
+    assert runs.claim_planning(h.db, int(active.id), user_id=h.uid, now=NOW) is True
+    assert (
+        runs.transition(h.db, int(active.id), "running", expected_from=("planning",), user_id=h.uid, now=NOW)
+        is True
+    )
+    active_id = int(active.id)
+
     # Owner disables the rule → no new dispatch and queued event runs are cancelled.
     _set_rule_enabled(h, int(rule.id), False)
     summary = scheduler.tick(h.db, now=NOW, user_id=h.uid)
     assert sorted(summary["users"][str(h.uid)]["runs_cancelled"]) == sorted(run_ids)
+    # the active run holds the slot: the start-queued phase must defer, not touch it
+    assert summary["users"][str(h.uid)]["run_started"] == {"started": False, "reason": "active_run"}
 
     h.db.expire_all()
-    for run in _runs(h):
-        assert run.status == "cancelled"
+    event_runs = [r for r in _runs(h) if r.trigger == "event"]
+    assert len(event_runs) == 2 and all(r.status == "cancelled" for r in event_runs)
+    assert runs.get_run(h.db, active_id, user_id=h.uid).status == "running"
     # done and dead rows are left untouched as history
     assert _event_by_key(h, first_event.dedupe_key).status == "done"
     assert _event_by_key(h, first_event.dedupe_key).attempts == 1
@@ -1155,8 +1176,9 @@ def test_cancellation_of_scheduled_work_cancels_queued_runs_and_keeps_history(h,
     late_event = _direct_event(h, dedupe_key="weekly:2026-W04")
     after = events.dispatch_new_events(h.db, h.uid, now=NOW)
     assert after["dispatched"] == 0 and after["no_rule"] == 1
-    assert len(_runs(h)) == 2
     h.db.expire_all()
+    assert len([r for r in _runs(h) if r.trigger == "event"]) == 2
+    assert len(_runs(h)) == 3  # the active run plus the two cancelled event runs
     assert _event_by_key(h, late_event.dedupe_key).status == "new"
     assert _event_by_key(h, late_event.dedupe_key).attempts == 0
 
@@ -1370,3 +1392,153 @@ def test_all_scanned_payloads_hold_ids_and_dates_only(h):
         # values are ints, ISO date/datetime strings or closed type names only
         for value in payload.values():
             assert value is None or isinstance(value, (int, str))
+
+
+# ---------------------------------------------------------------------------
+# Orchestrator rulings A-21 / A-22 / A-23 and frozen P9-F public names
+# ---------------------------------------------------------------------------
+
+
+def test_a21_queued_cancel_public_helper_and_transition_edge(h):
+    """A-21: queued -> cancelled is a legal edge with a public runs helper (runs.py)."""
+    assert "cancelled" in runs.RUN_TRANSITIONS["queued"]
+    assert "queued" in runs.RUN_SOURCE_STATUSES["cancelled"]
+    assert "cancel_queued" in runs.__all__ and callable(runs.cancel_queued)
+
+    steps = [{"tool": "tasks.overdue", "inputs": {}}]
+    run_a = runs.create_run(
+        h.db, user_id=h.uid, workflow_key="missed_task_recovery", steps=steps, trigger="event", template_version_hash=TEMPLATE
+    )
+    cancelled = runs.cancel_queued(h.db, h.uid, int(run_a.id), now=NOW)
+    assert cancelled.status == "cancelled"
+    assert cancelled.lease_owner is None and cancelled.lease_until is None
+
+    # cancel() also accepts a queued run directly (A-21 extends the edge, not only the helper).
+    run_b = runs.create_run(
+        h.db, user_id=h.uid, workflow_key="missed_task_recovery", steps=steps, trigger="event", template_version_hash=TEMPLATE
+    )
+    assert runs.cancel(h.db, h.uid, int(run_b.id), now=NOW).status == "cancelled"
+
+    # cancel_queued refuses a non-queued run (409 RunTransitionError) and never touches it.
+    run_c = runs.create_run(
+        h.db, user_id=h.uid, workflow_key="missed_task_recovery", steps=steps, trigger="user", template_version_hash=TEMPLATE
+    )
+    assert runs.claim_planning(h.db, int(run_c.id), user_id=h.uid, now=NOW) is True
+    assert runs.transition(h.db, int(run_c.id), "running", expected_from=("planning",), user_id=h.uid, now=NOW) is True
+    with pytest.raises(runs.RunTransitionError) as exc:
+        runs.cancel_queued(h.db, h.uid, int(run_c.id), now=NOW)
+    assert exc.value.status_code == 409
+    assert runs.get_run(h.db, int(run_c.id), user_id=h.uid).status == "running"
+
+
+def test_a22_source_scoped_dedupe_keys_prevent_cross_table_collisions(h):
+    """A-22 regression: same numeric ids in different source tables never collide."""
+    events.scan_events(h.db, h.uid, now=NOW)  # baseline cursors
+    ts = NOW + timedelta(hours=1)
+
+    # plan tables: both first rows have id 1 AND the same timestamp
+    plan = StudyPlan(user_id=h.uid, subject="Math", weeks_json="[]", updated_at=ts)
+    roadmap = Roadmap(user_id=h.uid, subject_id=1, plan_json="{}", status="active", created_at=ts)
+    # assessment tables: all three first rows have id 1
+    practice = PracticeInteraction(
+        user_id=h.uid, question_id=1, topic_id=1, status="answered", answered_at=NOW + timedelta(hours=2)
+    )
+    mock = MockTestAttempt(
+        user_id=h.uid, mock_test_id=1, started_at=NOW + timedelta(hours=1), finished_at=NOW + timedelta(hours=2), score=1, total=2
+    )
+    attempt = QuizAttempt(
+        user_id=h.uid, quiz_id=1, answers=[], score=1, total_questions=2, created_at=NOW + timedelta(hours=2)
+    )
+    h.db.add_all([plan, roadmap, practice, mock, attempt])
+    h.db.commit()
+    assert (plan.id, roadmap.id) == (1, 1)
+    assert (practice.id, mock.id, attempt.id) == (1, 1, 1)
+
+    events.scan_events(h.db, h.uid, now=NOW + timedelta(hours=3))
+    plan_keys = {e.dedupe_key for e in _events(h, event_type="study_plan_changed")}
+    assert plan_keys == {
+        f"plan:study_plan:1:{ts.isoformat()}",
+        f"plan:roadmap:1:{ts.isoformat()}",
+    }
+    assess_keys = {e.dedupe_key for e in _events(h, event_type="assessment_completed")}
+    assert assess_keys == {"assessment:practice:1", "assessment:mock:1", "assessment:exam:1"}
+    # replay stays a no-op under the source-scoped keys
+    assert events.scan_events(h.db, h.uid, now=NOW + timedelta(hours=4))["inserted"] == 0
+
+
+def test_a23_event_workflows_map_is_frozen_and_drives_dispatch(h):
+    """A-23: the EVENT_WORKFLOWS safe-default map is frozen and dispatch uses it."""
+    expected = {
+        "deadline_approaching": "daily_startup",
+        "task_overdue": "missed_task_recovery",
+        "academic_record_added": "daily_startup",
+        "assessment_completed": "adaptive_study_planning",
+        "study_plan_changed": "adaptive_study_planning",
+        "weekly_review_due": "weekly_review",
+    }
+    assert events.EVENT_WORKFLOWS == expected
+    for event_type, workflow_key in expected.items():
+        assert workflow_key in registry.WORKFLOW_KEYS
+        assert events.rule_scopes_for_event(event_type) == (
+            f"event:{event_type}",
+            f"workflow:{workflow_key}",
+        )
+
+    payloads = {
+        "deadline_approaching": {"type": "assignment", "id": 1, "due_date": "2026-12-29"},
+        "task_overdue": {"task_id": 1, "due_date": "2026-12-27"},
+        "academic_record_added": {"type": "assignment", "id": 2, "due_date": "2027-03-01"},
+        "assessment_completed": {"type": "practice", "id": 1},
+        "study_plan_changed": {"type": "study_plan", "id": 1, "updated_at": "2026-12-28T00:00:00"},
+        "weekly_review_due": {"iso_week": "2026-W52", "date": "2026-12-27"},
+    }
+    for index, event_type in enumerate(expected):
+        key = f"a23:{event_type}"
+
+        def emit(event_type=event_type, key=key, index=index):
+            return events.emit_event(
+                h.db,
+                user_id=h.uid,
+                event_type=event_type,
+                source_type="test",
+                source_id=index + 1,
+                dedupe_key=key,
+                payload=payloads[event_type],
+                now=NOW,
+            )
+
+        assert events._write_unit(h.db, emit) is True
+    for workflow_key in sorted(set(expected.values())):
+        _rule(h, f"workflow:{workflow_key}", enabled=True, max_level=2)
+
+    out = events.dispatch_new_events(h.db, h.uid, now=NOW)
+    assert out["dispatched"] == 6 and out["failed"] == 0 and out["dead"] == 0
+    runs_by_event = {
+        json.loads(run.params_json)["event_type"]: run.workflow_key for run in _runs(h)
+    }
+    assert runs_by_event == expected
+    assert len(_runs(h)) == 6 and all(r.status == "queued" and r.trigger == "event" for r in _runs(h))
+
+
+def test_frozen_public_names_manual_retry_list_events_and_scan_cursor_constant(h):
+    """P9-F contract names are explicit defs on the events module."""
+    import inspect
+
+    assert events.retry_event is events.manual_retry
+    assert callable(events.list_events)
+    assert inspect.isfunction(events.manual_retry) and events.manual_retry.__name__ == "manual_retry"
+    assert inspect.isfunction(events.list_events) and events.list_events.__name__ == "list_events"
+    assert list(inspect.signature(events.manual_retry).parameters)[:3] == ["db", "user_id", "event_id"]
+    list_params = inspect.signature(events.list_events).parameters
+    assert list(list_params)[:2] == ["db", "user_id"]
+    assert "status" in list_params and "include_scan_cursors" in list_params
+    assert events.SCAN_CURSOR_EVENT_TYPE == "scan_cursor"
+    for name in ("manual_retry", "retry_event", "list_events", "SCAN_CURSOR_EVENT_TYPE", "EVENT_WORKFLOWS"):
+        assert name in events.__all__
+
+    # manual_retry resets a dead letter through the frozen name and returns the row.
+    dead = _direct_event(h, dedupe_key="weekly:2026-W40", status="dead", attempts=3, last_error="boom")
+    row = events.manual_retry(h.db, h.uid, int(dead.id), now=NOW)
+    assert row.id == dead.id and row.status == "new" and row.attempts == 0
+    rows = events.list_events(h.db, h.uid)
+    assert [int(r.id) for r in rows] == [int(dead.id)]

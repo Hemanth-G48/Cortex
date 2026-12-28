@@ -42,12 +42,19 @@ run (``trigger='event'``) through ``runs.create_run`` — the only writer of
 ``workflow_runs`` (A-13). A failing dispatch records ``attempts`` and
 ``next_attempt_at`` using ``executor.event_retry_delay_seconds`` (1, 5 and 30
 minutes); after three attempts the event is ``dead`` (last error kept, visible
-in the Automation Centre). Only a manual ``retry_event`` re-arms a dead letter.
+in the Automation Centre). Only a manual ``manual_retry`` (alias
+``retry_event``) re-arms a dead letter.
 
-Disabling the rule stops new dispatches and cancels the queued event-triggered
-runs of that workflow through ``runs`` public controls; ``done`` and ``dead``
-event rows are left as history. No ``workflow_runs.status`` write lives here
-(A-13).
+Disabling the rule stops new dispatches (the dispatch unit re-checks enabled
+rules under its write lock) and cancels the queued event-triggered runs of that
+workflow through the P9-C ``runs`` public controls (A-21: ``runs.cancel_queued``
+for queued runs, ``runs.cancel`` for running runs; no status write lives here,
+A-13). ``done`` and ``dead`` event rows are left as history.
+
+Frozen public API for P9-F: ``manual_retry(db, user_id, event_id) ->
+AutomationEvent`` (alias ``retry_event``; resets a dead/failed event to ``new``
+and audits the owner action), ``list_events(db, user_id, *, status=None, ...)``
+(scan cursors excluded by default) and ``SCAN_CURSOR_EVENT_TYPE``.
 
 Privacy (§2.12): ``payload_json`` holds ids and dates only — never titles, note
 bodies, prompt text or grades. ``last_error`` is bounded to the exception type
@@ -1299,20 +1306,21 @@ def dispatch_due_events(db: Session, user_id: int, *, now: datetime | None = Non
 # ---------------------------------------------------------------------------
 
 
-def retry_event(
+def manual_retry(
     db: Session, user_id: int, event_id: int, *, now: datetime | None = None, dispatch: bool = False
 ) -> AutomationEvent:
     """Manual retry: re-arm a ``dead`` (or ``failed``) event for dispatch.
 
-    Guarded conditional update (``status IN ('dead','failed')`` → ``new``),
-    resets ``attempts`` to 0, clears the backoff and last error, and appends an
-    ``owner_route`` audit row (ids and the event type only). With the default
-    ``dispatch=False`` the row is ``new`` for the next scheduler tick to
-    dispatch (the P9-F route contract); ``dispatch=True`` also attempts one
-    dispatch immediately through the same unit, honouring the enabled-rule
-    check. Raises ``LookupError`` when the event does not exist for the user
-    and ``ValueError`` when the row is a scan cursor or a status that is not
-    retryable (``new``, ``done``, ``processing``).
+    Frozen P9-F public name (alias: ``retry_event``). Guarded conditional update
+    (``status IN ('dead','failed')`` → ``new``), resets ``attempts`` to 0,
+    clears the backoff and last error, and appends an ``owner_route`` audit row
+    (ids and the event type only). With the default ``dispatch=False`` the row
+    is ``new`` for the next scheduler tick to dispatch (the P9-F route
+    contract); ``dispatch=True`` also attempts one dispatch immediately through
+    the same unit, honouring the enabled-rule check. Raises ``LookupError``
+    when the event does not exist for the user and ``ValueError`` when the row
+    is a scan cursor or a status that is not retryable (``new``, ``done``,
+    ``processing``).
     """
     now = _naive_utc(now or utcnow())
 
@@ -1374,8 +1382,8 @@ def retry_event(
     return event
 
 
-#: Contract name P9-F probes first (``events.manual_retry``); same function.
-manual_retry = retry_event
+#: Frozen P9-F contract name is ``manual_retry``; keep ``retry_event`` as an alias.
+retry_event = manual_retry
 
 
 # ---------------------------------------------------------------------------
@@ -1386,39 +1394,27 @@ manual_retry = retry_event
 def _cancel_event_run(db: Session, user_id: int, run_id: int, now: datetime) -> str:
     """Cancel one event-triggered run through the P9-C ``runs`` public controls only.
 
-    ``running -> cancelled`` is ``runs.cancel``. P9-C's frozen transition table
-    has no ``queued -> cancelled`` edge, so a queued (or planning) run is walked
-    through the legal edges ``queued -> planning -> running -> cancelled`` with
-    no executor call, lease or step execution in between: every status write is
-    a ``runs`` conditional update (A-13). When another active run of the user
-    holds the single slot, ``claim_planning`` defers and the run stays queued
-    (documented limitation; contract request filed for a queued cancel edge).
+    A-21: ``queued -> cancelled`` is a legal edge, so a queued run is cancelled
+    directly with ``runs.cancel_queued`` — no claim, no executor, no lease, no
+    step execution, and it works even while another active run holds the user's
+    single slot. A running run uses ``runs.cancel`` (cooperative). A run left in
+    the transient ``planning`` status (crash window) has no ``planning ->
+    cancelled`` edge: it is walked ``planning -> running`` and then ``cancel``.
+    Every status write is a ``runs`` conditional update (A-13).
     """
     run = runs.get_run(db, run_id, user_id=user_id)
     if run is None:
         return "not_found"
+    if run.status == "queued":
+        runs.cancel_queued(db, user_id, run_id, now=now)
+        return "cancelled"
     if run.status == "running":
         runs.cancel(db, user_id, run_id, now=now)
         return "cancelled"
-    if run.status == "queued":
-        if not runs.claim_planning(db, run_id, user_id=user_id, now=now):
-            return "deferred_active_run"
-        run = runs.get_run(db, run_id, user_id=user_id)
-        if run is None:
-            return "not_found"
     if run.status == "planning":
         if not runs.transition(db, run_id, "running", expected_from=("planning",), user_id=user_id, now=now):
             return "not_cancelled"
-        if not runs.transition(
-            db,
-            run_id,
-            "cancelled",
-            expected_from=("running",),
-            user_id=user_id,
-            now=now,
-            clear_lease=True,
-        ):
-            return "not_cancelled"
+        runs.cancel(db, user_id, run_id, now=now)
         return "cancelled"
     return f"status_{run.status}"
 

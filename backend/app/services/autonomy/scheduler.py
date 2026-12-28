@@ -13,8 +13,8 @@ Tick order (§2.6):
 2. scan events — state-scan detection, deduped inserts (``events.scan_events``);
 3. dispatch due events — enabled-rule match, one queued event run per event;
 4. cancel scheduled work whose rule was disabled — queued event-triggered runs
-   are cancelled through ``runs`` public controls; done/dead events stay as
-   history;
+   are cancelled with ``runs.cancel_queued`` (A-21 ``queued -> cancelled``) and
+   running ones with ``runs.cancel``; done/dead events stay as history;
 5. start the next queued run if none is active — ``runs.start_run`` (one
    active run per user, P9-C);
 6. run due retries — ``failed`` events whose ``next_attempt_at`` has passed,

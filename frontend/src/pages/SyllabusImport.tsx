@@ -148,7 +148,10 @@ export const SyllabusImport = () => {
     if (!r.ok) return;
     setProfile(r.data.profile);
     // best-effort: confirming already succeeded; the link pass only adds a count of pending vault links.
-    endpoints.kb.links.auto().then((l) => setLinkedCount(l.queue.length)).catch(() => setLinkedCount(null));
+    void Promise.resolve()
+      .then(() => endpoints.kb.links.auto())
+      .then((l) => setLinkedCount(l.queue.length))
+      .catch(() => setLinkedCount(null));
   };
   const onReject = async () => {
     if (!profile) return;

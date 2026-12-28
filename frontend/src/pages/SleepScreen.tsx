@@ -10,8 +10,8 @@ import { usePageActions } from '../app/pageContext';
 import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
 import type { SleepDayPoint, SleepLog, SleepSummary } from '../services/api';
-import { QUALITY_LABEL, SleepLogDialog, sleepHours } from '../components/lifeplanner/SleepLogDialog';
-import { MOOD_EMOJI, useMoodAnalytics, useSleepLogs, useSleepSummary } from '../components/lifeplanner/lifeData';
+import { SleepLogDialog } from '../components/lifeplanner/SleepLogDialog';
+import { MOOD_EMOJI, QUALITY_LABEL, sleepHours, useMoodAnalytics, useSleepLogs, useSleepSummary } from '../components/lifeplanner/lifeData';
 import '../components/lifeplanner/life.css';
 
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });

@@ -21,7 +21,7 @@ export const LogWorkoutDialog = ({ onClose }: { onClose: () => void }) => {
   const [submitted, setSubmitted] = useState(false);
 
   const save = useMutation(
-    (d: { date: string; type: string; duration_minutes: number; calories: number | null }) => endpoints.fitness.createWorkout(d),
+    (d: { date: string; type: string; duration_minutes: number; calories: number | null }) => endpoints.fitness.createWorkout({ date: d.date, type: d.type, duration_minutes: d.duration_minutes, calories: d.calories }),
     { invalidate: FITNESS_KEYS, success: 'Workout logged', error: "Couldn't log the workout" },
   );
 
@@ -83,7 +83,7 @@ export const NewGoalDialog = ({ onClose }: { onClose: () => void }) => {
   const [submitted, setSubmitted] = useState(false);
 
   const save = useMutation(
-    (d: { name: string; target: number; unit: string; current: number }) => endpoints.fitness.createGoal(d),
+    (d: { name: string; target: number; unit: string; current: number }) => endpoints.fitness.createGoal({ name: d.name, target: d.target, unit: d.unit, current: d.current }),
     { invalidate: FITNESS_KEYS, success: (g) => `Created goal “${g.name}”`, error: "Couldn't create the goal" },
   );
 

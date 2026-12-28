@@ -14,7 +14,9 @@ export const LifeAreaDialog = ({ area, onClose }: { area: LifeArea | null; onClo
 
   const save = useMutation(
     (d: { name: string; satisfaction_score: number; goal: string | null }) =>
-      area ? endpoints.lifeAreas.update(area.id, d) : endpoints.lifeAreas.create(d),
+      area
+        ? endpoints.lifeAreas.update(area.id, { name: d.name, satisfaction_score: d.satisfaction_score, goal: d.goal })
+        : endpoints.lifeAreas.create({ name: d.name, satisfaction_score: d.satisfaction_score, goal: d.goal }),
     {
       invalidate: [['life-areas'], ['life-planner']],
       success: (a) => (area ? `Updated “${a.name}”` : `Created “${a.name}”`),

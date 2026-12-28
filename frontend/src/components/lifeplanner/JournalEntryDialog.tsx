@@ -24,13 +24,14 @@ export const JournalEntryDialog = ({ entry, moods, onClose }: Props) => {
 
   const save = useMutation(
     async (d: { date: string; content: string; mood: string; tags: string }) => {
-      if (!entry) return endpoints.journal.create(d);
+      if (!entry) return endpoints.journal.create({ date: d.date, content: d.content, mood: d.mood, tags: d.tags });
       // The API replaces the whole entry: refetch so the PUT carries the stored copy, not this page's snapshot.
       const fresh = (await endpoints.journal.list()).find((x) => x.id === entry.id);
       if (!fresh) throw new Error('This entry no longer exists.');
       // Only fields this form changed override the stored copy, so an edit elsewhere to the others survives.
       const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== (entry[k as keyof typeof d] ?? ''))) as Partial<typeof d>;
-      return endpoints.journal.update(entry.id, { ...fresh, ...changed });
+      const next = { ...fresh, ...changed };
+      return endpoints.journal.update(entry.id, { date: next.date, content: next.content, mood: next.mood, tags: next.tags });
     },
     { invalidate: [['journal']], success: entry ? 'Entry updated' : 'Entry saved', error: "Couldn't save the entry" },
   );

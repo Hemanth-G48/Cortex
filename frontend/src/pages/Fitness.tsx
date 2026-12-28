@@ -54,7 +54,7 @@ export const Fitness = () => {
     async ({ goal, next }: { goal: FitnessGoal; next: number }) => {
       const fresh = (await endpoints.fitness.goals()).find((x) => x.id === goal.id);
       if (!fresh) throw new Error('This goal no longer exists.');
-      return endpoints.fitness.updateGoal(goal.id, { ...fresh, current: Math.max(0, Math.min(next, goal.target)) });
+      return endpoints.fitness.updateGoal(goal.id, { name: fresh.name, target: fresh.target, unit: fresh.unit, current: Math.max(0, Math.min(next, goal.target)) });
     },
     { invalidate: [['fitness', 'goals']], error: "Couldn't update progress" },
   );

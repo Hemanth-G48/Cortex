@@ -4,17 +4,10 @@ import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { SleepLog } from '../../services/api';
 import { localIso } from '../../utils/localDate';
+import { QUALITY_LABEL, sleepHours } from './lifeData';
 import './life.css';
 
-export const QUALITY_LABEL: Record<number, string> = { 1: 'Poor', 2: 'Fair', 3: 'Okay', 4: 'Good', 5: 'Great' };
 const SLEEP_KEYS = [['sleep']];
-
-/** Hours between a bedtime and the next wake time, both HH:MM; sleeping past midnight counts as the next day. */
-export const sleepHours = (bedtime: string, wake: string): number => {
-  const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-  const diff = mins(wake) - mins(bedtime);
-  return (diff <= 0 ? diff + 24 * 60 : diff) / 60;
-};
 
 /** Log a night (log = null) or edit one. The date is fixed when editing: the server keeps one log per night. */
 export const SleepLogDialog = ({ log, onClose }: { log: SleepLog | null; onClose: () => void }) => {
@@ -27,7 +20,7 @@ export const SleepLogDialog = ({ log, onClose }: { log: SleepLog | null; onClose
 
   const save = useMutation(
     (d: { date: string; bedtime: string; wake_time: string; quality: number; notes: string | null }) =>
-      log ? endpoints.sleep.update(log.id, { bedtime: d.bedtime, wake_time: d.wake_time, quality: d.quality, notes: d.notes }) : endpoints.sleep.create(d),
+      log ? endpoints.sleep.update(log.id, { bedtime: d.bedtime, wake_time: d.wake_time, quality: d.quality, notes: d.notes }) : endpoints.sleep.create({ date: d.date, bedtime: d.bedtime, wake_time: d.wake_time, quality: d.quality, notes: d.notes }),
     { invalidate: SLEEP_KEYS, success: log ? 'Sleep log updated' : 'Sleep logged', error: log ? "Couldn't update the sleep log" : "Couldn't log sleep" },
   );
 

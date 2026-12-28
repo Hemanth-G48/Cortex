@@ -55,3 +55,11 @@ export function combine<A, B>(a: Joined<A>, b: Joined<B>): Joined<[A, B]> {
     reload: () => { a.reload(); b.reload(); },
   };
 }
+
+export const QUALITY_LABEL: Record<number, string> = { 1: 'Poor', 2: 'Fair', 3: 'Okay', 4: 'Good', 5: 'Great' };
+/** Hours between a bedtime and the next wake time, both HH:MM; sleeping past midnight counts as the next day. */
+export const sleepHours = (bedtime: string, wake: string): number => {
+  const mins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const diff = mins(wake) - mins(bedtime);
+  return (diff <= 0 ? diff + 24 * 60 : diff) / 60;
+};

@@ -1,10 +1,11 @@
 import { Hub } from '../../app/Hub';
 import { definePanels, named } from '../../app/hubPanels';
 
-// Hub stub (C1): every tab renders its existing page, so each old URL works from day one.
-// Owner G3 replaces a panel with its migrated, header-less component and clears `legacy`.
+// Automation hub (G3): every tab is header-less content under the hub's Page (one h1).
 const panels = definePanels([
-  { id: 'health', load: named(() => import('../Workflows'), 'Workflows') },
+  { id: 'health', load: named(() => import('../Workflows'), 'Workflows'), legacy: false },
+  { id: 'jobs', load: named(() => import('../automation/Jobs'), 'AutomationJobs'), legacy: false },
+  { id: 'agents', load: named(() => import('../automation/AgentRuns'), 'AgentRuns'), legacy: false },
 ]);
 
 export const AutomationHub = () => <Hub id="automation" panels={panels} />;

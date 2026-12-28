@@ -1,3 +1,5 @@
+import './habit-cards.css';
+
 interface HabitStat {
   habit: string;
   records_this_month: number;
@@ -11,36 +13,24 @@ interface HabitStatisticsProps {
   stats: HabitStat[];
 }
 
+// Imported eagerly by the sidebar: plain markup and one small stylesheet, no design/ui barrel (keeps the main bundle small).
 /** Sidebar widget: one stat card per habit (records, missed days, new-record badge). */
 export const HabitStatistics = ({ stats }: HabitStatisticsProps) => (
-  <div className="vault-card">
-    <div className="vault-heading" style={{ marginBottom: 10 }}>Habit Statistics</div>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+  <div className="hm-card">
+    <h3 className="hm-heading">Habit Statistics</h3>
+    <div className="hm-stat-list">
       {stats.map((s) => (
-        <div key={s.habit} style={{ border: '1px solid var(--vault-border)', borderRadius: 8, padding: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <span className="vault-body" style={{ fontWeight: 600 }}>{s.habit}</span>
-            {s.is_new_record === true && (
-              <span
-                style={{
-                  background: 'var(--success-teal)',
-                  color: 'var(--on-success)',
-                  borderRadius: 6,
-                  padding: '1px 6px',
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}
-              >
-                New record
-              </span>
-            )}
+        <div key={s.habit} className="hm-stat">
+          <div className="hm-stat-head">
+            <span className="hm-title">{s.habit}</span>
+            {s.is_new_record === true && <span className="hm-badge" data-tone="green">New record</span>}
           </div>
-          <div className="vault-muted" style={{ marginTop: 4 }}>
+          <p className="hm-muted">
             Records this month: <strong>{s.records_this_month}</strong> · Days missed: <strong>{s.days_missed ?? 'not available'}</strong>
-          </div>
+          </p>
         </div>
       ))}
-      {stats.length === 0 && <div className="vault-muted">No habits yet</div>}
+      {stats.length === 0 && <p className="hm-muted">No habits yet</p>}
     </div>
   </div>
 );

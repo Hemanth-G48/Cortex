@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GapAnalysis } from '../pages/GapAnalysis';
+import { ApiError } from '../data/errors';
 import { endpoints } from '../services/api';
 import type { GapAnalysisResponse, GapGoalInfo } from '../services/api';
 
@@ -111,13 +112,13 @@ describe('GapAnalysis (goal-level page)', () => {
 
     // Narrative + domain readiness + strengths + gap + path.
     await waitFor(() => expect(screen.getByText(/Your highest-priority missing concepts/)).toBeInTheDocument());
-    expect(screen.getByText(/Domain Readiness/)).toBeInTheDocument();
-    expect(screen.getByText(/Learn This Next/)).toBeInTheDocument();
-    expect(screen.getByText(/Your Strengths/)).toBeInTheDocument();
-    expect(screen.getByText(/Knowledge Gaps/)).toBeInTheDocument();
-    expect(screen.getByText(/Recommended Learning Path/)).toBeInTheDocument();
+    expect(screen.getByText(/Domain readiness/)).toBeInTheDocument();
+    expect(screen.getByText(/Learn this next/)).toBeInTheDocument();
+    expect(screen.getByText(/Your strengths/)).toBeInTheDocument();
+    expect(screen.getByText(/Knowledge gaps/)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended learning path/)).toBeInTheDocument();
     // Real Second Brain resource linked to the SSRF gap.
-    expect(screen.getByText('📄 SSRF Notes')).toBeInTheDocument();
+    expect(screen.getByText('SSRF Notes')).toBeInTheDocument();
   });
 
   it('switching goals refetches with the selected goal', async () => {
@@ -127,9 +128,10 @@ describe('GapAnalysis (goal-level page)', () => {
   });
 
   it('shows an error state when the goal analysis fails', async () => {
-    vi.mocked(endpoints.kb.gaps.goal).mockRejectedValueOnce(new Error('API 500: boom'));
+    vi.mocked(endpoints.kb.gaps.goal).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'boom', message: 'API 400: boom' }));
     renderPage();
-    await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/boom/)).toBeInTheDocument());
+    expect(screen.getByText("Couldn't load the gap analysis")).toBeInTheDocument();
   });
 
   it('warns when new notes were added since the saved goal analysis', async () => {
@@ -253,10 +255,10 @@ describe('GapAnalysis (goal-level page)', () => {
     // The page still renders the summary card (with the empty-state text), the
     // empty sections, and the coverage line — instead of crashing blank.
     expect(screen.getByText('Gap analysis complete.')).toBeInTheDocument();
-    expect(screen.getByText(/Your Strengths \(0\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Knowledge Gaps \(0\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Your strengths \(0\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Knowledge gaps \(0\)/)).toBeInTheDocument();
     expect(screen.getByText(/Evidence coverage: 0 of 0/)).toBeInTheDocument();
-    expect(screen.queryByText(/Domain Readiness/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Recommended Learning Path/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Domain readiness/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Recommended learning path/)).not.toBeInTheDocument();
   });
 });

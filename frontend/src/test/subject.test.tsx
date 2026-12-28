@@ -58,7 +58,7 @@ describe('Subject page (SyllabusAI G9)', () => {
 
     fireEvent.click(screen.getByLabelText('Select unit 1 for summary'));
     fireEvent.click(screen.getByLabelText('Select unit 2 for summary'));
-    fireEvent.click(screen.getByText('✨ Generate Summary'));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate summary' }));
 
     await waitFor(() => expect(screen.getByText('Covers memory layout')).toBeInTheDocument());
     expect(screen.getByText(/Arrays are contiguous/)).toBeInTheDocument();

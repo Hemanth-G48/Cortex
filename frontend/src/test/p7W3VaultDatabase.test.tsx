@@ -32,7 +32,7 @@ describe('VaultDatabase page load state (W3)', () => {
     renderPage();
 
     // A failed count load is an error with Retry, not "Loading…" forever.
-    expect(await screen.findByText('Could not load table counts')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load table counts")).toBeInTheDocument();
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

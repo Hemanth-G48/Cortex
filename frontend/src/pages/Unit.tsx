@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { useUnit } from '../hooks/useUnit';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Page } from '../app/Page';
+import { PageState } from '../app/PageState';
+import { useDocumentTitle } from '../app/useRouteMeta';
+import { useMutation } from '../data/useMutation';
+import { invalidate } from '../data/cache';
+import { Breadcrumb, Button, EmptyState, Field, Pagination, SectionHeader, Select, Skeleton } from '../design/ui';
 import { useQuiz } from '../hooks/useQuiz';
-import { useToast } from '../hooks/useToast';
+import { MATERIALS_PAGE_SIZE, useUnit } from '../hooks/useUnit';
 import { endpoints } from '../services/api';
 import type { SummaryGenerateResponse } from '../services/api';
 import { MaterialSearch } from '../components/curriculum/MaterialSearch';
@@ -12,13 +16,16 @@ import { MaterialList } from '../components/curriculum/MaterialList';
 import { Quiz } from '../components/quiz/Quiz';
 import { QuizHistory } from '../components/quiz/QuizHistory';
 import { Summary } from '../components/summary/Summary';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
+import '../components/curriculum/curriculum.css';
 
-const PAGE_SIZE = 20;
 const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+type Difficulty = (typeof DIFFICULTIES)[number];
 
-// Keyed by the route id, so switching topics remounts the page and its quiz and summary state start fresh.
+const linkBtn = (to: string, label: string) => (
+  <Link key={to} className="ds-btn ds-btn-secondary ds-btn-md" to={to}><span className="ds-btn-label">{label}</span></Link>
+);
+
+// Keyed by the route id, so switching units remounts the page and its quiz and summary state start fresh.
 export const Unit = () => {
   const { id } = useParams<{ id: string }>();
   return <UnitView key={id} />;
@@ -27,149 +34,157 @@ export const Unit = () => {
 const UnitView = () => {
   const { id } = useParams<{ id: string }>();
   const unitId = Number(id);
-  const { toast } = useToast();
-  const { unit, subject, materials, total, page, query, loading, error, refresh, setQuery, setPage } = useUnit(unitId);
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const { unit, subject, materials } = useUnit(unitId, query, page);
 
-  const [difficulty, setDifficulty] = useState<(typeof DIFFICULTIES)[number]>('medium');
+  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const quiz = useQuiz();
-
   const [summary, setSummary] = useState<SummaryGenerateResponse | null>(null);
-  const [generatingSummary, setGeneratingSummary] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const makeSummary = useMutation(() => endpoints.summaries.generate([unitId]), {
+    success: (r) => (r.cached ? 'Loaded the saved summary' : 'Summary generated'),
+    error: "Couldn't generate the summary",
+  });
+
+  useDocumentTitle(unit.data ? `Unit ${unit.data.unit_number}: ${unit.data.name}` : undefined);
 
   // Refresh the quiz history panel after a new attempt is scored.
   useEffect(() => {
     if (quiz.phase === 'result') setHistoryKey((k) => k + 1);
   }, [quiz.phase]);
 
+  const setList = useCallback(
+    (next: { q?: string; page?: number }) =>
+      setParams((p) => {
+        const out = new URLSearchParams(p);
+        if (next.q !== undefined) {
+          if (next.q) out.set('q', next.q);
+          else out.delete('q');
+          out.delete('page');
+        }
+        if (next.page !== undefined) {
+          if (next.page > 1) out.set('page', String(next.page));
+          else out.delete('page');
+        }
+        return out;
+      }, { replace: true }),
+    [setParams],
+  );
+
+  const onSearch = useCallback((q: string) => setList({ q }), [setList]);
   const generateQuiz = () => {
     setSummary(null);
     void quiz.generate(unitId, difficulty, 10);
   };
-
   const generateSummary = async () => {
-    setGeneratingSummary(true);
     setSummary(null);
-    try {
-      const res = await endpoints.summaries.generate([unitId]);
-      setSummary(res);
-      toast(res.cached ? 'Loaded from cache' : 'Summary generated', res.cached ? 'info' : 'success');
-    } catch {
-      toast('Could not generate summary', 'error');
-    } finally {
-      setGeneratingSummary(false);
-    }
+    const r = await makeSummary.mutate(undefined);
+    if (r.ok) setSummary(r.data);
   };
+  const onUploaded = () => invalidate(['materials', unitId]);
 
-  if (loading) {
+  const u = unit.data;
+  const s = subject.data;
+  const breadcrumb = (
+    <Breadcrumb
+      items={[
+        { label: 'Subjects', to: '/subjects' },
+        { label: 'Catalogue', to: '/subjects?tab=catalogue' },
+        ...(s ? [{ label: s.code, to: `/subjects/${s.id}` }] : []),
+        { label: u ? `Unit ${u.unit_number}` : 'Unit' },
+      ]}
+    />
+  );
+
+  if (unit.status === 'error' && unit.error?.status === 404) {
     return (
-      <div className="fade-in">
-        <Header title="Unit" />
-        <SkeletonCard />
-      </div>
+      <Page title="Unit" breadcrumb={breadcrumb}>
+        <EmptyState
+          title="Unit not found"
+          description="This unit may have been removed."
+          action={<Link className="ds-btn ds-btn-primary ds-btn-md" to={s ? `/subjects/${s.id}` : '/subjects?tab=catalogue'}><span className="ds-btn-label">{s ? 'Back to subject' : 'Back to the catalogue'}</span></Link>}
+        />
+      </Page>
     );
   }
 
-  if (error || !unit) {
-    return (
-      <div className="fade-in">
-        <Header title="Unit" />
-        <EmptyState icon="📚" title="Unit not found" message={error || 'This unit may have been removed.'}
-          action={subject ? <Link className="btn btn-primary" to={`/subjects/${subject.id}`}>Back to subject</Link> : undefined} />
-      </div>
-    );
-  }
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const busy = quiz.phase === 'generating' || quiz.phase === 'submitting';
+  const total = materials.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / MATERIALS_PAGE_SIZE));
 
   return (
-    <div className="fade-in">
-      <Header title={`Unit ${unit.unit_number} — ${unit.name}`} />
+    <Page
+      title={u ? `Unit ${u.unit_number} — ${u.name}` : 'Unit'}
+      description={u?.description ?? undefined}
+      breadcrumb={breadcrumb}
+      // A unit has no KB topic id, so these open unscoped until a unit-to-topic mapping exists.
+      actions={<>{linkBtn('/practice', 'Practice')}{linkBtn('/knowledge-base', 'Notes')}{linkBtn('/tutor', 'Tutor')}</>}
+    >
+      <div className="sj">
+        <PageState request={unit} what="unit" skeleton={<Skeleton height="6rem" />} isEmpty={() => false}>
+          {() => (
+            <>
+              <section className="sj-section" aria-label="AI study tools">
+                <SectionHeader level={2} title="AI study tools" description="Generate a quiz or a summary from this unit's materials." />
+                <div className="sj-toolbar">
+                  <Field label="Quiz difficulty">
+                    <Select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)}>
+                      {DIFFICULTIES.map((d) => <option key={d} value={d}>{d[0].toUpperCase() + d.slice(1)}</option>)}
+                    </Select>
+                  </Field>
+                  <Button variant="primary" loading={quiz.phase === 'generating'} disabled={busy} onClick={generateQuiz}>Generate quiz</Button>
+                  <Button loading={makeSummary.isPending} onClick={() => void generateSummary()}>Generate summary</Button>
+                </div>
+                {quiz.error && (
+                  <div className="sj-error" role="alert">
+                    <span>{quiz.error}</span>
+                    <Button size="sm" onClick={generateQuiz}>Retry</Button>
+                  </div>
+                )}
+                {quiz.quiz && (
+                  <Quiz quiz={quiz.quiz} onSubmit={quiz.submit} onExit={quiz.reset} onRetry={() => void quiz.generate(unitId, difficulty, 10)} />
+                )}
+                {summary && (
+                  <Summary title={u ? `Unit ${u.unit_number} summary` : 'Summary'} content={summary.summary.content} keyPoints={summary.summary.key_points} cached={summary.cached} />
+                )}
+              </section>
 
-      <nav aria-label="Breadcrumb" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '1rem', display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <Link to="/browse" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Browse</Link>
-        <span>/</span>
-        {subject && (
-          <>
-            <Link to={`/subjects/${subject.id}`} style={{ color: 'var(--accent)', textDecoration: 'none' }}>{subject.code}</Link>
-            <span>/</span>
-          </>
-        )}
-        <span>Unit {unit.unit_number}</span>
-      </nav>
+              <section className="sj-section" aria-label="Materials">
+                <SectionHeader level={2} title="Materials" description="Files for this unit. Quizzes and summaries are built from them." />
+                <MaterialUpload unitId={unitId} subjectId={u?.subject_id} onUploaded={onUploaded} />
+                <MaterialSearch value={query} onChange={onSearch} />
+                <PageState
+                  request={materials}
+                  what="materials"
+                  skeleton={<Skeleton height="4rem" />}
+                  isEmpty={(r) => r.items.length === 0 && !query}
+                  empty={{ title: 'No materials yet', description: 'Upload a PDF, DOCX, TXT or MD file above to build this unit\'s library.' }}
+                >
+                  {(r) => (
+                    <>
+                      <MaterialList items={r.items} query={query} onClearQuery={() => onSearch('')} />
+                      <Pagination
+                        page={page}
+                        pageCount={pageCount}
+                        onPageChange={(p) => setList({ page: p })}
+                        summary={`${total} ${total === 1 ? 'material' : 'materials'}`}
+                      />
+                    </>
+                  )}
+                </PageState>
+              </section>
 
-      {/* Unscoped on purpose: a unit has no KB topic id, so /practice?topic= and /knowledge-base?doc= wait for the unit-to-topic mapping (LRN-1, owner question). */}
-      <nav aria-label="Study tools for this unit" style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <Link to="/practice" style={{ color: 'var(--accent)' }}>Practice</Link>
-        <Link to="/knowledge-base" style={{ color: 'var(--accent)' }}>Notes</Link>
-        <Link to="/tutor" style={{ color: 'var(--accent)' }}>Tutor</Link>
-      </nav>
-
-      {unit.description && (
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: '1.5rem' }}>{unit.description}</p>
-      )}
-
-      {/* AI actions */}
-      <div className="page-section">
-        <h2>AI Study Tools</h2>
-        <div className="card" style={{ display: 'grid', gap: '1rem' }}>
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <label style={{ display: 'grid', gap: '0.35rem' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Difficulty</span>
-              <select aria-label="Quiz difficulty" value={difficulty} onChange={(e) => setDifficulty(e.target.value as (typeof DIFFICULTIES)[number])}>
-                {DIFFICULTIES.map((d) => (
-                  <option key={d} value={d}>{d[0].toUpperCase() + d.slice(1)}</option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className="btn btn-primary" onClick={generateQuiz} disabled={quiz.phase === 'generating' || quiz.phase === 'submitting'}>
-              {quiz.phase === 'generating' ? 'Generating quiz…' : '🧠 Generate Quiz'}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => void generateSummary()} disabled={generatingSummary}>
-              {generatingSummary ? 'Generating…' : '✨ Generate Summary'}
-            </button>
-          </div>
-
-          {quiz.error && <p style={{ fontSize: '0.78rem', color: 'var(--danger)' }}>{quiz.error}</p>}
-
-          {quiz.quiz && (
-            <Quiz
-              quiz={quiz.quiz}
-              onSubmit={quiz.submit}
-              onExit={quiz.reset}
-              onRetry={() => void quiz.generate(unitId, difficulty, 10)}
-            />
+              <section className="sj-section" aria-label="Quiz history">
+                <SectionHeader level={2} title="Quiz history" />
+                <QuizHistory reloadKey={historyKey} />
+              </section>
+            </>
           )}
-
-          {summary && (
-            <Summary title={`Unit ${unit.unit_number} summary`} content={summary.summary.content} keyPoints={summary.summary.key_points} cached={summary.cached} />
-          )}
-        </div>
+        </PageState>
       </div>
-
-      {/* Materials */}
-      <div className="page-section">
-        <h2>Materials</h2>
-        <div style={{ display: 'grid', gap: '1rem', marginBottom: '1rem' }}>
-          <MaterialUpload unitId={unitId} subjectId={unit?.subject_id} onUploaded={() => void refresh()} />
-          <MaterialSearch value={query} onChange={(q) => { setQuery(q); setPage(1); }} />
-        </div>
-        <MaterialList items={materials} />
-        {totalPages > 1 && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', marginTop: '1rem' }}>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>← Prev</button>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Page {page} of {totalPages}</span>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next →</button>
-          </div>
-        )}
-      </div>
-
-      {/* Quiz history */}
-      <div className="page-section">
-        <h2>Quiz History</h2>
-        <QuizHistory reloadKey={historyKey} />
-      </div>
-    </div>
+    </Page>
   );
 };
 

@@ -78,6 +78,28 @@ describe('Missions tab (H3)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show subtasks for Ship v2' }));
     await waitFor(() => expect(endpoints.missions.listTasks).toHaveBeenCalledTimes(1));
   });
+
+  it('matches status tabs and counts case-insensitively against backend status spellings (I2-03)', async () => {
+    const seeded = [
+      { ...mission, id: 3, title: 'Ship v2', status: 'In Progress' },
+      { ...mission, id: 4, title: 'Plan launch', status: 'Not Started' },
+    ];
+    vi.mocked(endpoints.missions.list).mockResolvedValue(seeded as never);
+    vi.mocked(endpoints.questCentre.board).mockResolvedValue({
+      quests: { open: 0, completed: 0, total: 0, by_status: {} },
+      missions: { total: 2, by_status: { 'In Progress': 1, 'Not Started': 1 } },
+    } as never);
+    render(wrap(<MemoryRouter><Missions /></MemoryRouter>));
+    await screen.findByText('Ship v2');
+    expect(screen.getByRole('tab', { name: /^In progress/ })).toHaveTextContent('In progress1');
+    expect(screen.getByRole('tab', { name: /^Not started/ })).toHaveTextContent('Not started1');
+    fireEvent.click(screen.getByRole('tab', { name: /^In progress/ }));
+    expect(screen.getByText('Ship v2')).toBeInTheDocument();
+    expect(screen.queryByText('Plan launch')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /^Not started/ }));
+    expect(screen.getByText('Plan launch')).toBeInTheDocument();
+    expect(screen.queryByText('Ship v2')).not.toBeInTheDocument();
+  });
 });
 
 describe('Rewards tab (H3)', () => {

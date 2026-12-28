@@ -6,8 +6,9 @@ import { useDocumentTitle } from '../app/useRouteMeta';
 import { invalidate } from '../data/cache';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
-import { Badge, Breadcrumb, Button, EmptyState, ErrorState, LoadingState, SectionHeader, Skeleton, StatCard, Table, useToast, type Column } from '../design/ui';
+import { Badge, Breadcrumb, Button, EmptyState, ErrorState, LoadingState, SectionHeader, Skeleton, StatCard, Table, useConfirm, useToast, type Column } from '../design/ui';
 import { CircleAlert, CircleCheck, Info, RefreshCw } from '../design/icons';
+import { CourseDialog } from '../components/courses/CourseDialog';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { GapHistoryView } from '../components/kb/GapAnalysisComponents';
 import { KIND_COLORS } from '../components/kb/graphConstants';
@@ -61,14 +62,35 @@ export const CourseDetail = () => {
 
 interface BodyProps { courseId: number; data: CourseContentResponse; setData: (d: CourseContentResponse) => void; reload: () => void }
 
-const CourseBody = ({ courseId, data, setData }: BodyProps) => {
+const CourseBody = ({ courseId, data, setData, reload }: BodyProps) => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const { course, second_brain: sb, classroom } = data;
   const documents = sb.documents;
   const topics = sb.topics;
   const concepts = sb.concepts;
   const domains = sb.domains ?? [];
+
+  // Edit/delete this course from its header; a deletion returns to the Courses tab and offers Undo.
+  const [editing, setEditing] = useState(false);
+  const remove = useMutation(() => endpoints.courses.delete(courseId), {
+    invalidate: [['courses'], ['grades']],
+    success: () => `Deleted “${course.title}”`,
+    error: "Couldn't delete the course",
+    undo: () => endpoints.courses.create({ title: course.title, description: course.description ?? null, status: course.status, color: course.color ?? null }),
+  });
+  const askDelete = async () => {
+    const ok = await confirm({
+      title: `Delete “${course.title}”?`,
+      message: 'The course and its grades are removed. You can undo right after.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const res = await remove.mutate();
+    if (res.ok) navigate('/courses');
+  };
 
   // Stale-note badges are a bonus signal: a failed health call just means no badges (best-effort).
   const health = useRequest<number[]>(['kb', 'health', 'stale'], () => endpoints.kb.health().then((h) => h.signals.stale_notes.document_ids), { retry: false });
@@ -154,6 +176,8 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
         breadcrumb={<Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: course.title }]} />}
         actions={
           <>
+            <Button aria-label={`Edit ${course.title}`} onClick={() => setEditing(true)} disabled={remove.isPending}>Edit</Button>
+            <Button variant="ghost" aria-label={`Delete ${course.title}`} onClick={() => void askDelete()} loading={remove.isPending} disabled={resync.isPending}>Delete</Button>
             <Button aria-expanded={gapsOpen} onClick={() => setGapsOpen((o) => !o)} disabled={resync.isPending}>{gapsOpen ? 'Hide gap analysis' : 'Gap analysis'}</Button>
             <Button variant="primary" leadingIcon={<RefreshCw size={16} />} onClick={() => void onResync()} loading={resync.isPending} disabled={reanalyze.isPending}>{resync.isPending ? 'Resyncing…' : 'Resync'}</Button>
           </>
@@ -326,6 +350,7 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
             </dl>
           </section>
         </div>
+        <CourseDialog open={editing} course={course} onClose={() => setEditing(false)} onSaved={() => reload()} />
       </Page>
     </ErrorBoundary>
   );

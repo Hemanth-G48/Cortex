@@ -10,30 +10,39 @@ interface Props {
   onClose: () => void;
   /** Called with the created course once the server has it. */
   onCreated?: (course: Course) => void;
+  /** Called with the saved course after a create or an edit (e.g. to refresh the detail page). */
+  onSaved?: (course: Course) => void;
+  /** Existing course to edit (pre-fills the form); omit to create. */
+  course?: Course | null;
 }
 
-/** New course (manual). Used by the Courses and Grades tabs; the server assigns the owner. */
-export const CourseDialog = ({ open, onClose, onCreated }: Props) => {
+/** The one course form (create and edit). Used by the Courses and Grades tabs; the server assigns the owner. */
+export const CourseDialog = ({ open, onClose, onCreated, onSaved, course }: Props) => {
   if (!open) return null;
-  return <CourseForm onClose={onClose} onCreated={onCreated} />;
+  return <CourseForm key={course?.id ?? 'new'} course={course ?? null} onClose={onClose} onCreated={onCreated} onSaved={onSaved} />;
 };
 
-const CourseForm = ({ onClose, onCreated }: Omit<Props, 'open'>) => {
+const CourseForm = ({ course, onClose, onCreated, onSaved }: Omit<Props, 'open'>) => {
   const formId = useId();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(course?.title ?? '');
   const [touched, setTouched] = useState(false);
-  const create = useMutation(
+  const save = useMutation(
     // Credits are not sent: CourseCreate has no `credits` field, so the server would drop it (CR-E1-1).
-    (v: { title: string }) => endpoints.courses.create({ title: v.title }),
-    { invalidate: [['courses'], ['grades']], success: (c) => `Added “${c.title}”`, error: "Couldn't add the course" },
+    (v: { title: string }) => (course ? endpoints.courses.update(course.id, { title: v.title }) : endpoints.courses.create({ title: v.title })),
+    {
+      invalidate: [['courses'], ['grades']],
+      success: (c) => (course ? `Updated “${c.title}”` : `Added “${c.title}”`),
+      error: course ? "Couldn't update the course" : "Couldn't add the course",
+    },
   );
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
     if (!title.trim()) return;
-    const res = await create.mutate({ title: title.trim() });
+    const res = await save.mutate({ title: title.trim() });
     if (res.ok) {
-      onCreated?.(res.data);
+      if (!course) onCreated?.(res.data);
+      onSaved?.(res.data);
       onClose();
     }
   };
@@ -41,14 +50,14 @@ const CourseForm = ({ onClose, onCreated }: Omit<Props, 'open'>) => {
   return (
     <Dialog
       open
-      title="New course"
-      description="Add a course by hand. Courses from Second Brain and Google Classroom appear after a sync."
+      title={course ? 'Edit course' : 'New course'}
+      description={course ? 'Rename this course. Its grades and notes stay linked.' : 'Add a course by hand. Courses from Second Brain and Google Classroom appear after a sync.'}
       onClose={onClose}
-      busy={create.isPending}
+      busy={save.isPending}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={create.isPending}>Cancel</Button>
-          <Button variant="primary" type="submit" form={formId} loading={create.isPending}>Add course</Button>
+          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button variant="primary" type="submit" form={formId} loading={save.isPending}>{course ? 'Save changes' : 'Add course'}</Button>
         </>
       }
     >

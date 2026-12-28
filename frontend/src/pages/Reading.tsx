@@ -23,10 +23,8 @@ const FILTERS: { id: BookFilter; label: string }[] = [
 const parseFilter = (v: string | null): BookFilter => (FILTERS.some((f) => f.id === v) ? (v as BookFilter) : 'all');
 
 /** Put a removed book back (Undo). The server's create takes no file or cover, so those go in a second call. */
-async function restoreBook(b: Book): Promise<Book> {
-  const created = await bookApi.create({ title: b.title, author: b.author, category: b.category });
-  return b.file_url || b.cover_url ? bookApi.update(created.id, { file_url: b.file_url, cover_url: b.cover_url }) : created;
-}
+const restoreBook = (b: Book): Promise<Book> =>
+  bookApi.create({ title: b.title, author: b.author, category: b.category, file_url: b.file_url, cover_url: b.cover_url });
 
 /** Reading tab of the Second Brain hub (header-less): your shelf, status changes, PDF reader, and the way into Book gaps. */
 export const Reading = () => {

@@ -19,6 +19,8 @@
 // of the co-writer stream/result/error events. Message shape idea from
 // DeepTutor api/routers/co_writer.py (deeptutor/api/routers/co_writer.py).
 
+import { ApiError } from '../data/errors';
+
 /** One parsed Server-Sent Event. */
 export interface SseEvent {
   event: string;
@@ -53,7 +55,16 @@ export async function readSseStream(
     signal,
   });
   if (!response.ok) {
-    throw new Error((await response.text()) || `Request failed (${response.status}).`);
+    // Typed like every other client call (CR-F3-3): status + the server's detail, never the raw JSON body.
+    const text = await response.text();
+    let detail: string | null = text || null;
+    try {
+      const d = (JSON.parse(text) as { detail?: unknown }).detail;
+      if (typeof d === 'string') detail = d;
+    } catch {
+      /* plain-text body */
+    }
+    throw new ApiError({ kind: 'http', status: response.status, method: 'POST', detail, message: `API ${response.status}: ${detail ?? response.statusText}` });
   }
   if (!response.body) {
     throw new Error("Streaming response body is missing.");

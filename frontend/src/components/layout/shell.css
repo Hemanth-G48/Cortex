@@ -120,7 +120,6 @@
 .shell-sb.is-rail .shell-sb-link { justify-content: center; height: 2rem; padding: 0; }
 .shell-sb-sep { height: 0; margin: var(--ds-space-1) var(--ds-space-2); border: 0; border-top: 1px solid var(--ds-border); }
 .shell-sb-sep:first-child { display: none; }
-.shell-tip { transform: translateY(-50%); pointer-events: none; }
 
 /* ── Top bar ── */
 .shell-top {

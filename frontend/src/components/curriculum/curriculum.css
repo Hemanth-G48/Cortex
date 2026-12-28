@@ -31,7 +31,6 @@
 .sj-subject-link:hover { color: var(--ds-primary); text-decoration: underline; text-underline-offset: 2px; }
 .sj-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ds-space-2); }
 .sj .ds-table { table-layout: fixed; }
-.sj .ds-tabs { scrollbar-width: none; }
 
 /* Vault suggestions */
 .sj-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }

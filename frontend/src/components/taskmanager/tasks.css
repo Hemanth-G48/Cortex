@@ -160,4 +160,3 @@
 .gl-row-badge { min-width: 5.5rem; display: flex; justify-content: flex-start; }
 
 /* Selects in a FilterBar size to their content (the base control is full width and would stack). */
-.tk-page .ds-filterbar .ds-select { width: auto; }

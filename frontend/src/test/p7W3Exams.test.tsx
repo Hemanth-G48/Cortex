@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Exams } from '../pages/Exams';
-import { api, endpoints } from '../services/api';
+import { endpoints } from '../services/api';
 import { day, renderE3 } from './e3Harness';
 
 vi.mock('../services/api', () => ({
-  api: { del: vi.fn() },
   endpoints: {
-    exams: { list: vi.fn(), create: vi.fn() },
+    exams: { list: vi.fn(), create: vi.fn(), delete: vi.fn() },
     courses: { list: vi.fn() },
   },
 }));
@@ -21,6 +20,7 @@ describe('Exams page load state (W3)', () => {
     vi.clearAllMocks();
     vi.mocked(endpoints.exams.list).mockReset();
     vi.mocked(endpoints.exams.create).mockReset();
+    vi.mocked(endpoints.exams.delete).mockReset();
     vi.mocked(endpoints.courses.list).mockResolvedValue([course] as never);
   });
 
@@ -77,7 +77,7 @@ describe('Exams page load state (W3)', () => {
   it('lists exams once, upcoming and past, with a delete that asks first and offers Undo; no Edit control exists', async () => {
     const past = { id: 6, title: 'Quiz zero', course_id: 1, date: day(-4), status: 'Completed' };
     vi.mocked(endpoints.exams.list).mockResolvedValue([midterm, past] as never);
-    vi.mocked(api.del).mockResolvedValue({ ok: true });
+    vi.mocked(endpoints.exams.delete).mockResolvedValue({ ok: true });
     vi.mocked(endpoints.exams.create).mockResolvedValue(midterm as never);
     const { toast } = renderPage();
 
@@ -90,12 +90,12 @@ describe('Exams page load state (W3)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Midterm' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    expect(api.del).not.toHaveBeenCalled();
+    expect(endpoints.exams.delete).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Midterm' }));
     const confirm = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(api.del).toHaveBeenCalledWith('/exams/5'));
+    await waitFor(() => expect(endpoints.exams.delete).toHaveBeenCalledWith(5));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Deleted “Midterm”', 'success', expect.objectContaining({ action: expect.objectContaining({ label: 'Undo' }) })));
   });
 });

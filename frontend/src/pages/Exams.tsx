@@ -8,7 +8,7 @@ import { Badge, Button, EmptyState, FilterBar, SectionHeader, Select, Skeleton, 
 import { Plus, Trash2 } from '../design/icons';
 import { ExamDialog } from '../components/academics/ExamDialog';
 import { daysUntil, formatDay, urgency } from '../components/academics/dueDate';
-import { api, endpoints } from '../services/api';
+import { endpoints } from '../services/api';
 import type { Course, Exam } from '../services/api';
 import '../components/academics/academics.css';
 
@@ -29,8 +29,7 @@ export const Exams = () => {
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  // No `endpoints.exams.delete` yet (change request CR-E3-1): same route the client would use.
-  const remove = useMutation((e: Exam) => api.del<{ ok: boolean }>(`/exams/${e.id}`), {
+  const remove = useMutation((e: Exam) => endpoints.exams.delete(e.id), {
     invalidate: [['exams']],
     success: (_r, e) => `Deleted “${e.title}”`,
     error: "Couldn't delete the exam",

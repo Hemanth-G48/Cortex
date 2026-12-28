@@ -91,7 +91,48 @@
 .ds-date { font-variant-numeric: tabular-nums; }
 
 .ds-choice { display: grid; grid-template-columns: auto 1fr; column-gap: var(--ds-space-2); align-items: center; }
-.ds-choice-input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--ds-primary); cursor: pointer; }
+.ds-choice-input {
+  appearance: none;
+  position: relative;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard), border-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.ds-choice-input[type='checkbox'] { border-radius: var(--ds-radius-sm); }
+.ds-choice-input[type='radio'] { border-radius: var(--ds-radius-full); }
+.ds-choice-input:hover:not(:disabled) { border-color: var(--ds-text-muted); }
+.ds-choice-input:checked, .ds-choice-input:indeterminate { background: var(--ds-primary); border-color: var(--ds-primary); }
+.ds-choice-input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 0.3125rem;
+  top: 0.125rem;
+  width: 0.25rem;
+  height: 0.5rem;
+  border: solid var(--ds-on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ds-choice-input[type='checkbox']:indeterminate::after {
+  content: '';
+  position: absolute;
+  left: 0.1875rem;
+  top: 0.4375rem;
+  width: 0.5625rem;
+  height: 2px;
+  background: var(--ds-on-primary);
+}
+.ds-choice-input[type='radio']:checked::after {
+  content: '';
+  position: absolute;
+  inset: 0.1875rem;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-on-primary);
+}
 .ds-choice-label { font-size: var(--ds-text-sm); color: var(--ds-text); cursor: pointer; }
 .ds-choice-desc { grid-column: 2; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 .ds-choice-input:disabled, .ds-choice-input:disabled + .ds-choice-label { cursor: not-allowed; opacity: 0.55; }
@@ -297,6 +338,7 @@
 .ds-dialog-sm { width: 24rem; }
 .ds-dialog-md { width: 32rem; }
 .ds-dialog-lg { width: 44rem; }
+.ds-dialog-xl { width: 60rem; max-width: calc(100vw - 2 * var(--ds-space-4)); }
 .ds-dialog-desc { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); line-height: var(--ds-leading-normal); }
 .ds-dialog-body { display: flex; flex-direction: column; gap: var(--ds-space-4); }
 .ds-dialog-footer { display: flex; justify-content: flex-end; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
@@ -384,7 +426,7 @@
 .ds-skeleton-text { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 
 /* ── Tabs, breadcrumb, pagination ── */
-.ds-tabs { display: flex; gap: var(--ds-space-1); border-bottom: 1px solid var(--ds-border); overflow-x: auto; }
+.ds-tabs { display: flex; gap: var(--ds-space-1); border-bottom: 1px solid var(--ds-border); overflow-x: auto; overflow-y: hidden; }
 .ds-tab {
   display: inline-flex;
   align-items: center;
@@ -498,6 +540,7 @@
 .ds-filterbar-search { flex: 1 1 14rem; max-width: 24rem; min-width: 10rem; }
 .ds-filterbar-filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-2); }
 .ds-filterbar-actions { margin-left: auto; display: flex; gap: var(--ds-space-2); }
+.ds-filterbar .ds-select, .ds-filterbar .ds-date { width: auto; flex: 0 0 auto; }
 .ds-filterbar-clear { border: 0; background: transparent; color: var(--ds-primary); font: inherit; font-size: var(--ds-text-sm); cursor: pointer; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--ds-radius-sm); }
 .ds-filterbar-clear:hover { background: var(--ds-primary-subtle); }
 
@@ -544,6 +587,12 @@
   box-shadow: 0 0 0 1px var(--ds-border-strong);
 }
 .theme-accent[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ds-text); }
+.theme-accent[data-accent='indigo'] { background: var(--ds-swatch-indigo); }
+.theme-accent[data-accent='blue'] { background: var(--ds-swatch-blue); }
+.theme-accent[data-accent='teal'] { background: var(--ds-swatch-teal); }
+.theme-accent[data-accent='green'] { background: var(--ds-swatch-green); }
+.theme-accent[data-accent='rose'] { background: var(--ds-swatch-rose); }
+.theme-accent[data-accent='amber'] { background: var(--ds-swatch-amber); }
 
 /* ── Forced states for the /design-system reference (so screenshots show hover/active/focus without a pointer) ── */
 .ds-btn-primary.force-hover { background: var(--ds-primary-hover); }

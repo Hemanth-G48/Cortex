@@ -5,7 +5,8 @@ export const BASE = '/api';
 /** Default request timeout; AI endpoints get the long one (FRONTEND_ARCHITECTURE 6.2). */
 export const TIMEOUT_MS = 20_000;
 export const AI_TIMEOUT_MS = 120_000;
-const AI_PATH = /^\/(ai\/|kb\/tutor\/|kb\/agents\/run(\?|$))/;
+// LLM-backed routes outside /ai/ (CR-E2-2, CR-F2-1): syllabus parse, book analysis, Writer generate/edit.
+const AI_PATH = /^\/(ai\/|kb\/tutor\/|kb\/agents\/run(\?|$)|subjects\/import(-file)?(\?|$)|kb\/books\/\d+\/(topics\/\d+\/)?analyze|writer\/drafts(\/\d+\/edits)?(\?|$)|books\/upload|assignments\/\d+\/attachment)/;
 
 export const timeoutFor = (path: string): number => (AI_PATH.test(path) ? AI_TIMEOUT_MS : TIMEOUT_MS);
 
@@ -19,12 +20,16 @@ function parseDetail(body: { detail?: unknown; error?: unknown; message?: unknow
     const first = raw[0] as { msg?: string } | undefined;
     return { detail: first?.msg ?? JSON.stringify(raw), fields: raw as FieldError[] };
   }
+  // {"detail": {"error": "File too large"}} (upload routes)
+  if (raw && typeof raw === 'object' && typeof (raw as { error?: unknown }).error === 'string') return { detail: (raw as { error: string }).error, fields: [] };
   if (raw !== undefined && raw !== null) return { detail: JSON.stringify(raw), fields: [] };
   return { detail: null, fields: [] };
 }
 
 async function _request<T>(path: string, opts?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(opts?.headers as Record<string, string> || {}) };
+  // A FormData body needs the browser's multipart boundary: no JSON content type.
+  if (opts?.body instanceof FormData) delete headers['Content-Type'];
   const method = (opts?.method ?? 'GET').toUpperCase();
 
   // One controller carries both the caller's signal and the timeout.

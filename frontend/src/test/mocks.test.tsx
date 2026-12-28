@@ -52,6 +52,7 @@ vi.mock('../services/api', () => ({
         build: vi.fn(),
         start: vi.fn(),
         submit: vi.fn(),
+        progress: vi.fn().mockResolvedValue({}),
         attempts: vi.fn().mockResolvedValue({ items: [] }),
       },
     },
@@ -141,9 +142,7 @@ describe('Mocks page lifecycle (M7)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Beta/i }));
     await waitFor(() =>
-      expect(vi.mocked(api.post)).toHaveBeenCalledWith('/kb/mocks/attempts/77/progress', {
-        answers: { 11: 'Beta' },
-      }),
+      expect(vi.mocked(endpoints.kb.mocks.progress)).toHaveBeenCalledWith(77, { 11: 'Beta' }),
     );
   });
 

@@ -108,7 +108,6 @@
 .pr-bullets-block p { margin: 0; }
 .pr-bullets-block strong { color: var(--ds-text); font-weight: var(--ds-weight-semibold); }
 .pr-choice-letter { font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); }
-.pr .ds-tabs { overflow-y: hidden; } /* the shared tab strip overflows by 1px and shows a vertical scrollbar thumb (see CR-G2-2) */
 .pr-sticky { position: sticky; top: 0; z-index: var(--ds-z-sticky, 5); box-shadow: var(--ds-shadow-sm); }
 .pr-rate-block { align-items: center; }
 .ds-btn .pr-kbd { margin-inline-start: var(--ds-space-2); }

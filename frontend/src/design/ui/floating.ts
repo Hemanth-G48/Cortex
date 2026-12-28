@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
-export type Placement = 'top' | 'bottom' | 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
+export type Placement = 'top' | 'bottom' | 'right' | 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
 
 export interface Position {
   top: number;
@@ -34,6 +34,12 @@ export const useAnchoredPosition = (
       if (!a || !f) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      if (placement === 'right') {
+        const rTop = Math.max(MARGIN, Math.min(a.top + a.height / 2 - f.height / 2, vh - f.height - MARGIN));
+        const rLeft = a.right + GAP;
+        setPos((prev) => (prev && prev.top === rTop && prev.left === rLeft && prev.placement === placement ? prev : { top: rTop, left: rLeft, placement }));
+        return;
+      }
       let side: 'top' | 'bottom' = placement.startsWith('top') ? 'top' : 'bottom';
       if (side === 'bottom' && a.bottom + GAP + f.height > vh - MARGIN && a.top - GAP - f.height > MARGIN) side = 'top';
       else if (side === 'top' && a.top - GAP - f.height < MARGIN && a.bottom + GAP + f.height <= vh - MARGIN) side = 'bottom';

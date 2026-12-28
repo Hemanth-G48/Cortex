@@ -191,8 +191,8 @@ export const endpoints = {
     models: () => api.get<AIClientModels>('/ai/models'),
     complete: (d: Partial<AICompleteRequest>) => api.post<AICompleteResponse>('/ai/complete', d),
     quiz: (content?: string) => api.post<AIQuizResponse>('/ai/quiz', { content }),
-    flashcards: (d: { content?: string; topic?: string; difficulty?: string }) =>
-      api.post<AIFlashcardsResponse>('/ai/flashcards', d),
+    flashcards: (d: { content?: string; topic?: string; difficulty?: string }, o?: { signal?: AbortSignal }) =>
+      api.post<AIFlashcardsResponse>('/ai/flashcards', d, o),
     studyPlan: (subject: string, examDate?: string) =>
       api.post<AIStudyPlanResponse>('/ai/study-plan', { subject, exam_date: examDate ?? null }),
     syllabus: (text: string) => api.post<AISyllabusResponse>('/ai/syllabus', { text }),
@@ -269,19 +269,14 @@ export const endpoints = {
     attach: (id: number, file: File) => {
       const form = new FormData();
       form.append('file', file);
-      return fetch(`${BASE}/assignments/${id}/attachment`, {
-        method: 'POST',
-        body: form,
-      }).then((r) => {
-        if (!r.ok) throw new Error(`Attach ${r.status}: ${r.statusText}`);
-        return r.json();
-      }) as Promise<Assignment>;
+      return request<Assignment>(`/assignments/${id}/attachment`, { method: 'POST', body: form });
     },
   },
   exams: {
     list: () => api.get<Exam[]>('/exams'),
     byCourse: (cid: number) => api.get<Exam[]>(`/courses/${cid}/exams`),
     create: (d: Partial<Exam>) => api.post<Exam>('/exams', d),
+    delete: (id: number) => api.del<{ ok: boolean }>(`/exams/${id}`),
   },
   notes: {
     list: () => api.get<Note[]>('/notes'),
@@ -826,12 +821,12 @@ export const endpoints = {
         api.post<KbPersonalizedExplainResponse>('/kb/explain/personalized', d),
     },
     quizzes: {
-      generate: (documentId: number, numQuestions = 10, difficulty = 'medium') =>
+      generate: (documentId: number, numQuestions = 10, difficulty = 'medium', o?: { signal?: AbortSignal }) =>
         api.post<Quiz & { document_id: number }>('/kb/quizzes', {
           document_id: documentId,
           num_questions: numQuestions,
           difficulty,
-        }),
+        }, o),
       sourceDocument: (quizId: number) => api.get<KbDocument>(`/kb/quizzes/${quizId}/document`),
     },
     flashcards: {
@@ -911,8 +906,8 @@ export const endpoints = {
       saveToJournal: (sessionId: number) => api.post<TutorJournalSaveResponse>(`/kb/tutor/sessions/${sessionId}/journal`, {}),
     },
     practice: {
-      generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>
-        api.post<PracticeGenerateResponse>('/kb/practice/generate', d),
+      generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }, o?: { signal?: AbortSignal }) =>
+        api.post<PracticeGenerateResponse>('/kb/practice/generate', d, o),
       questions: (params?: { topic_id?: number; status?: string }) => {
         const qs = new URLSearchParams();
         if (params?.topic_id) qs.set('topic_id', String(params.topic_id));
@@ -961,6 +956,7 @@ export const endpoints = {
       start: (mockId: number) => api.post<{ attempt: MockAttemptItem }>(`/kb/mocks/${mockId}/start`),
       submit: (attemptId: number, answers: Record<number, string>) =>
         api.post<MockSubmitResponse>(`/kb/mocks/attempts/${attemptId}/submit`, { answers }),
+      progress: (attemptId: number, answers: unknown) => api.post<unknown>(`/kb/mocks/attempts/${attemptId}/progress`, { answers }),
       attempts: (mockId: number) => api.get<{ items: MockAttemptItem[] }>(`/kb/mocks/${mockId}/attempts`),
     },
     interview: {

@@ -1,6 +1,6 @@
 // Endpoint client for this domain — extracted from services/api.ts (F8 split).
 
-import { api, BASE } from '../core'
+import { api, request } from '../core'
 import type { Book, BookCategory, BookGapAnalysis, BookGapChapter, BookGapDashboard, BookGapItem, BookGapOverview, BookGapStatus, BookGapTopic, BookInsights, BookListResponse } from '../types/book'
 
 export const bookGapApi = {
@@ -44,31 +44,14 @@ export const bookApi = {
     const q = qs.toString();
     return api.get<BookListResponse>(`/books${q ? `?${q}` : ''}`);
   },
-  create: (d: { title: string; author?: string | null; category?: BookCategory }) => api.post<Book>('/books', d),
+  create: (d: { title: string; author?: string | null; category?: BookCategory; cover_url?: string | null; file_url?: string | null }) => api.post<Book>('/books', d),
   update: (id: number, d: Partial<Omit<Book, 'id' | 'created_at'>>) => api.put<Book>(`/books/${id}`, d),
   remove: (id: number) => api.del<{ ok: boolean }>(`/books/${id}`),
   insights: () => api.get<BookInsights>('/books/insights'),
   uploadFile: (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return fetch(`${BASE}/books/upload`, {
-      method: 'POST',
-      body: form,
-    }).then(async (r) => {
-      if (!r.ok) {
-        // Surface the backend's detail (e.g. "File too large (max 100 MB)")
-        // instead of a raw status line.
-        let detail: string | null = null;
-        try {
-          const body = await r.json();
-          detail = body?.detail?.error ?? body?.detail ?? null;
-        } catch {
-          /* non-JSON error body */
-        }
-        throw new Error(detail ? `Upload failed: ${detail}` : `Upload ${r.status}: ${r.statusText}`);
-      }
-      return r.json();
-    }) as Promise<{ url: string; filename: string }>;
+    return request<{ url: string; filename: string }>('/books/upload', { method: 'POST', body: form });
   },
 };
 

@@ -110,6 +110,23 @@ describe('ApprovalQueue (Automation Centre approvals tab)', () => {
     );
   });
 
+  it('turns the route 409 detail object into a readable refusal naming the server reason', async () => {
+    automationApi.approvals.approve.mockRejectedValue(
+      new ApiError({
+        kind: 'http',
+        status: 409,
+        detail: JSON.stringify({ reason: 'not_pending', approval_id: 5, decision: 'denied' }),
+        message: 'API 409: refused',
+      }),
+    );
+    renderAutomation(<ApprovalQueue />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve plan.apply_day for run 3' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    expect(
+      await screen.findByText('Approval refused: it was already decided, replaced or expired in the meantime (not_pending)'),
+    ).toBeInTheDocument();
+  });
+
   it('marks an expired approval and disables its decisions with an honest reason', async () => {
     automationApi.approvals.list.mockResolvedValue([
       approval({ expires_at: Math.floor(Date.now() / 1000) - 60 }),

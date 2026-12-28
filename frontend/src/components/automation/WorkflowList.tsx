@@ -40,7 +40,9 @@ const ruleFor = (workflows: RuleOut[], w: WorkflowMeta): { rule: RuleOut; stored
   const found = workflows.find((r) => r.scope === scope);
   return {
     rule: found ?? { scope, enabled: false, max_level: 0, limits: {}, updated_at: null },
-    stored: Boolean(found),
+    // GET /workflows returns the least-privilege default shape for every scope (updated_at null)
+    // until the owner actually saves a rule; only a saved row counts as stored.
+    stored: Boolean(found && found.updated_at !== null),
   };
 };
 
@@ -59,8 +61,19 @@ export function WorkflowList() {
     error: "Couldn't save the workflow rule",
   });
 
-  const save = async (w: WorkflowMeta, rule: RuleOut, patch: Partial<Pick<RuleIn, 'enabled' | 'max_level'>>) => {
-    const body: RuleIn = { enabled: patch.enabled ?? rule.enabled, max_level: patch.max_level ?? rule.max_level, limits: rule.limits };
+  const save = async (
+    w: WorkflowMeta,
+    rule: RuleOut,
+    patch: Partial<Pick<RuleIn, 'enabled' | 'max_level'>>,
+    cap: number,
+  ) => {
+    const body: RuleIn = {
+      enabled: patch.enabled ?? rule.enabled,
+      // The server policy caps every tool call at the operator ceiling; saving a level above it
+      // is pointless, so every save stores the capped level the selector shows.
+      max_level: Math.min(patch.max_level ?? rule.max_level, cap),
+      limits: rule.limits,
+    };
     await update.mutate({ scope: rule.scope, label: w.label, body });
   };
 
@@ -137,7 +150,7 @@ export function WorkflowList() {
                           aria-label={`Enable ${w.label}`}
                           checked={rule.enabled}
                           disabled={!online || update.isPending}
-                          onChange={(e) => void save(w, rule, { enabled: e.target.checked })}
+                          onChange={(e) => void save(w, rule, { enabled: e.target.checked }, cap)}
                         />
                         <Field
                           label="Max level"
@@ -147,7 +160,7 @@ export function WorkflowList() {
                             aria-label={`Max level for ${w.label}`}
                             value={String(capped)}
                             disabled={!online || update.isPending}
-                            onChange={(e) => void save(w, rule, { max_level: Number(e.target.value) })}
+                            onChange={(e) => void save(w, rule, { max_level: Number(e.target.value) }, cap)}
                           >
                             {levels.map((o) => (
                               <option key={o.value} value={o.value}>

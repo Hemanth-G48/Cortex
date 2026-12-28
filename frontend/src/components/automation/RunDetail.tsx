@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -35,8 +36,8 @@ const ACTIONS: Record<RunAction, { call: (id: number) => Promise<RunOut>; done: 
   retry: { call: endpoints.automation.runs.retry, done: 'retried' },
 };
 
-/** Statuses the backend state machine allows to be cancelled/paused/resumed/retried (§2.5). */
-const CAN_CANCEL: RunOut['status'][] = ['queued', 'planning', 'awaiting_approval', 'running', 'paused'];
+/** Statuses the backend state machine accepts for pause / resume / cancel / retry (§2.5, A-21). */
+const CAN_CANCEL: RunOut['status'][] = ['queued', 'running'];
 
 const STEP_COLUMNS: Column<StepOut>[] = [
   { id: 'ordinal', header: '#', numeric: true, width: '3rem', cell: (s) => s.ordinal },
@@ -263,6 +264,12 @@ export function RunDetail({ runId, onClose }: { runId: number | null; onClose: (
                         </span>
                       )}
                     </div>
+                  ) : run.status === 'awaiting_approval' ? (
+                    <p className="ac-hint">
+                      Waiting for your decision.{' '}
+                      <Link to="/automation?tab=approvals">Open the Approvals tab</Link> to approve or reject the pending
+                      step.
+                    </p>
                   ) : (
                     <p className="ac-hint">No run controls are available for status {status.label}.</p>
                   )}

@@ -19,6 +19,7 @@ interface StartRunDialogProps {
 export function StartRunDialog({ open, onClose }: StartRunDialogProps) {
   const online = useOnline();
   const [workflowKey, setWorkflowKey] = useState('');
+  const [paramsText, setParamsText] = useState('');
   const [text, setText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export function StartRunDialog({ open, onClose }: StartRunDialogProps) {
   const close = () => {
     if (create.isPending) return;
     setWorkflowKey('');
+    setParamsText('');
     setText('');
     setFormError(null);
     onClose();
@@ -44,7 +46,28 @@ export function StartRunDialog({ open, onClose }: StartRunDialogProps) {
       return;
     }
     setFormError(null);
-    const body: RunCreate = workflowKey ? { workflow_key: workflowKey } : { text: words };
+    let body: RunCreate;
+    if (workflowKey) {
+      const raw = paramsText.trim();
+      if (raw) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          setFormError('Parameters must be a JSON object, for example {"date": "2026-12-28"}.');
+          return;
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          setFormError('Parameters must be a JSON object, for example {"date": "2026-12-28"}.');
+          return;
+        }
+        body = { workflow_key: workflowKey, params: parsed as Record<string, unknown> };
+      } else {
+        body = { workflow_key: workflowKey };
+      }
+    } else {
+      body = { text: words };
+    }
     const result = await create.mutate(body);
     if (result.ok) close();
   };
@@ -98,6 +121,22 @@ export function StartRunDialog({ open, onClose }: StartRunDialogProps) {
                 setFormError(null);
               }}
               placeholder="e.g. Plan my day"
+            />
+          </Field>
+        )}
+        {workflowKey && (
+          <Field
+            label="Parameters (JSON, optional)"
+            help='Optional template parameters, for example {"date": "2026-12-28"}. Unknown fields are rejected by the server.'
+          >
+            <Textarea
+              rows={3}
+              value={paramsText}
+              onChange={(e) => {
+                setParamsText(e.target.value);
+                setFormError(null);
+              }}
+              placeholder="{}"
             />
           </Field>
         )}

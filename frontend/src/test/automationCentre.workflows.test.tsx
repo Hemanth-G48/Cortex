@@ -237,4 +237,54 @@ describe('WorkflowList (Automation Centre workflows tab)', () => {
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
+
+  it('server default rows (updated_at null) show the least-privilege hint for every workflow', async () => {
+    automationApi.workflows.mockResolvedValue(
+      WORKFLOWS.map((w) => rule({ scope: `workflow:${w.key}`, enabled: false, max_level: 0, updated_at: null })),
+    );
+    renderAutomation(<WorkflowList />);
+    await screen.findByRole('heading', { name: /Daily Startup/ });
+    expect(screen.getAllByText(/No saved rule yet, so the least-privilege default is off, L0/)).toHaveLength(6);
+    expect(screen.queryByText(/Scope workflow:/)).toBeNull();
+  });
+
+  it('saving caps a stored level above the operator ceiling to the ceiling', async () => {
+    automationApi.workflows.mockResolvedValue([
+      rule({ scope: 'workflow:daily_startup', enabled: false, max_level: 3, limits: {} }),
+      ...sixRules().slice(1),
+    ]);
+    renderAutomation(<WorkflowList />);
+    const toggle = await screen.findByRole('switch', { name: 'Enable Daily Startup' });
+    expect(screen.getByText(/Saved level L3 is above the ceiling L2; saving any change will cap it/)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(automationApi.rules.set).toHaveBeenCalledWith('workflow:daily_startup', {
+        enabled: true,
+        max_level: 2,
+        limits: {},
+      }),
+    );
+  });
+
+  it('Start run with a chosen workflow sends optional params JSON and rejects non-object params', async () => {
+    renderAutomation(<WorkflowList />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start run' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Workflow'), { target: { value: 'daily_startup' } });
+    const params = within(dialog).getByLabelText('Parameters (JSON, optional)');
+    fireEvent.change(params, { target: { value: '[1, 2]' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start run' }));
+    expect(within(dialog).getByText(/Parameters must be a JSON object/)).toBeInTheDocument();
+    expect(automationApi.runs.create).not.toHaveBeenCalled();
+
+    fireEvent.change(params, { target: { value: '{"date": "2026-12-29"}' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start run' }));
+    await waitFor(() =>
+      expect(automationApi.runs.create).toHaveBeenCalledWith({
+        workflow_key: 'daily_startup',
+        params: { date: '2026-12-29' },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

@@ -11,6 +11,31 @@ import { approvalStatus, formatEpochSeconds, isExpired, prettyJson } from './aut
 import './automationCentre.css';
 
 /**
+ * Human wording for a 409 refusal. The route answers `{detail: {reason, approval_id,
+ * decision}}`; `userMessage` carries that detail as JSON. Map the closed refusal
+ * reasons to a sentence and keep the server reason token in parentheses; a plain
+ * string detail is shown exactly as sent.
+ */
+const refusalText = (raw: string): string => {
+  const REASON_WORDS: Record<string, string> = {
+    not_found: 'the approval no longer exists',
+    not_pending: 'it was already decided, replaced or expired in the meantime',
+    hash_mismatch: 'the inputs hash no longer matches the stored inputs',
+    expired: 'the approval expired before it was decided',
+  };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && 'reason' in parsed) {
+      const reason = String((parsed as { reason: unknown }).reason);
+      return REASON_WORDS[reason] ? `${REASON_WORDS[reason]} (${reason})` : reason;
+    }
+  } catch {
+    // plain-string detail: shown as sent
+  }
+  return raw;
+};
+
+/**
  * Approvals tab (P9-G): pending approvals with the exact stored inputs preview.
  * Approve/reject send only `{ id, inputs_hash }` (A-3); the stored inputs_json is what runs.
  * Single use, hash-bound and expiring; a 409 refusal names the reason from the server.
@@ -161,7 +186,7 @@ export function ApprovalQueue() {
                     </p>
                     {refusal?.id === approval.id && (
                       <p role="alert" className="ac-refusal">
-                        Approval refused: {refusal.message}
+                        Approval refused: {refusalText(refusal.message)}
                       </p>
                     )}
                   </div>

@@ -306,4 +306,25 @@ describe('RunDetail controls (P9-G)', () => {
     expect(within(loaded).getByRole('button', { name: 'Pause run 3' })).toBeDisabled();
     shown.unmount();
   });
+
+  it('a queued run offers only Cancel (queued -> cancelled is the only control edge)', async () => {
+    const { dialog } = await openDetail(run({ status: 'queued' }));
+    expect(within(dialog).getByRole('button', { name: 'Cancel run 3' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Pause run 3' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Resume run 3' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Retry run 3' })).toBeNull();
+  });
+
+  it('a paused run offers Resume but not Cancel (the server refuses cancel from paused)', async () => {
+    const { dialog } = await openDetail(run({ status: 'paused' }));
+    expect(within(dialog).getByRole('button', { name: 'Resume run 3' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel run 3' })).toBeNull();
+  });
+
+  it('an awaiting-approval run points to the Approvals tab instead of offering run controls', async () => {
+    const { dialog } = await openDetail(run({ status: 'awaiting_approval' }));
+    expect(within(dialog).queryByRole('group', { name: 'Run controls' })).toBeNull();
+    const approvals = within(dialog).getByRole('link', { name: 'Open the Approvals tab' });
+    expect(approvals).toHaveAttribute('href', '/automation?tab=approvals');
+  });
 });

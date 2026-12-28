@@ -190,7 +190,7 @@ export const VaultDashboard = () => {
           <nav className="bd-links" aria-label="Related pages">
             <Link to="/habits" className="ds-btn ds-btn-ghost ds-btn-sm">Habits</Link>
             <Link to="/goals" className="ds-btn ds-btn-ghost ds-btn-sm">Goals</Link>
-            <Link to="/vault-database" className="ds-btn ds-btn-ghost ds-btn-sm">Vault database</Link>
+            <Link to="/settings?tab=data" className="ds-btn ds-btn-ghost ds-btn-sm">Vault database</Link>
           </nav>
 
           <section className="tk-panel" aria-label="Tasks">

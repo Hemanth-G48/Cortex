@@ -400,7 +400,7 @@ export const Today = () => {
 
       <div className="md-card-foot">
         <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/today?tab=focus">Start a pomodoro</Link>
-        <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/flashcard-review">Review queue</Link>
+        <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/practice?tab=review">Review queue</Link>
         <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/today?tab=week">Weekly review</Link>
       </div>
     </div>

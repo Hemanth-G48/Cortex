@@ -148,7 +148,7 @@ export const HtCompletedCalendar = ({ type }: Props) => {
             <IconButton size="sm" aria-label={`Next ${word}`} onClick={() => step(1)}><ChevronRight size={16} aria-hidden="true" /></IconButton>
           </div>
           <Checkbox label="Show only uncompleted" checked={onlyUncompleted} onChange={(e) => setOnlyUncompleted(e.target.checked)} />
-          <Link to="/schedule" className="hb-link">Open in Calendar</Link>
+          <Link to="/calendar" className="hb-link">Open in Calendar</Link>
         </div>
       </div>
 

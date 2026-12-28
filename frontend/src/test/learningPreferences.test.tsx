@@ -75,7 +75,7 @@ function fixtureView() {
 }
 
 function rowFor(label: string): HTMLElement {
-  const row = screen.getByText(label).closest('.field-row');
+  const row = screen.getByText(label).closest('.st-row');
   if (!row) throw new Error(`no field row for ${label}`);
   return row as HTMLElement;
 }
@@ -149,7 +149,8 @@ describe('LearningPreferences (P8-07)', () => {
     kbPrefs.get.mockRejectedValueOnce(new Error("network down"));
     render(<LearningPreferences />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('network down');
+    // PageState's ErrorState: the plain-language title, never the raw error text.
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load");
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(kbPrefs.get).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('Set by you')).toBeInTheDocument();

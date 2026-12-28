@@ -51,9 +51,9 @@ describe('Admin page (SyllabusAI G11)', () => {
     const { endpoints } = await import('../services/api');
     await screen.findAllByText('National University');
 
-    fireEvent.change(screen.getByLabelText('Institution name'), { target: { value: 'New College' } });
-    fireEvent.change(screen.getByLabelText('Short name'), { target: { value: 'NC' } });
-    fireEvent.click(screen.getByText('＋ Create'));
+    fireEvent.change(screen.getByLabelText(/^Institution name/), { target: { value: 'New College' } });
+    fireEvent.change(screen.getByLabelText(/^Short name/), { target: { value: 'NC' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create institution' }));
 
     await waitFor(() =>
       expect(endpoints.admin.createInstitution).toHaveBeenCalledWith({

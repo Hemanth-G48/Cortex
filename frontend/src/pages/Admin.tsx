@@ -1,179 +1,118 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { useToast } from '../hooks/useToast';
+import { useState } from 'react';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Field, Select, Skeleton } from '../design/ui';
 import { endpoints } from '../services/api';
-import type { Institution, Program, Subject, CurriculumUnit } from '../services/api';
+import type { CurriculumUnit, Institution, Program, Subject } from '../services/api';
 import { InstitutionTable } from '../components/curriculum/InstitutionTable';
 import { InstitutionForm } from '../components/curriculum/InstitutionForm';
 import { ProgramForm } from '../components/curriculum/ProgramForm';
 import { SubjectForm } from '../components/curriculum/SubjectForm';
 import { UnitForm } from '../components/curriculum/UnitForm';
-import { SkeletonTable } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
+import { SettingsSection } from '../components/settings/SettingsUi';
 
+const INSTITUTIONS = ['admin', 'institutions'];
+
+/** Settings › Curriculum admin (header-less tab content; the hub only shows it to the owner account). */
 export const Admin = () => {
-  const { toast } = useToast();
-
-  const [institutions, setInstitutions] = useState<Institution[] | null>(null);
-  const [programs, setPrograms] = useState<Program[] | null>(null);
-  const [subjects, setSubjects] = useState<Subject[] | null>(null);
-  const [units, setUnits] = useState<CurriculumUnit[] | null>(null);
-
   const [instId, setInstId] = useState<number | null>(null);
   const [progId, setProgId] = useState<number | null>(null);
   const [subjId, setSubjId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
 
-  // A failed load shows an error with Retry, not a skeleton that never clears (W3).
-  const [institutionsError, setInstitutionsError] = useState(false);
-  const loadInstitutions = useCallback(() => {
-    setInstitutionsError(false);
-    endpoints.admin.allInstitutions()
-      .then(setInstitutions)
-      .catch(() => {
-        setInstitutionsError(true);
-        toast('Could not load institutions', 'error');
-      });
-  }, [toast]);
+  const institutions = useRequest<Institution[]>(INSTITUTIONS, () => endpoints.admin.allInstitutions());
+  const programs = useRequest<Program[]>(['curriculum', 'programs', instId], () => endpoints.curriculum.programs(instId as number), { enabled: instId != null });
+  const subjects = useRequest<Subject[]>(['curriculum', 'subjects', progId], () => endpoints.curriculum.subjects(progId as number), { enabled: progId != null });
+  const units = useRequest<CurriculumUnit[]>(['curriculum', 'units', subjId], () => endpoints.curriculum.units(subjId as number), { enabled: subjId != null });
 
-  useEffect(() => {
-    loadInstitutions();
-  }, [loadInstitutions]);
-
-  useEffect(() => {
-    if (instId == null) return;
-    setPrograms(null);
-    setProgId(null);
-    setSubjects(null);
-    setSubjId(null);
-    setUnits(null);
-    endpoints.curriculum.programs(instId).then(setPrograms).catch(() => toast('Could not load programs', 'error'));
-  }, [instId, toast]);
-
-  useEffect(() => {
-    if (progId == null) return;
-    setSubjects(null);
-    setSubjId(null);
-    setUnits(null);
-    endpoints.curriculum.subjects(progId).then(setSubjects).catch(() => toast('Could not load subjects', 'error'));
-  }, [progId, toast]);
-
-  useEffect(() => {
-    if (subjId == null) return;
-    setUnits(null);
-    endpoints.curriculum.units(subjId).then(setUnits).catch(() => toast('Could not load units', 'error'));
-  }, [subjId, toast]);
-
-  const refreshPrograms = useCallback(() => {
-    if (instId == null) return;
-    endpoints.curriculum.programs(instId).then(setPrograms).catch(() => toast('Could not load programs', 'error'));
-  }, [instId, toast]);
-
-  const refreshSubjects = useCallback(() => {
-    if (progId == null) return;
-    endpoints.curriculum.subjects(progId).then(setSubjects).catch(() => toast('Could not load subjects', 'error'));
-  }, [progId, toast]);
-
-  const refreshUnits = useCallback(() => {
-    if (subjId == null) return;
-    endpoints.curriculum.units(subjId).then(setUnits).catch(() => toast('Could not load units', 'error'));
-  }, [subjId, toast]);
-
-  const toggleInstitution = async (institution: Institution) => {
-    try {
-      const res = await endpoints.admin.toggleInstitution(institution.id);
-      toast(res.is_active ? `${institution.name} approved` : `${institution.name} deactivated`, 'success');
-      loadInstitutions();
-    } catch {
-      toast('Could not update status', 'error');
-    }
+  const toggle = useMutation((i: Institution) => endpoints.admin.toggleInstitution(i.id), {
+    invalidate: [INSTITUTIONS],
+    success: (r, i) => (r.is_active ? `${i.name} approved` : `${i.name} deactivated`),
+    error: "Couldn't update the status",
+    // Approve and Deactivate are inverses, so Undo is the same call again.
+    undo: (_r, i) => endpoints.admin.toggleInstitution(i.id),
+  });
+  const onToggle = async (i: Institution) => {
+    setBusyId(i.id);
+    await toggle.mutate(i);
+    setBusyId(null);
   };
 
+  const pickInstitution = (id: number | null) => { setInstId(id); setProgId(null); setSubjId(null); };
+  const pickProgram = (id: number | null) => { setProgId(id); setSubjId(null); };
+
   return (
-    <div className="fade-in">
-      <Header title="Curriculum Admin" />
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-        Approve institutions and curate the catalog — programs, subjects and units.
-      </p>
+    <div className="st-col is-wide">
+      <SettingsSection title="Institutions" description="Approve institutions so they appear in the catalogue and in student enrolment. Deactivating hides one again; nothing is deleted.">
+        <PageState
+          request={institutions}
+          what="institutions"
+          skeleton={<Skeleton height="8rem" />}
+          empty={{ title: 'No institutions yet', description: 'Add the first one below.' }}
+        >
+          {(list) => <InstitutionTable institutions={list} onToggle={(i) => void onToggle(i)} busyId={busyId} />}
+        </PageState>
+      </SettingsSection>
 
-      {/* Institutions table */}
-      <div className="page-section">
-        <h2>Institutions</h2>
-        {institutionsError ? (
-          <EmptyState
-            icon="⚠️"
-            title="Could not load institutions"
-            message="The institution list failed to load. Retry to try again."
-            onRetry={loadInstitutions}
-          />
-        ) : institutions === null ? (
-          <SkeletonTable rows={4} />
-        ) : institutions.length === 0 ? (
-          <EmptyState icon="🏛️" title="No institutions yet" message="Create the first institution below." />
-        ) : (
-          <InstitutionTable institutions={institutions} onToggle={(i) => void toggleInstitution(i)} />
-        )}
-      </div>
+      <SettingsSection title="Add institution" description="New institutions start as Pending until you approve them above.">
+        <InstitutionForm onCreated={institutions.reload} />
+      </SettingsSection>
 
-      {/* Create institution */}
-      <div className="page-section" style={{ maxWidth: 420 }}>
-        <InstitutionForm onCreated={loadInstitutions} />
-      </div>
-
-      {/* Nested catalog creation */}
-      <div className="page-section">
-        <h2>Curate catalog</h2>
-        <div className="curate-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', alignItems: 'start' }}>
-          {/* Program */}
-          <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <label style={{ display: 'grid', gap: '0.35rem' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Institution (for program)</span>
-              <select aria-label="Institution for program" value={instId ?? ''} onChange={(e) => setInstId(e.target.value ? Number(e.target.value) : null)}>
+      <SettingsSection title="Curate catalog" description="Pick an institution to add programs, then a program for subjects, then a subject for units.">
+        <div className="st-catalog">
+          <div className="st-catalog-col">
+            <Field label="Institution (for program)">
+              <Select value={instId ?? ''} onChange={(e) => pickInstitution(e.target.value ? Number(e.target.value) : null)}>
                 <option value="">— Select —</option>
-                {institutions?.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-              </select>
-            </label>
-            {instId != null && <ProgramForm key={instId} institutionId={instId} onCreated={refreshPrograms} />}
+                {institutions.data?.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+              </Select>
+            </Field>
+            {instId != null && <ProgramForm key={instId} institutionId={instId} onCreated={programs.reload} />}
           </div>
 
-          {/* Subject */}
-          <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <label style={{ display: 'grid', gap: '0.35rem' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Program (for subject)</span>
-              <select aria-label="Program for subject" value={progId ?? ''} onChange={(e) => setProgId(e.target.value ? Number(e.target.value) : null)} disabled={!instId}>
-                <option value="">{instId != null && programs === null ? 'Loading…' : '— Select —'}</option>
-                {programs?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
-            {progId != null && <SubjectForm key={progId} programId={progId} onCreated={refreshSubjects} />}
+          <div className="st-catalog-col">
+            <Field label="Program (for subject)" help={instId == null ? 'Choose an institution first.' : programs.status === 'error' ? `Couldn't load programs: ${programs.error?.userMessage}` : undefined}>
+              <Select value={progId ?? ''} onChange={(e) => pickProgram(e.target.value ? Number(e.target.value) : null)} disabled={instId == null}>
+                <option value="">{instId != null && programs.status === 'loading' ? 'Loading…' : '— Select —'}</option>
+                {programs.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </Select>
+            </Field>
+            {progId != null && <SubjectForm key={progId} programId={progId} onCreated={subjects.reload} />}
           </div>
 
-          {/* Unit */}
-          <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <label style={{ display: 'grid', gap: '0.35rem' }}>
-              <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Subject (for unit)</span>
-              <select aria-label="Subject for unit" value={subjId ?? ''} onChange={(e) => setSubjId(e.target.value ? Number(e.target.value) : null)} disabled={!progId}>
-                <option value="">{progId != null && subjects === null ? 'Loading…' : '— Select —'}</option>
-                {subjects?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            {subjId != null && <UnitForm key={subjId} subjectId={subjId} onCreated={refreshUnits} />}
+          <div className="st-catalog-col">
+            <Field label="Subject (for unit)" help={progId == null ? 'Choose a program first.' : subjects.status === 'error' ? `Couldn't load subjects: ${subjects.error?.userMessage}` : undefined}>
+              <Select value={subjId ?? ''} onChange={(e) => setSubjId(e.target.value ? Number(e.target.value) : null)} disabled={progId == null}>
+                <option value="">{progId != null && subjects.status === 'loading' ? 'Loading…' : '— Select —'}</option>
+                {subjects.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            </Field>
+            {subjId != null && <UnitForm key={subjId} subjectId={subjId} onCreated={units.reload} />}
           </div>
         </div>
-      </div>
+      </SettingsSection>
 
-      {/* Units preview */}
-      {subjId != null && units !== null && units.length > 0 && (
-        <div className="page-section">
-          <h2>Units under subject</h2>
-          <div className="card" style={{ display: 'grid', gap: '0.4rem' }}>
-            {units.map((u) => (
-              <div key={u.id} style={{ fontSize: '0.85rem' }}>
-                <span className="badge" style={{ background: 'var(--bg-hover)', marginRight: '0.5rem' }}>Unit {u.unit_number}</span>
-                {u.name}
+      {subjId != null && (
+        <SettingsSection title="Units under subject">
+          <PageState
+            request={units}
+            what="units"
+            skeleton={<Skeleton height="4rem" />}
+            empty={{ title: 'No units yet', description: 'Add the first unit with the form above.' }}
+          >
+            {(list) => (
+              <div className="st-units">
+                {list.map((u) => (
+                  <div key={u.id} className="st-unit">
+                    <Badge tone="neutral" icon={false}>Unit {u.unit_number}</Badge>
+                    {u.name}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
+            )}
+          </PageState>
+        </SettingsSection>
       )}
     </div>
   );

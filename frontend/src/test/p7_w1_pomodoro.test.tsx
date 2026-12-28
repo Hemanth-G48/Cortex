@@ -23,7 +23,7 @@ vi.mock('../hooks/usePomodoro', () => ({
   },
 }));
 vi.mock('../utils/sounds', () => ({ playDing: vi.fn() }));
-vi.mock('../components/pomodoro/ProgressRing', () => ({ ProgressRing: () => null }));
+vi.mock('../components/shared/widgets/ProgressRing', () => ({ ProgressRing: () => null }));
 vi.mock('../components/BrainDumpWidget', () => ({ BrainDumpWidget: () => null }));
 
 vi.mock('../services/api', () => ({

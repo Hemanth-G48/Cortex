@@ -5,12 +5,12 @@ import { invalidate } from '../data/cache';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { Badge, Button, EmptyState, ErrorState, Field, LoadingState, Select, Skeleton } from '../design/ui';
-import { Quiz as QuizRunner, type QuizProgress } from '../components/quiz/Quiz';
-import { Notice } from '../components/practice/Notice';
-import { useSession } from '../components/practice/sessionStore';
-import { useLeaveWarning } from '../components/practice/useDrillKeys';
-import { inlineError } from '../components/practice/helpers';
-import '../components/practice/practice.css';
+import { Quiz as QuizRunner, type QuizProgress } from '../components/shared/quiz/Quiz';
+import { Notice } from '../components/shared/practice/Notice';
+import { useSession } from '../components/shared/practice/sessionStore';
+import { useLeaveWarning } from '../components/shared/practice/useDrillKeys';
+import { inlineError } from '../components/shared/practice/helpers';
+import '../components/shared/practice/practice.css';
 import { endpoints } from '../services/api';
 import type { KbDocument, Quiz as QuizModel, QuizHistoryItem } from '../services/api';
 

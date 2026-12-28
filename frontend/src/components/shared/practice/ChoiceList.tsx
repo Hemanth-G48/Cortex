@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
-import { Check } from '../../design/icons';
-import { cx } from '../../design/ui';
+import { Check } from '../../../design/icons';
+import { cx } from '../../../design/ui';
 import { letterOf } from './helpers';
 
 

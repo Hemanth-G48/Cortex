@@ -2,8 +2,8 @@ import { useId } from 'react';
 import { Badge, Button, type Tone } from '../../design/ui';
 import { ChevronDown, ChevronRight } from '../../design/icons';
 import type { GapHistorySnapshot, GapItem, GapPathItem, GapPathPhase } from '../../services/api';
-import { formatTime, plural } from '../insights/helpers';
-import '../insights/insights.css';
+import { formatTime, plural } from '../../utils/insights';
+import './insights.css';
 
 const levelTone = (level: string): Tone => {
   switch (level) {

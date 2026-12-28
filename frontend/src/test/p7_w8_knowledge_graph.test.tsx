@@ -5,7 +5,7 @@ import { KnowledgeGraph } from '../pages/KnowledgeGraph';
 import { endpoints } from '../services/api';
 
 // The canvas draws with WebGL, which jsdom cannot render; the text list is what this test checks.
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="graph-canvas" />,
 }));
 

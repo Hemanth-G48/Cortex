@@ -28,7 +28,7 @@ export const NoteActions = ({ documentId, title, onFlash }: Props) => {
     const r = await quiz.mutate();
     if (!r.ok) return;
     onFlash(`Quiz #${r.data.id} generated from this note`);
-    navigate(`/quiz?id=${r.data.id}`);
+    navigate(`/practice?tab=quiz&id=${r.data.id}`);
   };
 
   return (
@@ -37,7 +37,7 @@ export const NoteActions = ({ documentId, title, onFlash }: Props) => {
       <div className="sb-row">
         <Button size="sm" variant="primary" loading={quiz.isPending} disabled={busy} onClick={() => void makeQuiz()}>{quiz.isPending ? 'Generating…' : 'Generate quiz'}</Button>
         <Button size="sm" loading={cards.isPending} disabled={busy} onClick={() => void cards.mutate()}>{cards.isPending ? 'Generating…' : 'Generate flashcards'}</Button>
-        <Button size="sm" variant="ghost" onClick={() => navigate('/flashcard-review')}>Review queue</Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate('/practice?tab=review')}>Review queue</Button>
         {/* W5-3: open the Tutor limited to this note. */}
         <Button size="sm" variant="ghost" onClick={() => navigate('/tutor', { state: { documentId, documentTitle: title } })}>Ask Tutor about this note</Button>
       </div>

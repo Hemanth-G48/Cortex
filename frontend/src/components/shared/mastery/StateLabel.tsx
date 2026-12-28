@@ -1,5 +1,5 @@
 import { isKnownState, stateLabel } from './stateLabels';
-import '../dashboard/dash.css';
+import './mastery.css';
 
 /**
  * Six-state learner label with its reason sentence (P6-09, P6-12, P6-INT-2).

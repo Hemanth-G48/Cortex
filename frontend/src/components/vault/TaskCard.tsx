@@ -1,7 +1,7 @@
 import { Badge, Button, cx } from '../../design/ui';
 import type { Task } from '../../services/api';
 import { EditIcon } from './EditIcon';
-import { isDone, statusTone } from '../taskmanager/taskUtils';
+import { isDone, statusTone } from '../../utils/taskUtils';
 import '../taskmanager/tasks.css';
 
 interface TaskCardProps {

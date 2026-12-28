@@ -1,6 +1,6 @@
-import type { ProgressReport } from '../../services/api';
+import type { ProgressReport } from '../../../services/api';
 import { QcProgress } from './Progress';
-import './quest-centre.css';
+import './widgets.css';
 
 interface Props {
   progress: ProgressReport | null;

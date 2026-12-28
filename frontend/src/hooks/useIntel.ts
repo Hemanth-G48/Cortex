@@ -12,7 +12,7 @@ const DOMAIN_ROUTE: Record<string, string> = {
   read: '/knowledge-base',
   deadline: '/assignments',
   workload: '/assignments',
-  project: '/vault',
+  project: '/projects?tab=board',
 };
 
 /** Where Accept/Start takes the user. Study-type items open the practice page for their topic. */

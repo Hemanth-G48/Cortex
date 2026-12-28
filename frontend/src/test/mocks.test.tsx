@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mocks } from '../pages/Mocks';
 import { api, endpoints } from '../services/api';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 const mockPaper = (overrides: Record<string, unknown> = {}) => ({
   id: 5,

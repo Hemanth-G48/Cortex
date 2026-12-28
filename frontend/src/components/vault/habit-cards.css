@@ -22,7 +22,7 @@
 .heat-cell-empty { border-color: var(--ds-border-strong); }
 
 .weekgrid { grid-template-columns: repeat(4, var(--ds-space-4)); grid-auto-flow: column; gap: var(--ds-space-1); }
-.week-cell { display: flex; align-items: center; justify-content: center; width: var(--ds-space-4); height: var(--ds-space-4); font-size: var(--ds-text-2xs); border: 1px solid var(--ds-border-strong); color: var(--ds-text-muted); }
+.week-cell { display: flex; align-items: center; justify-content: center; width: var(--ds-space-4); height: var(--ds-space-4); font-size: var(--ds-text-2xs); line-height: 1; border: 1px solid var(--ds-border-strong); color: var(--ds-text-muted); }
 .week-cell-done { background: var(--hm-tone, var(--ds-primary)); border-color: transparent; color: var(--ds-on-primary); }
 
 .hm-check { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); cursor: pointer; }

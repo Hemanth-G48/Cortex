@@ -37,6 +37,7 @@ export function useJobHistory() {
   const [fast, setFast] = useState(false);
   const request = useRequest<KbJob[]>(['kb', 'jobs'], () => endpoints.kb.jobs.list().then((r) => r.items ?? []), {
     pollMs: fast ? ACTIVE_POLL_MS : undefined,
+    staleTime: 30_000,
   });
   const active = (request.data ?? []).some(isActiveJob);
   useEffect(() => setFast(active), [active]);

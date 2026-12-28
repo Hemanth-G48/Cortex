@@ -67,12 +67,12 @@ describe('design tokens: no scattered values', () => {
     for (const f of files) expect(stripComments(readCss(f)), f).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it('type scale never goes below 11px and spacing follows the 4px base', () => {
+  it('type scale never goes below 12px and spacing follows the 4px base', () => {
     const l = designTokens(css, 'light');
     const rootBlock = Object.fromEntries([...stripComments(css).matchAll(/(--ds-(?:text|space)-[\w-]+)\s*:\s*([\d.]+)rem/g)].map((m) => [m[1], parseFloat(m[2]) * 16]));
     expect(l).toBeDefined();
     for (const [k, px] of Object.entries(rootBlock)) {
-      if (k.startsWith('--ds-text-')) expect(px, k).toBeGreaterThanOrEqual(11);
+      if (k.startsWith('--ds-text-')) expect(px, k).toBeGreaterThanOrEqual(12);
       else expect(px % 4, k).toBe(0);
     }
   });

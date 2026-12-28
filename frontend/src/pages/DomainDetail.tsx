@@ -10,7 +10,7 @@ import { Info, RefreshCw } from '../design/icons';
 import { GapReport } from '../components/courses/GapReport';
 import { formatDuration, formatTime, plural } from '../components/courses/courseSource';
 import { endpoints } from '../services/api';
-import type { KbDomainDetail, KbDomainGapsResponse, KbDomainNode } from '../services/api';
+import type { KbDomainDetail, KbDomainGapsResponse, KbDomainNode, KbHealth } from '../services/api';
 import '../components/courses/courses.css';
 
 /**
@@ -28,8 +28,8 @@ export const DomainDetail = () => {
   const domain = useRequest<KbDomainDetail>(['domain', folderId], () => endpoints.kb.folders.get(folderId), { enabled: valid });
   useDocumentTitle(domain.data?.name);
   // Stale-note badges are a bonus signal: a failed health call just means no badges (best-effort).
-  const health = useRequest<number[]>(['kb', 'health', 'stale'], () => endpoints.kb.health().then((h) => h.signals.stale_notes.document_ids), { retry: false, enabled: valid });
-  const staleIds = useMemo(() => new Set(health.data ?? []), [health.data]);
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { retry: false, enabled: valid, staleTime: 120_000 });
+  const staleIds = useMemo(() => new Set(health.data?.signals?.stale_notes?.document_ids ?? []), [health.data]);
 
   const [gapsOpen, setGapsOpen] = useState(false);
   const gaps = useRequest<KbDomainGapsResponse>(['domain', folderId, 'gaps'], () => endpoints.kb.folders.gaps(folderId), { enabled: gapsOpen, retry: false });

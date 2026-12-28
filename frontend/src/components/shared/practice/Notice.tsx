@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { CircleAlert, Info, TriangleAlert } from '../../design/icons';
-import { cx } from '../../design/ui';
+import { CircleAlert, Info, TriangleAlert } from '../../../design/icons';
+import { cx } from '../../../design/ui';
 
 export interface NoticeProps {
   tone: 'info' | 'warning' | 'danger';

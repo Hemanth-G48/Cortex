@@ -3,10 +3,10 @@ import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { Badge, Button, Dialog, Field, Select, Skeleton, Tag, useToast, type Tone } from '../design/ui';
-import { inlineError } from '../components/insights/helpers';
+import { inlineError } from '../utils/insights';
 import { Meter } from '../components/insights/Meter';
 import { Notice } from '../components/insights/Notice';
-import '../components/insights/insights.css';
+import '../components/shared/insights.css';
 import { endpoints, type SubjectProfile, type UserSkillItem } from '../services/api';
 
 const LEVELS = ['None', 'Novice', 'Developing', 'Proficient', 'Advanced', 'Expert'];

@@ -7,7 +7,7 @@ import { invalidate } from '../data/cache';
 import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import { WeeklyCalendar } from '../components/rpg/WeeklyCalendar';
-import { QcProgress } from '../components/questcentre/Progress';
+import { QcProgress } from '../components/shared/widgets/Progress';
 import { useCharacter, useLifeAreas, useMissions, useOwnerId, useQuests, useRewardsClaimed, xpLevel } from '../components/questcentre/qcData';
 import { areaDocCount } from '../utils/vaultDomains';
 import '../components/questcentre/quest-centre.css';

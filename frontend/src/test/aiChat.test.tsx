@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AIChat } from '../components/AIChat';
-import { readSseStream } from '../deeptutor/readSseStream';
+import { readSseStream } from '../utils/readSseStream';
 import { api } from '../services/api/core';
 
 // The chat screen now streams via readSseStream (POST SSE). Mock that helper
 // so tests drive token/done/error events without a network or fetch Reader.
-vi.mock('../deeptutor/readSseStream', () => ({
+vi.mock('../utils/readSseStream', () => ({
   readSseStream: vi.fn(async (_url: string, _body: unknown, opts: { onEvent: (e: { event: string; data: unknown }) => void }) => {
     opts.onEvent({ event: 'token', data: { text: 'You have 3 pending assignments. ' } });
     opts.onEvent({ event: 'token', data: { text: 'Want a study plan?' } });

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { WeeklyFocus } from '../../services/api';
-import { fmtMinutes, shortDate } from '../insights/helpers';
-import '../insights/insights.css';
+import { fmtMinutes, shortDate } from '../../utils/insights';
+import '../shared/insights.css';
 
 interface TimeTrackerBarsProps {
   data: WeeklyFocus[];

@@ -11,7 +11,7 @@ import { Button, Dialog, Field, IconButton, Input, Select, Tooltip } from '../..
 import { Calendar } from '../../../design/icons'
 import { localIso } from '../../../utils/localDate'
 import { formatDate, fromDateKey } from '../model/dates'
-import { setTaskDragData, TASK_BLOCK_MINUTES, type DraggedTask } from '../taskDrag'
+import { setTaskDragData, TASK_BLOCK_MINUTES, type DraggedTask } from '../../../utils/taskDrag'
 
 export interface StripTask extends DraggedTask {
   due_date?: string | null

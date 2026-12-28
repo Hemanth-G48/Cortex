@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Badge, Button } from '../../design/ui';
-import { ChevronLeft, CircleCheck, CircleX } from '../../design/icons';
-import type { Quiz as QuizModel, QuizAttemptResult } from '../../services/api';
+import { Badge, Button } from '../../../design/ui';
+import { ChevronLeft, CircleCheck, CircleX } from '../../../design/icons';
+import type { Quiz as QuizModel, QuizAttemptResult } from '../../../services/api';
 import { ChoiceList } from '../practice/ChoiceList';
 import { letterOf } from '../practice/helpers';
 import { Notice } from '../practice/Notice';

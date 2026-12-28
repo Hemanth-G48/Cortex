@@ -6,7 +6,7 @@ import { Button, Skeleton, useConfirm } from '../../design/ui';
 import { endpoints } from '../../services/api';
 import type { KbIntegrityReport } from '../../services/api/types/kb';
 import { Notice } from '../insights/Notice';
-import '../insights/insights.css';
+import '../shared/insights.css';
 
 // Plain-language label for each check the backend reports.
 const CHECK_LABELS: Record<string, string> = {

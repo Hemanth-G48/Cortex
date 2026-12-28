@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Flashcards } from '../pages/Flashcards';
 import { downloadAsFile, endpoints } from '../services/api';
 import { expectModalContract } from './modalContract';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 vi.mock('../services/api', () => {
   const decks = [

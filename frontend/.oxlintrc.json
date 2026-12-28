@@ -1,9 +1,2566 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": [
+    "react",
+    "typescript",
+    "oxc"
+  ],
   "rules": {
     "react/rules-of-hooks": "error",
     "react-hooks/exhaustive-deps": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ],
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "lucide-react",
+            "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+          }
+        ],
+        "patterns": [
+          {
+            "group": [
+              "lucide-react",
+              "lucide-react/*"
+            ],
+            "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+          },
+          {
+            "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+            "message": "Do not import a component barrel (index file): import the specific file directly."
+          },
+          {
+            "regex": "^(\\.\\./)+components/vault(?:/index)?(?:\\.tsx?)?$",
+            "message": "No barrel/legacy folder imports: import the specific component file directly."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/components/academics/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/academics may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/analytics/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/analytics may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/assistant/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/assistant may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/automation/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/automation may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/courses/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/courses may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/curriculum/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/curriculum may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/dashboard/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/dashboard may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/fitnesshub/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/fitnesshub may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/goals/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/goals may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/grades/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/grades may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/habits/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/habits may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/habittracker/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/habittracker may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/insights/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/insights may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/kb/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/kb may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/layout/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/layout may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/learning/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/learning may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/lifeplanner/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/lifeplanner may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/questcentre/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/questcentre may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/reading/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/reading may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/resources/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/resources may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/rpg/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|reading|resources|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/rpg may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/settings/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/settings may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/studyplans/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/studyplans may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/subject/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/subject may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/summary/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/summary may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/taskmanager/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/taskmanager may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/timetable/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/timetable may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/today/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/today may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/tutor/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/tutor may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/vault/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/vault may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/visualization/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|writer)(?:/|$)",
+                "message": "Cross-module import boundary: components/visualization may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/writer/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization)(?:/|$)",
+                "message": "Cross-module import boundary: components/writer may import itself, components/shared, design, data, hooks, utils and services; import another module only through a shared seam."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/shared/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "components/shared may not import a feature module: move the shared piece into components/shared, utils or hooks."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/deeptutor/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "deeptutor/calendar may not import a feature module: use components/shared, utils or hooks."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/CalendarScreen.tsx",
+        "pages/DesignSystem.tsx",
+        "pages/FlashcardReview.tsx",
+        "pages/Flashcards.tsx",
+        "pages/Interview.tsx",
+        "pages/Mocks.tsx",
+        "pages/Practice.tsx",
+        "pages/QualityList.tsx",
+        "pages/Quiz.tsx",
+        "pages/hubs/Assignments.tsx",
+        "pages/hubs/Automation.tsx",
+        "pages/hubs/Calendar.tsx",
+        "pages/hubs/Courses.tsx",
+        "pages/hubs/Exams.tsx",
+        "pages/hubs/Goals.tsx",
+        "pages/hubs/Habits.tsx",
+        "pages/hubs/Insights.tsx",
+        "pages/hubs/Life.tsx",
+        "pages/hubs/MyDay.tsx",
+        "pages/hubs/Overview.tsx",
+        "pages/hubs/Practice.tsx",
+        "pages/hubs/Projects.tsx",
+        "pages/hubs/QuestCentre.tsx",
+        "pages/hubs/SecondBrain.tsx",
+        "pages/hubs/StudyPlanner.tsx",
+        "pages/hubs/Subjects.tsx",
+        "pages/hubs/Tasks.tsx",
+        "pages/hubs/Tutor.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Assignments.tsx",
+        "pages/Exams.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Analytics.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Workflows.tsx",
+        "pages/automation/AgentRuns.tsx",
+        "pages/automation/Jobs.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/CourseDetail.tsx",
+        "pages/DomainDetail.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Grades.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Courses.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Schedule.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Browse.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Admin.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/SubjectWorkspace.tsx",
+        "pages/Subjects.tsx",
+        "pages/SyllabusImport.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Subject.tsx",
+        "pages/Unit.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Pomodoro.tsx",
+        "pages/WeeklyReview.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Dashboard.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Today.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Fitness.tsx",
+        "pages/FitnessHubDashboard.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Goals.tsx",
+        "pages/GoalsSetting.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/ArchiveHabits.tsx",
+        "pages/HabitLogs.tsx",
+        "pages/HabitReport.tsx",
+        "pages/HabitTracker.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/GamifiedHabitTracker.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/GapAnalysis.tsx",
+        "pages/Skills.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/KbInsights.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/KnowledgeBase.tsx",
+        "pages/KnowledgeGraph.tsx",
+        "pages/Notes.tsx",
+        "pages/VaultSearch.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Settings.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/LearningPlanner.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Journal.tsx",
+        "pages/LifeAreas.tsx",
+        "pages/LifePlannerDashboard.tsx",
+        "pages/SleepScreen.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Character.tsx",
+        "pages/Leaderboard.tsx",
+        "pages/QuestCentreDashboard.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/RPGDashboard.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|reading|resources|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/BookGapReader.tsx",
+        "pages/Reading.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Missions.tsx",
+        "pages/Quests.tsx",
+        "pages/Rewards.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/CompleteProfile.tsx",
+        "pages/hubs/Settings.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/VaultDatabase.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|studyplans|subject|summary|taskmanager|timetable|today|tutor|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/StudyPlans.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|subject|summary|taskmanager|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Tasks.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Projects.tsx",
+        "pages/VaultDashboard.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|timetable|today|tutor|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Tutor.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|vault|visualization|writer)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "pages/Writer.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lucide-react",
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lucide-react",
+                  "lucide-react/*"
+                ],
+                "message": "Import icons from design/icons (the curated icon barrel); direct lucide-react imports are not allowed."
+              },
+              {
+                "regex": "^(\\.\\./)+components/[a-z0-9-]+/index(?:\\.tsx?)?$",
+                "message": "Do not import a component barrel (index file): import the specific file directly."
+              },
+              {
+                "regex": "^(\\.\\./)+(?:components/)?(?:academics|analytics|assistant|automation|courses|curriculum|dashboard|fitnesshub|goals|grades|habits|habittracker|insights|kb|layout|learning|lifeplanner|questcentre|reading|resources|rpg|settings|studyplans|subject|summary|taskmanager|timetable|today|tutor|vault|visualization)(?:/|$)",
+                "message": "Cross-module import boundary: this page may import only its own module folders (through components/<module>), components/shared, design, data, hooks, utils and services."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/design/icons.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
 }

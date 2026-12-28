@@ -37,7 +37,7 @@ export const WeeklyCalendarRow = ({ days, onComplete }: WeeklyCalendarRowProps) 
                     <span className="bd-chip-title">{task.title}</span>
                     {!done && (
                       <Button variant="ghost" size="sm" aria-label={`Mark ${task.title} as completed`} onClick={() => onComplete(task.id)}>
-                        Mark as comp.
+                        Complete
                       </Button>
                     )}
                     {done && <span className="tk-muted">Done</span>}

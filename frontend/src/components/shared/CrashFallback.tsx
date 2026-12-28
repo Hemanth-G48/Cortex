@@ -1,17 +1,10 @@
-import type { CSSProperties } from 'react';
+import './errorStates.css';
 
 interface CrashFallbackProps {
   title: string;
   error: Error;
   onRetry: () => void;
 }
-
-const noticeStyle: CSSProperties = {
-  display: 'flex',
-  gap: '0.75rem',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-};
 
 /**
  * Shared recovery UI for error boundaries: title + error message + Retry /
@@ -21,12 +14,12 @@ const noticeStyle: CSSProperties = {
  */
 export function CrashFallback({ title, error, onRetry }: CrashFallbackProps) {
   return (
-    <div className="notice notice-error" role="alert" style={noticeStyle}>
+    <div className="notice notice-error crash-notice" role="alert">
       <strong>{title}</strong>
-      <span style={{ fontSize: '0.82rem', opacity: 0.85 }}>
+      <span className="crash-message">
         {error.message || 'An unexpected error occurred.'}
       </span>
-      <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
+      <span className="crash-actions">
         <button type="button" className="btn" onClick={onRetry}>
           ↻ Retry
         </button>

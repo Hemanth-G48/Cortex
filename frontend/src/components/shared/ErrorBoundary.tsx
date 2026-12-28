@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import './errorStates.css';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -55,7 +56,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <div className="empty-icon">⚠️</div>
         <div className="empty-title">Something went wrong</div>
         <div className="empty-message">{error.message || 'This panel failed to render.'}</div>
-        <div className="empty-action" style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+        <div className="empty-action error-boundary-actions">
           <button type="button" className="btn btn-primary" onClick={this.reset}>
             Retry
           </button>

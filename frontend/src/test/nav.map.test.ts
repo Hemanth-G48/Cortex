@@ -3,9 +3,10 @@ import { DETAIL_ROUTES, HUBS, REDIRECTS, SECTIONS } from '../app/nav';
 import { appRoutes, composeRoutes, packageRoutes } from '../app/routes/table';
 
 describe('nav map', () => {
-  it('has 7 sections and 20 hubs, each hub in exactly one section', () => {
+  it('has 7 sections and 21 hubs, each hub in exactly one section', () => {
     expect(SECTIONS).toHaveLength(7);
-    expect(HUBS).toHaveLength(20);
+    // 20 from nav-map.json plus P9-G's /automation Automation Centre hub (decision 12).
+    expect(HUBS).toHaveLength(21);
     const placed = SECTIONS.flatMap((s) => s.hubs);
     expect(placed.sort()).toEqual(HUBS.map((h) => h.id).sort());
     for (const h of HUBS) expect(SECTIONS.find((s) => s.id === h.section)?.hubs).toContain(h.id);
@@ -28,8 +29,9 @@ describe('nav map', () => {
     for (const r of appRoutes) expect(known.has(r.path), `${r.path} has no section`).toBe(true);
   });
 
-  it('has 59 tabs and views (at most 4 still planned), unique tab ids per hub, and 45 redirects', () => {
+  it('has 64 tabs and views (at most 4 still planned), unique tab ids per hub, and 45 redirects', () => {
     // nav-map.json says 57 in its prose; its own tab lists add up to 59 (up to 4 were planned at C1; each building package clears its own flag).
+    // P9-G adds the Automation Centre hub's 5 tabs (workflows, approvals, runs, events, audit): 59 + 5 = 64.
     let n = 0;
     let planned = 0;
     for (const h of HUBS) {
@@ -37,7 +39,7 @@ describe('nav map', () => {
       n += h.tabs.length + h.tabs.reduce((a, t) => a + (t.views?.length ?? 0), 0);
       planned += h.tabs.filter((t) => t.planned).length;
     }
-    expect(n).toBe(59);
+    expect(n).toBe(64);
     // A building package clears `planned` for its tabs (H1 cleared settings ai and appearance), so this only ever goes down.
     expect(planned).toBeLessThanOrEqual(4);
     expect(REDIRECTS).toHaveLength(45);

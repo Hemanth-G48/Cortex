@@ -27,6 +27,7 @@ const hubs: Record<string, ReturnType<typeof page>> = {
   practice: page(() => import('../../pages/hubs/Practice'), 'PracticeHub'),
   insights: page(() => import('../../pages/hubs/Insights'), 'InsightsHub'),
   automation: page(() => import('../../pages/hubs/Automation'), 'AutomationHub'),
+  'automation-centre': page(() => import('../../pages/hubs/AutomationCentre'), 'AutomationCentreHub'),
   settings: page(() => import('../../pages/hubs/Settings'), 'SettingsHub'),
 };
 

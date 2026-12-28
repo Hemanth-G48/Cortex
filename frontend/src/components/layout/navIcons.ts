@@ -1,6 +1,6 @@
 /** One icon per sidebar hub, from the design barrel. */
 import {
-  BookOpen, Brain, CalendarDays, ChartColumn, ClipboardCheck, ClipboardList, FileQuestion, FolderKanban,
+  BookOpen, Bot, Brain, CalendarDays, ChartColumn, ClipboardCheck, ClipboardList, FileQuestion, FolderKanban,
   GraduationCap, HeartPulse, LayoutDashboard, Layers, Library, Map as MapIcon, Repeat, Settings, SquareCheck, SunMedium, Target, Trophy,
   Workflow, type LucideIcon,
 } from '../../design/icons';
@@ -28,6 +28,7 @@ export const HUB_ICONS: Record<string, LucideIcon> = {
   practice: FileQuestion,
   insights: ChartColumn,
   automation: Workflow,
+  'automation-centre': Bot,
   settings: Settings,
 };
 

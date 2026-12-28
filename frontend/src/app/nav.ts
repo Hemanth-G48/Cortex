@@ -42,7 +42,7 @@ export const SECTIONS: NavSection[] = [
   { id: 'productivity', label: 'Productivity', hubs: ['tasks', 'projects', 'calendar', 'goals', 'habits', 'quest-centre'] },
   { id: 'knowledge', label: 'Knowledge', hubs: ['second-brain'] },
   { id: 'intelligence', label: 'Intelligence', hubs: ['tutor', 'practice', 'insights'] },
-  { id: 'automation', label: 'Automation', hubs: ['automation'] },
+  { id: 'automation', label: 'Automation', hubs: ['automation', 'automation-centre'] },
   { id: 'system', label: 'System', hubs: ['settings'] },
 ];
 
@@ -192,6 +192,17 @@ export const HUBS: NavHub[] = [
       { id: 'health', label: 'Data health', legacyPaths: [] },
       { id: 'jobs', label: 'Auto-run jobs', legacyPaths: [] },
       { id: 'agents', label: 'Agent runs', legacyPaths: [] },
+    ],
+  },
+  {
+    // Phase 9 P9-G: the Automation Centre is a new route and nav entry (decision 12); the /workflows hub above is unchanged.
+    id: 'automation-centre', path: '/automation', label: 'Automation Centre', section: 'automation', owner: 'P9-G',
+    tabs: [
+      { id: 'workflows', label: 'Workflows', legacyPaths: [] },
+      { id: 'approvals', label: 'Approvals', legacyPaths: [] },
+      { id: 'runs', label: 'Runs', legacyPaths: [] },
+      { id: 'events', label: 'Events', legacyPaths: [] },
+      { id: 'audit', label: 'Audit', legacyPaths: [] },
     ],
   },
   {

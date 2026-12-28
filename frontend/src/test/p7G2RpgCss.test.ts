@@ -4,18 +4,14 @@ import { readFileSync } from 'node:fs';
 
 // Vitest turns CSS imports into empty strings, so read the stylesheet directly.
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const rpgCss = read('../themes/rpg-theme.css');
 
-describe('rpg-theme.css (F-02, F-20)', () => {
-  it('has no fixed .rpg-sidebar rule', () => {
-    expect(rpgCss).not.toMatch(/\.rpg-sidebar\s*\{/);
-  });
-});
-
-describe('qc-* tokens outside the quest-centre theme (F-05)', () => {
-  // --qc-* are declared only under [data-theme='quest-centre'], so qc-btn fills vanished elsewhere.
-  it('declares --qc-gold on :root as well', () => {
-    expect(read('../styles/theme.css')).toMatch(/:root\s*\{[^}]*--qc-gold:\s*#fbbf24/);
+describe('the RPG theme is gone (F-02, F-05, F-20)', () => {
+  // rpg-theme.css, pixel-art.css and the data-theme island with the --qc-* tokens were deleted with the Rpg* skin:
+  // nothing may import them back, and no .rpg-sidebar / .rpg-layout rule may exist anywhere.
+  it('has no rpg stylesheet import and no rpg layout rule', () => {
+    const index = read('../index.css');
+    expect(index).not.toMatch(/rpg-theme|pixel-art/);
+    expect(read('../styles/theme.css')).not.toMatch(/\.rpg-sidebar|\.rpg-layout|--qc-gold/);
   });
 });
 
@@ -29,11 +25,5 @@ describe('Quest Centre colours come from the design tokens (F-03)', () => {
     const page = read('../pages/QuestCentreDashboard.tsx');
     expect(page).not.toMatch(/theme-rpg|rpg-btn/);
     expect(page).not.toMatch(/<div id="quest-centre-root"/);
-  });
-});
-
-describe('rpg layout stacks its header above the content (F-02)', () => {
-  it('uses a column so RpgHeader cannot take a 376px row beside the page', () => {
-    expect(rpgCss).toMatch(/\.rpg-layout\s*\{[^}]*flex-direction:\s*column/);
   });
 });

@@ -11,7 +11,6 @@ import { useLeaveWarning } from '../components/practice/useDrillKeys';
 import { clock, inlineError, pct } from '../components/practice/helpers';
 import '../components/practice/practice.css';
 import {
-  api,
   endpoints,
   type MockAttemptItem,
   type MockQuestionItem,
@@ -105,7 +104,7 @@ export const Mocks = () => {
     const snapshot = answers;
     progressChain.current = progressChain.current.then(async () => {
       try {
-        await api.post(`/kb/mocks/attempts/${attemptId}/progress`, { answers: snapshot });
+        await endpoints.kb.mocks.progress(attemptId, snapshot);
       } catch {
         /* best-effort: a lost progress save does not interrupt the exam; the final submit carries every answer */
       }

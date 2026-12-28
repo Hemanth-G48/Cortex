@@ -1,3 +1,5 @@
+import './PageLoader.css';
+
 /**
  * Suspense fallback shown while a code-split route chunk loads. Reuses the
  * theme's CSS variables so it matches whatever palette is active.

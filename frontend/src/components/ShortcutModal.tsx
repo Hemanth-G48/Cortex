@@ -1,4 +1,4 @@
-import { GLOBAL_SHORTCUTS, GO_SHORTCUTS, PAGE_SHORTCUTS, showKeys } from '../app/shortcuts';
+import { CALENDAR_SHORTCUTS, GLOBAL_SHORTCUTS, GO_SHORTCUTS, PAGE_SHORTCUTS, showKeys } from '../app/shortcuts';
 import { Button, Dialog } from '../design/ui';
 import './shortcut-modal.css';
 
@@ -8,7 +8,10 @@ interface Props {
 }
 
 /** The keyboard help. It lists app/shortcuts.ts, the same map the key handler reads, so it cannot drift. */
-export const ShortcutModal = ({ open, onClose }: Props) => (
+export const ShortcutModal = ({ open, onClose }: Props) => {
+  // Mounted fresh on every open, so the path at render time is the page the key was pressed on.
+  const onCalendar = window.location.pathname.startsWith('/calendar');
+  return (
   <Dialog
     open={open}
     title="Keyboard shortcuts"
@@ -31,6 +34,14 @@ export const ShortcutModal = ({ open, onClose }: Props) => (
           </dl>
         </section>
       </div>
+      {onCalendar && (
+        <section aria-labelledby="sc-cal">
+          <h3 id="sc-cal" className="sc-head">On the Calendar</h3>
+          <dl className="sc-list sc-go">
+            {CALENDAR_SHORTCUTS.map((b) => <Row key={b.keys} keys={b.keys} label={b.label} />)}
+          </dl>
+        </section>
+      )}
       <section aria-labelledby="sc-go">
         <h3 id="sc-go" className="sc-head">Go to: press <kbd>g</kbd>, then a letter</h3>
         <dl className="sc-list sc-go">
@@ -39,7 +50,8 @@ export const ShortcutModal = ({ open, onClose }: Props) => (
       </section>
     </div>
   </Dialog>
-);
+  );
+};
 
 function Row({ keys, label }: { keys: string; label: string }) {
   const parts = keys.includes(' ') ? keys.split(' ') : keys.split('+');

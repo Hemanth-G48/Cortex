@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LeaveGuard } from '../app/LeaveGuard';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
 import { Badge, Button, EmptyState, Field, Input, Select, SearchInput, TabPanel, Tabs, Textarea, useConfirm } from '../design/ui';
@@ -108,13 +109,6 @@ export const Notes = () => {
     }
   }, [notes.data, selectNote]);
 
-  // The browser's own prompt for closing the tab or reloading with unsaved edits.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   // Switching or creating a note replaces the open editor; unsaved edits need an explicit OK.
   const discardOk = async () =>
@@ -166,6 +160,8 @@ export const Notes = () => {
   };
 
   return (
+    <>
+    <LeaveGuard when={dirty} />
     <PageState
       request={notes}
       what="notes"
@@ -256,5 +252,6 @@ export const Notes = () => {
         </div>
       )}
     </PageState>
+    </>
   );
 };

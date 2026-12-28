@@ -1,4 +1,3 @@
-import { ApiError } from '../data/errors';
 import { useRequest } from '../data/useRequest';
 import { bookApi, type Book, type BookCategory } from '../services/api';
 
@@ -27,13 +26,7 @@ export const useBookInsights = () => useRequest(['books', 'insights'], () => boo
  * book calls are separate requests on the server, so a failure part-way reports the step that failed.
  */
 export async function uploadBookPdf(file: File): Promise<Book> {
-  const { url } = await bookApi.uploadFile(file).catch((e: unknown) => {
-    // uploadFile throws a plain Error carrying the server's sentence ("Upload failed: …"); typed here so
-    // the mutation toast shows it instead of the generic network text. CR-F2-2 asks core to throw ApiError.
-    throw e instanceof Error && /^Upload/.test(e.message)
-      ? new ApiError({ kind: 'http', status: 400, detail: e.message, method: 'POST', message: e.message })
-      : e;
-  });
+  const { url } = await bookApi.uploadFile(file);
   const created = await bookApi.create({ title: file.name.replace(/\.pdf$/i, '') || 'Untitled book', category: 'reading' });
   return bookApi.update(created.id, { file_url: url });
 }

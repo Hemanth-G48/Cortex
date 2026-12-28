@@ -7,7 +7,7 @@ export interface TooltipProps {
   content: ReactNode;
   /** The trigger: one focusable element. It receives aria-describedby. */
   children: ReactElement<Record<string, unknown>>;
-  placement?: Extract<Placement, 'top' | 'bottom'>;
+  placement?: Extract<Placement, 'top' | 'bottom' | 'right'>;
   /** Hover delay in ms (focus shows immediately). */
   delay?: number;
 }

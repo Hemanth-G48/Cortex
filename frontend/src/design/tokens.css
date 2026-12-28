@@ -116,6 +116,13 @@
   --ds-swatch-amber: #f59e0b;
 }
 
+/* Solid fills that always carry WHITE text, in both themes (habit streak chip, completed week cells, archive Delete):
+   white on these is 5.2:1 and 6.5:1. */
+:root {
+  --ds-fill-blue-solid: #2563eb;
+  --ds-fill-red-solid: #b91c1c;
+}
+
 /* ── Accent sets: primary fill / hover / pressed / subtle / on-primary. Light values here, dark below. ── */
 :root,
 :root[data-accent='indigo'],

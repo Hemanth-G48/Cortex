@@ -49,7 +49,7 @@ export const GapReport = ({ gaps, scope, noun }: Props) => {
       {gaps.next && (
         <section className="crs-gap-block">
           <SectionHeader level={3} title="Learn this next" description="The single highest-value concept to study right now." />
-          <GapCard gap={gaps.next} open onToggle={() => {}} onOpenDoc={openDoc} onCreateNote={(g) => void createNote(g, scope)} noteBusy={noteBusy === gaps.next.name} />
+          <GapCard gap={gaps.next} open onOpenDoc={openDoc} onCreateNote={(g) => void createNote(g, scope)} noteBusy={noteBusy === gaps.next.name} />
         </section>
       )}
 

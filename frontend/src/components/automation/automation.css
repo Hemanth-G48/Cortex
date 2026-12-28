@@ -8,13 +8,11 @@
 .au-panel {
   background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); min-width: 0;
 }
-.au-panel-pad { padding: var(--ds-space-4); }
 .au-muted { color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
 .au-note { margin: 0; color: var(--ds-text-secondary); font-size: var(--ds-text-sm); }
 .au-allclear { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); color: var(--ds-text-secondary); font-size: var(--ds-text-sm); }
 .au-mono { font-family: var(--ds-font-mono); font-size: var(--ds-text-xs); overflow-wrap: anywhere; }
 .au-num { font-variant-numeric: tabular-nums; }
-.au-skeleton { display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .au-link { color: var(--ds-primary); font-weight: var(--ds-weight-medium); text-decoration: none; }
 .au-link:hover { text-decoration: underline; }
 

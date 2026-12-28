@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { LeaveGuard } from '../app/LeaveGuard';
 import { usePageActions } from '../app/pageContext';
 import { Button, useConfirm, useToast } from '../design/ui';
 import { Plus } from '../design/icons';
@@ -56,8 +57,7 @@ const DISCARD = {
  * Writer tab (`/knowledge-base?tab=writer`): draft a document from Second Brain notes, edit it, propose
  * AI edits as a diff, and keep a version history. Reads go through useRequest, every write through
  * useMutation (success and error toasts carry the server message). Unsaved edits are guarded by a
- * confirm before switching drafts and by `beforeunload`; there is no in-app route blocker because the
- * app uses BrowserRouter (see CR-F2-5).
+ * confirm before switching drafts, and by `LeaveGuard` (reload, sidebar, hub tab, Back).
  */
 export const Writer = () => {
   const confirm = useConfirm();
@@ -138,15 +138,6 @@ export const Writer = () => {
     return (key: string) => map[key] ?? key;
   }, [lengthOptions]);
 
-  useEffect(() => {
-    if (!anyDirty) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [anyDirty]);
 
   // ---- writes --------------------------------------------------------------------------------
   // Payloads are written out at the call so the API contract audit can read the keys sent.
@@ -487,6 +478,7 @@ export const Writer = () => {
 
   return (
     <div className="wr">
+      <LeaveGuard when={anyDirty} />
       <DraftList
         drafts={drafts}
         activeId={active?.id ?? null}

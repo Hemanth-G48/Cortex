@@ -84,6 +84,6 @@ describe('design tokens: no scattered values', () => {
 
   it('uses a system font stack: no network font anywhere in the stylesheets', () => {
     expect(css).not.toMatch(/googleapis|gstatic|@font-face|url\(/);
-    for (const f of ['../styles/theme.css', '../themes/rpg-theme.css', '../index.css']) expect(readCss(f), f).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
+    for (const f of ['../styles/theme.css', '../index.css']) expect(readCss(f), f).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
   });
 });

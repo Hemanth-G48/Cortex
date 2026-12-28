@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from '../icons';
 import { cx } from './cx';
 import { EmptyState, Skeleton } from './Feedback';
@@ -41,6 +41,8 @@ export interface TableProps<T> {
   maxHeight?: string | number;
   density?: 'compact' | 'comfortable';
   onRowClick?: (row: T) => void;
+  /** Extra props for each row (draggable, drag handlers, data-*, className). Merged after the built-in ones. */
+  rowProps?: (row: T) => HTMLAttributes<HTMLTableRowElement>;
   className?: string;
 }
 
@@ -65,6 +67,7 @@ export const Table = <T,>({
   maxHeight,
   density = 'compact',
   onRowClick,
+  rowProps,
   className,
 }: TableProps<T>) => (
   <div
@@ -126,11 +129,14 @@ export const Table = <T,>({
           </tr>
         )}
         {!loading &&
-          rows.map((row) => (
+          rows.map((row) => {
+            const extra = rowProps?.(row);
+            return (
             <tr
               key={rowKey(row)}
-              className={onRowClick ? 'is-clickable' : undefined}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              {...extra}
+              className={cx(onRowClick && 'is-clickable', extra?.className)}
+              onClick={onRowClick ? () => onRowClick(row) : extra?.onClick}
             >
               {columns.map((c) => (
                 <td key={c.id} className={cx(c.numeric && 'is-numeric ds-tabular', c.align && `align-${c.align}`)}>
@@ -138,7 +144,8 @@ export const Table = <T,>({
                 </td>
               ))}
             </tr>
-          ))}
+            );
+          })}
       </tbody>
     </table>
   </div>

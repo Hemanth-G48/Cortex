@@ -12,7 +12,7 @@ export interface DialogProps {
   onClose: () => void;
   /** While true Escape and backdrop clicks are ignored (a request is in flight). Disable your own buttons too. */
   busy?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Footer actions, right-aligned: put Cancel first, the primary action last. */
   footer?: ReactNode;
   children?: ReactNode;

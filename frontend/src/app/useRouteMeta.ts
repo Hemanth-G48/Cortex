@@ -43,10 +43,12 @@ export function useRouteMeta(): string {
 
   // Focus + announcement: pathname only.
   useEffect(() => {
-    if (firstPath.current === null) {
+    // The first run, and StrictMode's dev-only second run on mount (same path), are not navigations (CR-C2-6).
+    if (firstPath.current === null || firstPath.current === pathname) {
       firstPath.current = pathname;
       return;
     }
+    firstPath.current = pathname;
     const main = document.getElementById(MAIN_ID);
     if (!main) return;
     const wasInPage = () => {

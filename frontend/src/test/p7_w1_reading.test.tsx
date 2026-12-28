@@ -59,8 +59,7 @@ describe('FN-18 Reading status and upload', () => {
 
     vi.mocked(bookApi.create).mockResolvedValueOnce({ id: 11 } as never);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(bookApi.create).toHaveBeenCalledWith({ title: 'The Pragmatic Programmer', author: 'David Thomas', category: 'reading' }));
-    await waitFor(() => expect(bookApi.update).toHaveBeenCalledWith(11, { file_url: 'https://example.com/p.pdf', cover_url: null }));
+    await waitFor(() => expect(bookApi.create).toHaveBeenCalledWith({ title: 'The Pragmatic Programmer', author: 'David Thomas', category: 'reading', file_url: 'https://example.com/p.pdf', cover_url: null }));
   });
 
   // F-11: the bare file input in the upload modal had no accessible name.

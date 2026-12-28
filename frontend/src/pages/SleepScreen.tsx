@@ -10,6 +10,7 @@ import { usePageActions } from '../app/pageContext';
 import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
 import type { SleepDayPoint, SleepLog, SleepSummary } from '../services/api';
+import { MoodLogDialog } from '../components/lifeplanner/MoodLogDialog';
 import { SleepLogDialog } from '../components/lifeplanner/SleepLogDialog';
 import { MOOD_EMOJI, QUALITY_LABEL, sleepHours, useMoodAnalytics, useSleepLogs, useSleepSummary } from '../components/lifeplanner/lifeData';
 import '../components/lifeplanner/life.css';
@@ -123,18 +124,18 @@ const LogsRegion = ({ onEdit }: { onEdit: (l: SleepLog) => void }) => {
   );
 };
 
-/** Mood check-ins from the mood service. Read-only here: the app has no way to log one yet. */
-const MoodRegion = () => {
+/** Mood check-ins from the mood service (last 30 days) with a Log mood action. */
+const MoodRegion = ({ onLog }: { onLog: () => void }) => {
   const mood = useMoodAnalytics();
   return (
     <section aria-label="Mood">
-      <SectionHeader title="Mood" description="Your mood check-ins over the last 30 days." level={2} />
+      <SectionHeader title="Mood" description="Your mood check-ins over the last 30 days." level={2} actions={<Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={onLog}>Log mood</Button>} />
       <PageState
         request={mood}
         isEmpty={(m) => m.total_entries === 0}
         what="mood"
         skeleton={<Skeleton height="6rem" />}
-        empty={{ title: 'No mood check-ins yet', description: 'Check-ins that are logged show up here with your most common moods.' }}
+        empty={{ title: 'No mood check-ins yet', description: 'Use Log mood to add a check-in. They show up here with your most common moods.' }}
       >
         {(m) => (
           <div className="lf-panel lf-mood">
@@ -157,6 +158,7 @@ const MoodRegion = () => {
 export const SleepScreen = () => {
   const summary = useSleepSummary();
   const [editing, setEditing] = useState<SleepLog | 'new' | null>(null);
+  const [logMood, setLogMood] = useState(false);
   usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setEditing('new')}>Log sleep</Button>);
 
   return (
@@ -165,7 +167,8 @@ export const SleepScreen = () => {
         {(s) => <SummaryRegion summary={s} onLog={() => setEditing('new')} />}
       </PageState>
       <LogsRegion onEdit={setEditing} />
-      <MoodRegion />
+      <MoodRegion onLog={() => setLogMood(true)} />
+      {logMood && <MoodLogDialog onClose={() => setLogMood(false)} />}
       {editing && <SleepLogDialog log={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );

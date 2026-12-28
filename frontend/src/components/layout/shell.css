@@ -1,18 +1,17 @@
-/* Shell chrome (C2): sidebar, top bar, offline banner, bell and account panels. Tokens only (--ds-*).
-   The old `.sidebar*`, `.header`, `.user-badge`, `.fab`, `.quick-capture*` rules in styles/theme.css and
-   styles/settings.css are dead now; deleting them is Stage I (change request CR-C2-4). */
+/* Shell chrome (C2): sidebar, top bar, offline banner, bell and account panels. Tokens only (--ds-*). */
 
 .app-shell { --shell-top-h: 3.25rem; --shell-content-max: 96rem; --shell-rail-w: 3.5rem; }
 .shell-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-/* The page column. Specific on purpose: the legacy `.main-content` rule (margin-left 240px, max-width 1200px, and
-   its breakpoint overrides) must not win now that the sidebar is a flex sibling. */
+/* The page column (the legacy `.main-content` rule in theme.css was deleted in Stage I). */
 .app-shell > .shell-col > .main-content {
   flex: 1;
   width: 100%;
   max-width: var(--shell-content-max);
+  min-width: 0; /* a wide child must not push the column past the viewport */
   margin: 0 auto;
   padding: var(--ds-space-6) var(--ds-space-8) 6rem; /* bottom room for the Assistant button */
+  animation: fadeIn 0.25s ease;
 }
 @media (max-width: 1100px) {
   .app-shell > .shell-col > .main-content { padding-inline: var(--ds-space-4); }
@@ -120,7 +119,6 @@
 .shell-sb.is-rail .shell-sb-link { justify-content: center; height: 2rem; padding: 0; }
 .shell-sb-sep { height: 0; margin: var(--ds-space-1) var(--ds-space-2); border: 0; border-top: 1px solid var(--ds-border); }
 .shell-sb-sep:first-child { display: none; }
-.shell-tip { transform: translateY(-50%); pointer-events: none; }
 
 /* ── Top bar ── */
 .shell-top {

@@ -3,7 +3,7 @@
  * (test/commands.test.ts calls every `run`). Commands run with the router's `navigate`; everything else goes
  * through the typed event bus or an existing module, never a new request.
  */
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '../design/icons';
 import { invalidateAll } from '../data/cache';
 import { emit } from '../data/events';
 import { Monitor, Moon, Plus, RefreshCw, Search, Sun } from '../design/icons';

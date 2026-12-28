@@ -6,7 +6,7 @@ import { ToastProvider } from '../components/shared/Toast';
 import { HtHabitModal } from '../components/habittracker/HtHabitModal';
 import { ShortcutModal } from '../components/ShortcutModal';
 import { Modal } from '../components/shared/Modal';
-import { CommandPalette } from '../components/kb/CommandPalette';
+import { CommandPalette } from '../components/layout/CommandPalette';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
 import { Drawer } from '../design/ui';
 import { endpoints } from '../services/api';

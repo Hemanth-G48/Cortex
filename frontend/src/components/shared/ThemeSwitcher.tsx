@@ -31,7 +31,7 @@ export const ThemeSwitcher = () => {
             key={a}
             type="button"
             className="theme-accent"
-            style={{ background: `var(--ds-swatch-${a})` }}
+            data-accent={a}
             aria-label={`${ACCENT_LABEL[a]} accent`}
             aria-pressed={accent === a}
             title={ACCENT_LABEL[a]}

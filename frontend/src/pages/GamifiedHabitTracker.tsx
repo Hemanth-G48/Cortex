@@ -14,6 +14,7 @@ import {
 } from '../components/habittracker';
 import { ProgressBarsQC } from '../components/questcentre/ProgressBarsQC';
 import '../components/habits/habits.css';
+import '../components/habittracker/habitTracker.css';
 
 const SidebarSkeleton = () => (
   <div className="ht-card" aria-busy="true">

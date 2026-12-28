@@ -1,5 +1,4 @@
-// The application frame moved to app/ (C1). Kept so existing imports and tests (`import App from '../App'`)
-// and the visual-QA route scan keep working; removed in Stage I.
+// Anchor for the visual-QA tooling (tools/vqa reads src/App.tsx to find the router). The app frame lives in app/.
 import App from './app/App';
 
 export default App;

@@ -62,10 +62,8 @@ export const resolveVar = (t: Tokens, value: string, depth = 0): string => {
   return m && depth < 8 && t[m[1]] ? resolveVar(t, t[m[1]], depth + 1) : value;
 };
 
-/** Legacy variable names (compat.css) resolved to hex for a mode, e.g. legacyTokens('light')['--bg-card']. */
-export const legacyTokens = (mode: Mode, accent: string = 'indigo'): Tokens => {
+/** The effective --ds-* tokens for a mode, with var() chains resolved (e.g. resolvedTokens('light')['--ds-on-primary']). */
+export const resolvedTokens = (mode: Mode, accent: string = 'indigo'): Tokens => {
   const ds = designTokens(readCss('../design/tokens.css'), mode, accent);
-  const compat = tokenBlocks(readCss('../design/compat.css')).find(([sel]) => sel === ':root')![1];
-  const all = { ...ds, ...compat };
-  return Object.fromEntries(Object.entries(compat).map(([k, v]) => [k, resolveVar(all, v)]));
+  return Object.fromEntries(Object.entries(ds).map(([k, v]) => [k, resolveVar(ds, v)]));
 };

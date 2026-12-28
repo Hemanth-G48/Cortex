@@ -2,7 +2,6 @@
 .lp { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
 .lp-intro { margin: 0; max-width: var(--ds-reading-max); font-size: var(--ds-text-md); line-height: var(--ds-leading-normal); color: var(--ds-text-secondary); }
 .lp-intro code, .lp code { font-family: var(--ds-font-mono); font-size: var(--ds-text-sm); }
-.lp-muted { color: var(--ds-text-muted); }
 .lp-small { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 .lp-hint { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 .lp-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); }

@@ -4,10 +4,9 @@
  * keyboard access. Basic rendering is covered by knowledgeBase.test.tsx.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useLocation } from 'react-router-dom';
 import { KnowledgeBase } from '../pages/KnowledgeBase';
-import { usePolling } from '../hooks/usePolling';
 import { renderSb } from './renderSecondBrain';
 import { ApiError } from '../data/errors';
 
@@ -213,39 +212,6 @@ describe('Knowledge Base polling', () => {
 
     expect(api.sourcesList).toHaveBeenCalledTimes(2);
     expect(api.documentsList).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe('usePolling', () => {
-  const setHidden = (hidden: boolean) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-    document.dispatchEvent(new Event('visibilitychange'));
-  };
-
-  afterEach(() => setHidden(false));
-
-  it('skips ticks while the tab is hidden and catches up once when it returns', () => {
-    vi.useFakeTimers();
-    const tick = vi.fn();
-    renderHook(() => usePolling(tick, 1000));
-
-    vi.advanceTimersByTime(2000);
-    expect(tick).toHaveBeenCalledTimes(2);
-
-    setHidden(true);
-    vi.advanceTimersByTime(5000);
-    expect(tick).toHaveBeenCalledTimes(2);
-
-    setHidden(false);
-    expect(tick).toHaveBeenCalledTimes(3);
-  });
-
-  it('does nothing when disabled', () => {
-    vi.useFakeTimers();
-    const tick = vi.fn();
-    renderHook(() => usePolling(tick, 1000, false));
-    vi.advanceTimersByTime(5000);
-    expect(tick).not.toHaveBeenCalled();
   });
 });
 

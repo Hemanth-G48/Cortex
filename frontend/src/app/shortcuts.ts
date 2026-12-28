@@ -31,6 +31,19 @@ export const PAGE_SHORTCUTS: Binding[] = [
   { keys: 'Esc', label: 'Close the top-most dialog or menu' },
 ];
 
+/** Keys only the Calendar listens for (CalendarPage); the help dialog shows them on /calendar (CR-D4-3). */
+export const CALENDAR_SHORTCUTS: Binding[] = [
+  { keys: 'C', label: 'New event' },
+  { keys: 'T', label: 'Jump to today' },
+  { keys: 'D', label: 'Day view' },
+  { keys: 'W', label: 'Week view' },
+  { keys: 'M', label: 'Month view' },
+  { keys: 'A', label: 'Agenda view' },
+  { keys: '/', label: 'Search the calendar' },
+  { keys: 'Left', label: 'Previous period' },
+  { keys: 'Right', label: 'Next period' },
+];
+
 /** Every old binding keeps its key and now lands on the canonical hub URL; the rest are new. */
 export const GO_SHORTCUTS: GoBinding[] = [
   { key: 'gh', label: 'Overview', path: '/' },

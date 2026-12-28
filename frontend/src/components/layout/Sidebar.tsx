@@ -1,9 +1,9 @@
-import { useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { HUBS, SECTIONS } from '../../app/nav';
 import { activeHub } from '../../app/routeMeta';
 import { ChevronDown } from '../../design/icons';
+import { Tooltip } from '../../design/ui/Tooltip';
 import { cx } from '../../design/ui/cx';
 import { setSectionOpen, useSidebar } from '../../hooks/useSidebar';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -13,7 +13,9 @@ import './shell.css';
 /** Below this width the sidebar is always the icon rail (the saved preference is left alone). */
 export const RAIL_BREAKPOINT = '(max-width: 1100px)';
 
-interface Tip { text: string; top: number; left: number }
+/** Icon-only rail: the label shows in a Tooltip to the right (hover and keyboard focus). */
+const RailTip = ({ rail, label, children }: { rail: boolean; label: string; children: ReactElement<Record<string, unknown>> }) =>
+  rail ? <Tooltip content={label} placement="right" delay={150}>{children}</Tooltip> : children;
 
 /**
  * Primary navigation: 7 section groups, 20 hubs, one icon system. Collapsible to an icon rail (preference in
@@ -28,7 +30,6 @@ export function Sidebar() {
   const current = activeHub(pathname);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [tip, setTip] = useState<Tip | null>(null);
 
   const sections = SECTIONS.map((s) => ({ ...s, hubs: s.hubs.flatMap((id) => HUBS.filter((h) => h.id === id)) }));
   const isOpen = (id: string) => rail || !closed.includes(id);
@@ -44,7 +45,6 @@ export function Sidebar() {
   const stop = [cursor, current && `hub:${current.hub.id}`, sectionOfCurrent && `sec:${sectionOfCurrent}`].find((c): c is string => !!c && ids.includes(c)) ?? ids[0];
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Escape') setTip(null);
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     const items = Array.from(scrollRef.current?.querySelectorAll<HTMLElement>('[data-nav-id]') ?? []);
     const at = items.indexOf(document.activeElement as HTMLElement);
@@ -58,16 +58,7 @@ export function Sidebar() {
   const onFocus = (e: FocusEvent<HTMLElement>) => {
     const id = (e.target as HTMLElement).dataset.navId;
     if (id) setCursor(id);
-    if (rail && (e.target as HTMLElement).matches(':focus-visible')) showTip(e.target as HTMLElement);
   };
-
-  const showTip = (el: HTMLElement) => {
-    const host = el.closest<HTMLElement>('[data-tip]');
-    if (!rail || !host) return setTip(null);
-    const r = host.getBoundingClientRect();
-    setTip({ text: host.dataset.tip ?? '', top: r.top + r.height / 2, left: r.right + 8 });
-  };
-  const onOver = (e: MouseEvent<HTMLElement>) => showTip(e.target as HTMLElement);
 
   return (
     <nav
@@ -77,14 +68,13 @@ export function Sidebar() {
       data-collapsed={rail ? 'true' : 'false'}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      onBlur={() => setTip(null)}
-      onMouseOver={onOver}
-      onMouseLeave={() => setTip(null)}
     >
-      <Link to="/" className="shell-sb-brand" aria-label="Cortex, go to Overview" data-tip="Cortex">
-        <span className="shell-sb-mark" aria-hidden="true">C</span>
-        <span className="shell-sb-name">Cortex</span>
-      </Link>
+      <RailTip rail={rail} label="Cortex">
+        <Link to="/" className="shell-sb-brand" aria-label="Cortex, go to Overview">
+          <span className="shell-sb-mark" aria-hidden="true">C</span>
+          <span className="shell-sb-name">Cortex</span>
+        </Link>
+      </RailTip>
 
       <div className="shell-sb-scroll" ref={scrollRef}>
         {sections.map((s) => {
@@ -115,17 +105,18 @@ export function Sidebar() {
                     const here = current?.hub.id === h.id;
                     return (
                       <li key={h.id}>
+                        <RailTip rail={rail} label={h.label}>
                         <Link
                           to={h.path}
                           className={cx('shell-sb-link', here && 'is-active')}
                           aria-current={here ? (current?.exact ? 'page' : 'true') : undefined}
                           data-nav-id={`hub:${h.id}`}
-                          data-tip={h.label}
                           tabIndex={stop === `hub:${h.id}` ? 0 : -1}
                         >
                           <Icon size={16} aria-hidden="true" className="shell-sb-icon" />
                           <span className={rail ? 'ds-sr-only' : 'shell-sb-label'}>{h.label}</span>
                         </Link>
+                        </RailTip>
                       </li>
                     );
                   })}
@@ -135,13 +126,6 @@ export function Sidebar() {
           );
         })}
       </div>
-      {tip &&
-        createPortal(
-          <div role="tooltip" className="ds-tooltip shell-tip" style={{ top: tip.top, left: tip.left }}>
-            {tip.text}
-          </div>,
-          document.body,
-        )}
     </nav>
   );
 }

@@ -9,7 +9,7 @@
 'use client'
 
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import { Check, Download, Pencil, Trash2 } from 'lucide-react'
+import { Check, Download, Pencil, Trash2 } from '../../../design/icons'
 import { Button, Field, IconButton, Input, Popover } from '../../../design/ui'
 import { Ellipsis, Plus } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'

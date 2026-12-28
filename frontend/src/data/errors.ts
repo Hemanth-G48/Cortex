@@ -47,7 +47,8 @@ function userMessageFor(kind: ApiErrorKind, status: number, detail: string | nul
   if (kind === 'network') return "Can't reach the server. Check that the backend is running.";
   if (kind === 'timeout') return 'The server took too long to respond.';
   if (kind === 'aborted') return 'The request was cancelled.';
-  if (detail && status >= 400 && status < 500) return detail;
+  // 502/503 carry an actionable detail ("AI is turned off", "provider unavailable"): show it like a 4xx (CR-F2-6).
+  if (detail && ((status >= 400 && status < 500) || status === 502 || status === 503)) return detail;
   if (status === 404) return 'That item was not found.';
   if (status >= 500) return 'The server hit an error. Try again in a moment.';
   return detail ?? `The request failed (${status}).`;

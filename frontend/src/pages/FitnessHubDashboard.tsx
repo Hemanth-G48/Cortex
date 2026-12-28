@@ -11,7 +11,7 @@ import {
 } from '../components/fitnesshub';
 import type { FhQuickActionKind } from '../components/fitnesshub/FhQuickActions';
 import { FitnessViewSwitch } from '../components/fitnesshub/FitnessViewSwitch';
-import '../styles/fitness-hub.css';
+import '../components/fitnesshub/fitnessHub.css';
 
 // Every write invalidates the ['fitness'] cache prefix itself, so the dashboard refetches without the callbacks doing it too.
 const noop = () => undefined;

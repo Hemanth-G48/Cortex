@@ -9,7 +9,7 @@ import type { FitnessGoal, Workout } from '../services/api';
 import { useFitnessGoals, useWorkouts } from '../hooks/useFitnessHubData';
 import { FitnessViewSwitch } from '../components/fitnesshub/FitnessViewSwitch';
 import { LogWorkoutDialog, NewGoalDialog } from '../components/fitnesshub/WorkoutDialogs';
-import '../styles/fitness-hub.css';
+import '../components/fitnesshub/fitnessHub.css';
 
 const columnsFor = (onDelete: (w: Workout) => void): Column<Workout>[] => [
   { id: 'date', header: 'Date', cell: (w) => w.date },

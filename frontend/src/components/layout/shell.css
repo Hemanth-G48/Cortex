@@ -1,6 +1,4 @@
-/* Shell chrome (C2): sidebar, top bar, offline banner, bell and account panels. Tokens only (--ds-*).
-   The old `.sidebar*`, `.header`, `.user-badge`, `.fab`, `.quick-capture*` rules in styles/theme.css and
-   styles/settings.css are dead now; deleting them is Stage I (change request CR-C2-4). */
+/* Shell chrome (C2): sidebar, top bar, offline banner, bell and account panels. Tokens only (--ds-*). */
 
 .app-shell { --shell-top-h: 3.25rem; --shell-content-max: 96rem; --shell-rail-w: 3.5rem; }
 .shell-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }

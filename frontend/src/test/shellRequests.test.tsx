@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import App from '../App';
+import App from '../app/App';
 
 // The shell (sidebar, quick capture, notifications, calendar reminders, profile) must not ask for the
 // same thing twice on mount. Measured on the 404 route so no page adds its own requests.

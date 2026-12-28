@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
-import App from '../App';
+import App from '../app/App';
 
 // Legacy paths keep working after the nav regroup (INFORMATION_ARCHITECTURE.md §5, R3 and R4).
 // Default applied by the orchestrator, owner not yet decided (IA-D4).

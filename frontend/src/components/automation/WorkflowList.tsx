@@ -115,7 +115,7 @@ export function WorkflowList() {
                 </p>
               </div>
 
-              <ul className="ac-list" aria-label="Workflow rules">
+              <ul className="ac-workflow-grid" aria-label="Workflow rules">
                 {WORKFLOWS.map((w) => {
                   const { rule, stored } = ruleFor(data.workflows, w);
                   const capped = Math.min(rule.max_level, cap);

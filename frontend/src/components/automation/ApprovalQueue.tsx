@@ -100,65 +100,71 @@ export function ApprovalQueue() {
                     {expired && <Badge tone="warning">Expired</Badge>}
                   </h3>
                 </div>
-                <dl className="ac-meta-list">
-                  <dt>Run</dt>
-                  <dd>#{approval.run_id}</dd>
-                  <dt>Step</dt>
-                  <dd>#{approval.step_id}</dd>
-                  <dt>Expires</dt>
-                  <dd>
-                    {formatEpochSeconds(approval.expires_at)}
-                    {expired ? ' — the server will refuse this decision' : ''}
-                  </dd>
-                  <dt>Inputs hash</dt>
-                  <dd>
-                    <span className="ac-mono">{approval.inputs_hash}</span>
-                  </dd>
-                </dl>
-                <div>
-                  <h4 className="ds-title-card ac-section-title">Exact inputs</h4>
-                  {approval.inputs === null ? (
-                    <p className="ac-muted">
-                      The preview was cleared when the run reached a terminal status; only the inputs hash is kept.
+                <div className="ac-approval-grid">
+                  <div className="ac-approval-main">
+                    <dl className="ac-meta-list">
+                      <dt>Run</dt>
+                      <dd>#{approval.run_id}</dd>
+                      <dt>Step</dt>
+                      <dd>#{approval.step_id}</dd>
+                      <dt>Expires</dt>
+                      <dd>
+                        {formatEpochSeconds(approval.expires_at)}
+                        {expired ? ' — the server will refuse this decision' : ''}
+                      </dd>
+                      <dt>Inputs hash</dt>
+                      <dd>
+                        <span className="ac-mono">{approval.inputs_hash}</span>
+                      </dd>
+                    </dl>
+                    <div>
+                      <h4 className="ds-title-card ac-section-title">Exact inputs</h4>
+                      {approval.inputs === null ? (
+                        <p className="ac-muted">
+                          The preview was cleared when the run reached a terminal status; only the inputs hash is kept.
+                        </p>
+                      ) : (
+                        <pre
+                          className="ac-json"
+                          tabIndex={0}
+                          aria-label={`Stored inputs for ${approval.tool} in run ${approval.run_id}`}
+                        >
+                          {prettyJson(approval.inputs)}
+                        </pre>
+                      )}
+                    </div>
+                  </div>
+                  <div className="ac-approval-side">
+                    <div className="ac-actions" role="group" aria-label={`Decision for ${approval.tool} in run ${approval.run_id}`}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={`Approve ${approval.tool} for run ${approval.run_id}`}
+                        onClick={() => void decide(approval, 'approve')}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={disabled}
+                        aria-label={`Reject ${approval.tool} for run ${approval.run_id}`}
+                        onClick={() => void decide(approval, 'reject')}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                    <p className="ac-hint">
+                      Single use: approving runs these stored inputs once for this run and step. Changed inputs need a new
+                      approval.
                     </p>
-                  ) : (
-                    <pre
-                      className="ac-json"
-                      tabIndex={0}
-                      aria-label={`Stored inputs for ${approval.tool} in run ${approval.run_id}`}
-                    >
-                      {prettyJson(approval.inputs)}
-                    </pre>
-                  )}
-                </div>
-                <p className="ac-hint">
-                  Single use: approving runs these stored inputs once for this run and step. Changed inputs need a new
-                  approval.
-                </p>
-                {refusal?.id === approval.id && (
-                  <p role="alert" className="ac-refusal">
-                    Approval refused: {refusal.message}
-                  </p>
-                )}
-                <div className="ac-actions" role="group" aria-label={`Decision for ${approval.tool} in run ${approval.run_id}`}>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={disabled}
-                    aria-label={`Approve ${approval.tool} for run ${approval.run_id}`}
-                    onClick={() => void decide(approval, 'approve')}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={disabled}
-                    aria-label={`Reject ${approval.tool} for run ${approval.run_id}`}
-                    onClick={() => void decide(approval, 'reject')}
-                  >
-                    Reject
-                  </Button>
+                    {refusal?.id === approval.id && (
+                      <p role="alert" className="ac-refusal">
+                        Approval refused: {refusal.message}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </li>
             );

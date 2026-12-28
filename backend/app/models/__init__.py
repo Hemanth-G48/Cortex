@@ -121,6 +121,16 @@ from app.models.kb import (
     KbFolder,
     FolderGapAnalysis,
 )
+# Phase 9 (Autonomous Student Life OS): seven additive automation tables (A-1).
+from app.models.kb.autonomy import (
+    ActionAudit,
+    Approval,
+    AuditChainAnchor,
+    AutomationEvent,
+    AutomationRule,
+    WorkflowRun,
+    WorkflowStep,
+)
 
 __all__ = [
     "Assignment",
@@ -247,4 +257,11 @@ __all__ = [
     "BookConceptState",
     "KbFolder",
     "FolderGapAnalysis",
+    "ActionAudit",
+    "Approval",
+    "AuditChainAnchor",
+    "AutomationEvent",
+    "AutomationRule",
+    "WorkflowRun",
+    "WorkflowStep",
 ]

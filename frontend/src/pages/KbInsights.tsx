@@ -59,7 +59,7 @@ export const KbInsights = () => {
   const idBase = useId();
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const health = useRequest<KbHealth>(['insights', 'health'], () => endpoints.kb.health());
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { staleTime: 120_000 });
   const coverage = useRequest<KbGapsResponse>(['insights', 'coverage'], () => endpoints.kb.gaps.all());
   const concepts = useRequest<KbConceptGap[]>(['insights', 'concepts'], async () => (await endpoints.kb.gaps.concepts()).items);
   const suggestions = useRequest<KbMissingNoteSuggestion[]>(['insights', 'suggestions'], async () => (await endpoints.kb.missingNotes.list()).items);

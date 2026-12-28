@@ -60,8 +60,10 @@ export function useKbLibrary({ source, status, query, page }: Filters) {
   const stats = useRequest(['kb', 'stats'], () => endpoints.kb.stats(), { pollMs: BACKGROUND_REFRESH_MS });
 
   const [fast, setFast] = useState(false);
-  const jobs = useRequest(['kb', 'jobs'], () => endpoints.kb.jobs.list().then((r) => r.items), {
+  // Same key and staleTime as the shell alert poll so the cache dedupes the jobs request.
+  const jobs = useRequest(['kb', 'jobs'], () => endpoints.kb.jobs.list().then((r) => r.items ?? []), {
     pollMs: fast ? JOB_POLL_MS : BACKGROUND_REFRESH_MS,
+    staleTime: 30_000,
   });
   const hasActiveJob = (jobs.data ?? []).some(isActive);
   useEffect(() => setFast(hasActiveJob), [hasActiveJob]);

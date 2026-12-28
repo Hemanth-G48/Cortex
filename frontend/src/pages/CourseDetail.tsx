@@ -17,7 +17,7 @@ import { GapReport } from '../components/courses/GapReport';
 import { DocLink, TopicNodeView } from '../components/courses/TopicTree';
 import { formatDate, formatDuration, formatTime, plural, SOURCE_LABEL, sourceOf, statusTone } from '../components/courses/courseSource';
 import { endpoints } from '../services/api';
-import type { CourseClassroomAssignment, CourseContentResponse, CourseGapsResponse, GapHistoryResponse } from '../services/api';
+import type { CourseClassroomAssignment, CourseContentResponse, CourseGapsResponse, GapHistoryResponse, KbHealth } from '../services/api';
 import '../components/courses/courses.css';
 
 // The graph pulls in sigma and graphology: load it only when a course page is opened.
@@ -78,8 +78,8 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
   const domains = sb.domains ?? [];
 
   // Stale-note badges are a bonus signal: a failed health call just means no badges (best-effort).
-  const health = useRequest<number[]>(['kb', 'health', 'stale'], () => endpoints.kb.health().then((h) => h.signals.stale_notes.document_ids), { retry: false });
-  const staleIds = useMemo(() => new Set(health.data ?? []), [health.data]);
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { retry: false, staleTime: 120_000 });
+  const staleIds = useMemo(() => new Set(health.data?.signals?.stale_notes?.document_ids ?? []), [health.data]);
 
   // Topics start expanded at the top level on the very first render only: a later reload never undoes a collapse.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(topics.map((t) => t.id)));

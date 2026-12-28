@@ -7,10 +7,10 @@ import { Badge, Button, SectionHeader, Skeleton, type Tone } from '../design/ui'
 import { RefreshCw } from '../design/icons';
 import { IndexIntegrityCard } from '../components/kb/IndexIntegrityCard';
 import { EmbeddingSpacesCard } from '../components/kb/EmbeddingSpacesCard';
-import { inlineError, plural } from '../components/insights/helpers';
+import { inlineError, plural } from '../utils/insights';
 import { Meter } from '../components/insights/Meter';
 import { Notice } from '../components/insights/Notice';
-import '../components/insights/insights.css';
+import '../components/shared/insights.css';
 import { endpoints } from '../services/api';
 import type { KbConceptGap, KbGapsResponse, KbHealth, KbMemoryItem, KbMissingNoteSuggestion, KbOutdatedNote } from '../services/api';
 

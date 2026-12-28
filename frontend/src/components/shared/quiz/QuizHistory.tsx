@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { PageState } from '../../app/PageState';
-import { useRequest } from '../../data/useRequest';
-import { Badge, Skeleton } from '../../design/ui';
-import { endpoints } from '../../services/api';
-import type { QuizHistoryItem } from '../../services/api';
+import { PageState } from '../../../app/PageState';
+import { useRequest } from '../../../data/useRequest';
+import { Badge, Skeleton } from '../../../design/ui';
+import { endpoints } from '../../../services/api';
+import type { QuizHistoryItem } from '../../../services/api';
 import '../practice/practice.css';
 
 interface QuizHistoryProps {

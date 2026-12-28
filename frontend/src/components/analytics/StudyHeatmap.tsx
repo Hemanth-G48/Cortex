@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { HeatmapDay } from '../../services/api';
-import { mondayKey, weekdayIndex } from '../insights/helpers';
-import '../insights/insights.css';
+import { mondayKey, weekdayIndex } from '../../utils/insights';
+import '../shared/insights.css';
 
 interface StudyHeatmapProps {
   days: HeatmapDay[];

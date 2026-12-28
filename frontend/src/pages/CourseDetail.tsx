@@ -10,8 +10,8 @@ import { useRequest } from '../data/useRequest';
 import { Badge, Breadcrumb, Button, EmptyState, ErrorState, LoadingState, SectionHeader, Skeleton, StatCard, Table, useToast, type Column } from '../design/ui';
 import { CircleAlert, CircleCheck, Info, RefreshCw } from '../design/icons';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
-import { GapHistoryView } from '../components/kb/GapAnalysisComponents';
-import { KIND_COLORS } from '../components/kb/graphConstants';
+import { GapHistoryView } from '../components/shared/GapAnalysisComponents';
+import { KIND_COLORS } from '../components/shared/graphConstants';
 import { DocumentRow } from '../components/courses/DocumentRow';
 import { GapReport } from '../components/courses/GapReport';
 import { DocLink, TopicNodeView } from '../components/courses/TopicTree';
@@ -21,7 +21,7 @@ import type { CourseClassroomAssignment, CourseContentResponse, CourseGapsRespon
 import '../components/courses/courses.css';
 
 // The graph pulls in sigma and graphology: load it only when a course page is opened.
-const KnowledgeGraphCanvas = lazy(() => import('../components/kb/KnowledgeGraphCanvas').then((m) => ({ default: m.KnowledgeGraphCanvas })));
+const KnowledgeGraphCanvas = lazy(() => import('../components/shared/KnowledgeGraphCanvas').then((m) => ({ default: m.KnowledgeGraphCanvas })));
 
 type Result = { kind: 'success' | 'info' | 'error'; text: string };
 const RESULT_ICON = { success: CircleCheck, info: Info, error: CircleAlert } as const;

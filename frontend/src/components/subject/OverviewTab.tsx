@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation } from '../../data/useMutation';
 import { Badge, Button, Checkbox, EmptyState, SectionHeader, Select, Table, type Column } from '../../design/ui';
-import { MasteryMap } from '../mastery/MasteryMap';
+import { MasteryMap } from '../shared/mastery/MasteryMap';
 import { endpoints } from '../../services/api';
 import type { SubjectProfile, UnitMatchCandidate } from '../../services/api';
 import { ReviewStrategyCard } from './ReviewStrategyCard';

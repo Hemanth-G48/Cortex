@@ -6,7 +6,7 @@ import { useRequest } from '../data/useRequest';
 import { useProfile } from '../hooks/useProfile';
 import { endpoints } from '../services/api';
 import { localIso } from '../utils/localDate';
-import { PRIORITIES } from './taskmanager/taskUtils';
+import { PRIORITIES } from '../utils/taskUtils';
 import './quick-capture.css';
 
 export type CaptureKind = 'task' | 'assignment' | 'note';

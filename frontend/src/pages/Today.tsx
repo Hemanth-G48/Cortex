@@ -5,7 +5,7 @@ import { usePageActions } from '../app/pageContext';
 import { useRequest } from '../data/useRequest';
 import { useMutation } from '../data/useMutation';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
-import { StateLabel } from '../components/mastery/StateLabel';
+import { StateLabel } from '../components/shared/mastery/StateLabel';
 import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { PrioritiesSection } from '../components/today/PrioritiesSection';
 import { RiskSection } from '../components/today/RiskSection';

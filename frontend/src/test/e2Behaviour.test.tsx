@@ -26,9 +26,9 @@ vi.mock('../services/api', () => ({
     quizzes: { history: vi.fn() },
   },
 }));
-vi.mock('../components/mastery/MasteryMap', () => ({ MasteryMap: () => null }));
+vi.mock('../components/shared/mastery/MasteryMap', () => ({ MasteryMap: () => null }));
 vi.mock('../components/subject/ReviewStrategyCard', () => ({ ReviewStrategyCard: () => null }));
-vi.mock('../components/quiz/QuizHistory', () => ({ QuizHistory: () => null }));
+vi.mock('../components/shared/quiz/QuizHistory', () => ({ QuizHistory: () => null }));
 vi.mock('../components/curriculum/MaterialUpload', () => ({ MaterialUpload: () => null }));
 
 const api = endpoints as unknown as {

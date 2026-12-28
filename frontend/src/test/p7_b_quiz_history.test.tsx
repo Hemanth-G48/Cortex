@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { QuizHistory } from '../components/quiz/QuizHistory';
+import { QuizHistory } from '../components/shared/quiz/QuizHistory';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({

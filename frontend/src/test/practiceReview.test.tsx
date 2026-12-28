@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { ReviewQueuePanel } from '../components/practice/ReviewQueuePanel';
-import { QuestionImportModal } from '../components/practice/QuestionImportModal';
+import { ReviewQueuePanel } from '../components/shared/practice/ReviewQueuePanel';
+import { QuestionImportModal } from '../components/shared/practice/QuestionImportModal';
 import { endpoints } from '../services/api';
 
 // GAP-05: the review queue rates or checks a due mistake without showing its answer, and the

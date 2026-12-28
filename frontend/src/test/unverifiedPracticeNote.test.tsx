@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mocks } from '../pages/Mocks';
 import { Practice } from '../pages/Practice';
 import { api, endpoints } from '../services/api';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 // Payloads mirror backend/tests/test_p6_evidence_labels.py (FIX_G R4-2): an item rejected after it was
 // served is scored but does not count toward mastery; the note text is the backend's own.

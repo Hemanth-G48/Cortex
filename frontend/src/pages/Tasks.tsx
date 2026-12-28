@@ -7,8 +7,8 @@ import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import type { Task } from '../services/api';
 import { TaskList } from '../components/taskmanager/TaskList';
-import { TaskCreateModal } from '../components/vault/TaskCreateModal';
-import { PRIORITIES, isDone, matchesDue, sortTasks, type DueFilter, type TaskSort } from '../components/taskmanager/taskUtils';
+import { TaskCreateModal } from '../components/shared/TaskCreateModal';
+import { PRIORITIES, isDone, matchesDue, sortTasks, type DueFilter, type TaskSort } from '../utils/taskUtils';
 import '../components/taskmanager/tasks.css';
 
 // Vault captures are read-only notes, not tasks: they carry no status, priority or owner. Copy names no promote action (default applied by the orchestrator, owner not yet decided: D-P7-09).

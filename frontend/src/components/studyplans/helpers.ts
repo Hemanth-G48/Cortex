@@ -1,5 +1,5 @@
 import type { Tone } from '../../design/ui';
-import { daysUntil, formatDay } from '../academics/dueDate';
+import { daysUntil, formatDay } from '../../utils/dueDate';
 import type { StudyPlan, StudyPlanWeek } from '../../services/api';
 
 export interface Draft {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Grade } from '../../services/api';
-import { PASS_PCT, gradePercent } from './gradeMath';
-import '../courses/courses.css';
+import { PASS_PCT, gradePercent } from '../../utils/gradeMath';
+import './gradeTrendChart.css';
 
 const PAD = { l: 40, r: 68, t: 16, b: 12 };
 const LABEL_LIMIT = 14;

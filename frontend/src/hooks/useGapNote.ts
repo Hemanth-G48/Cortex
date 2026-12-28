@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toApiError } from '../data/errors';
-import { inlineError } from '../components/insights/helpers';
+import { inlineError } from '../utils/insights';
 import { endpoints } from '../services/api';
 
 /**

@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { PageState } from '../app/PageState';
 import { useRequest } from '../data/useRequest';
 import { Badge, FilterBar, Pagination, SearchInput, Select, Skeleton, Table, type Column, type SortState, type Tone } from '../design/ui';
-import { plural } from '../components/insights/helpers';
-import '../components/insights/insights.css';
+import { plural } from '../utils/insights';
+import '../components/shared/insights.css';
 import { endpoints, type KbQualityItem } from '../services/api';
 
 /** Notes per page: the list is paginated well below the 200-row threshold so a large vault stays fast. */

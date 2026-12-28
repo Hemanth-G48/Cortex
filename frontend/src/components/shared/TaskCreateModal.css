@@ -1,0 +1,5 @@
+/* Task create dialog (shared by Tasks, Calendar and the Projects hub). Rules mirrored from
+   components/taskmanager/tasks.css so the dialog is self-contained. */
+.tk-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.tk-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3) var(--ds-space-4); }
+@media (max-width: 36rem) { .tk-form-grid { grid-template-columns: 1fr; } }

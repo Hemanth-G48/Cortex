@@ -7,22 +7,20 @@ import { useRequest } from '../data/useRequest';
 import { useMutation } from '../data/useMutation';
 import { emit, on } from '../data/events';
 import { invalidate } from '../data/cache';
-import {
-  HabitHeatmapCard,
-  HabitStreakCard,
-  HeatmapCarousel,
-  PerformanceWidget,
-  ProjectCard,
-  ProjectDetail,
-  ProjectModal,
-  TaskCard,
-  TaskCreateModal,
-  WeekProgressStrip,
-  WeeklyCalendarRow,
-} from '../components/vault';
+import { HabitHeatmapCard } from '../components/vault/HabitHeatmapCard';
+import { HabitStreakCard } from '../components/vault/HabitStreakCard';
+import { HeatmapCarousel } from '../components/vault/HeatmapCarousel';
+import { PerformanceWidget } from '../components/vault/PerformanceWidget';
+import { ProjectCard } from '../components/vault/ProjectCard';
+import { ProjectDetail } from '../components/vault/ProjectDetail';
+import { ProjectModal } from '../components/vault/ProjectModal';
+import { TaskCard } from '../components/vault/TaskCard';
+import { TaskCreateModal } from '../components/shared/TaskCreateModal';
+import { WeekProgressStrip } from '../components/vault/WeekProgressStrip';
+import { WeeklyCalendarRow } from '../components/vault/WeeklyCalendarRow';
 import { toIso, type LogEntry } from '../utils/vaultDates';
 import { today as fToday, unrelated as fUnrelated, thisWeek as fThisWeek, inbox as fInbox, completed as fCompleted } from '../utils/vaultFilters';
-import { sortTasks } from '../components/taskmanager/taskUtils';
+import { sortTasks } from '../utils/taskUtils';
 import { endpoints, type Project, type ProjectSummary, type Task } from '../services/api';
 import '../components/taskmanager/tasks.css';
 

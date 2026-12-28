@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { KnowledgeGraphCanvas } from '../components/kb/KnowledgeGraphCanvas';
-import type { KnowledgeGraphCanvasEdge, KnowledgeGraphCanvasNode } from '../components/kb/KnowledgeGraphCanvas';
+import { KnowledgeGraphCanvas } from '../components/shared/KnowledgeGraphCanvas';
+import type { KnowledgeGraphCanvasEdge, KnowledgeGraphCanvasNode } from '../components/shared/KnowledgeGraphCanvas';
 
 // sigma draws to <canvas> (jsdom cannot) and the force supervisor spawns a Web
 // Worker (jsdom has none). Stub those — but NOT graphology, so this test runs

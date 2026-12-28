@@ -4,7 +4,7 @@ import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { Button, Skeleton } from '../design/ui';
 import { Check, X } from '../design/icons';
-import '../components/practice/practice.css';
+import '../components/shared/practice/practice.css';
 import { endpoints, type KbFlashcardCandidate } from '../services/api';
 
 const queueKey = ['flashcards', 'candidates'] as const;

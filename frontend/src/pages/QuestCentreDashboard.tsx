@@ -8,10 +8,10 @@ import { PageState } from '../app/PageState';
 import { useToast } from '../hooks/useToast';
 import { endpoints } from '../services/api';
 import { StatusWindowWidget } from '../components/questcentre/StatusWindowWidget';
-import { ProgressBarsQC } from '../components/questcentre/ProgressBarsQC';
+import { ProgressBarsQC } from '../components/shared/widgets/ProgressBarsQC';
 import { QuickActionsQC } from '../components/questcentre/QuickActionsQC';
 import { PriorityWindow } from '../components/questcentre/PriorityWindow';
-import { PomodoroWidget } from '../components/questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../components/shared/widgets/PomodoroWidget';
 import { LifeAreasGridQC } from '../components/questcentre/LifeAreasGridQC';
 import '../components/questcentre/quest-centre.css';
 

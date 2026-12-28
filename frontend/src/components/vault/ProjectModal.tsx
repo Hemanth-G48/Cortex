@@ -3,7 +3,7 @@ import { Button, DateInput, Dialog, Field, Input, Select, Textarea } from '../..
 import { useMutation } from '../../data/useMutation';
 import { useProfile } from '../../hooks/useProfile';
 import { endpoints, type Project } from '../../services/api';
-import { STATUSES } from '../taskmanager/taskUtils';
+import { STATUSES } from '../../utils/taskUtils';
 import '../taskmanager/tasks.css';
 
 interface ProjectModalProps {

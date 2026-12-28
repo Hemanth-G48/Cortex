@@ -2,7 +2,7 @@ import { Badge, Checkbox } from '../../design/ui';
 import { useMutation } from '../../data/useMutation';
 import { endpoints, kbCaptureXpApi } from '../../services/api';
 import type { StatusWindow } from '../../services/api';
-import { QcProgress } from './Progress';
+import { QcProgress } from '../shared/widgets/Progress';
 import { XP_KEYS, xpLevel } from './qcData';
 import './quest-centre.css';
 

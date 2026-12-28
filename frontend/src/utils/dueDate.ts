@@ -1,5 +1,5 @@
 // Date helpers shared by Assignments and Exams (E3). Dates arrive as `YYYY-MM-DD` and are read in local time.
-import type { Tone } from '../../design/ui';
+import type { Tone } from '../design/ui';
 
 const MS_DAY = 86_400_000;
 

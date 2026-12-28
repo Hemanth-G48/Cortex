@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Practice } from '../pages/Practice';
 import { endpoints } from '../services/api';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 const Q1 = {
   id: 1, topic_id: 7, topic_name: 'Cells', question: 'First adaptive question?',

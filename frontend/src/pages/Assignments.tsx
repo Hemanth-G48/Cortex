@@ -8,7 +8,7 @@ import { errorText } from '../data/errors';
 import { Badge, Button, EmptyState, FilterBar, IconButton, Menu, SearchInput, SectionHeader, Select, Skeleton, Table, Tabs, useConfirm, useToast, type Column } from '../design/ui';
 import { Calendar, Ellipsis, Plus } from '../design/icons';
 import { AssignmentDialog } from '../components/academics/AssignmentDialog';
-import { daysUntil, formatDay, urgency } from '../components/academics/dueDate';
+import { daysUntil, formatDay, urgency } from '../utils/dueDate';
 import { endpoints } from '../services/api';
 import type { Assignment, Course } from '../services/api';
 import '../components/academics/academics.css';

@@ -1,4 +1,4 @@
-import { PomodoroWidget } from '../questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../shared/widgets/PomodoroWidget';
 import { endpoints } from '../../services/api';
 
 /**

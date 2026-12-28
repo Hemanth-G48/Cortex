@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { describe, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { TaskCreateModal } from '../components/vault/TaskCreateModal';
+import { TaskCreateModal } from '../components/shared/TaskCreateModal';
 import { expectModalContract } from './modalContract';
 
 vi.mock('../services/api', () => ({ endpoints: { tasks: { create: vi.fn(), update: vi.fn() } } }));

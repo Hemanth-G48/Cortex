@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { LearningAnalyticsPanel } from '../components/analytics/LearningAnalyticsPanel';
+import { LearningAnalyticsPanel } from '../components/shared/LearningAnalyticsPanel';
 import { endpoints, type KbLearningAnalytics } from '../services/api';
 
 // P6-INT-3: learning analytics on Weekly Review and Analytics. Each metric has its definition on hover and keyboard focus.

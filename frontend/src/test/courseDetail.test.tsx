@@ -6,7 +6,7 @@ import { endpoints } from '../services/api';
 import type { CourseContentResponse } from '../services/api';
 
 // Sigma draws to <canvas> (jsdom cannot) — stub the canvas out of this page test.
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="subject-graph">graph</div>,
 }));
 

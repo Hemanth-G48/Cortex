@@ -9,7 +9,7 @@ import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
 import type { Project, ProjectSummary } from '../services/api';
 import { ProjectModal } from '../components/vault/ProjectModal';
-import { deadlineBadge, statusTone, STATUSES } from '../components/taskmanager/taskUtils';
+import { deadlineBadge, statusTone, STATUSES } from '../utils/taskUtils';
 import '../components/taskmanager/tasks.css';
 
 const ProjectsSkeleton = () => (

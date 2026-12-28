@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { TodayOverview } from '../../services/api';
-import { stateLabel } from '../mastery/stateLabels';
+import { stateLabel } from '../shared/mastery/stateLabels';
 import '../dashboard/dash.css';
 
 /**

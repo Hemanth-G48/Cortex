@@ -13,8 +13,8 @@ import type { SummaryGenerateResponse } from '../services/api';
 import { MaterialSearch } from '../components/curriculum/MaterialSearch';
 import { MaterialUpload } from '../components/curriculum/MaterialUpload';
 import { MaterialList } from '../components/curriculum/MaterialList';
-import { Quiz } from '../components/quiz/Quiz';
-import { QuizHistory } from '../components/quiz/QuizHistory';
+import { Quiz } from '../components/shared/quiz/Quiz';
+import { QuizHistory } from '../components/shared/quiz/QuizHistory';
 import { Summary } from '../components/summary/Summary';
 import '../components/curriculum/curriculum.css';
 

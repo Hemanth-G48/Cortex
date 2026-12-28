@@ -108,11 +108,12 @@ const GLOW_FRAGMENT_SHADER_SOURCE = `
     else
       gl_FragColor = v_color;
     #else
-    // Soft radial gradient: bright core fading to a faint halo (Obsidian-like).
-    float core = exp(-dist * dist * 7.0);
+    // Soft radial gradient: solid core fading to a faint halo (Obsidian-like). The core covers
+    // enough of the sprite that the node keeps its chart-token contrast in both themes.
+    float core = exp(-dist * dist * 3.0);
     float halo = exp(-dist * dist * 2.2);
-    float alpha = v_color.a * (0.6 * core + 0.4 * halo);
-    gl_FragColor = vec4(v_color.rgb, alpha);
+    float alpha = v_color.a * (0.8 * core + 0.3 * halo);
+    gl_FragColor = vec4(v_color.rgb, min(alpha, 1.0));
     #endif
   }
 `;
@@ -276,7 +277,7 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height, onNodeClick }: Know
       if (localModeRef.current) {
         return { ...data, hidden: true };
       }
-      return { ...data, color: withAlpha(data.color, 0.15), size: (data.size ?? 4) * 0.6 };
+      return { ...data, color: withAlpha(data.color, 0.85), size: (data.size ?? 4) * 0.6 };
     },
     [],
   );
@@ -293,7 +294,8 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height, onNodeClick }: Know
         return { ...data, hidden: true };
       }
       if (source === hovered || target === hovered) return data;
-      return { ...data, color: withAlpha(data.color, 0.08) };
+      // De-emphasise by thinning the line; the colour keeps its >=3:1 contrast in both themes.
+      return { ...data, size: Math.max(0.3, (data.size ?? 0.5) * 0.5) };
     },
     [],
   );
@@ -327,7 +329,9 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height, onNodeClick }: Know
     // second edge, which crashed the whole Subject Details page (and the
     // standalone Knowledge Graph page) — the uncaught error unmounted React's
     // tree. Parallel edges render as separate lines, which is correct.
-    const edgeColor = withAlpha(readToken('--ds-text-muted') || NEUTRAL_COLOR, 0.35);
+    // >=3:1 non-text contrast against the graph canvas (--ds-surface-sunken) in both themes:
+    // --ds-border-strong is 3.2:1 light and 4.2:1 dark; the old 35% --ds-text-muted was ~1.6:1.
+    const edgeColor = readToken('--ds-border-strong') || NEUTRAL_COLOR;
     const graph = new Graph({ multi: true });
     const nodeCount = nodes.length;
     nodes.forEach((n, i) => {
@@ -356,7 +360,7 @@ export const KnowledgeGraphCanvas = ({ nodes, edges, height, onNodeClick }: Know
       if (seenEdges.has(key)) return;
       seenEdges.add(key);
       graph.addEdge(l.source, l.target, {
-        size: Math.max(0.3, l.weight * 1.2),
+        size: Math.max(0.5, l.weight * 1.2),
         color: edgeColor,
         relation: l.relation,
         weight: l.weight,

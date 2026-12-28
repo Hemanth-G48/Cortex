@@ -198,8 +198,8 @@ export const HUBS: NavHub[] = [
     id: 'settings', path: '/settings', label: 'Settings', section: 'system', owner: 'H1',
     tabs: [
       { id: 'general', label: 'General', legacyPaths: [] },
-      { id: 'ai', label: 'AI providers', legacyPaths: [], planned: true },
-      { id: 'appearance', label: 'Appearance', legacyPaths: [], planned: true },
+      { id: 'ai', label: 'AI providers', legacyPaths: [] },
+      { id: 'appearance', label: 'Appearance', legacyPaths: [] },
       { id: 'data', label: 'Data', legacyPaths: ['/vault-database'] },
       { id: 'admin', label: 'Curriculum admin', legacyPaths: ['/admin'], adminOnly: true },
     ],

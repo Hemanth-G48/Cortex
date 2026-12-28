@@ -62,7 +62,7 @@ export const Segmented = <T extends string>({ label, value, options, onChange, d
  * Warn before the tab or window is closed while a form holds unsaved edits.
  * shortcut: the app uses BrowserRouter (no data router), so in-app navigation cannot be blocked from a page; see CR-H1-1.
  */
-export function useUnsavedGuard(dirty: boolean): void {
+function useUnsavedGuard(dirty: boolean): void {
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };

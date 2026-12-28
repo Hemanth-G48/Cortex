@@ -42,7 +42,8 @@
 .crs-card-link:focus-visible::after { outline: var(--ds-focus-width) solid var(--ds-focus-ring); outline-offset: var(--ds-focus-offset); }
 .crs-card-desc { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .crs-card-stats { margin: 0; display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-3); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); font-variant-numeric: tabular-nums; }
-.crs-card-foot { margin-top: auto; padding-top: var(--ds-space-1); display: flex; gap: var(--ds-space-2); }
+.crs-card-foot { margin-top: auto; padding-top: var(--ds-space-1); display: flex; align-items: center; gap: var(--ds-space-2); }
+.crs-card-menu { position: relative; z-index: var(--ds-z-base); margin-left: auto; display: inline-flex; }
 .crs-card-progress { display: flex; align-items: center; gap: var(--ds-space-2); }
 .crs-progress { flex: 1; height: var(--ds-space-1); border: 0; border-radius: var(--ds-radius-full); overflow: hidden; background: var(--ds-surface-active); accent-color: var(--ds-primary); appearance: none; }
 .crs-progress::-webkit-progress-bar { background: var(--ds-surface-active); }

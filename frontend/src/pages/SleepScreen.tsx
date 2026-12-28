@@ -8,15 +8,19 @@ import { Plus, Trash2 } from '../design/icons';
 import { PageState } from '../app/PageState';
 import { usePageActions } from '../app/pageContext';
 import { useMutation } from '../data/useMutation';
-import { endpoints } from '../services/api';
+import { endpoints, moodApi, type MoodEntry, type MoodName } from '../services/api';
 import type { SleepDayPoint, SleepLog, SleepSummary } from '../services/api';
 import { MoodLogDialog } from '../components/lifeplanner/MoodLogDialog';
 import { SleepLogDialog } from '../components/lifeplanner/SleepLogDialog';
-import { MOOD_EMOJI, QUALITY_LABEL, sleepHours, useMoodAnalytics, useSleepLogs, useSleepSummary } from '../components/lifeplanner/lifeData';
+import { MOOD_EMOJI, QUALITY_LABEL, sleepHours, useMoodAnalytics, useMoodEntries, useSleepLogs, useSleepSummary } from '../components/lifeplanner/lifeData';
 import '../components/lifeplanner/life.css';
 
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const fullDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+const moodWhen = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
 
 const weekColumns: Column<SleepDayPoint>[] = [
   { id: 'date', header: 'Night', cell: (d) => fullDate(d.date) },
@@ -124,6 +128,60 @@ const LogsRegion = ({ onEdit }: { onEdit: (l: SleepLog) => void }) => {
   );
 };
 
+/** Recent mood check-ins: each row deletes with a confirm; Undo records the same check-in again. */
+const MoodEntries = () => {
+  const confirm = useConfirm();
+  const entries = useMoodEntries();
+  const remove = useMutation((e: MoodEntry) => moodApi.delete(e.id), {
+    invalidate: [['mood']],
+    success: (_r, e) => `Deleted “${e.mood}” mood check-in`,
+    error: "Couldn't delete the mood check-in",
+    // The server has no restore: Undo records the same check-in again (new id).
+    undo: (_r, e) => moodApi.create({ mood: e.mood as MoodName, energy: e.energy, note: e.note }),
+  });
+  const askDelete = async (e: MoodEntry) => {
+    const when = moodWhen(e.logged_at);
+    const ok = await confirm({
+      title: 'Delete this mood check-in?',
+      message: `The ${e.mood} check-in from ${when} is removed. You can undo right after.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) await remove.mutate(e);
+  };
+  const columns: Column<MoodEntry>[] = [
+    { id: 'when', header: 'When', width: '12rem', cell: (e) => moodWhen(e.logged_at) },
+    { id: 'mood', header: 'Mood', width: '9rem', cell: (e) => `${MOOD_EMOJI[e.mood] ?? ''} ${e.mood}` },
+    { id: 'energy', header: 'Energy', numeric: true, width: '6rem', cell: (e) => e.energy },
+    { id: 'note', header: 'Note', cell: (e) => e.note ?? '' },
+    {
+      id: 'actions',
+      header: <span className="ds-sr-only">Actions</span>,
+      headerLabel: 'Actions',
+      align: 'end',
+      width: '5rem',
+      cell: (e) => (
+        <IconButton size="sm" aria-label={`Delete mood check-in from ${moodWhen(e.logged_at)}`} onClick={() => void askDelete(e)}>
+          <Trash2 size={14} aria-hidden="true" />
+        </IconButton>
+      ),
+    },
+  ];
+  return (
+    <section aria-label="Mood check-ins">
+      <SectionHeader level={3} title="Recent check-ins" description="Your latest mood logs, newest first." />
+      <PageState
+        request={entries}
+        what="mood check-ins"
+        skeleton={<Skeleton height="8rem" />}
+        empty={{ title: 'No mood check-ins yet', description: 'Use Log mood to add a check-in.' }}
+      >
+        {(rows) => <div className="lf-panel lf-flush"><Table caption="Recent mood check-ins" columns={columns} rows={rows} rowKey={(e) => e.id} /></div>}
+      </PageState>
+    </section>
+  );
+};
+
 /** Mood check-ins from the mood service (last 30 days) with a Log mood action. */
 const MoodRegion = ({ onLog }: { onLog: () => void }) => {
   const mood = useMoodAnalytics();
@@ -138,16 +196,19 @@ const MoodRegion = ({ onLog }: { onLog: () => void }) => {
         empty={{ title: 'No mood check-ins yet', description: 'Use Log mood to add a check-in. They show up here with your most common moods.' }}
       >
         {(m) => (
-          <div className="lf-panel lf-mood">
-            <div className="lf-mood-facts">
-              <p><span className="lf-muted">Check-ins</span> <strong className="ds-tabular">{m.total_entries}</strong></p>
-              {m.dominant_mood && <p><span className="lf-muted">Most common</span> <strong>{MOOD_EMOJI[m.dominant_mood] ?? ''} {m.dominant_mood}</strong></p>}
-              {m.avg_energy !== null && <p><span className="lf-muted">Average energy</span> <strong className="ds-tabular">{m.avg_energy.toFixed(1)}</strong></p>}
+          <>
+            <div className="lf-panel lf-mood">
+              <div className="lf-mood-facts">
+                <p><span className="lf-muted">Check-ins</span> <strong className="ds-tabular">{m.total_entries}</strong></p>
+                {m.dominant_mood && <p><span className="lf-muted">Most common</span> <strong>{MOOD_EMOJI[m.dominant_mood] ?? ''} {m.dominant_mood}</strong></p>}
+                {m.avg_energy !== null && <p><span className="lf-muted">Average energy</span> <strong className="ds-tabular">{m.avg_energy.toFixed(1)}</strong></p>}
+              </div>
+              <ul className="lf-mood-list">
+                {m.distribution.map((d) => <li key={d.mood}><Badge tone="neutral" icon={false}>{MOOD_EMOJI[d.mood] ?? ''} {d.mood} · {d.count}</Badge></li>)}
+              </ul>
             </div>
-            <ul className="lf-mood-list">
-              {m.distribution.map((d) => <li key={d.mood}><Badge tone="neutral" icon={false}>{MOOD_EMOJI[d.mood] ?? ''} {d.mood} · {d.count}</Badge></li>)}
-            </ul>
-          </div>
+            {m.total_entries > 0 && <MoodEntries />}
+          </>
         )}
       </PageState>
     </section>

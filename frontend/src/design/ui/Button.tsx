@@ -1,6 +1,16 @@
-import type { ComponentProps, MouseEvent, ReactNode } from 'react';
+import { cloneElement, isValidElement, type ComponentProps, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { LoaderCircle } from '../icons';
 import { cx } from './cx';
+
+/**
+ * Icons inside a button are decorative: the button's visible label (or an IconButton's aria-label) names it.
+ * Add aria-hidden on the icon element so no unnamed SVG reaches the accessibility tree.
+ */
+const decorativeIcon = (node: ReactNode) => {
+  if (node == null) return node;
+  if (isValidElement(node)) return cloneElement(node as ReactElement<{ 'aria-hidden'?: boolean }>, { 'aria-hidden': true });
+  return <span aria-hidden="true">{node}</span>;
+};
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -48,9 +58,9 @@ export const Button = ({
       aria-disabled={loading || undefined}
       onClick={handleClick}
     >
-      {loading ? <LoaderCircle className="ds-spin" size={16} aria-hidden="true" /> : leadingIcon}
+      {loading ? <LoaderCircle className="ds-spin" size={16} aria-hidden="true" /> : decorativeIcon(leadingIcon)}
       {children !== undefined && <span className="ds-btn-label">{children}</span>}
-      {!loading && trailingIcon}
+      {!loading && decorativeIcon(trailingIcon)}
     </button>
   );
 };
@@ -74,6 +84,6 @@ export const IconButton = ({ variant = 'ghost', size = 'md', loading = false, cl
     aria-disabled={loading || undefined}
     onClick={(e) => (loading ? e.preventDefault() : onClick?.(e))}
   >
-    {loading ? <LoaderCircle className="ds-spin" size={16} aria-hidden="true" /> : children}
+    {loading ? <LoaderCircle className="ds-spin" size={16} aria-hidden="true" /> : decorativeIcon(children)}
   </button>
 );

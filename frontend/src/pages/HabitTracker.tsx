@@ -34,6 +34,7 @@ export const HabitTracker = () => {
   const overview = useRequest(TODAY_OVERVIEW_KEY, () => endpoints.kb.today.overview());
   const actions = useHabitActions();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Habit | null>(null);
 
   const openNew = () => setCreating(true);
   usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New Habit</Button>);
@@ -73,6 +74,7 @@ export const HabitTracker = () => {
               inFocus={boost(h) > 0}
               busy={actions.busy}
               onLog={(habit) => void actions.logToday.mutate({ habit })}
+              onEdit={(habit) => setEditing(habit)}
               onArchive={(habit) => void actions.archive(habit)}
               onDelete={(habit) => void actions.remove(habit)}
             />
@@ -113,7 +115,8 @@ export const HabitTracker = () => {
         }}
       </PageState>
 
-      {creating && <HabitFormDialog create={actions.create} onClose={() => setCreating(false)} />}
+      {creating && <HabitFormDialog create={actions.create} update={actions.update} onClose={() => setCreating(false)} />}
+      {editing && <HabitFormDialog key={editing.id} create={actions.create} update={actions.update} habit={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 };

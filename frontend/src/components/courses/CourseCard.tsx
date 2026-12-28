@@ -1,11 +1,18 @@
 import { Link } from 'react-router-dom';
-import { Badge } from '../../design/ui';
+import { Badge, IconButton, Menu } from '../../design/ui';
+import { Ellipsis } from '../../design/icons';
 import type { Course } from '../../services/api';
 import { isSecondBrain, plural, SOURCE_LABEL, sourceOf, statusTone } from './courseSource';
 import './courses.css';
 
-/** One course. The title is the link; its hit area covers the whole card. */
-export const CourseCard = ({ course }: { course: Course }) => {
+interface Props {
+  course: Course;
+  onEdit: (course: Course) => void;
+  onDelete: (course: Course) => void;
+}
+
+/** One course. The title is the link; its hit area covers the whole card, so the menu sits above it. */
+export const CourseCard = ({ course, onEdit, onDelete }: Props) => {
   const sb = isSecondBrain(course);
   // For Second Brain subjects the useful number is the linked-note count (`total_assignments` mirrors it for legacy rows).
   const notes = course.kb_document_count ?? (sb ? course.total_assignments : null);
@@ -40,6 +47,21 @@ export const CourseCard = ({ course }: { course: Course }) => {
       )}
       <div className="crs-card-foot">
         <Badge variant="outline" icon={false}>{SOURCE_LABEL[sourceOf(course)]}</Badge>
+        <span className="crs-card-menu">
+          <Menu
+            label={`Actions for ${course.title}`}
+            placement="bottom-end"
+            trigger={(t) => (
+              <IconButton {...t} size="sm" aria-label={`More actions for ${course.title}`}>
+                <Ellipsis size={16} aria-hidden="true" />
+              </IconButton>
+            )}
+            items={[
+              { id: 'edit', label: 'Edit', onSelect: () => onEdit(course) },
+              { id: 'delete', label: 'Delete', danger: true, onSelect: () => onDelete(course) },
+            ]}
+          />
+        </span>
       </div>
     </article>
   );

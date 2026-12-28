@@ -116,7 +116,22 @@
 .st-db-counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--ds-space-3); }
 .st-link { color: var(--ds-primary); font-size: var(--ds-text-sm); text-decoration: underline; text-underline-offset: 2px; }
 .st-note { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); white-space: pre-line; }
-.st-file { max-width: 22rem; }
+.st-file { max-width: 22rem; height: auto; padding: var(--ds-space-1) var(--ds-space-2); }
+.st-file::file-selector-button {
+  margin-inline-end: var(--ds-space-3);
+  height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-sunken);
+  color: var(--ds-text);
+  font: inherit;
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.st-file::file-selector-button:hover { background: var(--ds-surface-active); }
 
 /* Curriculum admin */
 .st-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: var(--ds-space-4); align-items: start; }

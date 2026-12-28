@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { HUBS, SECTIONS } from '../../app/nav';
 import { activeHub } from '../../app/routeMeta';
 import { ChevronDown } from '../../design/icons';
-import { cx } from '../../design/ui';
+import { cx } from '../../design/ui/cx';
 import { setSectionOpen, useSidebar } from '../../hooks/useSidebar';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { FALLBACK_ICON, HUB_ICONS } from './navIcons';

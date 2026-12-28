@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { emit } from '../../data/events';
 import { ChevronDown } from '../../design/icons';
-import { Avatar, Popover } from '../../design/ui';
+import { Avatar } from '../../design/ui/Layout';
+import { Popover } from '../../design/ui/Popover';
 import { useProfile } from '../../hooks/useProfile';
 import { ThemeSwitcher } from '../shared/ThemeSwitcher';
 

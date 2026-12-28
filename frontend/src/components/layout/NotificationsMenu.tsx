@@ -1,8 +1,13 @@
-import { formatDistanceToNow } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { Check, Trash2 } from '../../design/icons';
 import { Bell } from './navIcons';
-import { Badge, Button, EmptyState, ErrorState, IconButton, Popover, Skeleton, cx, useConfirm } from '../../design/ui';
+// Imported per module (not the barrel): the shell loads on every page, and the barrel would pull Table, Tabs and the chart wrapper into the first load.
+import { Badge } from '../../design/ui/Badge';
+import { Button, IconButton } from '../../design/ui/Button';
+import { useConfirm } from '../../design/ui/confirmContext';
+import { cx } from '../../design/ui/cx';
+import { EmptyState, ErrorState, Skeleton } from '../../design/ui/Feedback';
+import { Popover } from '../../design/ui/Popover';
 import { useNotifications } from '../../hooks/useNotifications';
 import { useShellAlerts } from '../../hooks/useShellAlerts';
 import type { AppNotification } from '../../services/api';
@@ -20,9 +25,20 @@ const refPath = (n: AppNotification): string | null => {
 };
 
 /** Server timestamps are naive UTC (`func.now()`): read them as UTC so "5 minutes ago" is right in every time zone. */
+// date-fns' formatDistance pulls the whole en-US locale (7 KB) into the first load; the bell needs only this.
+const since = (d: Date): string => {
+  const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+  if (s < 60) return 'just now';
+  const units: [number, string][] = [[60, 'minute'], [3600, 'hour'], [86400, 'day'], [2592000, 'month'], [31536000, 'year']];
+  let i = 0;
+  while (i < units.length - 1 && s >= units[i + 1][0]) i += 1;
+  const n = Math.floor(s / units[i][0]);
+  return `${n} ${units[i][1]}${n === 1 ? '' : 's'} ago`;
+};
+
 const ago = (iso: string): string => {
   const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
-  return Number.isNaN(d.getTime()) ? '' : formatDistanceToNow(d, { addSuffix: true });
+  return Number.isNaN(d.getTime()) ? '' : since(d);
 };
 
 /** Bell + panel: real notifications (`/notifications`) and the two shell alerts (vault jobs, vault health). */

@@ -1,7 +1,7 @@
 import { emit } from '../../data/events';
 import { Plus, Search } from '../../design/icons';
 import { PanelLeft } from './navIcons';
-import { Button, IconButton } from '../../design/ui';
+import { Button, IconButton } from '../../design/ui/Button';
 import { showKeys } from '../../app/shortcuts';
 import { toggleSidebar, useSidebar } from '../../hooks/useSidebar';
 import { useMediaQuery } from '../../hooks/useMediaQuery';

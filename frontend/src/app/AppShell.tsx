@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
 import { TopBar } from '../components/layout/TopBar';
@@ -10,13 +10,16 @@ import { PageLoader } from '../components/shared/PageLoader';
 import { CrashFallback } from '../components/shared/CrashFallback';
 import { CommandPalette } from '../components/layout/CommandPalette';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { ShortcutModal } from '../components/ShortcutModal';
-import { QuickCapture, type CaptureKind } from '../components/QuickCapture';
+import type { CaptureKind } from '../components/QuickCapture';
 import { InstallBanner } from '../components/InstallBanner';
 import { CalendarRuntime } from '../deeptutor/calendar/reminders/CalendarRuntime';
 import { isChunkLoadError } from '../utils/chunkErrors';
 import { AppRoutes } from './routes';
 import { useRouteMeta } from './useRouteMeta';
+
+// The two dialogs load the first time they are opened (design forms, Tabs and the key map stay out of the first load).
+const QuickCapture = lazy(() => import('../components/QuickCapture').then((m) => ({ default: m.QuickCapture })));
+const ShortcutModal = lazy(() => import('../components/ShortcutModal').then((m) => ({ default: m.ShortcutModal })));
 
 // Route-level crash fallback: catches a lazy chunk failing to load or a page render error.
 // React.lazy caches a rejected import, so Retry reloads for chunk failures and resets otherwise.
@@ -61,8 +64,10 @@ export function AppShell() {
       <div role="status" aria-live="polite" className="ds-sr-only" data-testid="route-announcer">{announcement}</div>
       <AIChat />
       <CommandPalette />
-      <QuickCapture open={capture.open} kind={capture.kind} onClose={() => setCapture({ open: false })} />
-      <ShortcutModal open={shortcutOpen} onClose={() => setShortcutOpen(false)} />
+      <Suspense fallback={null}>
+        {capture.open && <QuickCapture open kind={capture.kind} onClose={() => setCapture({ open: false })} />}
+        {shortcutOpen && <ShortcutModal open onClose={() => setShortcutOpen(false)} />}
+      </Suspense>
       <InstallBanner />
       <CalendarRuntime />
     </div>

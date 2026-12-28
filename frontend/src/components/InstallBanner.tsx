@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { X } from '../design/icons';
 import { Download } from './layout/navIcons';
-import { Button, IconButton } from '../design/ui';
+import { Button, IconButton } from '../design/ui/Button';
 import './install-banner.css';
 
 /**

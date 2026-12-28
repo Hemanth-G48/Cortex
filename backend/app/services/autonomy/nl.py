@@ -44,7 +44,7 @@ from pydantic import ValidationError
 
 from app.models.kb.autonomy import ActionAudit, Approval, WorkflowRun, WorkflowStep
 from app.services import ai_client
-from app.services.autonomy import executor, runs
+from app.services.autonomy import audit, executor, runs
 from app.services.autonomy.workflows import (
     WORKFLOW_BY_KEY,
     WORKFLOWS,
@@ -496,6 +496,29 @@ def build_model_prompt(text: str) -> str:
     return "\n".join(lines)
 
 
+def _meter_model_intent(db, user_id: int) -> None:
+    """Meter one spent model-intent call as a short self-committing unit (F1).
+
+    ``budget.record_generation`` only flushes. On a clean request session that
+    flush opens a raw SQLite transaction, so every later ``runs.write_unit``
+    (``runs.create_run`` and the executor) sees ``started=False`` and never
+    commits: the run and the meter row roll back when the session closes. Open
+    the same short ``BEGIN IMMEDIATE`` unit the policy layer uses, insert/flush,
+    and commit only when this call started the transaction; when an outer unit
+    already owns the transaction the row joins it and that owner commits or
+    rolls back.
+    """
+    started = audit.begin_immediate(db)
+    try:
+        budget_service.record_generation(db, user_id, MODEL_INTENT_KIND)
+        if started:
+            db.commit()
+    except Exception:
+        if started:
+            db.rollback()
+        raise
+
+
 def model_intent(
     db,
     user_id: int,
@@ -529,7 +552,7 @@ def model_intent(
     if not raw_text or not str(raw_text).strip():
         return None
     # A real model call was spent: meter it before any validation of the answer.
-    budget_service.record_generation(db, user_id, MODEL_INTENT_KIND)
+    _meter_model_intent(db, user_id)
     return parse_model_intent_text(raw_text)
 
 

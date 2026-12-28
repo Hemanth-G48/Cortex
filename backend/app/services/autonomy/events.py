@@ -223,7 +223,9 @@ def _write_unit(db: Session, fn: Callable[[], Any]) -> Any:
     """Run ``fn`` as one short ``BEGIN IMMEDIATE`` write unit, retried on lock.
 
     Commits once when this call opened the transaction; rolls back on any error.
-    When the caller already owns a transaction the caller commits/rolls back.
+    When the caller already owns a transaction the caller commits/rolls back:
+    this joins that unit without committing, rolling back or retrying, and an
+    error propagates so the owner decides (F5).
     """
 
     def attempt() -> Any:
@@ -236,13 +238,10 @@ def _write_unit(db: Session, fn: Callable[[], Any]) -> Any:
         except Exception:
             if started:
                 db.rollback()
-            else:
-                try:
-                    db.rollback()
-                except Exception:  # noqa: BLE001 - best effort cleanup
-                    pass
             raise
 
+    if audit._in_transaction(db):
+        return attempt()
     return _retry_locked(db, attempt)
 
 

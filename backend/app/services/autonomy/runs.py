@@ -10,6 +10,8 @@ State machine (exactly §2.5)::
 
     queued -> planning -> (awaiting_approval <-> running) -> verifying
            -> completed | completed_with_skips | failed
+    planning -> interrupted       (startup recovery; A-24 crash-window edge)
+    planning -> cancelled         (A-24: cancel a run stuck in planning)
     running <-> paused
     running -> cancelled          (cooperative: checked between steps)
     queued -> cancelled           (A-21: queued event runs cancelled when a rule is disabled)
@@ -18,13 +20,18 @@ State machine (exactly §2.5)::
     interrupted -> running        (user Resume; L2 steps ask again unless approved)
 
 Interrupted runs are never resumed automatically. ``recover_on_startup`` marks
-crashed runs (``running`` with an expired/absent lease) as ``interrupted`` and
+crashed runs (``running`` with an expired/absent lease, and stale ``planning``
+runs with no live lease) as ``interrupted`` and
 resolves the step that was in flight: its verify function decides whether the
 effect is present (step ``done`` with the recorded result) or absent (step back
 to ``pending``). A lease still in the future means a previous worker may be
 alive: recovery does not start that run's steps; it records ``error_code =
 lease_live`` and fails the in-flight step with ``error_code=lease_live`` instead
-of running beside it.
+of running beside it. A stale ``planning`` run (crashed between
+``claim_planning`` and ``planning -> running``) has no lease and is marked
+``interrupted`` with ``error_code=planning_interrupted`` and its lease cleared
+(A-24), freeing the user's single-run slot and leaving the run resumable or
+cancellable.
 
 Terminal statuses (A-16 clearing, ``RUN_TERMINAL_STATUSES``): ``completed``,
 ``completed_with_skips``, ``failed`` and ``cancelled``. ``interrupted`` is not
@@ -82,9 +89,12 @@ RUN_ACTIVE_STATUSES: tuple[str, ...] = (
 #: interrupted run (the brief: "The user sees interrupted runs with Resume").
 #: A-21 adds ``queued -> cancelled`` so disabling a rule cancels queued event
 #: runs directly (``cancel_queued`` / ``cancel``), leaving done/dead history.
+#: A-24 adds the ``planning`` crash-window exits: ``planning -> interrupted``
+#: (startup recovery between ``claim_planning`` and ``planning -> running``) and
+#: ``planning -> cancelled`` (the user can cancel a run stuck in planning).
 RUN_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "queued": ("planning", "cancelled"),
-    "planning": ("awaiting_approval", "running"),
+    "planning": ("awaiting_approval", "running", "cancelled", "interrupted"),
     "awaiting_approval": ("running",),
     "running": ("paused", "awaiting_approval", "verifying", "cancelled", "interrupted"),
     "paused": ("running",),
@@ -209,33 +219,27 @@ def write_unit(db: Session, fn: Callable[[], Any]) -> Any:
     ``fn`` must be all-or-nothing and idempotent (an ``invoke_tool`` unit holds the
     idempotency lookup, the side effect, the audit append and the step status; the
     run-level units here are single conditional updates). Rolls back on any error
-    and commits once when it opened the transaction.
+    and commits once when it opened the transaction. When a caller-owned
+    transaction is already open (``started=False``) this joins it without
+    committing, rolling back or retrying: an error propagates so the owner decides
+    (F5).
     """
 
     def attempt() -> Any:
-        started = False
+        started = audit.begin_immediate(db)
         try:
-            started = audit.begin_immediate(db)
             value = fn()
             if started:
                 db.commit()
             return value
-        except OperationalError:
-            # A failed flush / BEGIN leaves the session possibly in a pending state;
-            # rollback clears it so the next retry starts clean.
-            if started:
-                db.rollback()
-            else:
-                try:
-                    db.rollback()
-                except Exception:  # noqa: BLE001 - best effort cleanup before retry
-                    pass
-            raise
         except Exception:
             if started:
                 db.rollback()
             raise
 
+    if audit._in_transaction(db):
+        # Caller owns the transaction: no rollback and no retry here (F5).
+        return attempt()
     return _retry_locked(attempt)
 
 
@@ -786,13 +790,16 @@ def resume(
 
 
 def cancel(db: Session, user_id: int, run_id: int, *, now: datetime | None = None) -> WorkflowRun:
-    """Cancel a running or queued run: ``running -> cancelled`` or ``queued -> cancelled``.
+    """Cancel a running, queued or planning run: ``running -> cancelled``,
+    ``queued -> cancelled`` or ``planning -> cancelled``.
 
     A-21: queued event-triggered runs are cancelled directly when their rule is
     disabled (no claim, no executor); a running run is cancelled cooperatively —
     a step already in flight completes and is verified, and the executor
     observes the cancelled status at the next step boundary and starts nothing
-    further. Every other source status is refused with ``RunTransitionError``.
+    further. A-24 allows cancelling a run stuck in ``planning`` (the crash window
+    between ``claim_planning`` and ``planning -> running``). Every other source
+    status is refused with ``RunTransitionError``.
     """
     run = _require_run(db, user_id, run_id)
     if not transition(
@@ -800,7 +807,7 @@ def cancel(db: Session, user_id: int, run_id: int, *, now: datetime | None = Non
         run_id,
         "cancelled",
         user_id=user_id,
-        expected_from=("running", "queued"),
+        expected_from=("running", "queued", "planning"),
         now=now,
         clear_lease=True,
     ):
@@ -1032,7 +1039,28 @@ def _steps_failed_lease_live(db: Session, run_id: int) -> list[WorkflowStep]:
 
 def _recover_run(db: Session, run_id: int, now: datetime, summary: dict[str, list[int]]) -> None:
     run = get_run(db, run_id)
-    if run is None or run.status != "running":
+    if run is None:
+        return
+    if run.status == "planning":
+        # A-24: the crash window between claim_planning (queued -> planning) and
+        # planning -> running. The run holds no lease; a stale planning row is
+        # marked interrupted with error_code=planning_interrupted and its lease
+        # cleared, freeing the user's single-run slot. A live lease (never set
+        # by planning itself) is left alone.
+        if lease_is_live(run, now):
+            return
+        if transition(
+            db,
+            run_id,
+            "interrupted",
+            expected_from=("planning",),
+            now=now,
+            error_code="planning_interrupted",
+            clear_lease=True,
+        ):
+            summary["interrupted"].append(run_id)
+        return
+    if run.status != "running":
         return
 
     if lease_is_live(run, now):
@@ -1089,12 +1117,15 @@ def recover_on_startup(
     now: datetime | None = None,
     session_factory: Callable[[], Session] | None = None,
 ) -> dict[str, list[int]]:
-    """Startup recovery for crashed runs (A-12; PHASE9 §2.5).
+    """Startup recovery for crashed runs (A-12; PHASE9 §2.5; A-24 planning window).
 
     Called once from the app lifespan after the watcher starts (the integrator
-    wires the call into ``main.py``, A-18). Never starts a run's steps and never
-    resumes an interrupted run automatically: the user sees interrupted runs with
-    Resume, and L2 steps ask again unless a valid approval exists.
+    wires the call into ``main.py``, A-18). Recovers ``running`` runs with an
+    expired/absent lease and stale ``planning`` runs (no live lease) as
+    ``interrupted`` (planning sets ``error_code=planning_interrupted``). Never
+    starts a run's steps and never resumes an interrupted run automatically: the
+    user sees interrupted runs with Resume, and L2 steps ask again unless a
+    valid approval exists.
 
     Returns ``{interrupted, lease_live, steps_done, steps_reset, steps_failed}``
     with run ids / step ids, for logs and tests.
@@ -1118,7 +1149,7 @@ def recover_on_startup(
         run_ids = [
             int(rid)
             for (rid,) in db.query(WorkflowRun.id)
-            .filter(WorkflowRun.status == "running")
+            .filter(WorkflowRun.status.in_(("running", "planning")))
             .order_by(WorkflowRun.id.asc())
             .all()
         ]

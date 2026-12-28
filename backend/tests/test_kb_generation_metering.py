@@ -146,3 +146,54 @@ def test_local_only_refused_call_sends_nothing_and_records_nothing(db_session, u
     concepts.extract_concepts(db_session, _doc(db_session, uid))
     assert sent == []
     assert _kinds(db_session, uid) == []
+
+
+# ---------------------------------------------------------------------------
+# F6: record_generation flush errors inside a caller-owned unit
+# ---------------------------------------------------------------------------
+
+
+def test_f6_record_generation_standalone_stays_best_effort(db_session, uid, monkeypatch):
+    """Standalone KB callers keep the best-effort meter (swallow + rollback)."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.services.kb import budget
+
+    def boom():
+        raise OperationalError("INSERT INTO kb_generation_log", {}, Exception("boom"))
+
+    monkeypatch.setattr(db_session, "flush", boom)
+    budget.record_generation(db_session, uid, "workflow")  # must never break the flow
+    assert db_session.query(KbGenerationLog).filter_by(user_id=uid).count() == 0
+
+
+def test_f6_record_generation_in_caller_owned_unit_propagates_without_rollback(
+    db_session, uid, monkeypatch
+):
+    """F6: inside a caller-owned transaction the meter joins the unit: a flush
+    error propagates and the caller's pending work is not rolled back."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from app.models import Task
+    from app.services.kb import budget
+    from app.services.kb.day_window import local_today
+
+    db = db_session
+    db.execute(text("BEGIN IMMEDIATE"))
+    task = Task(user_id=uid, title="F6 caller work", due_date=local_today(), status="Not started")
+    db.add(task)
+    db.flush()
+    assert db.connection().connection.dbapi_connection.in_transaction is True
+
+    def boom(*args, **kwargs):
+        raise OperationalError("INSERT INTO kb_generation_log", {}, Exception("boom"))
+
+    monkeypatch.setattr(db, "flush", boom)
+    with pytest.raises(OperationalError):
+        budget.record_generation(db, uid, "workflow")  # must propagate, not roll back
+
+    assert db.connection().connection.dbapi_connection.in_transaction is True
+    assert db.query(Task).filter_by(id=task.id).one().title == "F6 caller work"
+    assert db.query(KbGenerationLog).filter_by(user_id=uid).count() == 0
+    db.rollback()

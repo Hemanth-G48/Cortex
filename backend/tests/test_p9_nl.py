@@ -25,8 +25,11 @@ import json
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
+from app.database import Base
 from app.models import (
     Course,
     Exam,
@@ -1022,3 +1025,106 @@ def test_nl_pipeline_planning_failure_reports_error_and_writes_no_run(db_session
     assert nl.run_nl_pipeline(db, uid, "zzzz unmatched qqqq", allow_model=False)["error"]["reason"] == "no_matching_workflow"
     assert db.query(WorkflowRun).count() == before_runs
     assert db.query(WorkflowStep).count() == 0
+
+
+# ---------------------------------------------------------------------------
+# F1: model-intent metering commits before the run unit (real record_generation)
+# ---------------------------------------------------------------------------
+
+
+def _f1_file_db(tmp_path, name: str):
+    """File-backed SQLite DB with one owner row (the request session is closed/rolled back)."""
+    engine = create_engine(
+        f"sqlite:///{tmp_path / (name + '.db')}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    seed = Session()
+    owner = User(name="owner", email="owner@f1.local", password_hash="x", role="student")
+    seed.add(owner)
+    seed.flush()
+    uid = int(owner.id)
+    seed.commit()
+    seed.close()
+    return engine, Session, uid
+
+
+def test_f1_nl_pipeline_model_intent_persists_run_and_meter_after_session_closes(tmp_path):
+    """F1: the real record_generation row and the run survive the request session close."""
+    engine, Session, uid = _f1_file_db(tmp_path, "f1-pipeline")
+    seed = Session()
+    _prepare_rule(seed, uid, "daily_startup", 2)
+    seed.add(
+        Task(
+            user_id=uid,
+            title="F1 pipeline task",
+            due_date=local_today(),
+            status="Not started",
+            priority_tag="High",
+        )
+    )
+    seed.commit()
+    seed.close()
+
+    db = Session()
+    try:
+        result = nl.run_nl_pipeline(
+            db,
+            uid,
+            "please arrange something vague and unusual",
+            generator=lambda prompt: _model_payload("daily_startup", {}),
+        )
+        assert result["ok"] is True, result
+        run_id = result["run_id"]
+        assert run_id is not None
+    finally:
+        db.close()  # closes the request session; any uncommitted transaction rolls back
+
+    check = Session()
+    try:
+        run = check.get(WorkflowRun, run_id)
+        assert run is not None, "the run must be committed before the session closes (F1)"
+        assert run.workflow_key == "daily_startup"
+        meter = (
+            check.query(KbGenerationLog)
+            .filter_by(user_id=uid, kind="workflow")
+            .all()
+        )
+        assert len(meter) == 1, "the workflow generation row must be durable (F1)"
+    finally:
+        check.close()
+        engine.dispose()
+
+
+def test_f1_rejected_model_output_leaves_metered_generation_row_durable(tmp_path):
+    """F1: a spent model call still counts when the model output is rejected."""
+    engine, Session, uid = _f1_file_db(tmp_path, "f1-rejected")
+    seed = Session()
+    _prepare_rule(seed, uid, "daily_startup", 2)
+    seed.commit()
+    seed.close()
+
+    def bad_generator(prompt: str) -> str:
+        return json.dumps({"workflow_key": "settings.write", "params": {}, "level": 3})
+
+    db = Session()
+    try:
+        result = nl.run_nl_pipeline(
+            db, uid, "another vague request that does not match", generator=bad_generator
+        )
+        assert result["ok"] is False and result["run_id"] is None
+        assert result["error"]["reason"] == "intent_rejected"
+    finally:
+        db.close()
+
+    check = Session()
+    try:
+        assert (
+            check.query(KbGenerationLog).filter_by(user_id=uid, kind="workflow").count() == 1
+        ), "the rejected call still spent a model call and must stay metered (F1)"
+        assert check.query(WorkflowRun).count() == 0
+        assert check.query(WorkflowStep).count() == 0
+    finally:
+        check.close()
+        engine.dispose()

@@ -12,15 +12,26 @@ Verify: task due dates equal the approved dates.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 
 from pydantic import Field
 
+from app.models import Task
+from app.services import day_plan
+from app.services.autonomy.tools import tasks as task_tools
+from app.services.autonomy.tools.common import iso, local_today
 from app.services.autonomy.workflows.base import (
     StepTemplate,
     WorkflowParams,
+    WorkflowPlanError,
     WorkflowTemplate,
 )
+from app.services.kb.preferences import get_preferences
+
+#: At most nine per-task reschedule steps fit the 12-step run limit after the
+#: three planning steps (decision 8: MAX_STEPS=12 in P9-C runs.py).
+MAX_RESCHEDULE_STEPS = 9
 
 
 class MissedTaskRecoveryParams(WorkflowParams):
@@ -133,4 +144,119 @@ MISSED_TASK_RECOVERY = WorkflowTemplate(
     ),
 )
 
-__all__ = ["MISSED_TASK_RECOVERY", "MissedTaskRecoveryParams"]
+def _normalized_priority(value: str | None) -> str | None:
+    """Priority tag on ``study_priority``'s existing High/Medium/Low scale."""
+    cleaned = str(value or "").strip().capitalize()
+    return cleaned if cleaned in ("High", "Medium", "Low") else None
+
+
+def _rank_items(overdue: list[Task]) -> list[dict]:
+    """Rank items built from the overdue tasks (same rows ``tasks.overdue`` returns)."""
+    items: list[dict] = []
+    for task in overdue[:50]:  # TasksOverdueInput default limit=50
+        item: dict = {"key": f"task:{task.id}"}
+        priority = _normalized_priority(task.priority_tag)
+        if priority is not None:
+            item["priority"] = priority
+        if task.due_date is not None:
+            item["due_date"] = iso(task.due_date)
+        items.append(item)
+    return items
+
+
+def _planned_proposals(
+    db, user_id: int, task_ids: list[int] | None, horizon_days: int
+) -> list[dict]:
+    """Mirror ``tasks.propose_reschedule``'s deterministic draft dates for planning.
+
+    The run still executes ``tasks.propose_reschedule`` itself (its handler and
+    verify are the source of truth); the planner needs the proposed dates up
+    front to build the per-task L2 ``tasks.reschedule`` steps of the same fixed
+    template. It reuses the P9-B adapter's pure helpers over the same services
+    (``day_plan.busy_intervals``, preferences) so both computations agree.
+    """
+    today = local_today()
+    if task_ids is not None:
+        wanted = list(dict.fromkeys(task_ids))
+        rows = db.query(Task).filter(Task.user_id == user_id, Task.id.in_(wanted)).all()
+        by_id = {task.id: task for task in rows}
+        missing = [tid for tid in wanted if tid not in by_id]
+        if missing:
+            raise WorkflowPlanError("task_not_found", f"task not found: {missing[0]}")
+        tasks = [
+            task
+            for task in (by_id[tid] for tid in wanted)
+            if (task.status or "").strip() not in task_tools.DONE_STATUSES
+        ]
+    else:
+        tasks = task_tools._overdue_tasks(db, user_id, today)
+    tasks.sort(
+        key=lambda task: (
+            task_tools._PRIORITY_RANK.get(task_tools._priority(task), 1),
+            task.due_date or today,
+            task.id,
+        )
+    )
+
+    prefs = get_preferences(db, user_id)
+    start_min = task_tools._hhmm(prefs.get("work_start"), 9 * 60)
+    end_min = task_tools._hhmm(prefs.get("work_end"), 21 * 60)
+    daily_cap = int(prefs.get("max_daily_study_minutes") or 240)
+    days = [today + timedelta(days=offset) for offset in range(horizon_days)]
+    slots_by_day: list[int] = []
+    for day in days:
+        busy = day_plan.busy_intervals(db, user_id, day)
+        free = min(task_tools._free_minutes(busy, start_min, end_min), daily_cap)
+        slots_by_day.append(free // task_tools.TASK_SLOT_MINUTES)
+
+    proposals: list[dict] = []
+    cursor = 0
+    for task in tasks:
+        while cursor < len(days) and slots_by_day[cursor] <= 0:
+            cursor += 1
+        if cursor >= len(days):
+            break
+        slots_by_day[cursor] -= 1
+        proposals.append(
+            {
+                "task_id": task.id,
+                "proposed_due_date": days[cursor].isoformat(),
+            }
+        )
+    return proposals
+
+
+def plan_steps(db, user_id: int, params: dict) -> list[dict]:
+    """Compile Missed Task Recovery: planning reads + one L2 step per proposal.
+
+    Assignment and exam deadlines are never touched: the only mutating tool in
+    this template is ``tasks.reschedule``, which writes a user task's due date.
+    """
+    today = local_today()
+    overdue = task_tools._overdue_tasks(db, user_id, today)
+    task_ids = params.get("task_ids")
+    horizon_days = int(params.get("horizon_days") or 7)
+    proposals = _planned_proposals(db, user_id, task_ids, horizon_days)
+
+    steps: list[dict] = [
+        {"tool": "tasks.overdue", "inputs": {}},
+        {"tool": "study.rank_topics", "inputs": {"items": _rank_items(overdue)}},
+        {
+            "tool": "tasks.propose_reschedule",
+            "inputs": {"task_ids": task_ids, "horizon_days": horizon_days},
+        },
+    ]
+    for proposal in proposals[:MAX_RESCHEDULE_STEPS]:
+        steps.append(
+            {
+                "tool": "tasks.reschedule",
+                "inputs": {
+                    "task_id": int(proposal["task_id"]),
+                    "due_date": proposal["proposed_due_date"],
+                },
+            }
+        )
+    return steps
+
+
+__all__ = ["MISSED_TASK_RECOVERY", "MissedTaskRecoveryParams", "plan_steps"]

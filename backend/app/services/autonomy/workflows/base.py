@@ -23,12 +23,55 @@ verify reporting) lives in P9-E part 2 on this same branch.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from pydantic import BaseModel, ConfigDict
 
 from app.services.autonomy import registry
+
+
+class WorkflowPlanError(ValueError):
+    """A fixed workflow template could not be compiled into a concrete plan.
+
+    Raised by the run planners (P9-E part 2) when the current owner state cannot
+    supply the typed inputs a fixed template needs (for example no learning plan
+    to adapt, no notes to research, an exam without a linked subject, or a task
+    the owner does not own). ``reason`` is a short machine-stable code; the NL
+    pipeline reports it as a failed request without inventing a plan.
+    """
+
+    def __init__(self, reason: str, detail: str = "") -> None:
+        self.reason = reason
+        self.detail = detail
+        super().__init__(f"{reason}: {detail}" if detail else reason)
+
+
+def template_version_hash(template: "WorkflowTemplate") -> str:
+    """Stable hash of a fixed template declaration (A-11 key material).
+
+    Included in every ``workflow_steps.idempotency_key`` by P9-C ``runs.py`` so
+    an edited template cannot reuse an old done-step result. Only the fixed
+    declaration is hashed (key, version, ordered tools, levels, step keys); the
+    concrete planned inputs are hashed separately as ``inputs_hash``.
+    """
+    material = {
+        "workflow_key": template.workflow_key,
+        "version": 1,
+        "steps": [
+            {
+                "step_key": step.step_key,
+                "tool": step.tool,
+                "level": int(step.level),
+                "per_item": bool(step.per_item),
+            }
+            for step in template.steps
+        ],
+    }
+    canonical = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class WorkflowParams(BaseModel):
@@ -198,4 +241,10 @@ class WorkflowTemplate:
         return validated.model_dump(mode="json")
 
 
-__all__ = ["StepTemplate", "WorkflowParams", "WorkflowTemplate"]
+__all__ = [
+    "StepTemplate",
+    "WorkflowParams",
+    "WorkflowPlanError",
+    "WorkflowTemplate",
+    "template_version_hash",
+]

@@ -24,11 +24,15 @@ from typing import Literal
 
 from pydantic import Field
 
+from app.models import LearningPlan
+from app.services.autonomy import registry
 from app.services.autonomy.workflows.base import (
     StepTemplate,
     WorkflowParams,
+    WorkflowPlanError,
     WorkflowTemplate,
 )
+from app.services.kb import learner_state
 
 
 class AdaptiveStudyPlanningParams(WorkflowParams):
@@ -165,4 +169,92 @@ ADAPTIVE_STUDY_PLANNING = WorkflowTemplate(
     ),
 )
 
-__all__ = ["ADAPTIVE_STUDY_PLANNING", "AdaptiveStudyPlanningParams"]
+def _resolve_plan_id(db, user_id: int, params: dict) -> int:
+    """Existing LearningPlan id for ``plan.propose_study`` / ``plan.accept_study``.
+
+    An explicit ``plan_id`` must belong to the owner. When omitted, the owner's
+    most recent learning plan is used; a missing plan raises a clear
+    ``WorkflowPlanError`` instead of inventing a plan.
+    """
+    plan_id = params.get("plan_id")
+    if plan_id is not None:
+        plan = (
+            db.query(LearningPlan)
+            .filter(LearningPlan.id == plan_id, LearningPlan.user_id == user_id)
+            .first()
+        )
+        if plan is None:
+            raise WorkflowPlanError("learning_plan_not_found", f"learning plan not found: {plan_id}")
+        return int(plan.id)
+    plan = (
+        db.query(LearningPlan)
+        .filter(LearningPlan.user_id == user_id)
+        .order_by(LearningPlan.id.desc())
+        .first()
+    )
+    if plan is None:
+        raise WorkflowPlanError(
+            "learning_plan_not_found",
+            "no learning plan to adapt; create a learning plan or pass plan_id",
+        )
+    return int(plan.id)
+
+
+def _rank_items(db, user_id: int, subject_id: int | None) -> list[dict]:
+    """Items built from the learner-state rows (``learner.states`` read path)."""
+    if subject_id is not None:
+        states = learner_state.subject_states(db, user_id, subject_id)
+    else:
+        grouped = learner_state.user_states(db, user_id)
+        states = [row for sid in sorted(grouped) for row in grouped[sid]]
+    items: list[dict] = []
+    for row in states[:50]:  # RankTopicsInput items max_length=50
+        item: dict = {"key": str(row["topic_id"])}
+        if row.get("state") is not None:
+            item["state"] = str(row["state"])[:40]
+        if row.get("confidence") is not None:
+            item["confidence"] = float(row["confidence"])
+        items.append(item)
+    return items
+
+
+def plan_steps(db, user_id: int, params: dict) -> list[dict]:
+    """Compile Adaptive Study Planning with ``plan_id`` and rank items resolved."""
+    subject_id = params.get("subject_id")
+    plan_id = _resolve_plan_id(db, user_id, params)
+    return [
+        {"tool": "learner.states", "inputs": {"subject_id": subject_id}},
+        {"tool": "study.rank_topics", "inputs": {"items": _rank_items(db, user_id, subject_id)}},
+        {"tool": "revision.queue", "inputs": {}},
+        {
+            "tool": "plan.propose_study",
+            "inputs": {
+                "plan_id": plan_id,
+                "mode": params.get("mode") or "daily_hours",
+                "daily_hours": params.get("daily_hours"),
+            },
+        },
+        {"tool": "plan.accept_study", "inputs": {"plan_id": plan_id}},
+    ]
+
+
+def replan_draft_steps(db, user_id: int, params: dict | None = None) -> list[dict]:
+    """``assessment_completed`` re-plan: the template's draft steps only (L1).
+
+    Drops every L2+ step (``plan.accept_study``) so an event-triggered re-plan
+    never applies a schedule by itself; it can only store a draft proposal.
+    """
+    validated = AdaptiveStudyPlanningParams.model_validate(dict(params or {})).model_dump(
+        mode="json"
+    )
+    draft: list[dict] = []
+    for step in plan_steps(db, user_id, validated):
+        spec = registry.get(step["tool"])
+        assert spec is not None  # template construction already checked the tool
+        if int(spec.level) >= 2:
+            break
+        draft.append(step)
+    return draft
+
+
+__all__ = ["ADAPTIVE_STUDY_PLANNING", "AdaptiveStudyPlanningParams", "plan_steps", "replan_draft_steps"]

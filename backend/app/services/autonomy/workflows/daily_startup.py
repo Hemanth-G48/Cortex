@@ -114,4 +114,20 @@ DAILY_STARTUP = WorkflowTemplate(
     ),
 )
 
-__all__ = ["DAILY_STARTUP", "DailyStartupParams"]
+def plan_steps(db, user_id: int, params: dict) -> list[dict]:
+    """Compile the Daily Startup template with the requested day filled in.
+
+    ``plan.propose_day`` and ``plan.apply_day`` share the same ``date`` input
+    (None resolves to the owner-local today inside the tool), so the approved
+    proposal's stored inputs are exactly what ``plan.apply_day`` runs (A-3).
+    """
+    day = params.get("date")
+    return [
+        {"tool": "context.bundle", "inputs": {}},
+        {"tool": "recommendations.list", "inputs": {}},
+        {"tool": "plan.propose_day", "inputs": {"date": day}},
+        {"tool": "plan.apply_day", "inputs": {"date": day}},
+    ]
+
+
+__all__ = ["DAILY_STARTUP", "DailyStartupParams", "plan_steps"]

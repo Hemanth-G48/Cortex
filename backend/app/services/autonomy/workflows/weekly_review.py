@@ -111,4 +111,17 @@ WEEKLY_REVIEW = WorkflowTemplate(
     ),
 )
 
-__all__ = ["WEEKLY_REVIEW", "WeeklyReviewParams"]
+def plan_steps(db, user_id: int, params: dict) -> list[dict]:
+    """Compile the Weekly Review template; all three tools take ``EmptyInput``.
+
+    The ``week`` parameter is validated by ``WeeklyReviewParams`` (current week
+    only). Confirmation stays the existing goals/confirm route, never a tool.
+    """
+    return [
+        {"tool": "weekly.review", "inputs": {}},
+        {"tool": "analytics.summary", "inputs": {}},
+        {"tool": "weekly.draft_next", "inputs": {}},
+    ]
+
+
+__all__ = ["WEEKLY_REVIEW", "WeeklyReviewParams", "plan_steps"]

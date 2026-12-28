@@ -17,11 +17,14 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from app.models import Course, Exam
 from app.services.autonomy.workflows.base import (
     StepTemplate,
     WorkflowParams,
+    WorkflowPlanError,
     WorkflowTemplate,
 )
+from app.services.kb.day_window import local_today
 
 
 class ExamPreparationParams(WorkflowParams):
@@ -120,4 +123,69 @@ EXAM_PREPARATION = WorkflowTemplate(
     ),
 )
 
-__all__ = ["EXAM_PREPARATION", "ExamPreparationParams"]
+def _resolve_subject_and_exam(db, user_id: int, params: dict) -> tuple[int, int | None]:
+    """Resolve the frozen exam tools' required ``subject_id`` (+ ``exam_id``).
+
+    Order: explicit ``subject_id`` wins; otherwise ``exam_id`` resolves through
+    ``Exam.course_id -> Course.curriculum_subject_id`` (the same link
+    ``forecast.next_exam`` uses); when both params are omitted the owner's
+    nearest upcoming exam is selected. A missing link fails the plan clearly
+    instead of inventing a subject.
+    """
+    exam_id = params.get("exam_id")
+    explicit_subject = params.get("subject_id")
+
+    if exam_id is not None:
+        row = (
+            db.query(Exam, Course)
+            .join(Course, Course.id == Exam.course_id)
+            .filter(Exam.id == exam_id, Course.user_id == user_id)
+            .first()
+        )
+        if row is None:
+            raise WorkflowPlanError("exam_not_found", f"exam {exam_id} was not found for the owner")
+        exam, course = row
+        subject_id = explicit_subject if explicit_subject is not None else course.curriculum_subject_id
+        if subject_id is None:
+            raise WorkflowPlanError(
+                "exam_subject_unresolved",
+                f"exam {exam_id} has no linked curriculum subject; pass subject_id",
+            )
+        return int(subject_id), int(exam.id)
+
+    if explicit_subject is not None:
+        return int(explicit_subject), None
+
+    row = (
+        db.query(Exam, Course)
+        .join(Course, Course.id == Exam.course_id)
+        .filter(Course.user_id == user_id, Exam.date >= local_today())
+        .order_by(Exam.date.asc(), Exam.id.asc())
+        .first()
+    )
+    if row is None:
+        raise WorkflowPlanError(
+            "exam_not_found", "no upcoming exam; pass exam_id or subject_id"
+        )
+    exam, course = row
+    if course.curriculum_subject_id is None:
+        raise WorkflowPlanError(
+            "exam_subject_unresolved",
+            f"next exam {exam.id} has no linked curriculum subject; pass subject_id",
+        )
+    return int(course.curriculum_subject_id), int(exam.id)
+
+
+def plan_steps(db, user_id: int, params: dict) -> list[dict]:
+    """Compile Examination Preparation with the exam's subject resolved."""
+    subject_id, exam_id = _resolve_subject_and_exam(db, user_id, params)
+    exam_inputs = {"subject_id": subject_id, "exam_id": exam_id}
+    return [
+        {"tool": "exam.readiness", "inputs": {"subject_id": subject_id}},
+        {"tool": "exam.prep_draft", "inputs": dict(exam_inputs)},
+        {"tool": "exam.materialize_tasks", "inputs": dict(exam_inputs)},
+        {"tool": "exam.progress", "inputs": dict(exam_inputs)},
+    ]
+
+
+__all__ = ["EXAM_PREPARATION", "ExamPreparationParams", "plan_steps"]

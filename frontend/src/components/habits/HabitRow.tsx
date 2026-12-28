@@ -13,14 +13,15 @@ interface HabitRowProps {
   inFocus: boolean;
   busy: boolean;
   onLog: (habit: Habit) => void;
+  onEdit: (habit: Habit) => void;
   onArchive: (habit: Habit) => void;
   onDelete: (habit: Habit) => void;
 }
 
 const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
-/** One habit on the Today tab: log it, see its streak, open its report, archive or delete it. */
-export const HabitRow = ({ habit, done, inFocus, busy, onLog, onArchive, onDelete }: HabitRowProps) => {
+/** One habit on the Today tab: log it, see its streak, open its report, edit, archive or delete it. */
+export const HabitRow = ({ habit, done, inFocus, busy, onLog, onEdit, onArchive, onDelete }: HabitRowProps) => {
   const bad = isBad(habit);
   const best = Math.max(habit.longest_streak, 1);
   const atBest = habit.current_streak > 0 && habit.current_streak >= habit.longest_streak;
@@ -78,6 +79,7 @@ export const HabitRow = ({ habit, done, inFocus, busy, onLog, onArchive, onDelet
             </IconButton>
           )}
           items={[
+            { id: 'edit', label: 'Edit', onSelect: () => onEdit(habit) },
             { id: 'archive', label: 'Archive', onSelect: () => onArchive(habit) },
             { id: 'delete', label: 'Delete', danger: true, onSelect: () => onDelete(habit) },
           ]}

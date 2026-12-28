@@ -3,7 +3,7 @@ import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
-import { Button, Skeleton, useToast } from '../design/ui';
+import { Button, Skeleton, useConfirm, useToast } from '../design/ui';
 import { CircleAlert, CircleCheck, Info, Plus, RefreshCw } from '../design/icons';
 import { CourseCardsGrid } from '../components/courses/CourseCardsGrid';
 import { CourseDialog } from '../components/courses/CourseDialog';
@@ -24,14 +24,33 @@ const byStatusThenTitle = (a: Course, b: Course) => rank(a) - rank(b) || a.title
 /** Courses tab (header-less: the hub's Page owns the h1). */
 export const Courses = () => {
   const { toast } = useToast();
+  const confirm = useConfirm();
   const list = useRequest<Course[]>(['courses'], () => endpoints.courses.list());
   const status = useRequest(['courses', 'sync-status'], () => endpoints.courses.syncStatus());
   const [result, setResult] = useState<Result | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Course | null>(null);
 
   const syncKb = useMutation(() => endpoints.courses.syncKb(), { invalidate: [['courses']], error: "Couldn't sync from Second Brain" });
   const syncClassroom = useMutation(() => endpoints.classroom.courses(), { invalidate: [['courses']], error: "Couldn't sync Google Classroom" });
   const syncing = syncKb.isPending || syncClassroom.isPending;
+
+  const removeCourse = useMutation((c: Course) => endpoints.courses.delete(c.id), {
+    invalidate: [['courses'], ['grades']],
+    success: (_r, c) => `Deleted “${c.title}”`,
+    error: "Couldn't delete the course",
+    // The server has no restore: Undo records the course again from what the card knew.
+    undo: (_r, c) => endpoints.courses.create({ title: c.title, description: c.description ?? null, status: c.status, color: c.color ?? null }),
+  });
+  const askDelete = async (c: Course) => {
+    const ok = await confirm({
+      title: `Delete “${c.title}”?`,
+      message: 'The course and its grades are removed. You can undo right after.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) await removeCourse.mutate(c);
+  };
 
   const announce = (r: Result) => {
     setResult(r);
@@ -128,9 +147,11 @@ export const Courses = () => {
                 courses={groups.sb}
                 title="Second Brain"
                 emptyHint={'No subjects derived from Second Brain yet. Tag a note with course:<name> (for example course:Operating Systems) or keep notes in a top-level vault folder, then sync from Second Brain.'}
+                onEdit={setEditing}
+                onDelete={(c) => void askDelete(c)}
               />
-              <CourseCardsGrid courses={groups.gc} title="Google Classroom" emptyHint="No Classroom courses linked yet. Connect Google Classroom and sync to import your enrolled courses." />
-              <CourseCardsGrid courses={groups.manual} title="Manual" emptyHint="No courses added by hand. Use New course to add one." />
+              <CourseCardsGrid courses={groups.gc} title="Google Classroom" emptyHint="No Classroom courses linked yet. Connect Google Classroom and sync to import your enrolled courses." onEdit={setEditing} onDelete={(c) => void askDelete(c)} />
+              <CourseCardsGrid courses={groups.manual} title="Manual" emptyHint="No courses added by hand. Use New course to add one." onEdit={setEditing} onDelete={(c) => void askDelete(c)} />
             </>
           );
         }}
@@ -138,6 +159,7 @@ export const Courses = () => {
 
       <AcademicResourcesGrid />
       <CourseDialog open={creating} onClose={() => setCreating(false)} />
+      <CourseDialog open={!!editing} course={editing} onClose={() => setEditing(null)} />
     </div>
   );
 };

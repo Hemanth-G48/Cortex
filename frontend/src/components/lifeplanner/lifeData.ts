@@ -1,6 +1,6 @@
 import { useRequest, type UseRequestResult } from '../../data/useRequest';
 import { endpoints, moodApi } from '../../services/api';
-import type { EisenhowerMatrix, JournalEntry, LifeArea, SleepLog } from '../../services/api';
+import type { EisenhowerMatrix, JournalEntry, LifeArea, MoodEntry, SleepLog } from '../../services/api';
 
 /** A tab switch inside the hub reuses a list for this long instead of refetching it (writes still refresh it). */
 const STALE_MS = 10_000;
@@ -31,6 +31,9 @@ export const useJournal = () =>
 
 /** Mood chips follow the user's own mood distribution; a failure just keeps the defaults. */
 export const useMoodAnalytics = () => useRequest(['mood', 'analytics'], () => moodApi.analytics(), { staleTime: 60_000 });
+
+/** Recent mood check-ins, newest first (the API orders them by logged_at desc). */
+export const useMoodEntries = () => useRequest<MoodEntry[]>(['mood', 'list'], () => moodApi.list(20), { staleTime: STALE_MS });
 
 export const useSleepSummary = () => useRequest(['sleep', 'summary'], () => endpoints.sleep.summary());
 export const useSleepLogs = () => useRequest<SleepLog[]>(['sleep', 'logs'], () => endpoints.sleep.list());

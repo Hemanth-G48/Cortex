@@ -61,14 +61,14 @@ describe('TodayCaptures request count (P8-GD-D)', () => {
     expect(counts()).toEqual({ notes: 1, logs: 1, journal: 1 });
   });
 
-  it('refetches exactly once per endpoint on the 60 s tick and nothing more', async () => {
+  it('stays silent at idle: no refetch after the old 60 s tick (steady-state budget <= 4 req/min)', async () => {
     render(<MemoryRouter><TodayCaptures /></MemoryRouter>);
     await flushCycles(10);
     expect(counts()).toEqual({ notes: 1, logs: 1, journal: 1 });
 
-    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
     await flushCycles(10);
-    expect(counts()).toEqual({ notes: 2, logs: 2, journal: 2 });
+    expect(counts()).toEqual({ notes: 1, logs: 1, journal: 1 });
   });
 
   it('stays bounded under StrictMode (dev double-invoked effects): at most 2 per endpoint', async () => {

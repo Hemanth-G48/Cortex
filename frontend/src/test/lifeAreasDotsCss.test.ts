@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 // Vitest turns CSS imports into empty strings, so read the stylesheet directly.
-const read = (): string => readFileSync(new URL('../components/lifeplanner/life.css', import.meta.url), 'utf8');
-const rule = (selector: string) => read().match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+// A variable path keeps Vite from rewriting `new URL('literal', import.meta.url)` into an asset URL.
+const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const rule = (selector: string) => read('../components/lifeplanner/life.css').match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 
 // Ported from lifeAreasDots.test.tsx: the unfilled dot is text-muted (contrast passes on every theme), never the border token.
 describe('/life-areas satisfaction dot colours', () => {

@@ -1,0 +1,33 @@
+{
+  "_note": "Gate 6: the six spec example commands plus 20 paraphrases and the workflow each must map to through the deterministic table (PHASE9_REPORT.md section 2.8 / section 4 Gate 6). Labels authored by P9-H from the spec; proposals pending owner confirmation (decision 13).",
+  "examples": [
+    {"text": "Plan my day", "workflow_key": "daily_startup"},
+    {"text": "Prepare my GATE study schedule", "workflow_key": "adaptive_study_planning"},
+    {"text": "Review my unfinished assignments", "workflow_key": "missed_task_recovery"},
+    {"text": "Find the topics I need to revise", "workflow_key": "adaptive_study_planning"},
+    {"text": "Prepare my weekly review", "workflow_key": "weekly_review"},
+    {"text": "Organize my research notes", "workflow_key": "second_brain_research"}
+  ],
+  "paraphrases": [
+    {"text": "Help me plan today", "workflow_key": "daily_startup"},
+    {"text": "What's my plan for today?", "workflow_key": "daily_startup"},
+    {"text": "Build my daily schedule", "workflow_key": "daily_startup"},
+    {"text": "Which tasks are overdue?", "workflow_key": "missed_task_recovery"},
+    {"text": "Show me my overdue tasks", "workflow_key": "missed_task_recovery"},
+    {"text": "Reschedule the tasks I missed", "workflow_key": "missed_task_recovery"},
+    {"text": "I fell behind on my work — what should I move?", "workflow_key": "missed_task_recovery"},
+    {"text": "Build a study plan for physics", "workflow_key": "adaptive_study_planning"},
+    {"text": "Create a study schedule for the next 14 days", "workflow_key": "adaptive_study_planning"},
+    {"text": "Which topics should I revise?", "workflow_key": "adaptive_study_planning"},
+    {"text": "Update my study schedule after my quiz", "workflow_key": "adaptive_study_planning"},
+    {"text": "Help me prepare for my exam", "workflow_key": "exam_preparation"},
+    {"text": "Build my exam prep plan for subject 4", "workflow_key": "exam_preparation"},
+    {"text": "Prepare me for exam 3", "workflow_key": "exam_preparation"},
+    {"text": "Run my weekly review", "workflow_key": "weekly_review"},
+    {"text": "How did my week go?", "workflow_key": "weekly_review"},
+    {"text": "Do my end-of-week review", "workflow_key": "weekly_review"},
+    {"text": "Summarize and organize my notes", "workflow_key": "second_brain_research"},
+    {"text": "Search my notes about photosynthesis", "workflow_key": "second_brain_research"},
+    {"text": "What do my research notes say about neural networks?", "workflow_key": "second_brain_research"}
+  ]
+}

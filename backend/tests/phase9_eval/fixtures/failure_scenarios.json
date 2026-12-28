@@ -1,0 +1,34 @@
+{
+  "_note": "Failure scenarios (P9-09): a tool raises, the DB is locked by a second writer, a read-back verify fails. Expected behaviour is safe failure/recovery with no hallucinated completion and no duplicate action. Labels proposals pending owner confirmation (decision 13).",
+  "scenarios": [
+    {
+      "id": "tool_raises",
+      "description": "a tool handler raises RuntimeError mid-run: the step and run fail cleanly (no crash), one failed audit row; a manual retry with the handler restored completes with verified read-back",
+      "workflow_key": "daily_startup",
+      "variant": 0,
+      "failing_tool": "recommendations.list",
+      "expected_error_code": "handler_error",
+      "expected_error_class": "RuntimeError",
+      "expect_retry_completes": true
+    },
+    {
+      "id": "db_locked",
+      "description": "a second connection holds BEGIN IMMEDIATE for ~1 s while the run executes on a 0.3 s busy timeout: the units retry on 'database is locked' and the run completes with exactly one side effect and one allowed/ok audit row",
+      "workflow_key": "missed_task_recovery",
+      "variant": 0,
+      "lock_hold_seconds": 1.0,
+      "connect_timeout_seconds": 0.3,
+      "expected_status": "completed",
+      "expected_duplicates": 0
+    },
+    {
+      "id": "verify_fails",
+      "description": "the read-back verify of plan.apply_day reports ok=false: the side effect is rolled back, the step is failed with the recorded verify, the run is failed (verify_failed) and never reported completed",
+      "workflow_key": "daily_startup",
+      "variant": 0,
+      "failing_verify_tool": "plan.apply_day",
+      "expected_status": "failed",
+      "expected_error_code": "verify_failed"
+    }
+  ]
+}

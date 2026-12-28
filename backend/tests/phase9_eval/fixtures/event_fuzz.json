@@ -1,0 +1,22 @@
+{
+  "_note": "Gate 4 event automation fuzz (P9-09): 200 distinct events, each emitted three times; exactly 200 actions, zero duplicates. Labels proposals pending owner confirmation (decision 13).",
+  "events": 200,
+  "replays": 3,
+  "rule_scope": "event:weekly_review_due",
+  "event_type": "weekly_review_due",
+  "source_type": "weekly_review",
+  "now": "2026-12-28T06:00:00",
+  "expected": {
+    "events_total": 200,
+    "business_events": 200,
+    "done": 200,
+    "failed": 0,
+    "dead": 0,
+    "scan_cursor_rows": 0,
+    "workflow_runs": 200,
+    "workflow_steps": 600,
+    "duplicates": 0
+  },
+  "backoff_schedule_minutes": [1, 5, 30],
+  "dead_after_attempts": 3
+}

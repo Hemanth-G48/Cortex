@@ -1,221 +1,257 @@
-import { useState, useCallback } from 'react';
-import { Header } from '../components/layout/Header';
-import { Modal } from '../components/shared/Modal';
-import { EmptyState } from '../components/shared/EmptyState';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { BookTabs } from '../components/reading/BookTabs';
+import { useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { Button, Dialog, Field, Input, Pagination, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
+import { Plus, RefreshCw } from '../design/icons';
 import { BookCard } from '../components/reading/BookCard';
-import { ReadingInsights } from '../components/reading/ReadingInsights';
+import { CATEGORY_LABEL } from '../components/reading/bookGapMeta';
 import { PDFReader } from '../components/reading/PDFReader';
-import { useReading } from '../hooks/useReading';
-import { bookApi } from '../services/api';
+import { ReadingInsights } from '../components/reading/ReadingInsights';
+import { BOOK_MAX_MB, BOOK_PAGE_SIZE, BOOKS_KEY, pdfSizeError, uploadBookPdf, useBookInsights, useBooks, type BookFilter } from '../hooks/useReading';
+import { bookApi, type Book, type BookCategory } from '../services/api';
+import '../components/reading/reading.css';
 
-// Matches the backend BOOK_MAX_UPLOAD_MB default (configurable via env).
-const BOOK_MAX_MB = 100;
+const FILTERS: { id: BookFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'reading', label: 'Reading' },
+  { id: 'finished', label: 'Finished' },
+  { id: 'want', label: 'Want to read' },
+];
 
+const parseFilter = (v: string | null): BookFilter => (FILTERS.some((f) => f.id === v) ? (v as BookFilter) : 'all');
+
+/** Put a removed book back (Undo). The server's create takes no file or cover, so those go in a second call. */
+async function restoreBook(b: Book): Promise<Book> {
+  const created = await bookApi.create({ title: b.title, author: b.author, category: b.category });
+  return b.file_url || b.cover_url ? bookApi.update(created.id, { file_url: b.file_url, cover_url: b.cover_url }) : created;
+}
+
+/** Reading tab of the Second Brain hub (header-less): your shelf, status changes, PDF reader, and the way into Book gaps. */
 export const Reading = () => {
-  const { books, insights, loading, refresh, addBook, removeBook } = useReading();
-  const [tab, setTab] = useState<'all' | 'reading' | 'finished' | 'want'>('all');
-  const [showAdd, setShowAdd] = useState(false);
-  const [showUpload, setShowUpload] = useState(false);
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [category, setCategory] = useState<'reading' | 'finished' | 'want'>('reading');
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [pdfTitle, setPdfTitle] = useState('');
+  const [params, setParams] = useSearchParams();
+  const filter = parseFilter(params.get('status'));
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const books = useBooks(filter, page);
+  const insights = useBookInsights();
+  const confirm = useConfirm();
 
-  const handleAdd = async () => {
-    if (!title.trim()) return;
-    await addBook(title.trim(), author || null, category);
-    setTitle('');
-    setAuthor('');
-    setCategory('reading');
-    setShowAdd(false);
+  const [dialog, setDialog] = useState<'add' | 'upload' | null>(null);
+  const [pdf, setPdf] = useState<Book | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const setQuery = (patch: Record<string, string | null>) =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) n.delete(k);
+        else n.set(k, v);
+      }
+      return n;
+    });
+
+  // Payloads are written out at the call so the API contract audit can read the keys sent.
+  const move = useMutation((v: { book: Book; to: BookCategory }) => bookApi.update(v.book.id, { category: v.to }), {
+    invalidate: [BOOKS_KEY],
+    success: (_r, v) => `“${v.book.title}” moved to ${CATEGORY_LABEL[v.to]}`,
+    error: "Couldn't update the book",
+    undo: (_r, v) => bookApi.update(v.book.id, { category: v.book.category }),
+  });
+  const remove = useMutation((b: Book) => bookApi.remove(b.id), {
+    invalidate: [BOOKS_KEY],
+    success: (_r, b) => `Removed “${b.title}”`,
+    error: "Couldn't remove the book",
+    undo: (_r, b) => restoreBook(b),
+  });
+
+  const onMove = async (book: Book, to: BookCategory) => {
+    setBusyId(book.id);
+    await move.mutate({ book, to });
+    setBusyId(null);
+  };
+  const onRemove = async (book: Book) => {
+    const ok = await confirm({
+      title: `Remove “${book.title}”?`,
+      message: book.file_url ? 'The book leaves your shelf. Its uploaded PDF is not deleted from disk. You can undo right after.' : 'The book leaves your shelf. You can undo right after.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBusyId(book.id);
+    await remove.mutate(book);
+    setBusyId(null);
   };
 
-  const closeUpload = () => {
-    setShowUpload(false);
-    setPendingFile(null);
-    setUploadError(null);
-  };
+  usePageActions(
+    <>
+      <Link className="ds-btn ds-btn-ghost ds-btn-md" to="/knowledge-base?tab=reading&view=gaps">
+        <span className="ds-btn-label">Book gaps</span>
+      </Link>
+      <Button variant="secondary" onClick={() => setDialog('upload')}>Upload PDF</Button>
+      <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setDialog('add')}>Add book</Button>
+    </>,
+  );
 
-  const handleChooseFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    setUploadError(null);
-    if (file && file.size > BOOK_MAX_MB * 1024 * 1024) {
-      setUploadError(`File too large (max ${BOOK_MAX_MB} MB)`);
-      setPendingFile(null);
-      e.target.value = '';
-      return;
-    }
-    setPendingFile(file);
-  };
-
-  const handleUpload = async () => {
-    if (!pendingFile) return;
-    setUploadError(null);
-    setUploading(true);
-    try {
-      const { url } = await bookApi.uploadFile(pendingFile);
-      const fname = pendingFile.name.replace(/\.pdf$/i, '');
-      const created = await bookApi.create({ title: fname || 'Untitled', category: 'reading' });
-      await bookApi.update(created.id, { file_url: url });
-      closeUpload();
-      await refresh();
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed. Is the backend running?');
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const setCategoryOf = useCallback(async (id: number, category: 'reading' | 'finished') => {
-    setActionError(null);
-    try {
-      await bookApi.update(id, { category });
-      await refresh();
-    } catch {
-      setActionError('Could not update this book. Try again.');
-    }
-  }, [refresh]);
-
-  const handleFinish = useCallback((id: number) => setCategoryOf(id, 'finished'), [setCategoryOf]);
-  const handleStart = useCallback((id: number) => setCategoryOf(id, 'reading'), [setCategoryOf]);
-
-  const handleRemove = useCallback(async (id: number) => {
-    await removeBook(id);
-  }, [removeBook]);
-
-  const openPdf = useCallback((url: string, bookTitle: string) => {
-    setPdfUrl(url);
-    setPdfTitle(bookTitle);
-  }, []);
-
-  const closePdf = useCallback(() => {
-    setPdfUrl(null);
-    setPdfTitle('');
-  }, []);
-
-  const filteredBooks = tab === 'all' ? books : books.filter((b) => b.category === tab);
+  const counts = insights.data
+    ? { all: insights.data.total, reading: insights.data.reading, finished: insights.data.finished, want: insights.data.want }
+    : null;
 
   return (
-    <div className="page-section">
-      <Header title="Reading Tracker" />
+    <div className="rd">
+      {insights.status === 'error' ? (
+        <p className="rd-note" role="status">
+          Couldn&apos;t load your reading totals. <button type="button" className="app-link-button" onClick={insights.reload}>Retry</button>
+        </p>
+      ) : insights.data ? (
+        <ReadingInsights insights={insights.data} />
+      ) : (
+        <div className="rd-stats" aria-busy="true">
+          {['Books', 'Reading', 'Finished', 'Want to read', 'Completion'].map((l) => <StatCard key={l} label={l} value="" loading />)}
+        </div>
+      )}
 
-      {insights && <ReadingInsights insights={insights} />}
-
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setShowAdd(true)}>＋ Add Book</button>
-        <button type="button" className="btn btn-ghost" onClick={() => setShowUpload(true)}>📤 New Upload</button>
+      <div className="rd-toolbar" role="group" aria-label="Filter by status">
+        {FILTERS.map((f) => (
+          <Button
+            key={f.id}
+            size="sm"
+            variant={filter === f.id ? 'primary' : 'ghost'}
+            aria-pressed={filter === f.id}
+            onClick={() => setQuery({ status: f.id === 'all' ? null : f.id, page: null })}
+          >
+            {counts ? `${f.label} ${counts[f.id]}` : f.label}
+          </Button>
+        ))}
       </div>
 
-      <BookTabs value={tab} onChange={setTab} />
-
-      {actionError && (
-        <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>{actionError}</div>
-      )}
-
-      {loading ? (
-        <div className="card-grid">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
-      ) : filteredBooks.length === 0 ? (
-        <EmptyState
-          icon="📚"
-          title="No books yet"
-          message={tab === 'all' ? 'Add your first book or upload a PDF to get started.' : `No books in the "${tab}" category.`}
-          action={<button type="button" className="btn btn-primary" onClick={() => setShowAdd(true)}>Add Book</button>}
-        />
-      ) : (
-        <div className="card-grid">
-          {filteredBooks.map((b) => (
-            <BookCard
-              key={b.id}
-              book={b}
-              onFinish={handleFinish}
-              onStart={handleStart}
-              onRemove={handleRemove}
-              onOpen={(url) => openPdf(url, b.title)}
+      <PageState
+        request={books}
+        what="books"
+        isEmpty={(d) => d.items.length === 0}
+        skeleton={<div className="rd-grid"><Skeleton height="9rem" /><Skeleton height="9rem" /><Skeleton height="9rem" /></div>}
+        empty={{
+          title: filter === 'all' ? 'No books yet' : `No books in “${FILTERS.find((f) => f.id === filter)?.label}”`,
+          description: filter === 'all' ? 'Add a book or upload a PDF to start your shelf.' : 'Change the filter, or add a book to this shelf.',
+          action: filter === 'all'
+            ? <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setDialog('add')}>Add book</Button>
+            : <Button variant="secondary" onClick={() => setQuery({ status: null, page: null })}>Show all books</Button>,
+        }}
+      >
+        {(data) => (
+          <>
+            <ul className="rd-grid" aria-label="Books">
+              {data.items.map((b) => (
+                <BookCard key={b.id} book={b} busy={busyId === b.id} onOpen={setPdf} onMove={(bk, to) => void onMove(bk, to)} onRemove={(bk) => void onRemove(bk)} />
+              ))}
+            </ul>
+            <Pagination
+              page={data.page}
+              pageCount={Math.max(1, Math.ceil(data.total / BOOK_PAGE_SIZE))}
+              onPageChange={(p) => setQuery({ page: p === 1 ? null : String(p) })}
+              summary={`Showing ${(data.page - 1) * BOOK_PAGE_SIZE + 1}–${(data.page - 1) * BOOK_PAGE_SIZE + data.items.length} of ${data.total}`}
             />
-          ))}
-        </div>
-      )}
+          </>
+        )}
+      </PageState>
 
-      {/* Add Book modal */}
-      {showAdd && (
-        <Modal title="Add Book" onClose={() => setShowAdd(false)}>
-          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Title *</label>
-          <input
-            className="form-input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            aria-label="Book title"
-            placeholder="Book title"
-            onKeyDown={(e) => e.key === 'Enter' && void handleAdd()}
-            style={{ width: '100%', marginBottom: '0.75rem' }}
-          />
-          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Author</label>
-          <input
-            className="form-input"
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            aria-label="Author name"
-            placeholder="Author name"
-            style={{ width: '100%', marginBottom: '0.75rem' }}
-          />
-          <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600, marginBottom: '0.3rem' }}>Category</label>
-          <select
-            className="form-input"
-            aria-label="Book category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as 'reading' | 'finished' | 'want')}
-            style={{ width: '100%', marginBottom: '1.25rem' }}
-          >
-            <option value="reading">Reading</option>
-            <option value="finished">Finished</option>
-            <option value="want">Want to Read</option>
-          </select>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowAdd(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => void handleAdd()}>Add Book</button>
-          </div>
-        </Modal>
-      )}
-
-      {/* Upload modal */}
-      {showUpload && (
-        <Modal title="Upload PDF" onClose={closeUpload}>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>Select a .pdf file to upload and add to your reading list (up to {BOOK_MAX_MB} MB).</p>
-          {uploadError && (
-            <p style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>⚠ {uploadError}</p>
-          )}
-          <input
-            type="file"
-            accept=".pdf"
-            aria-label="PDF file to upload"
-            onChange={handleChooseFile}
-            disabled={uploading}
-            style={{ marginBottom: '1.25rem' }}
-          />
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={closeUpload} disabled={uploading}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={!pendingFile || uploading} onClick={() => void handleUpload()}>
-              {uploading ? 'Uploading…' : 'Upload'}
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {/* PDF Reader overlay */}
-      {pdfUrl && (
-        <PDFReader url={pdfUrl} title={pdfTitle} onClose={closePdf} />
-      )}
+      {dialog === 'add' && <AddBookDialog onClose={() => setDialog(null)} />}
+      {dialog === 'upload' && <UploadDialog onClose={() => setDialog(null)} />}
+      {pdf?.file_url && <PDFReader url={pdf.file_url} title={pdf.title} onClose={() => setPdf(null)} />}
     </div>
   );
 };
+
+function AddBookDialog({ onClose }: { onClose: () => void }) {
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [category, setCategory] = useState<BookCategory>('reading');
+  const [touched, setTouched] = useState(false);
+  const add = useMutation(
+    (v: { title: string; author: string | null; category: BookCategory }) => bookApi.create({ title: v.title, author: v.author, category: v.category }),
+    { invalidate: [BOOKS_KEY], success: (b) => `Added “${b.title}”`, error: "Couldn't add the book" },
+  );
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (!title.trim()) return;
+    const r = await add.mutate({ title: title.trim(), author: author.trim() || null, category });
+    if (r.ok) onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      title="Add book"
+      onClose={onClose}
+      busy={add.isPending}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={add.isPending}>Cancel</Button>
+          <Button variant="primary" type="submit" form="rd-add-form" loading={add.isPending}>Add book</Button>
+        </>
+      }
+    >
+      <form id="rd-add-form" className="rd-form" onSubmit={(e) => void submit(e)} noValidate>
+        <Field label="Title" required error={touched && !title.trim() ? 'Give the book a title.' : undefined}>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Book title" autoFocus />
+        </Field>
+        <Field label="Author">
+          <Input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author name" />
+        </Field>
+        <Field label="Shelf">
+          <Select value={category} onChange={(e) => setCategory(e.target.value as BookCategory)}>
+            <option value="reading">Reading</option>
+            <option value="finished">Finished</option>
+            <option value="want">Want to read</option>
+          </Select>
+        </Field>
+      </form>
+    </Dialog>
+  );
+}
+
+function UploadDialog({ onClose }: { onClose: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const upload = useMutation((f: File) => uploadBookPdf(f), {
+    invalidate: [BOOKS_KEY],
+    success: (b) => `Added “${b.title}” from the PDF`,
+    error: 'Upload failed',
+  });
+
+  const choose = (f: File | null) => {
+    const tooBig = f ? pdfSizeError(f) : null;
+    setProblem(tooBig);
+    setFile(tooBig ? null : f);
+  };
+  const submit = async () => {
+    if (!file) return;
+    const r = await upload.mutate(file);
+    if (r.ok) onClose();
+  };
+
+  return (
+    <Dialog
+      open
+      title="Upload PDF"
+      description={`Pick a PDF (up to ${BOOK_MAX_MB} MB). It is added to your shelf as a new book you can read here and analyse for gaps.`}
+      onClose={onClose}
+      busy={upload.isPending}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={upload.isPending}>Cancel</Button>
+          <Button variant="primary" disabled={!file} loading={upload.isPending} onClick={() => void submit()}>
+            {upload.isPending ? 'Uploading…' : 'Upload'}
+          </Button>
+        </>
+      }
+    >
+      <Field label="PDF file to upload" error={problem ?? undefined}>
+        <Input type="file" accept=".pdf" disabled={upload.isPending} onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+      </Field>
+      {upload.isPending && <p className="rd-note" role="status"><RefreshCw size={14} aria-hidden="true" /> Uploading and adding the book…</p>}
+    </Dialog>
+  );
+}

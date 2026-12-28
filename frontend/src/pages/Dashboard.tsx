@@ -1,11 +1,14 @@
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
 import { endpoints } from '../services/api';
 import { useProfile } from '../hooks/useProfile';
 import { useDashboardData, type Source } from '../hooks/useDashboardData';
 import { DASH_SECTION_IDS, useDashboardLayout, type DashSectionId } from '../hooks/useDashboardLayout';
 import { localIso } from '../utils/localDate';
+import { usePageActions } from '../app/pageContext';
+import { useMutation } from '../data/useMutation';
+import { Badge, Button, Checkbox, IconButton } from '../design/ui';
+import { ArrowDown, ArrowUp, Plus, X } from '../design/icons';
 import { BrainDumpWidget } from '../components/BrainDumpWidget';
 import { RemindersList } from '../components/taskmanager/RemindersList';
 import { EnrollmentBadge } from '../components/dashboard/EnrollmentBadge';
@@ -15,25 +18,26 @@ import { NextBestAction } from '../components/dashboard/NextBestAction';
 import { ExamReadinessCard } from '../components/dashboard/ExamReadinessCard';
 import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { useExamReadiness } from '../hooks/useExamReadiness';
-import { byPriorityThenDue, dueInfo, pickNextAction, recommendationReason, toneStyle } from '../components/dashboard/dashUtils';
-import { StateLabel } from '../components/mastery/StateLabel';
-import { stateLabel } from '../components/mastery/stateLabels';
+import { byPriorityThenDue, dueInfo, friendlyError, pickNextAction, recommendationReason } from '../components/dashboard/dashUtils';
+import { StateLabel } from '../components/shared/mastery/StateLabel';
+import { stateLabel } from '../components/shared/mastery/stateLabels';
 import { IntelSummaryCard } from '../components/dashboard/IntelSummaryCard';
 import type { Task } from '../services/api';
+import '../components/dashboard/dash.css';
 
 /**
- * Dashboard (Phase 7 W5): a calm, decision-oriented page.
+ * Overview: a calm, decision-oriented page.
  *
  *  1. Welcome card: greeting, date, streak and focus time, counts that matter.
  *  2. Next best action: one thing to do now, with the reason it was picked.
  *  3. Four overviews (today's plan, learning, deadlines, habits), at most three
  *     items each with "View all". Each loads on its own: a failed source shows
  *     an error with Retry, never an empty state or "All clear".
- *  4. Brain dump, reminders, captures and enrolment (unchanged widgets).
+ *  4. Priorities and risk, exam readiness, the daily loop, then capture and context
+ *     (brain dump, reminders, captured today, enrolment).
  *
- * Replaced from the previous version: the full schedule list (now a progress
- * line in "Today's plan" and the Today page), and the separate NextUpCard
- * request (the Today overview already carries the study recommendation).
+ * Every read goes through a shared request key (see useDashboardData), so the cards here and the
+ * My Day cards join one in-flight request.
  */
 
 const loadErr = (what: string) => `Could not load ${what}.`;
@@ -53,7 +57,7 @@ const SECTION_TITLES: Record<DashSectionId, string> = {
 };
 
 const StatPill = ({ children }: { children: ReactNode }) => (
-  <span className="dash-chip" style={{ ...toneStyle.muted, fontSize: '0.72rem' }}>{children}</span>
+  <Badge tone="neutral" icon={false}>{children}</Badge>
 );
 
 export const Dashboard = () => {
@@ -63,6 +67,9 @@ export const Dashboard = () => {
   const readiness = useExamReadiness();
   const { tasks, assignments, exams, today, weekly, summary, habits } = data;
   const [actionError, setActionError] = useState<string | null>(null);
+  const [completingId, setCompletingId] = useState<number | null>(null);
+
+  usePageActions(<Link className="ds-btn ds-btn-primary ds-btn-md" to="/today">Open My Day</Link>);
 
   const now = new Date();
   const todayIso = localIso(now);
@@ -105,12 +112,17 @@ export const Dashboard = () => {
   });
   const actionState = statusOf(tasks, today);
 
-  const completeTask = (t: Task) => {
+  // Completing a task is a single-record, idempotent write: the list reloads through the shared key.
+  const complete = useMutation((t: Task) => endpoints.tasks.update(t.id, { status: 'Completed' }), {
+    invalidate: [['tasks']],
+    error: 'Could not complete the task',
+  });
+  const completeTask = async (t: Task) => {
     setActionError(null);
-    endpoints.tasks
-      .update(t.id, { status: 'Completed' })
-      .then(() => tasks.reload())
-      .catch(() => setActionError('Could not complete the task. Try again.'));
+    setCompletingId(t.id);
+    const res = await complete.mutate(t);
+    setCompletingId(null);
+    if (!res.ok) setActionError(`Could not complete the task. Try again. (${friendlyError(res.error)})`);
   };
 
   // ---- the four sections ------------------------------------------------
@@ -123,11 +135,12 @@ export const Dashboard = () => {
       to: '/tasks',
       chip: { label: t.priority_tag ? `${t.priority_tag} · ${due.label}` : due.label, tone: due.tone },
       leading: (
-        <input
-          type="checkbox"
+        <Checkbox
+          label={<span className="ds-sr-only">{t.title}</span>}
           aria-label={`Complete ${t.title}`}
-          onChange={() => completeTask(t)}
-          className="todo-checkbox"
+          checked={completingId === t.id}
+          disabled={completingId !== null}
+          onChange={() => void completeTask(t)}
         />
       ),
     };
@@ -141,14 +154,14 @@ export const Dashboard = () => {
 
   const reviewsDue = today.data?.morning.reviews_due ?? [];
   const learningState = statusOf(today, weekly);
-  // The weak-topic list has no reasons; the recommendation for the same topic (Today's payload) does.
+  // The weak-topic list has no reasons; the recommendation for the same topic (My Day's payload) does.
   const recByTopic = new Map((today.data?.morning.next_actions ?? []).map((r) => [r.topic_id, r]));
   const learningItems: DashItem[] = [
     ...(reviewsDue.length > 0
       ? [{
           key: 'reviews',
           title: `${reviewsDue.length} review${reviewsDue.length === 1 ? '' : 's'} due`,
-          to: '/today', // DASH-3: the due-review list lives on Today
+          to: '/today', // DASH-3: the due-review list lives on My Day
           chip: { label: 'revise', tone: 'warn' as const },
         }]
       : []),
@@ -194,7 +207,7 @@ export const Dashboard = () => {
       key: `h-${h.id}`,
       title: h.name,
       to: '/habits',
-      chip: h.current_streak > 0 ? { label: `🔥 ${h.current_streak}`, tone: 'muted' as const } : undefined,
+      chip: h.current_streak > 0 ? { label: `${h.current_streak}-day streak`, tone: 'muted' as const } : undefined,
     }));
 
   const sections: Record<DashSectionId, ReactElement<{ controls?: ReactNode }>> = {
@@ -208,7 +221,7 @@ export const Dashboard = () => {
         loading={todayState.loading}
         error={todayState.anyFailed ? loadErr('your tasks') : null}
         onRetry={tasks.reload}
-        summary={actionError ? <span role="alert" style={{ color: 'var(--danger)' }}>{actionError}</span> : scheduleLine}
+        summary={actionError ? <span role="alert" className="md-note is-error">{actionError}</span> : scheduleLine}
         notice={today.status === 'error' ? { text: 'Schedule unavailable.', onRetry: today.reload } : null}
       />
     ),
@@ -216,7 +229,7 @@ export const Dashboard = () => {
       <DashSection
         key="learning"
         title="Learning"
-        viewAll={{ to: '/weekly-review', label: 'View all' }}
+        viewAll={{ to: '/today?tab=week', label: 'View all' }}
         items={learningItems}
         emptyText={learningState.anyFailed ? 'Nothing to show from the data that loaded.' : 'Nothing due for review and no weak topics flagged.'}
         loading={learningState.loading}
@@ -252,7 +265,7 @@ export const Dashboard = () => {
         title="Habits today"
         viewAll={{ to: '/habits', label: 'View all' }}
         items={habitItems}
-        emptyText={goodHabits.length === 0 ? 'No habits yet. Add one in Habits.' : 'All habits logged today 🎉'}
+        emptyText={goodHabits.length === 0 ? 'No habits yet. Add one in Habits.' : 'All habits logged today.'}
         loading={habits.status === 'loading'}
         error={habits.status === 'error' ? loadErr('your habits') : null}
         onRetry={habits.reload}
@@ -261,81 +274,54 @@ export const Dashboard = () => {
     ),
   };
 
-  // PERS-2: native buttons, so Enter and Space work; no drag, no widget framework.
+  // PERS-2: native buttons, so Enter and Space work; no drag, no widget framework. They appear on
+  // hover and keyboard focus of the card and stay in the tab order.
   const controlsFor = (id: DashSectionId, visibleIndex: number, visibleCount: number) => (
     <>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        aria-label={`Move ${SECTION_TITLES[id]} up`}
-        disabled={visibleIndex === 0}
-        onClick={() => move(id, 'up')}
-      >↑</button>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        aria-label={`Move ${SECTION_TITLES[id]} down`}
-        disabled={visibleIndex === visibleCount - 1}
-        onClick={() => move(id, 'down')}
-      >↓</button>
-      <button
-        type="button"
-        className="btn btn-ghost btn-sm"
-        aria-label={`Hide ${SECTION_TITLES[id]}`}
-        onClick={() => setHidden(id, true)}
-      >Hide</button>
+      <IconButton size="sm" aria-label={`Move ${SECTION_TITLES[id]} up`} disabled={visibleIndex === 0} onClick={() => move(id, 'up')}>
+        <ArrowUp size={14} aria-hidden="true" />
+      </IconButton>
+      <IconButton size="sm" aria-label={`Move ${SECTION_TITLES[id]} down`} disabled={visibleIndex === visibleCount - 1} onClick={() => move(id, 'down')}>
+        <ArrowDown size={14} aria-hidden="true" />
+      </IconButton>
+      <IconButton size="sm" aria-label={`Hide ${SECTION_TITLES[id]}`} onClick={() => setHidden(id, true)}>
+        <X size={14} aria-hidden="true" />
+      </IconButton>
     </>
   );
   const visibleIds = layout.order.filter((id) => !layout.hidden.includes(id));
   const isDefaultLayout = layout.hidden.length === 0 && layout.order.every((id, i) => id === DASH_SECTION_IDS[i]);
 
   return (
-    <div className="dash-page">
-      <Header title="Dashboard" />
-
+    <div className="md-stack">
       {/* ── 1. Welcome / daily overview ─────────────────────────────────── */}
-      <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 700 }}>
-            {greeting}, {profile?.name ?? 'there'} 👋
-          </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>{dateLabel}</div>
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.55rem' }}>
-            <StatPill>{summary.status === 'ok' ? `${summary.data?.current_streak ?? 0}-day streak` : summary.status === 'error' ? 'Streak —' : 'Streak …'}</StatPill>
-            <StatPill>{today.status === 'ok' ? `${today.data?.evening.focus_minutes ?? 0} min focus today` : today.status === 'error' ? 'Focus today —' : 'Focus today …'}</StatPill>
-            <StatPill>{summary.status === 'ok' ? `${summary.data?.weekly_focus_minutes ?? 0} min this week` : summary.status === 'error' ? 'This week —' : 'This week …'}</StatPill>
-          </div>
-          {/* DASH-1: counts and "All clear" appear only once the task, assignment and exam loads succeeded. */}
-          {!coreLoading && (
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.45rem' }}>
-              {overdueTasks.length > 0 && (
-                <span className="dash-chip" style={toneStyle.danger}>⏰ {overdueTasks.length} task{overdueTasks.length === 1 ? '' : 's'} overdue</span>
-              )}
-              {dueTodayTasks.length > 0 && (
-                <span className="dash-chip" style={toneStyle.warn}>📌 {dueTodayTasks.length} due today</span>
-              )}
-              {pastDueAssignments.length > 0 && (
-                <span className="dash-chip" style={toneStyle.muted}>📝 {pastDueAssignments.length} assignments past due</span>
-              )}
-              {upcomingDeadlines.length > 0 && (
-                <span className="dash-chip" style={toneStyle.warn}>📅 {upcomingDeadlines.length} upcoming deadline{upcomingDeadlines.length === 1 ? '' : 's'}</span>
-              )}
-              {allClear && <span className="dash-chip" style={toneStyle.muted}>All clear — nothing overdue or due 🎉</span>}
-            </div>
-          )}
+      <section className="md-card" aria-label="Today at a glance">
+        <div className="md-hero-title">{greeting}, {profile?.name ?? 'there'}</div>
+        <div className="md-hero-date">{dateLabel}</div>
+        <div className="md-chips">
+          <StatPill>{summary.status === 'ok' ? `${summary.data?.current_streak ?? 0}-day streak` : summary.status === 'error' ? 'Streak —' : 'Streak …'}</StatPill>
+          <StatPill>{today.status === 'ok' ? `${today.data?.evening.focus_minutes ?? 0} min focus today` : today.status === 'error' ? 'Focus today —' : 'Focus today …'}</StatPill>
+          <StatPill>{summary.status === 'ok' ? `${summary.data?.weekly_focus_minutes ?? 0} min this week` : summary.status === 'error' ? 'This week —' : 'This week …'}</StatPill>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <Link className="btn btn-primary btn-sm" to="/today">Open today's plan →</Link>
-          <Link className="btn btn-ghost btn-sm" to="/tasks">Tasks</Link>
-          <Link className="btn btn-ghost btn-sm" to="/assignments">Assignments</Link>
-          <Link className="btn btn-ghost btn-sm" to="/vault-search">Vault search</Link>
-        </div>
-      </div>
-
-      {/* ── 1b. Phase 8 summary card: top three priorities and risk count (P8-08, decision 13) ── */}
-      <div style={{ marginBottom: '1rem' }}>
-        <IntelSummaryCard recommendations={data.recommendations} risk={data.risk} />
-      </div>
+        {/* DASH-1: counts and "All clear" appear only once the task, assignment and exam loads succeeded. */}
+        {!coreLoading && (
+          <div className="md-chips">
+            {overdueTasks.length > 0 && (
+              <Badge tone="danger">{overdueTasks.length} task{overdueTasks.length === 1 ? '' : 's'} overdue</Badge>
+            )}
+            {dueTodayTasks.length > 0 && (
+              <Badge tone="warning">{dueTodayTasks.length} due today</Badge>
+            )}
+            {pastDueAssignments.length > 0 && (
+              <Badge tone="neutral" icon={false}>{pastDueAssignments.length} assignments past due</Badge>
+            )}
+            {upcomingDeadlines.length > 0 && (
+              <Badge tone="warning">{upcomingDeadlines.length} upcoming deadline{upcomingDeadlines.length === 1 ? '' : 's'}</Badge>
+            )}
+            {allClear && <Badge tone="success">All clear — nothing overdue or due</Badge>}
+          </div>
+        )}
+      </section>
 
       {/* ── 2. Next best action ─────────────────────────────────────────── */}
       <NextBestAction
@@ -344,62 +330,59 @@ export const Dashboard = () => {
         incomplete={actionState.anyFailed}
       />
 
-      {/* ── 2b. Exam readiness (DASH-4, P6-INT-1): buckets only; a short notice when it cannot be shown ── */}
-      {readiness.status === 'ok' && readiness.data && <ExamReadinessCard data={readiness.data} />}
-      {readiness.status === 'error' && (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>Exam readiness unavailable.</p>
-      )}
-      {readiness.status === 'empty' && (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>Exam readiness: not enough observed results yet.</p>
-      )}
-
-      {/* ── 2c. Daily loop (P6-INT-4): from the Today payload already loaded here; no extra request ── */}
-      {today.status === 'ok' && today.data && (
-        <div style={{ marginBottom: '1rem' }}>
-          <DailyLoopSections
-            data={today.data}
-            excludeWeakTopicIds={(weekly.data?.weak_topics ?? []).map((w) => w.topic_id)}
-          />
-        </div>
-      )}
-
       {/* ── 3. Overviews ────────────────────────────────────────────────── */}
-      <div className="dashboard-grid-2col">
+      <div className="md-grid-2">
         {visibleIds.map((id, i) => cloneElement(sections[id], { controls: controlsFor(id, i, visibleIds.length) }))}
       </div>
       {!isDefaultLayout && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', margin: '-0.25rem 0 1rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-          {layout.hidden.length > 0 && <span>Hidden:</span>}
+        <div className="md-chips" aria-label="Layout">
+          {layout.hidden.length > 0 && <span className="md-meta">Hidden:</span>}
           {layout.hidden.map((id) => (
-            <button key={id} type="button" className="btn btn-ghost btn-sm" aria-label={`Show ${SECTION_TITLES[id]}`} onClick={() => setHidden(id, false)}>
-              ＋ {SECTION_TITLES[id]}
-            </button>
+            <Button key={id} size="sm" variant="ghost" aria-label={`Show ${SECTION_TITLES[id]}`} leadingIcon={<Plus size={14} aria-hidden="true" />} onClick={() => setHidden(id, false)}>
+              {SECTION_TITLES[id]}
+            </Button>
           ))}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>Reset layout</button>
+          <Button size="sm" variant="ghost" onClick={reset}>Reset layout</Button>
         </div>
       )}
 
-      {/* ── 4. Capture and context ──────────────────────────────────────── */}
-      <div className="dashboard-grid-2col">
-        <section className="page-section">
-          <div className="dash-sec-head">
-            <h2>Brain dump</h2>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>autosaves to your vault</span>
-          </div>
+      {/* ── 4. Intelligence and context ─────────────────────────────────── */}
+      <div className="md-columns">
+        <div className="md-col">
+          {/* Priorities and risk (P8-08, decision 13) */}
+          <IntelSummaryCard recommendations={data.recommendations} risk={data.risk} />
+
+          {/* Exam readiness (DASH-4, P6-INT-1): buckets only; a short notice when it cannot be shown */}
+          {readiness.status === 'ok' && readiness.data && <ExamReadinessCard data={readiness.data} />}
+          {readiness.status === 'error' && (
+            <div className="md-card md-notice-card">
+              <p className="md-meta">Exam readiness unavailable. <Button size="sm" variant="ghost" aria-label="Retry exam readiness" onClick={readiness.reload}>Retry</Button></p>
+            </div>
+          )}
+          {readiness.status === 'empty' && (
+            <div className="md-card md-notice-card">
+              <p className="md-meta">Exam readiness: not enough observed results yet.</p>
+            </div>
+          )}
+
+          {/* Daily loop (P6-INT-4): from the My Day payload already loaded here; no extra request */}
+          {today.status === 'ok' && today.data && (
+            <DailyLoopSections
+              data={today.data}
+              excludeWeakTopicIds={(weekly.data?.weak_topics ?? []).map((w) => w.topic_id)}
+            />
+          )}
+          <EnrollmentBadge />
+        </div>
+
+        <div className="md-col">
           <BrainDumpWidget />
-        </section>
-        <section className="page-section">
-          <div className="dash-sec-head">
-            <h2>Reminders</h2>
-          </div>
-          <div className="card">
+          <section className="md-card" aria-label="Reminders">
+            <div className="md-card-head"><h2 className="md-card-title">Reminders</h2></div>
             <RemindersList />
-          </div>
-        </section>
-      </div>
-      <TodayCaptures />
-      <div className="page-section">
-        <EnrollmentBadge />
+          </section>
+          <TodayCaptures />
+        </div>
       </div>
     </div>
   );

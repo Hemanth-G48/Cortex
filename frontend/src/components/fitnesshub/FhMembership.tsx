@@ -1,32 +1,27 @@
+import { Badge, SectionHeader } from '../../design/ui';
 import type { Membership } from '../../services/api';
 
 interface Props {
   membership: Membership | null;
 }
 
-/** Sidebar Membership widget (Phase 68): status badge + next-payment countdown. */
+/** Sidebar membership card: read-only. The API only reads membership, so nothing here pretends to edit it. */
 export const FhMembership = ({ membership }: Props) => {
-  const status = membership?.membership_status ?? 'Active';
   const days = membership?.days_to_payment ?? null;
-
   return (
-    <div className="fh-card">
-      <div className="fh-card-title">Membership</div>
-      <div className="fh-membership-row">
-        <span>Status</span>
-        <span className="fh-badge-active">
-          <span aria-hidden="true">●</span> {status}
-        </span>
-      </div>
-      <div className="fh-membership-row">
-        <span>Next payment</span>
-        <span>{membership?.next_payment_date ?? '—'}</span>
-      </div>
-      {days !== null && (
-        <div className="fh-days-pay">
-          Next payment is in <b>{days}</b> day{days === 1 ? '' : 's'}
-        </div>
+    <section className="fh-card" aria-label="Membership">
+      <SectionHeader title="Membership" level={3} />
+      {!membership ? (
+        <p className="fh-muted">No membership on file.</p>
+      ) : (
+        <>
+          <dl className="fh-facts">
+            <div><dt>Status</dt><dd><Badge tone={membership.membership_status === 'Active' ? 'success' : 'warning'}>{membership.membership_status}</Badge></dd></div>
+            <div><dt>Next payment</dt><dd>{membership.next_payment_date ?? '—'}</dd></div>
+          </dl>
+          {days !== null && <p className="fh-muted">Next payment is in <strong>{days}</strong> day{days === 1 ? '' : 's'}.</p>}
+        </>
       )}
-    </div>
+    </section>
   );
 };

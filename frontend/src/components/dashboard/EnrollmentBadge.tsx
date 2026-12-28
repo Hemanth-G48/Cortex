@@ -1,51 +1,45 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { endpoints } from '../../services/api';
-import type { EnrollmentSummary } from '../../services/api';
+import { useRequest } from '../../data/useRequest';
+import { Badge } from '../../design/ui';
+import './dash.css';
 
-/** Dashboard widget showing the student's enrolled institution + program. */
+/** Overview widget showing the student's enrolled institution + program. */
 export const EnrollmentBadge = () => {
-  const [summary, setSummary] = useState<EnrollmentSummary | null>(null);
+  // Shared key: the enrollment summary is read by Settings and onboarding too (one in-flight request).
+  const { data: summary, reload } = useRequest(['enrollment', 'summary'], () => endpoints.enrollment.summary());
 
+  // Refetch on window focus, so enrolling in another tab shows up here.
   useEffect(() => {
-    endpoints.enrollment
-      .summary()
-      .then(setSummary)
-      .catch(() => undefined);
-    const onFocus = () => { void endpoints.enrollment.summary().then(setSummary).catch(() => {}); };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, []);
+    window.addEventListener('focus', reload);
+    return () => window.removeEventListener('focus', reload);
+  }, [reload]);
 
   if (!summary?.institution_name) {
     return (
-      <div className="card" style={{ padding: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
+      <section className="md-card md-hero" aria-label="Enrollment">
         <div>
-          <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Not enrolled yet</div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Pick your institution & program.</div>
+          <div className="md-strong">Not enrolled yet</div>
+          <div className="md-meta">Pick your institution &amp; program.</div>
         </div>
-        <Link className="btn btn-primary btn-sm" to="/complete-profile">Enroll</Link>
-      </div>
+        <Link className="ds-btn ds-btn-primary ds-btn-sm" to="/complete-profile">Enroll</Link>
+      </section>
     );
   }
 
   return (
-    <div className="card" style={{ padding: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.5rem' }}>
-        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>🎓 {summary.institution_name}</div>
-        <span className="badge badge-info">{summary.program_name}</span>
+    <section className="md-card" aria-label="Enrollment">
+      <div className="md-card-head">
+        <div className="md-strong">{summary.institution_name}</div>
+        <Badge tone="info" icon={false}>{summary.program_name}</Badge>
       </div>
-      <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.75rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+      <div className="md-item-meta">
         <span>{summary.subjects.length} subjects</span>
         <span>{summary.units.length} units</span>
         <span>{summary.material_count} materials</span>
       </div>
-      <Link
-        to="/browse"
-        style={{ display: 'inline-block', marginTop: '0.6rem', fontSize: '0.75rem', color: 'var(--accent)', textDecoration: 'none' }}
-      >
-        Browse catalog →
-      </Link>
-    </div>
+      <p className="md-note"><Link className="md-link" to="/subjects?tab=catalogue">Browse catalog →</Link></p>
+    </section>
   );
 };

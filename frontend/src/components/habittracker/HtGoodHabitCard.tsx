@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Badge, Button } from '../../design/ui';
 import type { Habit } from '../../services/api';
 
 interface Props {
@@ -8,44 +8,32 @@ interface Props {
   onComplete: (habit: Habit) => Promise<void>;
 }
 
-/**
- * Row-2 good-habit card (Phase 70, 72, 74): 3D thumbnail, "Complete to earn:
- * X XP", Today placeholder vs ✓ Completed, green pop flash on complete.
- */
-export const HtGoodHabitCard = ({ habit, loggedToday, busy, onComplete }: Props) => {
-  const [flash, setFlash] = useState(false);
-
-  const handle = async () => {
-    setFlash(true);
-    setTimeout(() => setFlash(false), 600);
-    await onComplete(habit);
-  };
-
-  return (
-    <div className={`ht-habit-card ht-good-card${flash ? ' ht-card-flash' : ''}`}>
-      <div className="ht-habit-thumb" aria-hidden="true">
-        {habit.image_url ? <img src={habit.image_url} alt="" /> : '🌱'}
-      </div>
+/** Good-habit card: XP on offer, streak, and one Complete button that turns into "Done" once logged. */
+export const HtGoodHabitCard = ({ habit, loggedToday, busy, onComplete }: Props) => (
+  <li className={`ht-habit-card${loggedToday ? ' is-done' : ''}`}>
+    <div className="ht-habit-head">
+      {habit.image_url && <img className="ht-habit-thumb" src={habit.image_url} alt="" />}
       <div>
-        <div className="ht-habit-name">{habit.name}</div>
-        <div className="ht-habit-reward">Complete to earn: {habit.xp_reward} XP</div>
+        <h3 className="ht-habit-name">{habit.name}</h3>
+        <p className="ht-muted">Complete to earn: {habit.xp_reward} XP</p>
       </div>
-      <div className="ht-habit-meta">
-        <span>🔥 {habit.current_streak}d streak</span>
-        <span>Best {habit.longest_streak}d</span>
-      </div>
-      <div className={`ht-habit-today${loggedToday ? ' done' : ''}`}>
-        {loggedToday ? '✓ Completed Today' : 'Today'}
-      </div>
-      <button
-        type="button"
-        className="ht-complete-btn"
-        onClick={() => void handle()}
+    </div>
+    <div className="ht-habit-meta">
+      <span>{habit.current_streak}d streak</span>
+      <span>Best {habit.longest_streak}d</span>
+    </div>
+    <div className="ht-habit-foot">
+      <Badge tone={loggedToday ? 'success' : 'neutral'}>{loggedToday ? 'Completed Today' : 'Not yet today'}</Badge>
+      <Button
+        size="sm"
+        variant={loggedToday ? 'secondary' : 'primary'}
+        onClick={() => void onComplete(habit)}
         disabled={loggedToday || busy}
+        loading={busy}
         aria-label={`Complete ${habit.name}`}
       >
-        {loggedToday ? '✓ Done' : 'Complete'}
-      </button>
+        {loggedToday ? 'Done' : 'Complete'}
+      </Button>
     </div>
-  );
-};
+  </li>
+);

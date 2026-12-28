@@ -53,9 +53,9 @@ export const getDaysUntil = (dateStr: string): number => {
 /** Return a colour variable based on priority */
 export const getPriorityColor = (priority: string): string => {
   switch ((priority ?? '').toLowerCase()) {
-    case 'high': return 'var(--danger)';
-    case 'medium': return 'var(--warning)';
-    case 'low': return 'var(--text-muted)';
-    default: return 'var(--text-secondary)';
+    case 'high': return 'var(--ds-danger)';
+    case 'medium': return 'var(--ds-warning)';
+    case 'low': return 'var(--ds-text-muted)';
+    default: return 'var(--ds-text-secondary)';
   }
 };

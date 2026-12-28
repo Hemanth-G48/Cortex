@@ -1,0 +1,24 @@
+/* Mastery map and learner state label (shared by My Day and Subjects).
+   Rules mirrored from components/dashboard/dash.css so shared components carry their own styles. */
+.md-stack { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.md-card-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); line-height: var(--ds-leading-snug); }
+.md-list { list-style: none; margin: 0; padding: 0; }
+.md-meta { font-size: var(--ds-text-xs); color: var(--ds-text-muted); line-height: var(--ds-leading-snug); }
+.md-empty { font-size: var(--ds-text-sm); color: var(--ds-text-muted); margin: var(--ds-space-1) 0; }
+.md-note { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); margin: var(--ds-space-2) 0 0; }
+.md-note.is-error { color: var(--ds-danger); }
+.md-note.is-warning { color: var(--ds-warning); }
+.md-strong { font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.md-item {
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-3) var(--ds-space-4); margin-top: var(--ds-space-3);
+  background: var(--ds-surface);
+}
+.md-item:first-child { margin-top: 0; }
+.md-form-row { display: flex; gap: var(--ds-space-2); flex-wrap: wrap; }
+.md-form-row > * { flex: 1; min-width: 9rem; }
+.md-mastery-actions { align-items: flex-end; margin-top: var(--ds-space-2); }
+.md-mastery-actions > .md-mastery-type { flex: 0 1 12rem; }
+.md-state { display: inline-flex; flex-direction: column; gap: 0; }
+.md-state-name { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); }
+.md-state-reason { font-size: var(--ds-text-xs); color: var(--ds-text-muted); }

@@ -171,7 +171,7 @@ describe('Today priorities (P8-08)', () => {
 describe('routeForRecommendation', () => {
   it('maps each domain to the page that acts on it', () => {
     expect(routeForRecommendation(item())).toBe('/practice?topic=7');
-    expect(routeForRecommendation(item({ id: 'study:project:3', domain: 'project' }))).toBe('/vault');
+    expect(routeForRecommendation(item({ id: 'study:project:3', domain: 'project' }))).toBe('/projects?tab=board');
     expect(routeForRecommendation(item({ id: 'deadline:workload:2026-12-30', domain: 'workload' }))).toBe('/assignments');
     expect(routeForRecommendation(item({ id: 'read:doc:4', domain: 'read' }))).toBe('/knowledge-base');
   });

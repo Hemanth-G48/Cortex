@@ -18,11 +18,11 @@ const rowTexts = () =>
 describe('DatabaseViewTable', () => {
   it('sorts rows by the Count column', () => {
     render(<DatabaseViewTable rows={rows} />);
-    // v9 toggles descending first, then ascending.
-    fireEvent.click(screen.getByRole('button', { name: /Count/i }));
-    expect(rowTexts()[0]).toContain('Morning run');
+    // The shared Table sorts ascending first, then descending.
     fireEvent.click(screen.getByRole('button', { name: /Count/i }));
     expect(rowTexts()[0]).toContain('Revise notes');
+    fireEvent.click(screen.getByRole('button', { name: /Count/i }));
+    expect(rowTexts()[0]).toContain('Morning run');
   });
 
   it('filters rows by text', () => {

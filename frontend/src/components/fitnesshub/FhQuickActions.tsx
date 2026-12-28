@@ -1,50 +1,33 @@
-import { useNavigate } from 'react-router-dom';
+import { Plus } from '../../design/icons';
+import { Button, SectionHeader } from '../../design/ui';
 
-export type FhQuickActionKind =
-  | 'exercise'
-  | 'expense'
-  | 'muscle-group'
-  | 'habit'
-  | 'weight-goal';
+export type FhQuickActionKind = 'exercise' | 'expense' | 'muscle-group' | 'habit' | 'weight-goal';
 
 interface Props {
   onCreate: (kind: FhQuickActionKind) => void;
 }
 
-type Action =
-  | { label: string; icon: string; kind: FhQuickActionKind }
-  | { label: string; icon: string; route: string };
-
-const ACTIONS: Action[] = [
-  { label: 'Add Exercise', icon: '🏋️', kind: 'exercise' },
-  { label: 'Add Expense', icon: '💸', kind: 'expense' },
-  { label: 'Muscle Group', icon: '💪', kind: 'muscle-group' },
-  { label: 'New Habit', icon: '🌱', kind: 'habit' },
-  { label: 'Weight Goal', icon: '⚖️', kind: 'weight-goal' },
-  { label: 'Membership', icon: '🏟️', route: '/fitness-hub' },
+const ACTIONS: { label: string; kind: FhQuickActionKind }[] = [
+  { label: 'Add Exercise', kind: 'exercise' },
+  { label: 'Add Expense', kind: 'expense' },
+  { label: 'Add Muscle Group', kind: 'muscle-group' },
+  { label: 'New Habit', kind: 'habit' },
+  { label: 'Set Weight Goal', kind: 'weight-goal' },
 ];
 
-/** Sidebar Quick-Action widget (Phase 64): 7 spec links with + icons. */
-export const FhQuickActions = ({ onCreate }: Props) => {
-  const navigate = useNavigate();
-
-  return (
-    <div className="fh-card">
-      <div className="fh-card-title">Quick-Action</div>
-      <div className="fh-qa-grid">
-        {ACTIONS.map((a) => (
-          <button
-            key={a.label}
-            type="button"
-            className="fh-qa-btn"
-            onClick={() => ('route' in a ? navigate(a.route) : onCreate(a.kind))}
-            aria-label={a.label}
-          >
-            <span className="fh-qa-icon" aria-hidden="true">+</span>
-            <span className="fh-qa-label">{a.label}</span>
-          </button>
-        ))}
-      </div>
+/**
+ * Sidebar quick actions: every button opens a create form. The old "Membership" action only navigated to the page
+ * it was on, and the API has no membership write, so it is gone (membership stays a read-only card).
+ */
+export const FhQuickActions = ({ onCreate }: Props) => (
+  <section className="fh-card" aria-label="Quick actions">
+    <SectionHeader title="Quick actions" level={3} />
+    <div className="fh-qa-grid">
+      {ACTIONS.map((a) => (
+        <Button key={a.kind} size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={() => onCreate(a.kind)}>
+          {a.label}
+        </Button>
+      ))}
     </div>
-  );
-};
+  </section>
+);

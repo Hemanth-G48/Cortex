@@ -1,113 +1,74 @@
 import { useEffect, useRef } from 'react';
+import { Button, Skeleton } from '../design/ui';
+import { RefreshCw } from '../design/icons';
+import { useRequest } from '../data/useRequest';
+import { invalidate } from '../data/cache';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
 import { useToast } from '../hooks/useToast';
-import { useQuestCentreData } from '../hooks/useQuestCentreData';
 import { endpoints } from '../services/api';
 import { StatusWindowWidget } from '../components/questcentre/StatusWindowWidget';
-import { ProgressBarsQC } from '../components/questcentre/ProgressBarsQC';
+import { ProgressBarsQC } from '../components/shared/widgets/ProgressBarsQC';
 import { QuickActionsQC } from '../components/questcentre/QuickActionsQC';
 import { PriorityWindow } from '../components/questcentre/PriorityWindow';
-import { PomodoroWidget } from '../components/questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../components/shared/widgets/PomodoroWidget';
 import { LifeAreasGridQC } from '../components/questcentre/LifeAreasGridQC';
-import { QuestCenter } from '../components/rpg/QuestCenter';
-import { MissionCenter } from '../components/rpg/MissionCenter';
-import { RewardCenter } from '../components/rpg/RewardCenter';
-import { WeeklyCalendar } from '../components/rpg/WeeklyCalendar';
+import '../components/questcentre/quest-centre.css';
+
+const CardSkeleton = ({ rows = 3 }: { rows?: number }) => (
+  <div className="qc-card qc-skeleton" aria-busy="true">
+    <Skeleton height="1.25rem" width="40%" />
+    {Array.from({ length: rows }, (_, i) => <Skeleton key={i} height="1rem" />)}
+  </div>
+);
+
+
 
 /**
- * Gamified Quest Centre dashboard (spec): sidebar Status-Window + progress +
- * quick actions + priority window, then Row 1 (pomodoro + life areas),
- * Rows 2-4 (quest / mission / reward centers) and the quests calendar.
+ * Quest Centre overview: who you are (status window), how far along (progress), what matters now
+ * (priority window), life areas, and the timer. Each source loads on its own, so one failure leaves
+ * the rest of the page working. Quests, missions and rewards live on their own tabs.
  */
 export const QuestCentreDashboard = () => {
-  const { data, loading, errors, refresh, setData } = useQuestCentreData();
-  const appliedTheme = useRef(false);
-  const prevLevel = useRef<number | null>(null);
   const { toast } = useToast();
+  const status = useRequest(['quest-centre', 'status-window'], () => endpoints.questCentre.statusWindow());
+  const progress = useRequest(['quest-centre', 'progress'], () => endpoints.questCentre.progress());
+  const priority = useRequest(['quest-centre', 'priority-window'], () => endpoints.questCentre.priorityWindow());
+  const areas = useRequest(['quest-centre', 'life-areas'], () => endpoints.questCentre.lifeAreas());
 
-  // Apply the quest-centre gold theme to the wrapper on mount (Phase 33).
-  useEffect(() => {
-    if (appliedTheme.current) return;
-    appliedTheme.current = true;
-    const root = document.getElementById('quest-centre-root');
-    if (root) root.setAttribute('data-theme', 'quest-centre');
-  }, []);
+  usePageActions(
+    <Button variant="secondary" leadingIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={() => invalidate(['quest-centre'])}>Refresh</Button>,
+  );
 
-  // Level-up toast (Phase 76): fire whenever a refresh shows a higher level.
+  // Level-up toast: fire whenever a refresh shows a higher level than the one already on screen.
+  const prevLevel = useRef<number | null>(null);
+  const level = status.data?.character?.level ?? null;
   useEffect(() => {
-    const level = data.statusWindow?.character?.level;
     if (level == null) return;
-    if (prevLevel.current != null && level > prevLevel.current) {
-      toast(`Level Up! Reached Lv.${level} 🏆`, 'success');
-    }
+    if (prevLevel.current != null && level > prevLevel.current) toast(`Level up: you reached level ${level}`, 'success');
     prevLevel.current = level;
-  }, [data.statusWindow?.character?.level, toast]);
-
-  // Keep life-areas data fresh after a mark-complete action.
-  const handleLifeAreaChanged = async () => {
-    try {
-      const areas = await endpoints.questCentre.lifeAreas();
-      setData((prev) => ({ ...prev, lifeAreas: areas }));
-    } catch {
-      /* silent */
-    }
-  };
+  }, [level, toast]);
 
   return (
-    <div id="quest-centre-root" className="theme-rpg">
-      <div className="qc-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-        <h1 className="qc-pixel-title" style={{ fontSize: '1rem' }}>🏆 Quest Centre</h1>
-        <button type="button" className="qc-btn qc-btn-gold" onClick={() => void refresh()}>
-          ⟳ Refresh
-        </button>
-      </div>
-
-      {errors.length > 0 && (
-        <div className="qc-card" style={{ marginBottom: '1rem', borderColor: 'var(--qc-locked)' }}>
-          <span style={{ color: 'var(--qc-locked)', fontSize: '0.8rem' }}>
-            Some widgets failed to load: {errors.join(', ')}
-          </span>
+    <div className="qc-page">
+      <div className="qc-overview">
+        <div className="qc-col">
+          <PageState request={status} what="status window" isEmpty={() => false} skeleton={<CardSkeleton rows={4} />}>
+            {(d) => <StatusWindowWidget statusWindow={d} onXpRefresh={() => invalidate(['quest-centre'])} />}
+          </PageState>
+          <PageState request={priority} what="priority window" isEmpty={() => false} skeleton={<CardSkeleton rows={4} />}>
+            {(d) => <PriorityWindow priority={d} />}
+          </PageState>
+          <PageState request={areas} what="life areas" isEmpty={() => false} skeleton={<CardSkeleton />}>
+            {(d) => <LifeAreasGridQC areas={d} onChanged={() => invalidate(['quest-centre'])} />}
+          </PageState>
         </div>
-      )}
-
-      <div className="qc-layout">
-        <aside className="qc-sidebar">
-          <StatusWindowWidget statusWindow={data.statusWindow} onXpRefresh={() => void refresh()} />
-          <ProgressBarsQC progress={data.progress} />
+        <div className="qc-col">
+          <PageState request={progress} what="progress" isEmpty={() => false} skeleton={<CardSkeleton />}>
+            {(d) => <ProgressBarsQC progress={d} />}
+          </PageState>
           <QuickActionsQC />
-          <PriorityWindow priority={data.priorityWindow} />
-        </aside>
-
-        <div className="qc-main">
-          <section className="qc-row-1">
-            <PomodoroWidget />
-            <LifeAreasGridQC areas={data.lifeAreas} onChanged={handleLifeAreaChanged} />
-          </section>
-
-          {loading ? (
-            <div className="qc-empty-pixel">⏳ Loading centres…</div>
-          ) : (
-            <>
-              <section className="page-section">
-                <h2>Quest Center</h2>
-                <QuestCenter />
-              </section>
-
-              <section className="page-section">
-                <h2>Mission Center</h2>
-                <MissionCenter />
-              </section>
-
-              <section className="page-section">
-                <h2>Reward Center</h2>
-                <RewardCenter />
-              </section>
-            </>
-          )}
-
-          <section className="page-section">
-            <h2>Quests Calendar</h2>
-            <WeeklyCalendar />
-          </section>
+          <PomodoroWidget />
         </div>
       </div>
     </div>

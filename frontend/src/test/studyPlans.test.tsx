@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { StudyPlans } from '../pages/StudyPlans';
 import { endpoints } from '../services/api';
+import { renderE3 } from './e3Harness';
 
 vi.mock('../services/api', () => {
   const saved = [
@@ -38,6 +38,10 @@ vi.mock('../services/api', () => {
         }),
         delete: vi.fn().mockResolvedValue({ ok: true }),
       },
+      kb: {
+        focus: { board: vi.fn().mockResolvedValue({ recommendations: [] }) },
+        mastery: vi.fn().mockResolvedValue({ subject_name: null }),
+      },
       ai: {
         health: vi.fn().mockResolvedValue({ available: false, mode: 'Offline', model: null, models: [] }),
         studyPlan: vi.fn().mockResolvedValue({
@@ -49,62 +53,72 @@ vi.mock('../services/api', () => {
   };
 });
 
+vi.mock('../utils/pdfExport', () => ({ exportStudyPlanToPDF: vi.fn().mockResolvedValue(undefined) }));
+
+const renderPlans = () => renderE3(<StudyPlans />, { hub: 'study-planner', tab: 'plans' });
+const online = () => vi.mocked(endpoints.ai.health).mockResolvedValue({ available: true, mode: 'openai', model: 'oc/test', models: [] } as never);
+const offline = () => vi.mocked(endpoints.ai.health).mockResolvedValue({ available: false, mode: 'Offline', model: null, models: [] } as never);
+const BIO = { id: 1, subject: 'Biology Final', exam_date: null, weeks: [{ week: 1, topic: 'Cell Biology', tasks: ['Read Ch 1-2', 'Make flashcards'] }, { week: 2, topic: 'Genetics', tasks: ['Punnett squares'] }], created_at: null };
+const CHEM = { id: 2, subject: 'Chemistry Mid', exam_date: null, weeks: [{ week: 1, topic: 'Bonds', tasks: ['Practice'] }], created_at: null };
+const pin = (...plans: unknown[]) => vi.mocked(endpoints.studyPlans.list).mockResolvedValue(plans as never);
+
 describe('StudyPlans page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
+    offline();
+    pin(BIO);
   });
 
   it('renders the seeded plan with week cards', async () => {
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
+    renderPlans();
+    expect(await screen.findByRole('heading', { name: 'Biology Final' })).toBeInTheDocument();
     expect(screen.getByText('Cell Biology')).toBeInTheDocument();
     expect(screen.getByText('Genetics')).toBeInTheDocument();
     expect(screen.getByText('Read Ch 1-2')).toBeInTheDocument();
-    expect(screen.getByText('W1')).toBeInTheDocument();
+    expect(screen.getByText('Week 1')).toBeInTheDocument();
   });
 
-  it('generates and saves a new plan', async () => {
-    // Saving a generated plan needs AI available; an offline sample is only previewed (see FN-08 tests).
-    vi.mocked(endpoints.ai.health).mockResolvedValueOnce({ available: true, mode: 'openai', model: 'oc/test', models: [] } as never);
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
+  it('loads each source once on mount (no duplicate list request)', async () => {
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    expect(endpoints.studyPlans.list).toHaveBeenCalledTimes(1);
+    expect(endpoints.ai.health).toHaveBeenCalledTimes(1);
+    expect(endpoints.kb.focus.board).toHaveBeenCalledTimes(1);
+  });
 
-    const input = screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)');
-    fireEvent.change(input, { target: { value: 'Physics' } });
-    fireEvent.click(screen.getByText('✨ Generate'));
+  it('generates and saves a new plan when AI is on', async () => {
+    online();
+    vi.mocked(endpoints.ai.studyPlan).mockResolvedValueOnce({ plan: { subject: 'Physics', exam_date: '2026-06-01', weeks: BIO.weeks }, ai_used: true } as never);
+    vi.mocked(endpoints.studyPlans.create).mockImplementation(async (d) => {
+      const created = { id: 9, ...d, created_at: null } as never;
+      pin(created, BIO); // the refetch after create returns the new plan too
+      return created;
+    });
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
 
-    await waitFor(() => expect(screen.getByText('Physics', { selector: 'h2' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Generate plan' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Generate plan' }));
+
+    await waitFor(() => expect(endpoints.studyPlans.create).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('heading', { name: 'Physics' })).toBeInTheDocument();
   });
 
   it('opens the editor and saves changes through update', async () => {
-    const { endpoints } = await import('../services/api');
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    // The shared mock store may hold an earlier test's generated plan first;
-    // select the Biology plan explicitly.
-    const chip = screen.getAllByText('Biology Final').find((el) => el.tagName === 'BUTTON');
-    if (chip) fireEvent.click(chip);
-
-    fireEvent.click(screen.getByText('✏️ Edit'));
-
-    const subjectInput = screen.getByLabelText('Subject');
-    fireEvent.change(subjectInput, { target: { value: 'Botany Final' } });
-
-    const topicInput = screen.getByLabelText('Week 1 topic');
-    fireEvent.change(topicInput, { target: { value: 'Plant Cells' } });
-
-    const tasksInput = screen.getByLabelText('Week 1 tasks');
-    fireEvent.change(tasksInput, { target: { value: 'Read Ch 1\n\nDraw a diagram\n' } });
-
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Botany Final' } });
+    fireEvent.change(screen.getByLabelText('Week 1 topic'), { target: { value: 'Plant Cells' } });
+    fireEvent.change(screen.getByLabelText('Week 1 tasks'), { target: { value: 'Read Ch 1\n\nDraw a diagram\n' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(endpoints.studyPlans.update).toHaveBeenCalledTimes(1));
-    const [savedId, payload] = (endpoints.studyPlans.update as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [savedId, payload] = vi.mocked(endpoints.studyPlans.update).mock.calls[0] as [number, { subject: string; weeks: { week: number; topic: string; tasks: string[] }[] }];
     expect(savedId).toBe(1);
     expect(payload.subject).toBe('Botany Final');
     // Week 1 fields were edited; blank lines dropped.
@@ -114,66 +128,107 @@ describe('StudyPlans page', () => {
     // Untouched week keeps its values.
     expect(payload.weeks[1].topic).toBe('Genetics');
 
-    await waitFor(() => expect(screen.getByText('Botany Final', { selector: 'h2' })).toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: 'Botany Final' })).toBeInTheDocument();
     expect(screen.getByText('Plant Cells')).toBeInTheDocument();
   });
 
-  it('asks for confirmation before deleting a plan', async () => {
-    const { endpoints } = await import('../services/api');
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('refuses to save an empty subject', async () => {
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Subject must not be empty.')).toBeInTheDocument();
+    expect(endpoints.studyPlans.update).not.toHaveBeenCalled();
+  });
 
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    // Any saved plan works — the subject order depends on earlier tests
-    // sharing the mock store, so just wait for a Delete button to appear.
-    await waitFor(() => expect(screen.getByText('🗑 Delete')).toBeInTheDocument());
+  it('asks for confirmation before deleting a plan, and keeps it on cancel', async () => {
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-    fireEvent.click(screen.getByText('🗑 Delete'));
-
-    expect(confirmSpy).toHaveBeenCalledWith('Delete this study plan? This cannot be undone.');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Delete “Biology Final”?')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(endpoints.studyPlans.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes after confirming and offers Undo that re-creates the plan', async () => {
+    const { toast } = renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(endpoints.studyPlans.delete).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const call = toast.mock.calls.find((c) => String(c[0]).includes('Deleted'));
+    expect(call).toBeTruthy();
+    const opts = call?.[2] as { action?: { label: string; onAction: () => void } } | undefined;
+    expect(opts?.action?.label).toBe('Undo');
+    opts?.action?.onAction();
+    await waitFor(() => expect(endpoints.studyPlans.create).toHaveBeenCalledWith({ subject: 'Biology Final', exam_date: null, weeks: BIO.weeks }));
+  });
+
+  it('exports a PDF through a click-time import', async () => {
+    const { exportStudyPlanToPDF } = await import('../utils/pdfExport');
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
+    await waitFor(() => expect(exportStudyPlanToPDF).toHaveBeenCalledWith('Biology Final', null, BIO.weeks));
+  });
+
+  it('shows the empty state with a create action when there are no plans', async () => {
+    pin();
+    renderPlans();
+    expect(await screen.findByText('No study plans yet')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'New plan' }).length).toBeGreaterThan(0);
+  });
+
+  it('shows a retry when the list fails to load', async () => {
+    vi.mocked(endpoints.studyPlans.list).mockRejectedValueOnce(new Error('API 500: boom'));
+    renderPlans();
+    expect(await screen.findByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByText(/API 500/)).not.toBeInTheDocument();
   });
 });
 
 describe('FN-08 StudyPlans offline sample and draft', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Earlier tests mutate the shared mock store, so pin the list for this block.
-    vi.mocked(endpoints.studyPlans.list).mockResolvedValue([
-      { id: 1, subject: 'Biology Final', exam_date: null, weeks: [{ week: 1, topic: 'Cell Biology', tasks: ['Read Ch 1-2'] }], created_at: null },
-    ] as never);
+    offline();
+    pin(BIO);
   });
 
   it('p7_study_plan_sample_not_persisted', async () => {
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    await waitFor(() => expect(screen.getAllByText('Biology Final').length).toBeGreaterThan(0));
-
-    fireEvent.change(screen.getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
-    fireEvent.click(screen.getByText('✨ Generate'));
+    renderPlans();
+    await screen.findByRole('heading', { name: 'Biology Final' });
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Generate sample' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Generate sample' }));
 
     await waitFor(() => expect(screen.getByText(/Sample preview/)).toBeInTheDocument());
     expect(endpoints.studyPlans.create).not.toHaveBeenCalled();
   });
 
   it('p7_study_plan_switch_with_draft_asks_confirm', async () => {
-    const plans = [
-      { id: 1, subject: 'Biology Final', exam_date: null, weeks: [{ week: 1, topic: 'Cell Biology', tasks: ['Read Ch 1-2'] }], created_at: null },
-      { id: 2, subject: 'Chemistry Mid', exam_date: null, weeks: [{ week: 1, topic: 'Bonds', tasks: ['Practice'] }], created_at: null },
-    ];
-    vi.mocked(endpoints.studyPlans.list).mockResolvedValue(plans as never);
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<MemoryRouter><StudyPlans /></MemoryRouter>);
-    await screen.findByRole('button', { name: 'Chemistry Mid' });
+    pin(BIO, CHEM);
+    renderPlans();
+    const rail = await screen.findByRole('navigation', { name: 'Your study plans' });
 
-    fireEvent.click(screen.getByText('✏️ Edit'));
-    // Edit whichever plan is active, then switch to the other chip.
-    const subjectInput = screen.getByPlaceholderText('Subject') as HTMLInputElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const subjectInput = screen.getByLabelText('Subject') as HTMLInputElement;
     const other = subjectInput.value === 'Biology Final' ? 'Chemistry Mid' : 'Biology Final';
     fireEvent.change(subjectInput, { target: { value: 'Edited draft' } });
-    fireEvent.click(screen.getByRole('button', { name: other }));
+    fireEvent.click(within(rail).getByRole('button', { name: new RegExp(other) }));
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Discard unsaved changes?')).toBeInTheDocument();
     // Declined: the unsaved draft stays open.
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByDisplayValue('Edited draft')).toBeInTheDocument();
-    confirmSpy.mockRestore();
   });
 });

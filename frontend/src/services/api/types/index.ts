@@ -4,6 +4,8 @@
 // continue to work without changes.
 
 export type { AIChatResponse, AIClientModels, AICompleteRequest, AICompleteResponse, AIFlashcard, AIFlashcardsResponse, AIGradeAnswerResponse, AIHealth, AIInsightsResponse, AIInsightsStats, AIProviderConfig, AIProviderTestResult, AIProviderType, AIProvidersResponse, AIQuizQuestion, AIQuizResponse, AIStudyPlan, AIStudyPlanResponse, AIStudyPlanWeek, AISyllabusAssignment, AISyllabusResponse } from './ai'
+export type { ApprovalDecision, ApprovalOut, ApprovalStatus, AuditActor, AuditDecision, AuditOut, AuditOutcome, AutomationCeilingOut, DecidedBy, EventOut, EventStatus, RuleIn, RuleOut, RunCreate, RunOut, RunStatus, RunTrigger, StepOut, StepStatus, VerifiedOut } from './automation'
+export { APPROVAL_STATUSES, EVENT_STATUSES, RUN_STATUSES, STEP_STATUSES } from './automation'
 export type { AnalyticsSummary, HeatmapDay, WeeklyFocus } from './analytics'
 export type { Book, BookCategory, BookGapAnalysis, BookGapChapter, BookGapDashboard, BookGapDeepMissing, BookGapDeepResult, BookGapDeepStatus, BookGapItem, BookGapMyStatus, BookGapOverview, BookGapOverviewBook, BookGapStatus, BookGapTopic, BookInsights, BookListResponse } from './book'
 export type { AcademicResource, Course, CourseClassroomAssignment, CourseConcept, CourseContentResponse, CourseDocument, CourseGapsResponse, CourseResyncResult, CourseSyncLog, CourseSyncResult, CourseSyncStatus, CourseTopicGap, CourseTopicNode, KbDomainDetail, KbDomainGapsResponse, KbDomainListResponse, KbDomainNode } from './course'

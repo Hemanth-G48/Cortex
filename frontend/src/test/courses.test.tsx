@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderE3 } from './e3Harness';
 import { Courses } from '../pages/Courses';
 import { endpoints } from '../services/api';
 
-const renderPage = () => render(<MemoryRouter><Courses /></MemoryRouter>);
+// The tab is header-less: its sync / new-course buttons live in the hub header, so it renders inside Page.
+const renderPage = () => renderE3(<Courses />, { hub: 'courses', tab: 'courses' });
 
 vi.mock('../services/api', () => ({
   endpoints: {

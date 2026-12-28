@@ -1,0 +1,101 @@
+/* Assistant panel (F3): a non-modal, docked, bottom-right region. Tokens only.
+   The trigger is docked in the TopBar (AppShell passes the Assistant into TopBar) so it never
+   floats over page content or controls. */
+.asst-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: var(--ds-control-sm);
+  padding-inline: var(--ds-space-3);
+  border: 0;
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-primary);
+  color: var(--ds-on-primary);
+  font: inherit;
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--ds-duration-fast) var(--ds-ease-standard);
+}
+.asst-fab:hover { background: var(--ds-primary-hover); }
+.asst-fab:active { background: var(--ds-primary-active); }
+
+.asst-panel[hidden] { display: none; }
+.asst-panel {
+  position: fixed;
+  bottom: var(--ds-space-6);
+  right: var(--ds-space-6);
+  z-index: var(--ds-z-dropdown); /* under dialogs (overlay) and toasts: the panel is not modal */
+  width: min(26rem, calc(100vw - 2 * var(--ds-space-6)));
+  height: min(40rem, calc(100vh - 5.5rem - var(--ds-space-6)));
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-surface-raised);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-xl);
+  box-shadow: var(--ds-shadow-xl);
+  overflow: hidden;
+}
+
+.asst-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-3) var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-border);
+}
+.asst-head-text { flex: 1 1 auto; min-width: 0; }
+.asst-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.asst-sub { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.asst-kbd {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  padding: 0 var(--ds-space-1);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-sunken);
+}
+
+.asst-thread {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ds-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+}
+
+.asst-msg { max-width: 88%; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.asst-msg.is-user { align-self: flex-end; align-items: flex-end; }
+.asst-msg.is-ai { align-self: flex-start; }
+.asst-bubble {
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--ds-radius-lg);
+  font-size: var(--ds-text-sm);
+  line-height: var(--ds-leading-normal);
+  color: var(--ds-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.asst-msg.is-user .asst-bubble { background: var(--ds-primary-subtle); border: 1px solid var(--ds-border); border-bottom-right-radius: var(--ds-radius-sm); }
+.asst-msg.is-ai .asst-bubble { background: var(--ds-surface-hover); border: 1px solid var(--ds-border); border-bottom-left-radius: var(--ds-radius-sm); }
+.asst-msg.is-error .asst-bubble { background: var(--ds-danger-subtle); border-color: var(--ds-danger-border); }
+.asst-meta { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.asst-error-row { display: flex; align-items: center; gap: var(--ds-space-2); }
+.asst-typing { align-self: flex-start; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+
+.asst-prompts { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); padding: 0 var(--ds-space-4) var(--ds-space-3); }
+
+.asst-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-4);
+  border-top: 1px solid var(--ds-border);
+}
+.asst-composer .ds-field { flex: 1 1 auto; min-width: 0; }
+.asst-composer .ds-textarea { resize: none; min-height: var(--ds-control-lg); }

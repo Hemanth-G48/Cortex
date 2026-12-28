@@ -1,437 +1,365 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { EmptyState } from '../components/shared/EmptyState';
+import { PageState } from '../app/PageState';
+import { useMutation, type MutationResult } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, SectionHeader, Skeleton, type Tone } from '../design/ui';
+import { RefreshCw } from '../design/icons';
 import { IndexIntegrityCard } from '../components/kb/IndexIntegrityCard';
 import { EmbeddingSpacesCard } from '../components/kb/EmbeddingSpacesCard';
+import { inlineError, plural } from '../utils/insights';
+import { Meter } from '../components/insights/Meter';
+import { Notice } from '../components/insights/Notice';
+import '../components/shared/insights.css';
 import { endpoints } from '../services/api';
-import type {
-  KbConceptGap,
-  KbGapItem,
-  KbHealth,
-  KbMemoryItem,
-  KbMissingNoteSuggestion,
-  KbOutdatedNote,
-} from '../services/api';
+import type { KbConceptGap, KbGapsResponse, KbHealth, KbMemoryItem, KbMissingNoteSuggestion, KbOutdatedNote } from '../services/api';
 
-function scoreColor(score: number): string {
-  if (score >= 80) return '#10b981';
-  if (score >= 50) return '#f59e0b';
-  return '#f87171';
-}
+const healthLabel = (score: number): { label: string; tone: Tone } =>
+  score >= 80 ? { label: 'Healthy', tone: 'success' } : score >= 50 ? { label: 'Needs attention', tone: 'warning' } : { label: 'At risk', tone: 'danger' };
+
+const meterTone = (pct: number) => (pct >= 80 ? 'success' : pct >= 50 ? 'warning' : 'danger');
+const ids = (list: number[]) => `#${list.slice(0, 6).join(', #')}${list.length > 6 ? '…' : ''}`;
+const REASON: Record<KbOutdatedNote['reason'], { label: string; tone: Tone }> = {
+  contradiction: { label: 'Contradiction', tone: 'danger' },
+  material_changed: { label: 'Material changed', tone: 'warning' },
+  stale: { label: 'Stale', tone: 'info' },
+};
 
 interface SignalCardProps {
-  icon: string;
   title: string;
   count: number;
   detail: string;
   hint: string;
 }
 
-const SignalCard = ({ icon, title, count, detail, hint }: SignalCardProps) => (
-  <div className="card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <span style={{ fontSize: '1.15rem' }}>{icon}</span>
-      <strong style={{ fontSize: '0.82rem', flex: 1 }}>{title}</strong>
-      <span
-        style={{
-          fontSize: '0.8rem',
-          fontWeight: 800,
-          color: count === 0 ? '#10b981' : '#f59e0b',
-          background: count === 0 ? '#10b9811a' : '#f59e0b1a',
-          borderRadius: 999,
-          padding: '0.1rem 0.55rem',
-        }}
-      >
-        {count}
-      </span>
+const SignalCard = ({ title, count, detail, hint }: SignalCardProps) => (
+  <li className="ig-card ig-signal">
+    <div className="ig-signal-head">
+      <h3 className="ds-title-card">{title}</h3>
+      <Badge tone={count === 0 ? 'success' : 'warning'}>{count === 0 ? 'None' : String(count)}</Badge>
     </div>
-    <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', minHeight: '2.2em' }}>{detail}</div>
-    <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>{hint}</div>
-  </div>
+    <p className="ig-signal-detail">{detail}</p>
+    <p className="ig-muted ig-small">{hint}</p>
+  </li>
 );
 
-const strengthColor = (s: number) => (s >= 0.6 ? '#10b981' : s >= 0.3 ? '#f59e0b' : '#f87171');
+const ListSkeleton = <div className="ig-stack"><Skeleton height="1rem" width="40%" /><Skeleton height="2.5rem" /><Skeleton height="2.5rem" /></div>;
+const HeroSkeleton = <div className="ig-card ig-stack"><Skeleton height="2rem" width="20%" /><Skeleton height="0.75rem" /></div>;
 
+const Panel = ({ title, description, actions, children }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) => (
+  <section className="ig-card ig-panel" aria-label={title}>
+    <SectionHeader title={title} description={description} actions={actions} />
+    {children}
+  </section>
+);
+
+/** Knowledge health tab: score, signals, missing knowledge, concept gaps, suggestions, outdated notes, learning memory, search index. */
 export const KbInsights = () => {
   const navigate = useNavigate();
-  const [health, setHealth] = useState<KbHealth | null>(null);
-  const [gaps, setGaps] = useState<KbGapItem[]>([]);
-  const [gapThreshold, setGapThreshold] = useState(0.2);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // ── Phase 8 (Ideas 72, 77, 78, 79) ──
-  const [conceptGaps, setConceptGaps] = useState<KbConceptGap[]>([]);
-  const [suggestions, setSuggestions] = useState<KbMissingNoteSuggestion[]>([]);
-  const [outdated, setOutdated] = useState<KbOutdatedNote[]>([]);
-  const [memory, setMemory] = useState<KbMemoryItem[]>([]);
-  const [p8Busy, setP8Busy] = useState(false);
+  const idBase = useId();
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [h, g] = await Promise.all([endpoints.kb.health(), endpoints.kb.gaps.all()]);
-      setHealth(h);
-      setGaps(g.gaps ?? []);
-      setGapThreshold(g.threshold ?? 0.2);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadPhase8 = useCallback(async () => {
-    try {
-      const [cg, su, od, mem] = await Promise.all([
-        endpoints.kb.gaps.concepts().catch(() => ({ items: [] as KbConceptGap[] })),
-        endpoints.kb.missingNotes.list().catch(() => ({ items: [] as KbMissingNoteSuggestion[] })),
-        endpoints.kb.outdated.review().catch(() => ({ items: [] as KbOutdatedNote[] })),
-        endpoints.kb.memory.get(50).catch(() => ({ items: [] as KbMemoryItem[] })),
-      ]);
-      setConceptGaps(cg.items);
-      setSuggestions(su.items);
-      setOutdated(od.items);
-      setMemory(mem.items);
-    } catch {
-      /* personalization endpoints may 404 on older backends */
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-    void loadPhase8();
-  }, [load, loadPhase8]);
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { staleTime: 120_000 });
+  const coverage = useRequest<KbGapsResponse>(['insights', 'coverage'], () => endpoints.kb.gaps.all());
+  const concepts = useRequest<KbConceptGap[]>(['insights', 'concepts'], async () => (await endpoints.kb.gaps.concepts()).items);
+  const suggestions = useRequest<KbMissingNoteSuggestion[]>(['insights', 'suggestions'], async () => (await endpoints.kb.missingNotes.list()).items);
+  const outdated = useRequest<KbOutdatedNote[]>(['insights', 'outdated'], async () => (await endpoints.kb.outdated.review()).items);
+  const memory = useRequest<KbMemoryItem[]>(['insights', 'memory'], async () => (await endpoints.kb.memory.get(50)).items);
 
   const openDoc = (docId: number) => navigate(`/knowledge-base?doc=${docId}`);
 
-  // Phase 8 actions: a failed call shows an alert instead of failing silently.
-  const runAction = async (action: () => Promise<void>) => {
+  // A failed action says so in an alert next to the lists (and in a toast); nothing is silently dropped.
+  const run = async <R,>(pending: Promise<MutationResult<R>>): Promise<MutationResult<R>> => {
     setActionError(null);
-    try {
-      await action();
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'That action did not complete. Try again.');
-    }
+    const r = await pending;
+    if (!r.ok) setActionError(inlineError(r.error));
+    return r;
   };
 
-  const scanOutdated = () =>
-    runAction(async () => {
-      setP8Busy(true);
-      try {
-        await endpoints.kb.outdated.scan();
-        await loadPhase8();
-      } finally {
-        setP8Busy(false);
-      }
-    });
+  const scan = useMutation(() => endpoints.kb.outdated.scan(), {
+    invalidate: [['insights', 'outdated']],
+    success: (r) => (r.created > 0 ? `Scan finished: ${plural(r.created, 'note')} flagged.` : 'Scan finished: no outdated notes found.'),
+    error: "The scan didn't run",
+  });
+  const resolve = useMutation(({ id, action }: { id: number; action: 'updated' | 'archived' | 'dismissed' }) => endpoints.kb.outdated.resolve(id, action), {
+    invalidate: [['insights', 'outdated']],
+    success: (_r, v) => (v.action === 'updated' ? 'Marked as updated.' : v.action === 'archived' ? 'Note archived.' : 'Flag dismissed.'),
+    error: "That didn't save",
+  });
+  const generate = useMutation(() => endpoints.kb.missingNotes.generate(), {
+    invalidate: [['insights', 'suggestions']],
+    success: (r) => (r.items?.length ? `${plural(r.items.length, 'suggestion')} added.` : 'No new suggestions right now.'),
+    error: "Couldn't suggest notes",
+  });
+  const accept = useMutation((id: number) => endpoints.kb.missingNotes.accept(id), {
+    invalidate: [['insights', 'suggestions']],
+    success: 'Draft note created.',
+    error: "Couldn't create the draft",
+  });
+  const dismiss = useMutation((id: number) => endpoints.kb.missingNotes.dismiss(id), {
+    invalidate: [['insights', 'suggestions']],
+    success: 'Suggestion dismissed.',
+    error: "That didn't save",
+  });
 
-  const resolveOutdated = (noteId: number, action: 'updated' | 'archived' | 'dismissed') =>
-    runAction(async () => {
-      await endpoints.kb.outdated.resolve(noteId, action);
-      await loadPhase8();
-    });
-
-  const acceptSuggestion = (id: number) =>
-    runAction(async () => {
-      const res = await endpoints.kb.missingNotes.accept(id);
-      await loadPhase8();
-      if (res.document_id) openDoc(res.document_id);
-    });
-
-  const dismissSuggestion = (id: number) =>
-    runAction(async () => {
-      await endpoints.kb.missingNotes.dismiss(id);
-      await loadPhase8();
-    });
-
-  const generateSuggestions = () =>
-    runAction(async () => {
-      setP8Busy(true);
-      try {
-        await endpoints.kb.missingNotes.generate();
-        await loadPhase8();
-      } finally {
-        setP8Busy(false);
-      }
-    });
-
-  if (loading) return <div className="page-section"><Header title="Knowledge Health" /><p style={{ padding: '2rem', color: 'var(--text-secondary)' }}>Analyzing vault…</p></div>;
+  const reloadAll = () => {
+    [health, coverage, concepts, suggestions, outdated, memory].forEach((r) => r.reload());
+  };
 
   return (
-    <div className="page-section">
-      <Header title="Knowledge Health" />
-      {actionError && (
-        <div className="notice notice-error" role="alert" style={{ marginBottom: '0.75rem' }}>{actionError}</div>
-      )}
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-        Signals over your vault: orphans, dead links, stale notes, unindexed files, coverage gaps, concept-level gaps, missing notes, and outdated notes.
+    <div className="ig">
+      <p className="ig-intro">
+        Signals over your vault: orphans, dead links, stale notes, unindexed files, coverage gaps, concept-level gaps, missing notes and outdated notes.
       </p>
+      {actionError && <Notice tone="danger" role="alert">{actionError}</Notice>}
 
-      {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
-          {error}
-        </div>
-      )}
+      <PageState
+        request={health}
+        what="knowledge health"
+        skeleton={HeroSkeleton}
+        isEmpty={(h) => h.document_count === 0}
+        empty={{ title: 'No health data yet', description: 'Ingest a few documents first: health is computed from your notes.' }}
+      >
+        {(h) => {
+          const verdict = healthLabel(h.score);
+          const gaps = coverage.data?.gaps ?? [];
+          const threshold = coverage.data?.threshold ?? 0.2;
+          return (
+            <>
+              <section className="ig-card ig-hero" aria-label="Health score">
+                <div className="ig-score">
+                  <span className="ig-score-value ig-num">{Math.round(h.score)}</span>
+                  <span className="ig-muted ig-small">/ 100 health</span>
+                </div>
+                <div className="ig-grow ig-stack">
+                  <div className="ig-row">
+                    <Badge tone={verdict.tone}>{verdict.label}</Badge>
+                    <span className="ig-muted ig-small">{h.document_count} documents · {h.edge_count} edges</span>
+                  </div>
+                  <Meter value={h.score} label="Health score" tone={meterTone(h.score)} />
+                </div>
+                <Button leadingIcon={<RefreshCw size={14} aria-hidden="true" />} onClick={reloadAll}>Refresh</Button>
+              </section>
 
-      <IndexIntegrityCard />
-      <EmbeddingSpacesCard />
-
-      {!health ? (
-        <EmptyState icon="🩺" title="No health data" message="Ingest a few documents first — health is computed per user." />
-      ) : (
-        <>
-          {/* ── Score hero ── */}
-          <div
-            className="card"
-            style={{
-              padding: '1.25rem',
-              marginBottom: '1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '1.25rem',
-              flexWrap: 'wrap',
-              background: 'linear-gradient(135deg, var(--bg-card), var(--bg-hover))',
-            }}
-          >
-            <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '2.6rem', fontWeight: 900, lineHeight: 1, color: scoreColor(health.score) }}>
-                {Math.round(health.score)}
-              </div>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: '0.3rem' }}>
-                / 100 health
-              </div>
-            </div>
-            <div style={{ flex: 1, minWidth: 180 }}>
-              <div style={{ height: 10, borderRadius: 5, background: 'var(--muted, #e5e7eb)', overflow: 'hidden' }}>
-                <div
-                  style={{
-                    height: '100%',
-                    width: `${Math.max(0, Math.min(100, health.score))}%`,
-                    background: scoreColor(health.score),
-                    transition: 'width 0.5s ease',
-                  }}
+              <SectionHeader title="Signals" description="Each card is one thing to look at; None means nothing to do." />
+              <ul className="ig-signals">
+                <SignalCard
+                  title="Orphans"
+                  count={h.signals.orphans.count}
+                  detail={h.signals.orphans.document_ids.length ? ids(h.signals.orphans.document_ids) : 'None — every doc is linked or tagged'}
+                  hint="Isolated notes: no edges and no tags. Merge or delete."
                 />
-              </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.4rem' }}>
-                {health.document_count} documents · {health.edge_count} edges
-              </div>
-            </div>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void load(); void loadPhase8(); }}>
-              ↻ Refresh
-            </button>
-          </div>
-
-          {/* ── Signal cards ── */}
-          <h3 style={{ fontSize: '0.9rem', margin: '0.25rem 0 0.5rem' }}>Signals</h3>
-          <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
-            <SignalCard
-              icon="🏝️"
-              title="Orphans"
-              count={health.signals.orphans.count}
-              detail={health.signals.orphans.document_ids.length ? `#${health.signals.orphans.document_ids.slice(0, 6).join(', #')}${health.signals.orphans.document_ids.length > 6 ? '…' : ''}` : 'None — every doc is linked or tagged'}
-              hint="Isolated notes: no edges and no tags. Merge or delete."
-            />
-            <SignalCard
-              icon="💀"
-              title="Dead links"
-              count={health.signals.dead_links.count}
-              detail={health.signals.dead_links.count ? `${health.signals.dead_links.count} WIKILINK/BACKLINK edge(s) point to missing docs` : 'All links resolve'}
-              hint="Edges whose target document no longer exists."
-            />
-            <SignalCard
-              icon="🕸️"
-              title="Stale notes"
-              count={health.signals.stale_notes.count}
-              detail={health.signals.stale_notes.document_ids.length ? `#${health.signals.stale_notes.document_ids.slice(0, 6).join(', #')}${health.signals.stale_notes.document_ids.length > 6 ? '…' : ''}` : 'Nothing stale'}
-              hint="Unvisited for a long time — refresh or archive."
-            />
-            <SignalCard
-              icon="🧩"
-              title="Unindexed files"
-              count={health.signals.unindexed_files.count}
-              detail={health.signals.unindexed_files.count ? `${health.signals.unindexed_files.documents[0]?.missing.join(', ') ?? ''}${health.signals.unindexed_files.count > 1 ? ` (+${health.signals.unindexed_files.count - 1} more)` : ''}` : 'Everything embedded, chunked and tagged'}
-              hint="Missing chunks/embeddings/tags — reindex."
-            />
-            <SignalCard
-              icon="🕳️"
-              title="Coverage gaps"
-              count={gaps.length}
-              detail={gaps.length ? gaps.slice(0, 3).map((g) => `${g.topic} (${Math.round(g.coverage * 100)}%)`).join(', ') : 'No gaps below threshold'}
-              hint={`Topics below ${Math.round(gapThreshold * 100)}% coverage — capture notes.`}
-            />
-          </div>
-
-          {/* ── Gap list ── */}
-          <h3 style={{ fontSize: '0.9rem', margin: '1.25rem 0 0.5rem' }}>🕳️ Missing knowledge</h3>
-          {gaps.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>No gaps — all topics clear the coverage threshold.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {gaps.map((g) => (
-                <div key={g.topic} className="card" style={{ padding: '0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: '0.8rem', minWidth: 120 }}>{g.topic}</strong>
-                  <div style={{ flex: 1, minWidth: 140, height: 6, borderRadius: 3, background: 'var(--muted, #e5e7eb)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${Math.min(100, g.coverage * 100)}%`, background: '#f59e0b' }} />
-                  </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-                    {Math.round(g.coverage * 100)}% covered
-                  </span>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate('/knowledge-base')}>
-                    Go to Second Brain
-                  </button>
+                <SignalCard
+                  title="Dead links"
+                  count={h.signals.dead_links.count}
+                  detail={h.signals.dead_links.count ? `${h.signals.dead_links.count} WIKILINK/BACKLINK edge(s) point to missing docs` : 'All links resolve'}
+                  hint="Edges whose target document no longer exists."
+                />
+                <SignalCard
+                  title="Stale notes"
+                  count={h.signals.stale_notes.count}
+                  detail={h.signals.stale_notes.document_ids.length ? ids(h.signals.stale_notes.document_ids) : 'Nothing stale'}
+                  hint="Unvisited for a long time — refresh or archive."
+                />
+                <SignalCard
+                  title="Unindexed files"
+                  count={h.signals.unindexed_files.count}
+                  detail={h.signals.unindexed_files.count
+                    ? `${h.signals.unindexed_files.documents[0]?.missing.join(', ') ?? ''}${h.signals.unindexed_files.count > 1 ? ` (+${h.signals.unindexed_files.count - 1} more)` : ''}`
+                    : 'Everything embedded, chunked and tagged'}
+                  hint="Missing chunks/embeddings/tags — reindex."
+                />
+                <SignalCard
+                  title="Coverage gaps"
+                  count={gaps.length}
+                  detail={coverage.status === 'error'
+                    ? 'Could not be loaded — see Missing knowledge below'
+                    : gaps.length ? gaps.slice(0, 3).map((g) => `${g.topic} (${Math.round(g.coverage * 100)}%)`).join(', ') : 'No gaps below threshold'}
+                  hint={`Topics below ${Math.round(threshold * 100)}% coverage — capture notes.`}
+                />
+              </ul>
+              {h.signals.orphans.document_ids.length > 0 && (
+                <div className="ig-row ig-small">
+                  <span className="ig-muted">Review orphan notes:</span>
+                  {h.signals.orphans.document_ids.slice(0, 5).map((id) => (
+                    <Button key={id} size="sm" variant="ghost" aria-label={`Open note #${id}`} onClick={() => openDoc(id)}>#{id}</Button>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
+              )}
+            </>
+          );
+        }}
+      </PageState>
 
-          {/* ── Phase 8: concept-level gaps (Idea 72) ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '1.5rem 0 0.5rem' }}>
-            <h3 style={{ fontSize: '0.9rem', margin: 0 }}>💡 Concept-level gaps ({conceptGaps.length})</h3>
-            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-              quiz errors + retrieval misses + mastery strength
-            </span>
-          </div>
-          {conceptGaps.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              No concept gaps yet — answer quiz questions wrong or search for something missing to surface them here.
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {conceptGaps.map((g) => (
-                <div key={g.concept_id} className="card" style={{ padding: '0.7rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '0.8rem', minWidth: 130 }}>{g.concept}</strong>
-                    <div style={{ flex: 1, minWidth: 120, height: 6, borderRadius: 3, background: 'var(--muted, #e5e7eb)', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${Math.min(100, g.score * 100)}%`, background: scoreColor(100 - g.score * 100) }} />
-                    </div>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                      {g.evidence.quiz_errors} errors · {g.evidence.retrieval_misses} misses · strength {Math.round(g.evidence.strength * 100)}%
-                    </span>
-                    {g.sources.length > 0 && (
-                      <span style={{ fontSize: '0.7rem', color: 'var(--accent)', cursor: 'pointer' }} onClick={() => openDoc(g.sources[0].document_id)}>
-                        📄 {g.sources[0].title}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* ── Phase 8: missing-note suggestions (Idea 77) ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '1.5rem 0 0.5rem', flexWrap: 'wrap' }}>
-            <h3 style={{ fontSize: '0.9rem', margin: 0 }}>📝 Missing-note suggestions ({suggestions.length})</h3>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={p8Busy} onClick={() => void generateSuggestions()}>
-              ✨ Suggest
-            </button>
-          </div>
-          {suggestions.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              Nothing to suggest — you study topics/concepts that have no note covering them.
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {suggestions.map((s) => (
-                <div key={s.id} className="card" style={{ padding: '0.7rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    <div style={{ flex: 1, minWidth: 180 }}>
-                      <strong style={{ fontSize: '0.8rem' }}>{String(s.concept)}</strong>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>{s.reason}</div>
-                      {s.outline.length > 0 && (
-                        <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '0.25rem', fontFamily: 'monospace' }}>
-                          {s.outline.slice(0, 3).join(' · ')}{s.outline.length > 3 ? ' …' : ''}
+      <div className="ig-grid-2">
+        <Panel title="Missing knowledge" description="Topics below the coverage threshold. Capture notes to close them.">
+          <PageState
+            request={coverage}
+            what="coverage gaps"
+            skeleton={ListSkeleton}
+            isEmpty={(c) => (c.gaps ?? []).length === 0}
+            empty={{ title: 'No gaps', description: 'All topics clear the coverage threshold.' }}
+          >
+            {(c) => (
+              <ul className="ig-items">
+                {c.gaps.map((g, i) => {
+                  const pct = Math.min(100, Math.round(g.coverage * 100));
+                  return (
+                    <li key={g.topic} className="ig-item">
+                      <div className="ig-item-main">
+                        <strong id={`${idBase}-gap-${i}`}>{g.topic}</strong>
+                        <div className="ig-item-meter">
+                          <Meter value={pct} label={`${g.topic} coverage`} tone="warning" />
+                          <span className="ig-small ig-num">{pct}% covered</span>
                         </div>
+                      </div>
+                      <Button size="sm" aria-describedby={`${idBase}-gap-${i}`} onClick={() => navigate('/knowledge-base')}>Go to Second Brain</Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PageState>
+        </Panel>
+
+        <Panel title="Concept-level gaps" description="Quiz errors, retrieval misses and mastery strength.">
+          <PageState
+            request={concepts}
+            what="concept gaps"
+            skeleton={ListSkeleton}
+            empty={{ title: 'No concept gaps yet', description: 'Answer quiz questions wrong or search for something missing to surface them here.' }}
+          >
+            {(list) => (
+              <ul className="ig-items">
+                {list.map((g) => {
+                  const pct = Math.min(100, Math.round(g.score * 100));
+                  return (
+                    <li key={g.concept_id} className="ig-item">
+                      <div className="ig-item-main">
+                        <strong>{g.concept}</strong>
+                        <div className="ig-item-meter">
+                          <Meter value={pct} label={`${g.concept} gap score`} tone={meterTone(100 - pct)} />
+                          <span className="ig-small ig-muted">
+                            {g.evidence.quiz_errors} errors · {g.evidence.retrieval_misses} misses · strength {Math.round(g.evidence.strength * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                      {g.sources.length > 0 && (
+                        <Button size="sm" variant="ghost" onClick={() => openDoc(g.sources[0].document_id)}>Open {g.sources[0].title}</Button>
                       )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PageState>
+        </Panel>
+
+        <Panel
+          title="Missing-note suggestions"
+          description="Concepts you study that no note covers."
+          actions={<Button size="sm" loading={generate.isPending} onClick={() => void run(generate.mutate())}>Suggest</Button>}
+        >
+          <PageState
+            request={suggestions}
+            what="note suggestions"
+            skeleton={ListSkeleton}
+            empty={{ title: 'Nothing to suggest', description: 'Press Suggest to look for topics and concepts you study that no note covers.' }}
+          >
+            {(list) => (
+              <ul className="ig-items">
+                {list.map((s) => (
+                  <li key={s.id} className="ig-item">
+                    <div className="ig-item-main">
+                      <strong>{String(s.concept)}</strong>
+                      <span className="ig-small ig-muted">{s.reason}</span>
+                      {s.outline.length > 0 && <span className="ig-small ig-mono">{s.outline.slice(0, 3).join(' · ')}{s.outline.length > 3 ? ' …' : ''}</span>}
                     </div>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button type="button" className="btn btn-sm btn-primary" onClick={() => void acceptSuggestion(s.id)}>
-                        + Create draft note
-                      </button>
-                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => void dismissSuggestion(s.id)}>
-                        Dismiss
-                      </button>
+                    <div className="ig-item-actions">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={accept.isPending}
+                        onClick={async () => {
+                          const r = await run(accept.mutate(s.id));
+                          if (r.ok && r.data.document_id) openDoc(r.data.document_id);
+                        }}
+                      >
+                        Create draft note
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => void run(dismiss.mutate(s.id))}>Dismiss</Button>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </PageState>
+        </Panel>
 
-          {/* ── Phase 8: outdated review queue (Idea 78) ── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '1.5rem 0 0.5rem', flexWrap: 'wrap' }}>
-            <h3 style={{ fontSize: '0.9rem', margin: 0 }}>⏳ Outdated notes ({outdated.length})</h3>
-            <button type="button" className="btn btn-sm btn-ghost" disabled={p8Busy} onClick={() => void scanOutdated()}>
-              ▶ Scan
-            </button>
-          </div>
-          {outdated.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              No open flags — run a scan to detect stale notes, changed materials, and contradictions.
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              {outdated.map((n) => (
-                <div key={n.id} className="card" style={{ padding: '0.7rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  <span style={{ flex: 1, minWidth: 160, cursor: 'pointer', fontSize: '0.8rem' }} onClick={() => openDoc(n.document_id)}>
-                    <strong>{n.title}</strong>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-                      padding: '0.15rem 0.5rem', borderRadius: 999,
-                      color: n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6',
-                      background: `${n.reason === 'contradiction' ? '#f87171' : n.reason === 'material_changed' ? '#f59e0b' : '#8b5cf6'}1a`,
-                    }}
-                  >
-                    {n.reason.replace('_', ' ')}
-                  </span>
-                  <div style={{ display: 'flex', gap: '0.35rem' }}>
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => void resolveOutdated(n.id, 'updated')}>✓ Updated</button>
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => void resolveOutdated(n.id, 'archived')}>🗄 Archive</button>
-                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => void resolveOutdated(n.id, 'dismissed')}>✕ Dismiss</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <Panel
+          title="Outdated notes"
+          description="Stale notes, changed materials and contradictions."
+          actions={<Button size="sm" loading={scan.isPending} onClick={() => void run(scan.mutate())}>Scan</Button>}
+        >
+          <PageState
+            request={outdated}
+            what="outdated notes"
+            skeleton={ListSkeleton}
+            empty={{ title: 'No open flags', description: 'Run a scan to detect stale notes, changed materials and contradictions.' }}
+          >
+            {(list) => (
+              <ul className="ig-items">
+                {list.map((n) => {
+                  const reason = REASON[n.reason] ?? { label: n.reason.replaceAll('_', ' '), tone: 'neutral' as Tone };
+                  return (
+                    <li key={n.id} className="ig-item">
+                      <div className="ig-item-main">
+                        <button type="button" className="ig-link" onClick={() => openDoc(n.document_id)}>{n.title}</button>
+                        <span><Badge tone={reason.tone}>{reason.label}</Badge></span>
+                      </div>
+                      <div className="ig-item-actions">
+                        <Button size="sm" variant="ghost" onClick={() => void run(resolve.mutate({ id: n.id, action: 'updated' }))}>Updated</Button>
+                        <Button size="sm" variant="ghost" onClick={() => void run(resolve.mutate({ id: n.id, action: 'archived' }))}>Archive</Button>
+                        <Button size="sm" variant="ghost" onClick={() => void run(resolve.mutate({ id: n.id, action: 'dismissed' }))}>Dismiss</Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PageState>
+        </Panel>
 
-          {/* ── Phase 8: learning memory (Idea 79) — read-only strength bars ── */}
-          <h3 style={{ fontSize: '0.9rem', margin: '1.5rem 0 0.5rem' }}>🧠 Learning memory ({memory.length})</h3>
-          {memory.length === 0 ? (
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              No memory yet — quiz answers, tutor turns, reviews and note views build it up over time.
-            </p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-              {memory.slice(0, 12).map((m) => (
-                <div key={m.concept_id} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.75rem' }}>
-                  <span style={{ minWidth: 150 }}>{m.concept}</span>
-                  <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'var(--muted, #e5e7eb)', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${m.strength * 100}%`, background: strengthColor(m.strength), transition: 'width 0.4s' }} />
-                  </div>
-                  <span style={{ color: 'var(--text-muted)', width: 34, textAlign: 'right' }}>{Math.round(m.strength * 100)}%</span>
-                </div>
-              ))}
-            </div>
-          )}
+        <Panel title="Learning memory" description="How strongly each concept is remembered. Read-only; it builds up as you study.">
+          <PageState
+            request={memory}
+            what="learning memory"
+            skeleton={ListSkeleton}
+            empty={{ title: 'No memory yet', description: 'Quiz answers, tutor turns, reviews and note views build it up over time.' }}
+          >
+            {(list) => (
+              <ul className="ig-items">
+                {list.slice(0, 12).map((m) => {
+                  const pct = Math.round(m.strength * 100);
+                  return (
+                    <li key={m.concept_id} className="ig-memory">
+                      <span className="ig-memory-name">{m.concept}</span>
+                      <Meter value={pct} label={`${m.concept} strength`} tone={meterTone(pct)} />
+                      <span className="ig-small ig-num">{pct}%</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </PageState>
+        </Panel>
+      </div>
 
-          {/* ── Quick fix actions per signal (phrase 70) ── */}
-          {health.signals.orphans.document_ids.length > 0 && (
-            <div style={{ marginTop: '1rem', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-              Fix: review orphan docs —{' '}
-              {health.signals.orphans.document_ids.slice(0, 5).map((id) => (
-                <button key={id} type="button" className="btn btn-sm btn-ghost" style={{ marginRight: '0.3rem' }} onClick={() => openDoc(id)}>
-                  #{id}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+      <SectionHeader title="Search index" description="Check that semantic search still matches your notes, and move to another embedding model safely." />
+      <div className="ig-grid-2 ig-top">
+        <IndexIntegrityCard />
+        <EmbeddingSpacesCard />
+      </div>
     </div>
   );
 };

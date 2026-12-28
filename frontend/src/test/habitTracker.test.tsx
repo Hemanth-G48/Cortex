@@ -65,19 +65,19 @@ describe('GamifiedHabitTracker page', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the cinematic header with the app title', () => {
+  it('is header-less: the hub supplies the page h1 (no cinematic banner of its own)', () => {
     renderPage();
-    expect(screen.getByText('Gamified Habit Tracker')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByText('Gamified Habit Tracker')).not.toBeInTheDocument();
   });
 
   it('renders the sidebar widgets', async () => {
     renderPage();
     expect(await screen.findByText('Status Window')).toBeInTheDocument();
     expect(await screen.findByText('Total XP')).toBeInTheDocument();
-    expect(screen.getByText('Keep going! 💪')).toBeInTheDocument();
-    expect(screen.getByText('Pomodoro Timer')).toBeInTheDocument();
+    expect(await screen.findByText('Pomodoro Timer')).toBeInTheDocument();
     expect(screen.getByText('Rewards')).toBeInTheDocument();
-    expect(screen.getByText('Claim Reward')).toBeInTheDocument();
+    expect(await screen.findByText('Claim Reward')).toBeInTheDocument();
   });
 
   it('renders Row 1: quick actions, progress bars and life areas', async () => {

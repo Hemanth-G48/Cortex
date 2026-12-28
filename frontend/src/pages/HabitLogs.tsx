@@ -1,339 +1,255 @@
-import { useCallback, useEffect, useState } from 'react';
-import { EditIcon, VaultHeader } from '../components/vault';
-import { useToast } from '../hooks/useToast';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Badge, Button, Checkbox, DateInput, Dialog, Field, IconButton, Input, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm } from '../design/ui';
+import { ArrowDown, ArrowUp, GripVertical, Pencil, Trash2 } from '../design/icons';
+import { PageState } from '../app/PageState';
+import { useRequest } from '../data/useRequest';
+import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
-import type { Habit, HabitLog, HabitStats } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
+import type { HabitLog } from '../services/api';
+import { useHabits } from '../components/habits/habitData';
+import '../components/habits/habits.css';
 
-interface EditingLog {
-  id: number;
-  habit_id: number;
-  date: string;
-  count: number;
-  completed: boolean;
-}
+interface EditingLog { id: number; habit_id: number; date: string; count: number; completed: boolean }
 
+const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+/** Newest day first; within a day the saved drag order wins (sort_order), then the log id. */
+const sortLogs = (l: HabitLog[]) =>
+  [...l].sort((a, b) => b.date.localeCompare(a.date) || (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
+
+const LogsSkeleton = () => (
+  <div className="hb-page" aria-busy="true">
+    <span role="status" className="ds-sr-only">Loading habits…</span>
+    <div className="hb-panel hb-skeleton-rows">{[0, 1, 2].map((i) => <Skeleton key={i} height="2.5rem" />)}</div>
+  </div>
+);
+
+/** Logs tab: every day a habit was logged; edit a day, delete it, or reorder entries within a day. */
 export const HabitLogs = () => {
-  const { toast } = useToast();
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [logs, setLogs] = useState<HabitLog[]>([]);
-  const [stats, setStats] = useState<HabitStats | null>(null);
+  const habits = useHabits();
+  const [params] = useSearchParams();
+  const [picked, setPicked] = useState<number | null>(null);
+  const wanted = Number(params.get('habit')) || null;
+
+  return (
+    <div className="hb-page">
+      <PageState
+        request={habits}
+        what="habits"
+        skeleton={<LogsSkeleton />}
+        empty={{ title: 'No habits yet', description: 'Create a habit on the Today tab, then its log history shows up here.' }}
+      >
+        {(list) => {
+          const selectedId = list.find((h) => h.id === picked)?.id ?? list.find((h) => h.id === wanted)?.id ?? list[0]?.id ?? null;
+          const selected = list.find((h) => h.id === selectedId) ?? null;
+          return (
+            <>
+              <div className="hb-toolbar">
+                <Field label="Habit" className="hb-picker">
+                  <Select aria-label="Select habit" value={selectedId ?? ''} onChange={(e) => setPicked(Number(e.target.value))}>
+                    {list.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+                  </Select>
+                </Field>
+              </div>
+              {selected && <LogsFor key={selected.id} habitId={selected.id} habitName={selected.name} streak={selected.current_streak} />}
+            </>
+          );
+        }}
+      </PageState>
+    </div>
+  );
+};
+
+interface LogsForProps { habitId: number; habitName: string; streak: number }
+
+const LogsFor = ({ habitId, habitName, streak }: LogsForProps) => {
+  const confirm = useConfirm();
+  const logsKey = ['habits', habitId, 'logs'];
+  const logs = useRequest<HabitLog[]>(logsKey, () => endpoints.habits.logs(habitId).then(sortLogs));
+  const stats = useRequest(['habits', habitId, 'stats'], () => endpoints.habits.stats(habitId));
   const [editing, setEditing] = useState<EditingLog | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Defect #54: drag-and-drop row order, persisted via POST /habit-logs/reorder.
   const [dragId, setDragId] = useState<number | null>(null);
-  const [dragOverId, setDragOverId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
 
-  const loadHabits = useCallback(() => {
-    endpoints.habits.list().then((h) => {
-      setHabits(h);
-      setSelectedId((cur) => cur ?? h[0]?.id ?? null);
-    }).catch(() => setError('Failed to load habits'));
-  }, []);
+  const refresh = [['habits']];
+  const save = useMutation(
+    (e: EditingLog) => endpoints.habits.updateLog(e.id, { habit_id: e.habit_id, date: e.date, count: e.count, completed: e.completed }),
+    { invalidate: refresh, success: 'Log updated', error: "Couldn't update the log" },
+  );
+  const del = useMutation((log: HabitLog) => endpoints.habits.deleteLog(log.id), {
+    invalidate: refresh,
+    success: 'Log deleted',
+    error: "Couldn't delete the log",
+  });
+  const reorder = useMutation((v: { ids: number[]; day: string }) => endpoints.habits.reorder(v.ids), {
+    invalidate: refresh,
+    error: "Couldn't save the new order",
+    optimistic: {
+      key: logsKey,
+      update: (prev: HabitLog[], v: { ids: number[]; day: string }) =>
+        sortLogs(prev.map((l) => (l.date === v.day ? { ...l, sort_order: v.ids.indexOf(l.id) } : l))),
+    },
+  });
 
-  useEffect(() => { loadHabits(); }, [loadHabits]);
+  const list = useMemo(() => logs.data ?? [], [logs.data]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, HabitLog[]>();
+    for (const l of list) m.set(l.date, [...(m.get(l.date) ?? []), l]);
+    return m;
+  }, [list]);
 
-  const loadLogs = useCallback((habitId: number) => {
-    setError(null);
-    endpoints.habits.logs(habitId)
-      .then((l) =>
-        setLogs(
-          // Newest day first; within a day the persisted visual order wins
-          // (sort_order), falling back to the log id.
-          [...l].sort(
-            (a, b) =>
-              b.date.localeCompare(a.date) ||
-              (a.sort_order ?? 0) - (b.sort_order ?? 0) ||
-              a.id - b.id,
-          ),
-        ),
-      )
-      .catch(() => setError('Failed to load logs'));
-    endpoints.habits.stats(habitId).then(setStats).catch(() => {});
-  }, []);
+  const persist = (day: string, ordered: HabitLog[]) => void reorder.mutate({ day, ids: ordered.map((l) => l.id) });
 
-  useEffect(() => {
-    if (selectedId != null) loadLogs(selectedId);
-  }, [selectedId, loadLogs]);
-
-  const selectedHabit = habits.find((h) => h.id === selectedId) ?? null;
-
-  const saveEdit = async () => {
-    if (!editing || !editing.date || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await endpoints.habits.updateLog(editing.id, {
-        habit_id: editing.habit_id,
-        date: editing.date,
-        count: editing.count,
-        completed: editing.completed,
-      });
-      setEditing(null);
-      loadHabits();
-      loadLogs(editing.habit_id);
-      toast('Log updated', 'success');
-    } catch {
-      setError('Failed to update log');
-      toast('Could not update log', 'error');
-    } finally {
-      setSaving(false);
-    }
+  const move = (log: HabitLog, offset: -1 | 1) => {
+    const day = [...(byDay.get(log.date) ?? [])];
+    const from = day.indexOf(log);
+    const to = from + offset;
+    if (to < 0 || to >= day.length) return;
+    day.splice(to, 0, day.splice(from, 1)[0]);
+    persist(log.date, day);
   };
 
-  const remove = (log: HabitLog) => {
-    if (!confirmDelete('this habit log')) return;
-    setError(null);
-    endpoints.habits.deleteLog(log.id)
-      .then(() => {
-        toast('Log deleted', 'info');
-        loadHabits();
-        if (selectedId != null) loadLogs(selectedId);
-      })
-      .catch(() => { setError('Failed to delete log'); toast('Could not delete log', 'error'); });
-  };
-
-  /** Persist a within-day reorder (the backend stores one order per day). */
-  const persistOrder = (reordered: HabitLog[], day: string) => {
-    const ids = reordered.filter((l) => l.date === day).map((l) => l.id);
-    endpoints.habits.reorder(ids)
-      .then(() => {
-        setLogs(reordered.map((l) =>
-          l.date === day ? { ...l, sort_order: ids.indexOf(l.id) } : l,
-        ));
-      })
-      .catch(() => {
-        setError('Failed to save the new order');
-        if (selectedId != null) loadLogs(selectedId);
-      });
-  };
-
-  const handleDrop = (target: HabitLog) => {
+  const drop = (target: HabitLog) => {
     const fromId = dragId;
     setDragId(null);
-    setDragOverId(null);
-    if (fromId == null || fromId === target.id) return;
-    const from = logs.find((l) => l.id === fromId);
-    if (!from) return;
-    // The backend orders logs within a day column — reject cross-day moves.
-    if (from.date !== target.date) return;
-    const next = [...logs];
-    next.splice(next.indexOf(from), 1);
-    next.splice(next.indexOf(target), 0, from);
-    persistOrder(next, target.date);
+    setOverId(null);
+    const from = list.find((l) => l.id === fromId);
+    // The backend orders logs within a day, so a cross-day drop is ignored.
+    if (!from || from.id === target.id || from.date !== target.date) return;
+    const day = [...(byDay.get(target.date) ?? [])];
+    day.splice(day.indexOf(from), 1);
+    day.splice(day.indexOf(target), 0, from);
+    persist(target.date, day);
   };
 
-  /** Keyboard alternative to drag: swap a row with its neighbour on the same day. */
-  const moveRow = (log: HabitLog, offset: -1 | 1) => {
-    const day = logs.filter((l) => l.date === log.date);
-    const neighbour = day[day.indexOf(log) + offset];
-    if (!neighbour) return;
-    const next = [...logs];
-    const a = next.indexOf(log);
-    const b = next.indexOf(neighbour);
-    next[a] = neighbour;
-    next[b] = log;
-    persistOrder(next, log.date);
+  const remove = async (log: HabitLog) => {
+    const ok = await confirm({
+      title: `Delete the ${formatDate(log.date)} log?`,
+      message: `This removes that entry from ${habitName}'s history and may change its streak.`,
+      confirmLabel: 'Delete log',
+      tone: 'danger',
+    });
+    if (ok) void del.mutate(log);
   };
 
-  const formatDate = (iso: string) => {
-    const d = new Date(`${iso}T00:00:00`);
-    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const submitEdit = async () => {
+    if (!editing || !editing.date || save.isPending) return;
+    const res = await save.mutate(editing);
+    if (res.ok) setEditing(null);
   };
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
-      <VaultHeader title="Habit Logs" />
-      <div style={{ padding: 16 }}>
-
-        {error && (
-          <div style={{ padding: '10px 14px', marginBottom: 16, borderRadius: 6, border: '1px solid var(--habit-red)', color: 'var(--habit-red)', fontSize: 13 }}>
-            {error}
-          </div>
+    <>
+      <div className="hb-stats">
+        {stats.data ? (
+          <>
+            <StatCard label="Records this month" value={stats.data.records_this_month} />
+            <StatCard label="Days missed" value={stats.data.days_missed} />
+            <StatCard label="Current streak" value={`${streak}d`} />
+            {stats.data.is_new_record && <StatCard label="Status" value="New record" />}
+          </>
+        ) : (
+          <>
+            <StatCard label="Records this month" value={stats.status === 'error' ? 'Not available' : ''} loading={stats.status !== 'error'} />
+            <StatCard label="Current streak" value={`${streak}d`} />
+          </>
         )}
-
-        {/* Habit selector */}
-        <div style={{ marginBottom: 16 }}>
-          <label className="vault-muted" style={{ display: 'block', marginBottom: 6 }}>Habit</label>
-          <select
-            aria-label="Select habit"
-            value={selectedId ?? ''}
-            onChange={(e) => {
-              setEditing(null);
-              setSelectedId(e.target.value ? Number(e.target.value) : null);
-            }}
-            style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-card)', color: 'var(--vault-text-primary)', minWidth: 240 }}
-          >
-            {habits.map((h) => (
-              <option key={h.id} value={h.id}>{h.name}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Stats strip for the selected habit */}
-        {selectedHabit && stats && (
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
-            <div className="vault-card" style={{ minWidth: 140 }}>
-              <div className="vault-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>Records this month</div>
-              <div className="vault-title" style={{ fontSize: 28 }}>{stats.records_this_month}</div>
-            </div>
-            <div className="vault-card" style={{ minWidth: 140 }}>
-              <div className="vault-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>Days missed</div>
-              <div className="vault-title" style={{ fontSize: 28, color: 'var(--habit-orange)' }}>{stats.days_missed}</div>
-            </div>
-            <div className="vault-card" style={{ minWidth: 140 }}>
-              <div className="vault-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>Current streak</div>
-              <div className="vault-title" style={{ fontSize: 28, color: `var(--habit-${selectedHabit.color_theme})` }}>{selectedHabit.current_streak}d</div>
-            </div>
-            {stats.is_new_record && (
-              <div className="vault-card" style={{ minWidth: 140, borderColor: 'var(--habit-red)' }}>
-                <div className="vault-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</div>
-                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--habit-red)' }}>🏆 New record</div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Log history table */}
-        <div className="vault-card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--vault-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="vault-heading" style={{ fontSize: 15 }}>
-              {selectedHabit ? `Log history · ${selectedHabit.name}` : 'Log history'}
-            </span>
-            <span className="vault-muted">{logs.length} entries</span>
-          </div>
-
-          {logs.length === 0 && (
-            <div className="vault-muted" style={{ padding: '24px 16px' }}>No logs for this habit yet.</div>
-          )}
-
-          {logs.length > 0 && (
-            <table className="data-table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th aria-label="Drag handle" />
-                  <th>Date</th>
-                  <th>Count</th>
-                  <th>Completed</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((log) => {
-                  const isEditingThis = editing?.id === log.id;
-                  return (
-                    <tr
-                      key={log.id}
-                      draggable={!isEditingThis}
-                      onDragStart={() => setDragId(log.id)}
-                      onDragOver={(e) => { e.preventDefault(); setDragOverId(log.id); }}
-                      onDragLeave={() => setDragOverId((cur) => (cur === log.id ? null : cur))}
-                      onDrop={(e) => { e.preventDefault(); handleDrop(log); }}
-                      onDragEnd={() => { setDragId(null); setDragOverId(null); }}
-                      style={{
-                        opacity: dragId === log.id ? 0.4 : 1,
-                        boxShadow: dragOverId === log.id && dragId !== log.id
-                          ? 'inset 0 2px 0 var(--habit-blue)'
-                          : undefined,
-                        cursor: isEditingThis ? 'default' : 'grab',
-                      }}
-                    >
-                      <td style={{ width: 24, color: 'var(--vault-text-muted)' }} aria-hidden="true">⠿</td>
-                      <td>
-                        {isEditingThis ? (
-                          <input
-                            type="date"
-                            value={editing.date}
-                            onChange={(e) => setEditing({ ...editing, date: e.target.value })}
-                            style={{ padding: '5px 8px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}
-                          />
-                        ) : (
-                          formatDate(log.date)
-                        )}
-                      </td>
-                      <td>
-                        {isEditingThis ? (
-                          <input
-                            type="number"
-                            min={0}
-                            value={editing.count}
-                            onChange={(e) => setEditing({ ...editing, count: Math.max(0, Number(e.target.value) || 0) })}
-                            style={{ width: 70, padding: '5px 8px', borderRadius: 6, border: '1px solid var(--vault-border)', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}
-                          />
-                        ) : (
-                          log.count
-                        )}
-                      </td>
-                      <td>
-                        {isEditingThis ? (
-                          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
-                            <input
-                              type="checkbox"
-                              checked={editing.completed}
-                              onChange={(e) => setEditing({ ...editing, completed: e.target.checked })}
-                              style={{ accentColor: 'var(--success-teal)', width: 16, height: 16, cursor: 'pointer' }}
-                            />
-                            <span className="vault-muted">Completed</span>
-                          </label>
-                        ) : (
-                          <span style={{ color: log.completed ? 'var(--success-teal)' : 'var(--vault-text-muted)' }}>
-                            {log.completed ? '✓ Yes' : '✗ No'}
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {isEditingThis ? (
-                          <>
-                            <button className="btn-complete" onClick={saveEdit} disabled={saving} style={{ marginRight: 6 }}>
-                              {saving ? 'Saving…' : 'Save'}
-                            </button>
-                            <button className="btn-complete" onClick={() => setEditing(null)}>Cancel</button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => moveRow(log, -1)}
-                              disabled={logs.filter((l) => l.date === log.date)[0] === log}
-                              aria-label={`Move up ${formatDate(log.date)} log`}
-                              style={{ background: 'none', border: '1px solid var(--vault-border)', borderRadius: 6, color: 'var(--vault-text-muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '4px 6px', marginRight: 6 }}
-                            >
-                              ▲
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveRow(log, 1)}
-                              disabled={logs.filter((l) => l.date === log.date).at(-1) === log}
-                              aria-label={`Move down ${formatDate(log.date)} log`}
-                              style={{ background: 'none', border: '1px solid var(--vault-border)', borderRadius: 6, color: 'var(--vault-text-muted)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '4px 6px', marginRight: 6 }}
-                            >
-                              ▼
-                            </button>
-                            <EditIcon
-                              onClick={() => setEditing({ id: log.id, habit_id: log.habit_id, date: log.date, count: log.count, completed: log.completed })}
-                              title={`Edit log ${formatDate(log.date)}`}
-                            />
-                            <button
-                              onClick={() => remove(log)}
-                              title="Delete log"
-                              aria-label={`Delete log ${formatDate(log.date)}`}
-                              style={{ background: 'none', border: '1px solid var(--vault-border)', borderRadius: 6, color: 'var(--habit-red)', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '4px 6px', marginLeft: 6 }}
-                            >
-                              🗑
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
       </div>
-    </div>
+
+      <section className="hb-panel hb-panel-flush hb-logs" aria-label={`Log history for ${habitName}`}>
+        <div className="hb-logs-head">
+          <SectionHeader level={2} title={`Log history · ${habitName}`} />
+          <span className="hb-logs-count">{list.length} {list.length === 1 ? 'entry' : 'entries'}</span>
+        </div>
+        <PageState
+          request={logs}
+          what="logs"
+          skeleton={<div className="hb-skeleton-rows hb-panel">{[0, 1, 2].map((i) => <Skeleton key={i} height="2rem" />)}</div>}
+          empty={{ title: 'No logs for this habit yet', description: 'Log it from the Today tab and each day shows up here.' }}
+        >
+          {() => (
+            <>
+              <Table
+                caption={`Log history for ${habitName}`}
+                density="comfortable"
+                rows={list}
+                rowKey={(log) => log.id}
+                rowProps={(log) => ({
+                  className: `hb-logrow${dragId === log.id ? ' is-dragging' : ''}${overId === log.id && dragId !== log.id ? ' is-over' : ''}`,
+                  draggable: true,
+                  onDragStart: () => setDragId(log.id),
+                  onDragOver: (e) => { e.preventDefault(); setOverId(log.id); },
+                  onDragLeave: () => setOverId((cur) => (cur === log.id ? null : cur)),
+                  onDrop: (e) => { e.preventDefault(); drop(log); },
+                  onDragEnd: () => { setDragId(null); setOverId(null); },
+                })}
+                columns={[
+                  { id: 'handle', header: <span className="ds-sr-only">Drag handle</span>, width: '2rem', cell: () => <GripVertical className="hb-handle" size={14} aria-hidden="true" /> },
+                  { id: 'date', header: 'Date', cell: (log) => formatDate(log.date) },
+                  { id: 'count', header: 'Count', cell: (log) => log.count },
+                  { id: 'completed', header: 'Completed', cell: (log) => <Badge tone={log.completed ? 'success' : 'neutral'} icon={false}>{log.completed ? 'Completed' : 'Not completed'}</Badge> },
+                  {
+                    id: 'actions',
+                    header: 'Actions',
+                    align: 'end',
+                    cell: (log) => {
+                      const day = byDay.get(log.date) ?? [];
+                      const label = formatDate(log.date);
+                      return (
+                        <div className="hb-logactions">
+                          <IconButton aria-label={`Move up ${label} log`} disabled={day[0] === log || reorder.isPending} onClick={() => move(log, -1)}>
+                            <ArrowUp size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Move down ${label} log`} disabled={day.at(-1) === log || reorder.isPending} onClick={() => move(log, 1)}>
+                            <ArrowDown size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Edit log ${label}`} title="Edit log" onClick={() => setEditing({ id: log.id, habit_id: log.habit_id, date: log.date, count: log.count, completed: log.completed })}>
+                            <Pencil size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Delete log ${label}`} title="Delete log" onClick={() => void remove(log)}>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </IconButton>
+                        </div>
+                      );
+                    },
+                  },
+                ]}
+              />
+              <p className="hb-hint">Drag a row, or use the arrows, to reorder entries within the same day.</p>
+            </>
+          )}
+        </PageState>
+      </section>
+
+      {editing && (
+        <Dialog
+          open
+          title="Edit log"
+          description={`${habitName} · ${formatDate(editing.date)}`}
+          onClose={() => setEditing(null)}
+          busy={save.isPending}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setEditing(null)} disabled={save.isPending}>Cancel</Button>
+              <Button variant="primary" onClick={() => void submitEdit()} loading={save.isPending} disabled={!editing.date}>Save</Button>
+            </>
+          }
+        >
+          <form className="hb-form" onSubmit={(e) => { e.preventDefault(); void submitEdit(); }} noValidate>
+            <div className="hb-form-grid">
+              <Field label="Date" error={editing.date ? undefined : 'Pick a date.'}>
+                <DateInput value={editing.date} onChange={(e) => setEditing({ ...editing, date: e.target.value })} />
+              </Field>
+              <Field label="Count">
+                <Input type="number" min={0} value={editing.count} onChange={(e) => setEditing({ ...editing, count: Math.max(0, Number(e.target.value) || 0) })} />
+              </Field>
+            </div>
+            <Checkbox label="Completed" checked={editing.completed} onChange={(e) => setEditing({ ...editing, completed: e.target.checked })} />
+            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+          </form>
+        </Dialog>
+      )}
+    </>
   );
 };

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SyllabusImport } from '../pages/SyllabusImport';
+import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => {
   return {
@@ -129,16 +130,16 @@ describe('SyllabusImport page — Phase 5 subject flow', () => {
     renderPage();
     const textarea = screen.getByPlaceholderText('Paste your syllabus text here...');
     fireEvent.change(textarea, { target: { value: 'Data Structures syllabus with an arrays unit.' } });
-    fireEvent.click(screen.getByText('✨ Parse Syllabus into a Subject'));
+    fireEvent.click(screen.getByRole('button', { name: 'Parse syllabus' }));
 
     await waitFor(() => expect(screen.getByText('Data Structures')).toBeInTheDocument());
-    expect(screen.getByText('proposed')).toBeInTheDocument();
+    expect(screen.getByText('Proposed')).toBeInTheDocument();
     expect(screen.getByText(/Spring 2026/)).toBeInTheDocument();
     // parsed-syllabus preview (units + topics)
     expect(screen.getByText('Arrays')).toBeInTheDocument();
     expect(screen.getByText('Dynamic arrays')).toBeInTheDocument();
     // review step — edit name before any DB write
-    const nameInput = screen.getByLabelText('Name');
+    const nameInput = screen.getByLabelText(/^Name/);
     fireEvent.change(nameInput, { target: { value: 'Data Structures II' } });
   });
 
@@ -146,26 +147,26 @@ describe('SyllabusImport page — Phase 5 subject flow', () => {
     renderPage();
     const textarea = screen.getByPlaceholderText('Paste your syllabus text here...');
     fireEvent.change(textarea, { target: { value: 'Data Structures syllabus.' } });
-    fireEvent.click(screen.getByText('✨ Parse Syllabus into a Subject'));
+    fireEvent.click(screen.getByRole('button', { name: 'Parse syllabus' }));
 
-    await waitFor(() => expect(screen.getByText('proposed')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('✅ Confirm & Create Subject'));
+    await waitFor(() => expect(screen.getByText('Proposed')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and create subject' }));
 
-    await waitFor(() => expect(screen.getByText('Open Subject Workspace →')).toBeInTheDocument());
-    expect(screen.getByText('confirmed')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Open subject workspace')).toBeInTheDocument());
+    expect(screen.getByText('Confirmed')).toBeInTheDocument();
   });
 
   it('rejects a proposal without writing curriculum rows', async () => {
     renderPage();
     const textarea = screen.getByPlaceholderText('Paste your syllabus text here...');
     fireEvent.change(textarea, { target: { value: 'Data Structures syllabus.' } });
-    fireEvent.click(screen.getByText('✨ Parse Syllabus into a Subject'));
+    fireEvent.click(screen.getByRole('button', { name: 'Parse syllabus' }));
 
-    await waitFor(() => expect(screen.getByText('proposed')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Proposed')).toBeInTheDocument());
     fireEvent.click(screen.getByText('Reject'));
 
-    await waitFor(() => expect(screen.getByText('rejected')).toBeInTheDocument());
-    expect(screen.getByText('↻ Try a different syllabus')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Rejected')).toBeInTheDocument());
+    expect(screen.getByText('Try a different syllabus')).toBeInTheDocument();
   });
 });
 
@@ -176,10 +177,10 @@ describe('SyllabusImport page — legacy assignments flow', () => {
 
   it('extracts assignments from pasted text via the legacy mode', async () => {
     renderPage();
-    fireEvent.click(screen.getByText('📝 Extract Assignments (legacy)'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Assignments only' }));
     const textarea = screen.getByPlaceholderText('Paste your syllabus text here...');
     fireEvent.change(textarea, { target: { value: 'English 101 syllabus with an essay due in February.' } });
-    fireEvent.click(screen.getByText('✨ Extract Assignments'));
+    fireEvent.click(screen.getByRole('button', { name: 'Extract assignments' }));
 
     await waitFor(() => expect(screen.getByText('Found 2 assignments')).toBeInTheDocument());
     expect(screen.getByText('Essay 1: Personal Narrative')).toBeInTheDocument();
@@ -188,13 +189,13 @@ describe('SyllabusImport page — legacy assignments flow', () => {
 
   it('imports all extracted assignments', async () => {
     renderPage();
-    fireEvent.click(screen.getByText('📝 Extract Assignments (legacy)'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Assignments only' }));
     const textarea = screen.getByPlaceholderText('Paste your syllabus text here...');
     fireEvent.change(textarea, { target: { value: 'Some syllabus text.' } });
-    fireEvent.click(screen.getByText('✨ Extract Assignments'));
+    fireEvent.click(screen.getByRole('button', { name: 'Extract assignments' }));
 
     await waitFor(() => expect(screen.getByText('Found 2 assignments')).toBeInTheDocument());
-    fireEvent.click(screen.getByText('＋ Add All to Assignments'));
-    await waitFor(() => expect(screen.getByText('✅ Imported!')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Add all to Assignments' }));
+    await waitFor(() => expect(endpoints.assignments.create).toHaveBeenCalledTimes(2));
   });
 });

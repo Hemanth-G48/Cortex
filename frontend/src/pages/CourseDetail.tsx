@@ -1,1060 +1,405 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import type { CSSProperties } from 'react';
-import { Header } from '../components/layout/Header';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Page } from '../app/Page';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useDocumentTitle } from '../app/useRouteMeta';
+import { invalidate } from '../data/cache';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Breadcrumb, Button, EmptyState, ErrorState, LoadingState, SectionHeader, Skeleton, StatCard, Table, useConfirm, useToast, type Column } from '../design/ui';
+import { CircleAlert, CircleCheck, Info, RefreshCw } from '../design/icons';
+import { CourseDialog } from '../components/courses/CourseDialog';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
-import { KnowledgeGraphCanvas } from '../components/kb/KnowledgeGraphCanvas';
-import { KIND_COLORS } from '../components/kb/graphConstants';
-import { GapCard, GapHistoryView, GapPathPhaseView, LevelBadge } from '../components/kb/GapAnalysisComponents';
-import { useGapNote } from '../hooks/useGapNote';
+import { GapHistoryView } from '../components/shared/GapAnalysisComponents';
+import { KIND_COLORS } from '../components/shared/graphConstants';
+import { DocumentRow } from '../components/courses/DocumentRow';
+import { GapReport } from '../components/courses/GapReport';
+import { DocLink, TopicNodeView } from '../components/courses/TopicTree';
+import { formatDate, formatDuration, formatTime, plural, SOURCE_LABEL, sourceOf, statusTone } from '../components/courses/courseSource';
 import { endpoints } from '../services/api';
-import { activateOnKey } from '../utils/keyboard';
-import type {
-  CourseContentResponse,
-  CourseDocument,
-  CourseGapsResponse,
-  CourseTopicNode,
-  GapHistorySnapshot,
-} from '../services/api';
+import type { CourseClassroomAssignment, CourseContentResponse, CourseGapsResponse, GapHistoryResponse, KbHealth } from '../services/api';
+import '../components/courses/courses.css';
 
-// No notice-warning rule exists in the CSS (SH-02). Colours are set here, on this page only.
-// Default applied by the orchestrator, owner not yet decided: warning variant.
-const WARNING_NOTICE_STYLE: CSSProperties = {
-  background: 'var(--warning-muted)',
-  borderColor: 'var(--warning)',
-  color: 'var(--warning)',
-};
+// The graph pulls in sigma and graphology: load it only when a course page is opened.
+const KnowledgeGraphCanvas = lazy(() => import('../components/shared/KnowledgeGraphCanvas').then((m) => ({ default: m.KnowledgeGraphCanvas })));
 
-const formatTime = (iso?: string | null) => {
-  if (!iso) return 'never';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? 'unknown' : d.toLocaleString();
-};
+type Result = { kind: 'success' | 'info' | 'error'; text: string };
+const RESULT_ICON = { success: CircleCheck, info: Info, error: CircleAlert } as const;
 
-const formatDuration = (seconds?: number | null) => {
-  if (!seconds) return null;
-  const mins = Math.round(seconds / 60);
-  if (mins < 1) return '< 1 min';
-  if (mins < 60) return `${mins} min`;
-  const hrs = Math.floor(mins / 60);
-  const remainMins = mins % 60;
-  return remainMins > 0 ? `${hrs}h ${remainMins}m` : `${hrs}h`;
-};
-
-const formatDate = (iso?: string | null) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString();
-};
-
-const docTypeIcon = (type: string) => {
-  switch (type) {
-    case 'md': return '📝';
-    case 'pdf': return '📄';
-    case 'txt': return '📃';
-    case 'docx': return '📋';
-    default: return '📄';
-  }
-};
-
-/** Compact document card used inside topic nodes. */
-const DocMiniCard = ({ doc, onOpen }: { doc: CourseDocument; onOpen: (id: number) => void }) => (
-  <div
-    className="course-doc-mini"
-    onClick={() => onOpen(doc.id)}
-    onKeyDown={activateOnKey(() => onOpen(doc.id))}
-    role="button"
-    tabIndex={0}
-  >
-    <span className="document-icon">{docTypeIcon(doc.doc_type)}</span>
-    <div className="course-doc-mini-body">
-      <span className="course-doc-mini-title">{doc.title}</span>
-      <span className="course-doc-mini-meta">
-        {doc.char_count > 0 && <span>{doc.char_count.toLocaleString()} chars</span>}
-        {doc.reading_time_seconds && <span>⏱ {formatDuration(doc.reading_time_seconds)}</span>}
-        {doc.quality_score != null && <span>⭐ {Math.round(doc.quality_score * 100)}%</span>}
-      </span>
-    </div>
-  </div>
-);
-
-/** Recursive topic/subtopic node with the documents that cover it. */
-interface TopicNodeProps {
-  node: CourseTopicNode;
-  expanded: Set<string>;
-  onToggle: (id: string) => void;
-  onOpenDoc: (id: number) => void;
-  // Breadcrumb of the nearest folder-derived ancestor (folder topics only).
-  folderPath?: string | null;
-}
-
-const TopicNodeView = ({ node, expanded, onToggle, onOpenDoc, folderPath = null }: TopicNodeProps) => {
-  const isOpen = expanded.has(node.id);
-  const hasChildren = node.children.length > 0;
-  // Folder topics show their vault path (``Memory`` → ``Memory / Virtual
-  // Memory``); heading topics keep the tree path from the nearest folder.
-  const isFolder = node.origin === 'folder';
-  const nodeFolderPath = isFolder
-    ? (folderPath ? `${folderPath} / ${node.name}` : node.name)
-    : folderPath;
-  return (
-    <div className={`course-topic-node level-${Math.min(node.level, 3)}`}>
-      <div
-        className="course-topic-row"
-        onClick={() => onToggle(node.id)}
-        onKeyDown={activateOnKey(() => onToggle(node.id))}
-        role="button"
-        tabIndex={0}
-        aria-expanded={isOpen}
-      >
-        <span className="topic-caret">{isOpen ? '▾' : '▸'}</span>
-        <span className="topic-icon">{isFolder ? '📁' : '📖'}</span>
-        <span className="topic-name">{node.name}</span>
-        {isFolder && nodeFolderPath && nodeFolderPath !== node.name && (
-          <span className="topic-breadcrumb" title={`Vault folder: ${nodeFolderPath}`}>
-            {nodeFolderPath}
-          </span>
-        )}
-        <span className="badge badge-info">{node.documents.length} doc{node.documents.length === 1 ? '' : 's'}</span>
-        {hasChildren && <span className="badge badge-muted">{node.children.length} sub{node.children.length === 1 ? '' : 's'}</span>}
-      </div>
-      {isOpen && (
-        <div className="course-topic-children">
-          {node.documents.map((doc) => (
-            <DocMiniCard key={doc.id} doc={doc} onOpen={onOpenDoc} />
-          ))}
-          {node.children.map((child) => (
-            <TopicNodeView
-              key={child.id}
-              node={child}
-              expanded={expanded}
-              onToggle={onToggle}
-              onOpenDoc={onOpenDoc}
-              folderPath={nodeFolderPath}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
+/** One course: its Second Brain content, gap analysis, Classroom assignments and details. */
 export const CourseDetail = () => {
   const { id } = useParams<{ id: string }>();
+  const courseId = Number(id);
+  const valid = Number.isInteger(courseId) && courseId > 0;
   const navigate = useNavigate();
-  const [content, setContent] = useState<CourseContentResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  // Gap analysis
-  const [gaps, setGaps] = useState<CourseGapsResponse | null>(null);
-  const [gapsOpen, setGapsOpen] = useState(false);
-  const [gapsLoading, setGapsLoading] = useState(false);
-  const [gapsError, setGapsError] = useState<string | null>(null);
-  const [openGap, setOpenGap] = useState<string | null>(null);
-  const [gapsHistory, setGapsHistory] = useState<GapHistorySnapshot[] | null>(null);
-  const [gapsHistoryOpen, setGapsHistoryOpen] = useState(false);
-  const [gapsHistoryLoading, setGapsHistoryLoading] = useState(false);
-  const [gapsHistoryError, setGapsHistoryError] = useState<string | null>(null);
-  const { noteBusy, noteError, createNote, clearNoteError } = useGapNote();
+  const content = useRequest<CourseContentResponse>(['course', courseId, 'content'], () => endpoints.courses.content(courseId), { enabled: valid });
+  useDocumentTitle(content.data?.course.title);
 
-  // Resync
-  const [resyncing, setResyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
-
-  const [health, setHealth] = useState<{ stale_ids: number[] } | null>(null);
-  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
-  const [expandedDoc, setExpandedDoc] = useState<number | null>(null);
-  // Only auto-expand top-level topics on the very first load — never on reload
-  // (which would undo the user's collapse choices).
-  const didAutoExpandRef = useRef(false);
-
-  const loadContent = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await endpoints.courses.content(parseInt(id, 10));
-      setContent(data);
-      // Health: badge stale/outdated documents in the list (defect #95).
-      try {
-        const h = await endpoints.kb.health();
-        setHealth({ stale_ids: h.signals.stale_notes.document_ids });
-      } catch { /* health endpoint optional — degrade gracefully */ }
-      // Auto-expand top-level topics so the topic → documents mapping is
-      // visible immediately (subtopics stay collapsed).
-      if (!didAutoExpandRef.current) {
-        didAutoExpandRef.current = true;
-        setExpandedTopics(new Set(data.second_brain.topics.map((t) => t.id)));
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => { void loadContent(); }, [loadContent]);
-
-  const loadGapsHistory = useCallback(async () => {
-    if (!id) return;
-    setGapsHistoryLoading(true);
-    setGapsHistoryError(null);
-    try {
-      const res = await endpoints.courses.gapHistory(parseInt(id, 10));
-      setGapsHistory(res.history ?? []);
-    } catch (e) {
-      setGapsHistoryError((e as Error).message);
-      setGapsHistory([]);
-    } finally {
-      setGapsHistoryLoading(false);
-    }
-  }, [id]);
-
-  const runGapAnalysis = async () => {
-    if (!id) return;
-    setGapsOpen(true);
-    setGapsLoading(true);
-    setGapsError(null);
-    clearNoteError();
-    try {
-      // Saved per course: returns the stored analysis (cached: true) or
-      // computes it once on the very first request (cached: false).
-      const data = await endpoints.courses.gaps(parseInt(id, 10));
-      setGaps(data);
-      // A fresh analysis may have been recorded — refresh an open history
-      // panel right away (a closed one refreshes via the freshness guard).
-      if (gapsHistoryOpen) void loadGapsHistory();
-    } catch (e) {
-      setGapsError((e as Error).message);
-      setGaps(null);
-    } finally {
-      setGapsLoading(false);
-    }
-  };
-
-  const reanalyzeGaps = async () => {
-    if (!id) return;
-    setGapsLoading(true);
-    setGapsError(null);
-    clearNoteError();
-    try {
-      // The explicit user action that recomputes — never done automatically.
-      const data = await endpoints.courses.analyzeGaps(parseInt(id, 10));
-      setGaps(data);
-      // Re-analyze records a new snapshot — refresh an open history panel
-      // right away (a closed one refreshes via the freshness guard).
-      if (gapsHistoryOpen) void loadGapsHistory();
-    } catch (e) {
-      setGapsError((e as Error).message);
-    } finally {
-      setGapsLoading(false);
-    }
-  };
-
-  const toggleGapsHistory = async () => {
-    if (!id) return;
-    if (gapsHistoryOpen) {
-      setGapsHistoryOpen(false);
-      return;
-    }
-    setGapsHistoryOpen(true);
-    // Reuse the loaded list only when it already covers the CURRENT analysis
-    // (its newest snapshot matches ``gaps.analyzed_at``). After a re-analyze —
-    // or if an older fetch resolved after one — the timestamps diverge and we
-    // refetch instead of trusting possibly-stale data.
-    const latest = gapsHistory && gapsHistory.length > 0 ? gapsHistory[gapsHistory.length - 1].analyzed_at : null;
-    if (gapsHistory && latest === gaps?.analyzed_at) return;
-    await loadGapsHistory();
-  };
-
-  const runResync = async () => {
-    if (!id) return;
-    setResyncing(true);
-    setSyncMsg(null);
-    try {
-      const result = await endpoints.courses.resync(parseInt(id, 10));
-      if (result.course_removed) {
-        // The stale course row no longer exists — keep the user informed, then
-        // leave the dead page instead of leaving them stranded on it.
-        setSyncMsg({
-          kind: 'info',
-          text: 'This course was removed by the resync (its `course:` tag no longer resolves). Taking you back to Courses…',
-        });
-        window.setTimeout(() => navigate('/courses'), 1600);
-      } else {
-        if (result.content) setContent(result.content);
-        const kb = result.kb;
-        let text = `Second Brain synced — ${kb.created} created, ${kb.updated} updated, ${kb.removed} removed.`;
-        if (result.classroom && !result.classroom.error) {
-          const src = result.classroom.source === 'mock' ? ' (offline demo)' : '';
-          text += ` Google Classroom: ${result.classroom.courses ?? 0} course(s), ${result.classroom.assignments ?? 0} assignment(s)${src}.`;
-        } else if (result.classroom?.error) {
-          text += ` Classroom sync failed: ${result.classroom.error}`;
-        }
-        setSyncMsg({ kind: 'success', text });
-      }
-    } catch (e) {
-      setSyncMsg({ kind: 'error', text: (e as Error).message });
-    } finally {
-      setResyncing(false);
-    }
-  };
-
-  const toggleTopic = (topicId: string) => {
-    setExpandedTopics((prev) => {
-      const next = new Set(prev);
-      if (next.has(topicId)) next.delete(topicId);
-      else next.add(topicId);
-      return next;
-    });
-  };
-
-  const openDoc = (docId: number) => navigate(`/knowledge-base?doc=${docId}`);
-
-  // Derived stats
-  const documents = useMemo(() => content?.second_brain.documents ?? [], [content]);
-  const topics = useMemo(() => content?.second_brain.topics ?? [], [content]);
-  const concepts = useMemo(() => content?.second_brain.concepts ?? [], [content]);
-  const totalReadingTime = useMemo(
-    () => documents.reduce((acc, d) => acc + (d.reading_time_seconds || 0), 0),
-    [documents],
-  );
-  const avgQuality = useMemo(() => {
-    const scored = documents.filter((d) => d.quality_score != null);
-    if (scored.length === 0) return null;
-    const sum = scored.reduce((acc, d) => acc + (d.quality_score || 0), 0);
-    return Math.round((sum / scored.length) * 100) / 100;
-  }, [documents]);
-
-  // Subject knowledge graph → canvas props. Guarded so a malformed payload
-  // (missing/null nodes/edges) degrades to an empty graph instead of crashing.
-  const graphNodes = useMemo(() => {
-    if (!content) return [];
-    const nodes = content.second_brain.graph?.nodes ?? [];
-    return nodes.map((n) => ({
-      id: n.id,
-      label: n.label,
-      kind: n.kind,
-      doc_type: n.doc_type ?? null,
-      status: n.status ?? null,
-      degree: n.degree ?? 0,
-      color: KIND_COLORS[n.kind] ?? '#6b7280',
-    }));
-  }, [content]);
-  const graphEdges = useMemo(() => {
-    if (!content) return [];
-    const edges = content.second_brain.graph?.edges ?? [];
-    return edges.map((e) => ({
-      source: e.source,
-      target: e.target,
-      relation: e.relation,
-      weight: e.weight,
-      provenance: e.provenance,
-    }));
-  }, [content]);
-
-  if (loading) {
-    return (
-      <div>
-        <Header title="Loading..." />
-        <div className="course-detail-loading">
-          <div className="spinner" />
-          <p>Loading subject details and Second Brain content...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error || !content) {
-    return (
-      <div>
-        <Header title="Error" />
-        <div className="notice notice-error" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-          <span>{error || 'Course not found'}</span>
-          <span style={{ display: 'flex', gap: '0.5rem', marginLeft: 'auto' }}>
-            <button className="btn" onClick={() => void loadContent()}>
-              ↻ Retry
-            </button>
-            <button className="btn btn-ghost" onClick={() => navigate('/courses')}>
-              ← Back to Courses
-            </button>
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  const course = content.course;
-  const isSecondBrain =
-    course.source_type === 'kb_tag' || course.source_type === 'kb_folder' || !!course.kb_tag_id;
-  const sourceLabel = course.source_type === 'classroom' ? 'Google Classroom' : isSecondBrain ? 'Second Brain' : 'Manual';
-  const sourceEmoji = course.source_type === 'classroom' ? '🏫' : isSecondBrain ? '🧠' : '✏️';
-
-  const topicGaps = (gaps?.topics ?? []).filter((g) => g.is_gap).sort((a, b) => a.coverage - b.coverage);
-  const conceptGaps = gaps?.concepts ?? [];
+  // One stable <Page> for every state: the h1 node created while loading is the same node
+  // route-change focus landed on, so the loaded record never drops focus back to body.
+  const missing = !valid || content.error?.status === 404;
+  const failed = !valid || content.status === 'error' || !content.data;
+  const loading = content.status === 'loading' && valid;
+  const loaded = !loading && !failed ? content.data : undefined;
+  const title = failed ? (missing ? 'Course not found' : 'Course') : loaded?.course.title ?? 'Course';
+  const breadcrumb = <Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: failed ? 'Course' : title }]} />;
 
   return (
-    // A render failure in ANY section (graph, topic tree, …) must never blank
-    // the whole page — the boundary shows a recoverable fallback instead.
+    <Page title={title} description={loaded?.course.description ?? undefined} breadcrumb={breadcrumb}>
+      {loading ? (
+        <div className="crs-detail" aria-busy="true"><LoadingState label="Loading course details…" compact /><Skeleton height="5rem" /><Skeleton height="12rem" /></div>
+      ) : failed ? (
+        <>
+          <ErrorState
+            title={missing ? "This course doesn't exist" : "Couldn't load this course"}
+            message={missing ? 'It may have been removed by a sync.' : content.error?.userMessage}
+            onRetry={missing ? undefined : content.reload}
+            retrying={content.isFetching}
+          />
+          <p><Button variant="ghost" onClick={() => navigate('/courses')}>Back to Courses</Button></p>
+        </>
+      ) : loaded ? (
+        <CourseBody courseId={courseId} data={loaded} setData={(d) => content.mutate(() => d)} reload={content.reload} />
+      ) : null}
+    </Page>
+  );
+};
+
+interface BodyProps { courseId: number; data: CourseContentResponse; setData: (d: CourseContentResponse) => void; reload: () => void }
+
+const CourseBody = ({ courseId, data, setData, reload }: BodyProps) => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const confirm = useConfirm();
+  const { course, second_brain: sb, classroom } = data;
+  const documents = sb.documents;
+  const topics = sb.topics;
+  const concepts = sb.concepts;
+  const domains = sb.domains ?? [];
+
+  // Edit/delete this course from its header; a deletion returns to the Courses tab and offers Undo.
+  const [editing, setEditing] = useState(false);
+  const remove = useMutation(() => endpoints.courses.delete(courseId), {
+    invalidate: [['courses'], ['grades']],
+    success: () => `Deleted “${course.title}”`,
+    error: "Couldn't delete the course",
+    undo: () => endpoints.courses.create({ title: course.title, description: course.description ?? null, status: course.status, color: course.color ?? null }),
+  });
+  const askDelete = async () => {
+    const ok = await confirm({
+      title: `Delete “${course.title}”?`,
+      message: 'The course and its grades are removed. You can undo right after.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const res = await remove.mutate();
+    if (res.ok) navigate('/courses');
+  };
+
+  // Stale-note badges are a bonus signal: a failed health call just means no badges (best-effort).
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { retry: false, staleTime: 120_000 });
+  const staleIds = useMemo(() => new Set(health.data?.signals?.stale_notes?.document_ids ?? []), [health.data]);
+
+  // Topics start expanded at the top level on the very first render only: a later reload never undoes a collapse.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(topics.map((t) => t.id)));
+  const [openDoc, setOpenDoc] = useState<number | null>(null);
+  const toggleTopic = (tid: string) => setExpanded((p) => { const n = new Set(p); if (n.has(tid)) n.delete(tid); else n.add(tid); return n; });
+
+  // Gap analysis: opening reads the saved analysis (the server computes it once on the very first request); only Re-analyze recomputes.
+  const [gapsOpen, setGapsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const gaps = useRequest<CourseGapsResponse>(['course', courseId, 'gaps'], () => endpoints.courses.gaps(courseId), { enabled: gapsOpen, retry: false });
+  const history = useRequest<GapHistoryResponse>(['course', courseId, 'gap-history'], () => endpoints.courses.gapHistory(courseId), { enabled: gapsOpen && historyOpen, retry: false });
+  const reanalyze = useMutation(() => endpoints.courses.analyzeGaps(courseId), { error: "Couldn't re-analyze" });
+  const panelRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (gapsOpen) panelRef.current?.focus(); }, [gapsOpen]);
+  // A fresh analysis records a snapshot: an open history list must refetch.
+  const afterAnalysis = () => invalidate(['course', courseId, 'gap-history']);
+  const onReanalyze = async () => {
+    const res = await reanalyze.mutate();
+    if (res.ok) { gaps.mutate(() => res.data); afterAnalysis(); }
+  };
+
+  // Resync pulls Second Brain (and Classroom when linked). A course removed by the sync leaves a dead page: say so, then go back.
+  const [result, setResult] = useState<Result | null>(null);
+  const leaveTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
+  const resync = useMutation(() => endpoints.courses.resync(courseId), { error: "Couldn't resync" });
+  const onResync = async () => {
+    setResult(null);
+    const res = await resync.mutate();
+    if (!res.ok) { setResult({ kind: 'error', text: res.error.userMessage }); return; }
+    const r = res.data;
+    invalidate(['courses']);
+    if (r.course_removed) {
+      const text = 'This course was removed by the resync (its `course:` tag no longer resolves). Taking you back to Courses…';
+      setResult({ kind: 'info', text });
+      toast(text, 'info');
+      leaveTimer.current = window.setTimeout(() => navigate('/courses'), 1600);
+      return;
+    }
+    if (r.content) setData(r.content);
+    let text = `Second Brain synced: ${r.kb.created} created, ${r.kb.updated} updated, ${r.kb.removed} removed.`;
+    if (r.classroom && !r.classroom.error) text += ` Google Classroom: ${r.classroom.courses ?? 0} course(s), ${r.classroom.assignments ?? 0} assignment(s)${r.classroom.source === 'mock' ? ' (offline demo)' : ''}.`;
+    else if (r.classroom?.error) text += ` Classroom sync failed: ${r.classroom.error}`;
+    setResult({ kind: 'success', text });
+    toast('Resync finished', 'success');
+  };
+
+  const totalReading = documents.reduce((a, d) => a + (d.reading_time_seconds || 0), 0);
+  const scored = documents.filter((d) => d.quality_score != null);
+  const avgQuality = scored.length ? Math.round(scored.reduce((a, d) => a + (d.quality_score || 0), 0) / scored.length) : null;
+
+  // Subject knowledge graph, guarded so a malformed payload degrades to an empty graph.
+  const graphNodes = useMemo(() => (sb.graph?.nodes ?? []).map((n) => ({ id: n.id, label: n.label, kind: n.kind, doc_type: n.doc_type ?? null, status: n.status ?? null, degree: n.degree ?? 0, color: KIND_COLORS[n.kind] ?? KIND_COLORS.document })), [sb.graph]);
+  const graphEdges = useMemo(() => (sb.graph?.edges ?? []).map((e) => ({ source: e.source, target: e.target, relation: e.relation, weight: e.weight, provenance: e.provenance })), [sb.graph]);
+
+  const source = sourceOf(course);
+  const ResultIcon = result ? RESULT_ICON[result.kind] : null;
+  const assignmentColumns: Column<CourseClassroomAssignment>[] = [
+    { id: 'title', header: 'Assignment', cell: (a) => <div className="crs-cell"><span className="crs-cell-title">{a.title}</span>{a.description && <span className="crs-cell-sub">{a.description}</span>}</div> },
+    { id: 'due', header: 'Due', width: '9rem', cell: (a) => formatDate(a.due_date) },
+    { id: 'status', header: 'Status', width: '9rem', cell: (a) => <Badge tone={statusTone(a.status)}>{a.status}</Badge> },
+  ];
+  const accent = course.color ? ({ '--crs-accent': course.color } as CSSProperties) : undefined;
+
+  usePageActions(
+    <>
+      <Button aria-label={`Edit ${course.title}`} onClick={() => setEditing(true)} disabled={remove.isPending}>Edit</Button>
+      <Button variant="ghost" aria-label={`Delete ${course.title}`} onClick={() => void askDelete()} loading={remove.isPending} disabled={resync.isPending}>Delete</Button>
+      <Button aria-expanded={gapsOpen} onClick={() => setGapsOpen((o) => !o)} disabled={resync.isPending}>{gapsOpen ? 'Hide gap analysis' : 'Gap analysis'}</Button>
+      <Button variant="primary" leadingIcon={<RefreshCw size={16} />} onClick={() => void onResync()} loading={resync.isPending} disabled={reanalyze.isPending}>{resync.isPending ? 'Resyncing…' : 'Resync'}</Button>
+    </>,
+  );
+
+  return (
+    // A render failure in ANY section (graph, topic tree, ...) must never blank the whole page.
     <ErrorBoundary
       resetKey={course.id}
-      fallback={(_error, reset) => (
-        <div>
-          <Header title={course.title} />
-          <div className="course-section">
-            <div className="section-header">
-              <h2>⚠️ Something went wrong</h2>
-            </div>
-            <div className="notice notice-error">
-              The subject page hit an unexpected error while rendering.
-              <button className="btn" onClick={reset} style={{ marginLeft: '1rem' }}>
-                ↻ Try again
-              </button>
-              <button className="btn btn-ghost" onClick={() => navigate('/courses')} style={{ marginLeft: '0.5rem' }}>
-                ← Back to Courses
-              </button>
-            </div>
-          </div>
-        </div>
+      fallback={(_e, reset) => (
+        <>
+          <ErrorState title="Something went wrong" message="The course page hit an unexpected error while rendering." onRetry={reset} />
+          <p><Button variant="ghost" onClick={() => navigate('/courses')}>Back to Courses</Button></p>
+        </>
       )}
     >
-      <div>
-        <Header title={course.title} />
-
-        {/* Navigation bar */}
-      <div className="course-detail-nav">
-        <button className="btn btn-ghost" onClick={() => navigate('/courses')}>
-          ← Back to Courses
-        </button>
-        <div className="course-detail-badges">
-          <span className={`badge badge-${course.status === 'Completed' ? 'success' : course.status === 'In progress' ? 'warning' : 'info'}`}>
-            {course.status}
-          </span>
-          <span className="badge badge-muted">{sourceEmoji} {sourceLabel}</span>
-        </div>
-      </div>
-
-      {/* Action bar: Gap Analysis + Resync */}
-      <div className="course-detail-actions">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => void runGapAnalysis()}
-          disabled={gapsLoading || resyncing}
-        >
-          {gapsLoading ? <span className="spinner spinner-sm" /> : <span className="emoji">🕳️</span>}
-          {gapsLoading ? 'Analyzing…' : 'Gap Analysis'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void runResync()}
-          disabled={resyncing || gapsLoading}
-        >
-          {resyncing ? <span className="spinner spinner-sm" /> : <span className="emoji">🔄</span>}
-          {resyncing ? 'Resyncing…' : 'Resync'}
-        </button>
-      </div>
-
-      {syncMsg && (
-        <div className={`notice notice-${syncMsg.kind}`} data-testid="resync-message">
-          {syncMsg.text}
-        </div>
-      )}
-
-      {/* Stats grid — note: no Progress tile by design */}
-      <div className="stat-grid">
-        <div className="stat-tile">
-          <div className="label">Assignments</div>
-          <div className="value">{course.current_assignment}/{course.total_assignments}</div>
-        </div>
-        <div className="stat-tile">
-          <div className="label">Documents</div>
-          <div className="value">{documents.length}</div>
-        </div>
-        <div className="stat-tile">
-          <div className="label">Topics</div>
-          <div className="value">{topics.length}</div>
-        </div>
-        {totalReadingTime > 0 && (
-          <div className="stat-tile">
-            <div className="label">Reading Time</div>
-            <div className="value">{formatDuration(totalReadingTime)}</div>
+        <div className="crs-detail">
+          <div className="crs-facts">
+            <Badge tone={statusTone(course.status)}>{course.status}</Badge>
+            <Badge variant="outline" icon={false}>{SOURCE_LABEL[source]}</Badge>
           </div>
-        )}
-        {avgQuality != null && (
-          <div className="stat-tile">
-            <div className="label">Avg Quality</div>
-            <div className="value">{Math.round(avgQuality * 100)}%</div>
-          </div>
-        )}
-      </div>
-
-      {/* ── Gap Analysis results (redesigned actionable engine) ── */}
-      {gapsOpen && (
-        <div className="course-section" data-testid="gap-analysis-panel">
-          <div className="section-header">
-            <h2>🕳️ Gap Analysis</h2>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void reanalyzeGaps()}
-              disabled={gapsLoading}
-              title="Recompute this analysis from your latest Second Brain data"
-            >
-              {gapsLoading ? <span className="spinner spinner-sm" /> : '↻'}
-              Re-analyze
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => void toggleGapsHistory()}
-              disabled={gapsHistoryLoading}
-              title="How this subject's gaps changed across past analyses"
-            >
-              {gapsHistoryLoading ? <span className="spinner spinner-sm" /> : '🗂'}
-              {gapsHistoryOpen ? 'Hide History' : 'History'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGapsOpen(false)}>Close</button>
-          </div>
-
-          {gaps && gaps.cached && (
-            <div
-              className={`notice ${(gaps.new_notes_since_analysis ?? 0) > 0 ? 'notice-warning' : 'notice-info'}`}
-              data-testid="gaps-cached-notice"
-              style={{ marginBottom: '0.75rem', ...((gaps.new_notes_since_analysis ?? 0) > 0 ? WARNING_NOTICE_STYLE : {}) }}
-            >
-              Showing your saved analysis from{' '}
-              <strong>{formatTime(gaps.analyzed_at)}</strong> — it is reused, not recomputed.
-              {(gaps.new_notes_since_analysis ?? 0) > 0 ? (
-                <>
-                  {' '}<strong>{gaps.new_notes_since_analysis} new note{gaps.new_notes_since_analysis === 1 ? '' : 's'}</strong>{' '}
-                  were added to this subject since — click <strong>Re-analyze</strong> to refresh.
-                </>
-              ) : (
-                <> Click <strong>Re-analyze</strong> to refresh it from your latest Second Brain data.</>
-              )}
-            </div>
+          {result && ResultIcon && (
+            <p className={`crs-result is-${result.kind}`} data-testid="resync-message"><ResultIcon size={16} aria-hidden="true" /><span>{result.text}</span></p>
           )}
 
-          {gapsHistoryOpen && (
-            <div className="gap-history-wrap" style={{ marginBottom: '0.75rem' }}>
-              {gapsHistoryLoading ? (
-                <div className="course-detail-loading" style={{ padding: '1rem' }}>
-                  <div className="spinner" />
-                  <p>Loading analysis history…</p>
+          <div className="crs-stats">
+            <StatCard label="Assignments" value={`${course.current_assignment}/${course.total_assignments}`} />
+            <StatCard label="Documents" value={documents.length} />
+            <StatCard label="Topics" value={topics.length} />
+            {totalReading > 0 && <StatCard label="Reading time" value={formatDuration(totalReading)} />}
+            {avgQuality != null && <StatCard label="Avg quality" value={`${avgQuality}/100`} />}
+          </div>
+
+          {gapsOpen && (
+            <section className="crs-section crs-panel" data-testid="gap-analysis-panel" aria-labelledby="crs-gap-title">
+              <div className="crs-panel-row">
+                <div>
+                  <h2 id="crs-gap-title" ref={panelRef} tabIndex={-1} className="ds-title-section">Gap analysis</h2>
                 </div>
-              ) : gapsHistoryError ? (
-                <div className="notice notice-error">{gapsHistoryError}</div>
-              ) : (
-                <GapHistoryView snapshots={gapsHistory ?? []} />
-              )}
-            </div>
-          )}
-
-          {gapsLoading ? (
-            <div className="course-detail-loading" style={{ padding: '1.5rem' }}>
-              <div className="spinner" />
-              <p>Comparing your Second Brain evidence against this subject's target concepts…</p>
-            </div>
-          ) : gapsError ? (
-            <div className="notice notice-error">{gapsError}</div>
-          ) : gaps ? (
-            <div className="gap-analysis-body">
-              {noteError && (
-                <div className="notice notice-error" style={{ marginBottom: '0.75rem' }}>
-                  Could not create the note: {noteError}
+                <div className="crs-actions">
+                  <Button size="sm" leadingIcon={<RefreshCw size={14} />} loading={reanalyze.isPending} disabled={gaps.status !== 'ready'} onClick={() => void onReanalyze()} title="Recompute this analysis from your latest Second Brain data">Re-analyze</Button>
+                  <Button size="sm" variant="ghost" aria-expanded={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>{historyOpen ? 'Hide history' : 'History'}</Button>
                 </div>
-              )}
-              {gaps.gaps ? (
-                /* ── New: actionable learning/skill-gap engine ── */
-                <>
-                  <div className="gap-summary-card">
-                    <p className="gap-summary-text">{gaps.summary?.text ?? 'Gap analysis complete.'}</p>
-                    <div className="gap-summary-meta">
-                      {gaps.domain && <span className="badge badge-info">{gaps.domain}</span>}
-                      {gaps.summary?.priorities && gaps.summary.priorities.length > 0 && (
-                        <span className="gap-meta">Top priorities: {gaps.summary.priorities.join(', ')}</span>
-                      )}
-                      <span className="gap-meta">Based on {gaps.document_count} Second Brain document(s).</span>
-                    </div>
-                  </div>
-
-                  {gaps.next && (
-                    <div className="gap-block">
-                      <h3>📚 Learn This Next</h3>
-                      <p className="gap-hint">The single highest-value concept to study right now.</p>
-                      <GapCard
-                        gap={gaps.next}
-                        open
-                        onToggle={() => {}}
-                        onOpenDoc={openDoc}
-                        onCreateNote={(g) => createNote(g, course.title)}
-                        noteBusy={noteBusy === gaps.next?.name}
-                      />
-                    </div>
-                  )}
-
-                  <div className="gap-block">
-                    <h3>🧠 Your Strengths ({gaps.strengths?.length ?? 0})</h3>
-                    <p className="gap-hint">Concepts with real evidence of understanding in this area.</p>
-                    {gaps.strengths && gaps.strengths.length > 0 ? (
-                      <div className="gap-strength-chips">
-                        {gaps.strengths.map((s) => (
-                          <span key={s.name} className="gap-strength-chip" title={s.why ?? ''}>
-                            ✓ {s.name} <LevelBadge level={s.level} />
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="gap-hint">No concepts with strong evidence yet — the path below starts from zero.</p>
-                    )}
-                  </div>
-
-                  <div className="gap-block">
-                    <h3>⚠️ Knowledge Gaps ({gaps.gaps.length})</h3>
-                    <p className="gap-hint">
-                      Ranked by importance × how little evidence you have. Open a gap for why it matters,
-                      prerequisites, learning steps, practice, and linked notes.
-                    </p>
-                    <div className="gap-list">
-                      {gaps.gaps.filter((g) => g.name !== gaps.next?.name).slice(0, 15).map((g) => (
-                        <GapCard
-                          key={g.name}
-                          gap={g}
-                          open={openGap === g.name}
-                          onToggle={() => setOpenGap(openGap === g.name ? null : g.name)}
-                          onOpenDoc={openDoc}
-                          onCreateNote={(g) => createNote(g, course.title)}
-                          noteBusy={noteBusy === g.name}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {gaps.path && gaps.path.length > 0 && (
-                    <div className="gap-block">
-                      <h3>🛣️ Recommended Learning Path</h3>
-                      <p className="gap-hint">
-                        Prerequisite-first order — foundations always come before advanced topics. Each step links
-                        to the Second Brain documents that mention it, and can draft a study note.
-                      </p>
-                      <GapPathPhaseView
-                        phases={gaps.path}
-                        onOpenDoc={openDoc}
-                        onCreateNote={(item) => createNote(item, course.title)}
-                        noteBusy={noteBusy}
-                      />
-                    </div>
-                  )}
-
-                  {gaps.coverage && (
-                    <p className="gap-meta">
-                      Evidence coverage: {gaps.coverage.known} of {gaps.coverage.total} target concepts have
-                      evidence ({Math.round(gaps.coverage.percent)}%). Percentages are secondary — the gaps
-                      and path above tell you what to do next.
-                    </p>
-                  )}
-                </>
-              ) : (
-                /* ── Legacy fallback (old backend payload) ── */
-                <>
-                  <div className="gap-meta">
-                    Based on {gaps.document_count} Second Brain document(s) for this subject.
-                  </div>
-                  {topicGaps.length > 0 && (
-                    <div className="gap-block">
-                      <h3>📚 Topics with thin coverage ({topicGaps.length})</h3>
-                      <p className="gap-hint">
-                        Topics below {Math.round(gaps.threshold * 100)}% document coverage.
-                      </p>
-                      <div className="gap-list">
-                        {topicGaps.slice(0, 20).map((g) => (
-                          <div key={g.normalized} className="gap-row">
-                            <span className="gap-name" title={g.topic}>{g.topic}</span>
-                            <div className="gap-bar-track">
-                              <div className="gap-bar" style={{ width: `${Math.min(100, g.coverage * 100)}%` }} />
-                            </div>
-                            <span className="gap-value">{g.documents} doc{`${g.documents === 1 ? '' : 's'}`} · {Math.round(g.coverage * 100)}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <div className="gap-block">
-                    <h3>💡 Concept-level gaps ({conceptGaps.length})</h3>
-                    {conceptGaps.length === 0 ? (
-                      <p className="gap-hint">No concept gaps detected for this subject.</p>
-                    ) : (
-                      <div className="gap-list">
-                        {conceptGaps.slice(0, 20).map((g) => (
-                          <div key={g.concept_id} className="gap-row gap-row-concept">
-                            <span className="gap-name" title={g.definition ?? ''}>{g.concept}</span>
-                            <div className="gap-bar-track">
-                              <div className="gap-bar" style={{ width: `${Math.min(100, g.score * 100)}%` }} />
-                            </div>
-                            <span className="gap-value">
-                              {g.evidence.quiz_errors} err · {g.evidence.retrieval_misses} miss · strength {Math.round(g.evidence.strength * 100)}%
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  {gaps.classroom.total > 0 && (
-                    <div className="gap-block">
-                      <h3>🏫 Classroom signals ({gaps.classroom.pending} pending of {gaps.classroom.total})</h3>
-                      <div className="gap-list">
-                        {gaps.classroom.assignments.filter((a) => a.status !== 'Completed').slice(0, 10).map((a) => (
-                          <div key={a.id} className="gap-row">
-                            <span className="gap-name">{a.title}</span>
-                            <span className="gap-value">{a.status} · due {formatDate(a.due_date)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          ) : null}
-        </div>
-      )}
-
-      {/* ══════════ SECOND BRAIN ══════════ */}
-      <div className="course-source-section second-brain-section">
-        <div className="course-source-header">
-          <h2>🧠 Second Brain</h2>
-          <span className="badge badge-muted">{documents.length} documents · {concepts.length} concepts</span>
-        </div>
-
-        {/* ── Domains (folder hierarchy — the canonical organization) ── */}
-        {/* The Second Brain folder tree below the course root defines the
-            domains. Folders determine organization: clicking a domain opens
-            its own page with the folder's documents + domain gap analysis. */}
-        {(content.second_brain.domains ?? []).length > 0 && (
-          <div className="course-section" data-testid="domains-grid">
-            <div className="section-header">
-              <h3>📂 Domains</h3>
-              <span className="badge">{(content.second_brain.domains ?? []).length} folder{(content.second_brain.domains ?? []).length === 1 ? '' : 's'}</span>
-            </div>
-            <div className="course-domains-grid">
-              {(content.second_brain.domains ?? []).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  className="course-domain-card"
-                  onClick={() => navigate(`/courses/${course.id}/domain/${d.id}`)}
-                  title={`Open ${d.name} — ${d.doc_count} document${d.doc_count === 1 ? '' : 's'}`}
-                >
-                  <span className="course-domain-icon">📂</span>
-                  <span className="course-domain-name">{d.name}</span>
-                  {d.description && <span className="course-domain-desc">{d.description}</span>}
-                  <span className="badge badge-info">
-                    {d.doc_count} doc{d.doc_count === 1 ? '' : 's'}
+              </div>
+              {gaps.data?.cached && (
+                <p className={`crs-result ${(gaps.data.new_notes_since_analysis ?? 0) > 0 ? 'is-warning' : 'is-info'}`} data-testid="gaps-cached-notice">
+                  <Info size={16} aria-hidden="true" />
+                  <span>
+                    Showing your saved analysis from <strong>{formatTime(gaps.data.analyzed_at)}</strong>; it is reused, not recomputed.
+                    {(gaps.data.new_notes_since_analysis ?? 0) > 0
+                      ? <> <strong>{plural(gaps.data.new_notes_since_analysis ?? 0, 'new note')}</strong> were added to this subject since. Click <strong>Re-analyze</strong> to refresh.</>
+                      : <> Click <strong>Re-analyze</strong> to refresh it from your latest Second Brain data.</>}
                   </span>
-                  <span className="course-domain-gap">🕳️ Gap Analysis</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Topics & Subtopics with related documents */}
-        <div className="course-section">
-          <div className="section-header">
-            <h3>📚 Topics & Subtopics</h3>
-            <span className="badge">{topics.length} topics</span>
-          </div>
-          {topics.length === 0 ? (
-            <div className="notice notice-info">
-              <strong>No topics yet.</strong> Add notes under a <code>course:{course.title}</code> tag or in the
-              subject's vault folder, then hit <strong>Resync</strong> — topics are derived from the notes' headings.
-            </div>
-          ) : (
-            <div className="course-topic-tree">
-              {topics.map((topic) => (
-                <TopicNodeView key={topic.id} node={topic} expanded={expandedTopics} onToggle={toggleTopic} onOpenDoc={openDoc} />
-              ))}
-            </div>
+                </p>
+              )}
+              {historyOpen && (
+                <PageState request={history} what="analysis history" isEmpty={() => false} skeleton={<LoadingState label="Loading analysis history…" compact />}>
+                  {(h) => <GapHistoryView snapshots={h.history ?? []} />}
+                </PageState>
+              )}
+              <PageState
+                request={gaps}
+                what="the gap analysis"
+                isEmpty={() => false}
+                skeleton={<LoadingState label="Comparing your Second Brain evidence against this subject's target concepts…" />}
+              >
+                {(g) => (g.gaps ? <GapReport gaps={g} scope={course.title} noun="subject" /> : <LegacyGaps gaps={g} />)}
+              </PageState>
+            </section>
           )}
-        </div>
 
-        {/* Unorganized / flat notes */}
-        {content.second_brain.unorganized_documents.length > 0 && (
-          <div className="course-section">
-            <div className="section-header">
-              <h3>🗒️ Notes without headings</h3>
-              <span className="badge">{content.second_brain.unorganized_documents.length}</span>
-            </div>
-            <div className="document-list">
-              {content.second_brain.unorganized_documents.map((doc) => (
-                <DocMiniCard key={doc.id} doc={doc} onOpen={openDoc} />
-              ))}
-            </div>
-          </div>
-        )}
+          <section className="crs-section" aria-label="Second Brain content">
+            <SectionHeader title="Second Brain" description={`${plural(documents.length, 'document')} · ${plural(concepts.length, 'concept')}`} />
 
-        {/* Related concepts */}
-        {concepts.length > 0 && (
-          <div className="course-section">
-            <div className="section-header">
-              <h3>🔗 Related Concepts</h3>
-              <span className="badge">{concepts.length} concepts</span>
-            </div>
-            <div className="course-concepts-grid">
-              {concepts.map((c) => (
-                <div key={c.concept_id} className="course-concept-chip" title={c.definition ?? ''}>
-                  <span className="concept-name">{c.name}</span>
-                  <span className="concept-count">{c.document_count} doc{c.document_count === 1 ? '' : 's'}</span>
-                  {c.sources.length > 0 && (
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(c.sources[0].document_id)}>
-                      📄 {c.sources[0].title}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Knowledge graph (subject-scoped) */}
-        <div className="course-section">
-          <div className="section-header">
-            <h3>🕸️ Knowledge Graph</h3>
-            <span className="badge">{graphNodes.length} nodes · {graphEdges.length} edges</span>
-          </div>
-          {/* Key the boundary off the data itself so a successful Resync (new
-              graph payload, same course id) resets it and the graph recovers
-              without leaving the page. */}
-          <ErrorBoundary
-            resetKey={`${course.id}:${content.second_brain.graph?.total_nodes ?? 0}:${content.second_brain.graph?.total_edges ?? 0}`}
-            fallback={(_error, reset) => (
-              <div className="notice notice-warning" role="alert" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', ...WARNING_NOTICE_STYLE }}>
-                <strong>The knowledge graph failed to render.</strong>{' '}
-                <span>The rest of the subject content below is unaffected.</span>
-                <button className="btn btn-ghost btn-sm" onClick={reset}>
-                  ↻ Retry graph
-                </button>
+            {domains.length > 0 && (
+              <div className="crs-sub" data-testid="domains-grid">
+                <SectionHeader level={3} title="Domains" description={`${plural(domains.length, 'folder')} in your Second Brain. Open one for its documents and gap analysis.`} />
+                <ul className="crs-domains">
+                  {domains.map((d) => (
+                    <li key={d.id} className="crs-domain">
+                      <Link to={`/courses/${course.id}/domain/${d.id}`} className="crs-domain-name" title={`Open ${d.name}: ${plural(d.doc_count, 'document')}`}>{d.name}</Link>
+                      {d.description && <span className="crs-domain-desc">{d.description}</span>}
+                      <span className="crs-domain-foot"><Badge icon={false}>{plural(d.doc_count, 'doc')}</Badge><span>Gap analysis</span></span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
-          >
-            <KnowledgeGraphCanvas nodes={graphNodes} edges={graphEdges} height={420} onNodeClick={(n) => {
-              if (n.id.startsWith('doc:')) openDoc(parseInt(n.id.slice(4), 10));
-            }} />
-          </ErrorBoundary>
-        </div>
 
-        {/* All documents (metadata-rich) */}
-        <div className="course-section">
-          <div className="section-header">
-            <h3>📄 Documents</h3>
-            <span className="badge">{documents.length} documents</span>
-          </div>
-          {documents.length === 0 ? (
-            <div className="notice notice-info">
-              <strong>No documents found.</strong>
-              <p>
-                Tag Second Brain notes with <code>course:{course.title}</code> or keep them in the subject's
-                vault folder, then hit <strong>Resync</strong>.
-              </p>
-            </div>
-          ) : (
-            <div className="document-list">
-              {documents.map((doc) => {
-                const isExpanded = expandedDoc === doc.id;
-                return (
-                  <div key={doc.id} className={`document-card ${isExpanded ? 'document-card-expanded' : ''}`}>
-                    <div
-                      className="document-card-header"
-                      onClick={() => setExpandedDoc(isExpanded ? null : doc.id)}
-                      onKeyDown={activateOnKey(() => setExpandedDoc(isExpanded ? null : doc.id))}
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isExpanded}
-                    >
-                      <div className="document-icon">{docTypeIcon(doc.doc_type)}</div>
-                      <div className="document-info">
-                        <h4 className="document-title">{doc.title}</h4>
-                        <div className="document-meta">
-                          {doc.path_rel && <span className="path">📁 {doc.path_rel}</span>}
-                          {doc.char_count > 0 && <span>{doc.char_count.toLocaleString()} chars</span>}
-                          {doc.reading_time_seconds && <span>⏱ {formatDuration(doc.reading_time_seconds)}</span>}
-                          {doc.quality_score != null && <span>⭐ {Math.round(doc.quality_score * 100)}%</span>}
-                          {doc.author && <span>✍️ {doc.author}</span>}
-                          {doc.updated_at && <span>Updated {formatTime(doc.updated_at)}</span>}
-                          {health?.stale_ids.includes(doc.id) && (
-                            <span className="badge badge-warning" style={{ marginLeft: '0.4rem' }}>⚠ stale</span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="document-expand-icon">{isExpanded ? '▾' : '▸'}</div>
-                    </div>
-                    {isExpanded && (
-                      <div className="document-expanded-content">
-                        {doc.outline && doc.outline.length > 0 && (
-                          <div className="document-outline">
-                            <h5>📑 Outline</h5>
-                            <ul className="outline-list">
-                              {doc.outline.map((item, i) => (
-                                <li key={i} className={`outline-item outline-level-${item.level}`}>{item.text}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        {doc.tags && doc.tags.length > 0 && (
-                          <div className="document-tags">
-                            <h5>🏷️ Tags</h5>
-                            <div className="course-tags-wrap">
-                              {doc.tags.map((tag, i) => <span key={i} className="course-tag-chip">{tag}</span>)}
-                            </div>
-                          </div>
-                        )}
-                        {doc.wikilinks && doc.wikilinks.length > 0 && (
-                          <div className="document-wikilinks">
-                            <h5>🔗 Linked Notes</h5>
-                            <div className="course-tags-wrap">
-                              {doc.wikilinks.map((link, i) => <span key={i} className="course-tag-chip wikilink-chip">{link}</span>)}
-                            </div>
-                          </div>
-                        )}
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDoc(doc.id)}>
-                          Open in Second Brain ↗
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ══════════ GOOGLE CLASSROOM ══════════ */}
-      <div className="course-source-section classroom-section">
-        <div className="course-source-header">
-          <h2>🏫 Google Classroom</h2>
-          <span className="badge badge-muted">
-            {content.classroom.total_assignments} assignment{content.classroom.total_assignments === 1 ? '' : 's'}
-            {content.classroom.linked ? ' · linked' : ''}
-          </span>
-        </div>
-
-        <div className="course-section">
-          <div className="section-header">
-            <h3>📝 Assignments</h3>
-            <span className="badge">{content.classroom.assignments.length}</span>
-          </div>
-
-          {content.classroom.assignments.length === 0 ? (
-            <div className="notice notice-info">
-              <strong>No assignments synced for this course.</strong>
-              <p>
-                {content.classroom.linked
-                  ? 'This course is linked to Google Classroom. Hit Resync to pull its latest assignments (requires a live Classroom connection).'
-                  : 'This course has no Classroom link. Connect Google Classroom and sync its courses to populate assignments here.'}
-              </p>
-            </div>
-          ) : (
-            <div className="classroom-assignment-list">
-              {content.classroom.assignments.map((a) => (
-                <div key={a.id} className="classroom-assignment-row">
-                  <span className={`badge badge-${a.status === 'Completed' ? 'success' : a.status === 'In progress' ? 'warning' : 'info'}`}>
-                    {a.status}
-                  </span>
-                  <span className="assignment-title">{a.title}</span>
-                  {a.description && <span className="assignment-desc">{a.description}</span>}
-                  <span className="assignment-due">Due {formatDate(a.due_date)}</span>
+            <div className="crs-sub">
+              <SectionHeader level={3} title="Topics & Subtopics" description={plural(topics.length, 'topic')} />
+              {topics.length === 0 ? (
+                <EmptyState compact title="No topics yet" description={<>Add notes under a <code>course:{course.title}</code> tag or in the subject's vault folder, then resync. Topics come from the notes' headings.</>} />
+              ) : (
+                <div className="crs-tree">
+                  <ul className="crs-topic-list">
+                    {topics.map((t) => <TopicNodeView key={t.id} node={t} expanded={expanded} onToggle={toggleTopic} />)}
+                  </ul>
                 </div>
-              ))}
+              )}
             </div>
-          )}
 
-          {content.classroom.course_url && (
-            <div style={{ marginTop: '0.75rem' }}>
-              <a href={content.classroom.course_url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-                Open in Google Classroom ↗
-              </a>
-            </div>
-          )}
+            {sb.unorganized_documents.length > 0 && (
+              <div className="crs-sub">
+                <SectionHeader level={3} title="Notes without headings" description={plural(sb.unorganized_documents.length, 'note')} />
+                <ul className="crs-docs">
+                  {sb.unorganized_documents.map((d) => <li key={d.id}><DocLink doc={d} /></li>)}
+                </ul>
+              </div>
+            )}
 
-          <p className="gap-hint" style={{ marginTop: '0.75rem' }}>
-            Classroom sync currently pulls courses and assignments. Course materials and announcements
-            aren't synced into the app yet — use “Open in Google Classroom” for the full course stream.
-          </p>
-        </div>
-      </div>
+            {concepts.length > 0 && (
+              <div className="crs-sub">
+                <SectionHeader level={3} title="Related concepts" description={plural(concepts.length, 'concept')} />
+                <ul className="crs-concepts">
+                  {concepts.map((c) => (
+                    <li key={c.concept_id} className="crs-concept" title={c.definition ?? ''}>
+                      <span>{c.name}</span>
+                      <span className="crs-concept-count">{plural(c.document_count, 'doc')}</span>
+                      {c.sources.length > 0 && <Link to={`/knowledge-base?doc=${c.sources[0].document_id}`} className="crs-link">{c.sources[0].title}</Link>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-      {/* Course Info Section */}
-      <div className="course-section">
-        <div className="section-header">
-          <h2>ℹ️ Course Information</h2>
+            <div className="crs-sub">
+              <SectionHeader level={3} title="Knowledge graph" description={`${plural(graphNodes.length, 'node')} · ${plural(graphEdges.length, 'edge')}`} />
+              {/* Keyed on the data so a successful resync (new payload, same course id) lets the graph recover. */}
+              <ErrorBoundary
+                resetKey={`${course.id}:${sb.graph?.total_nodes ?? 0}:${sb.graph?.total_edges ?? 0}`}
+                fallback={(_e, reset) => <ErrorState compact title="The knowledge graph failed to render" message="The rest of the course is unaffected." onRetry={reset} />}
+              >
+                <div className="crs-graph">
+                  <Suspense fallback={<Skeleton height="26rem" />}>
+                    <KnowledgeGraphCanvas nodes={graphNodes} edges={graphEdges} height={420} onNodeClick={(n) => { if (n.id.startsWith('doc:')) navigate(`/knowledge-base?doc=${parseInt(n.id.slice(4), 10)}`); }} />
+                  </Suspense>
+                </div>
+              </ErrorBoundary>
+            </div>
+
+            <div className="crs-sub">
+              <SectionHeader level={3} title="Documents" description={plural(documents.length, 'document')} />
+              {documents.length === 0 ? (
+                <EmptyState compact title="No documents found" description={<>Tag Second Brain notes with <code>course:{course.title}</code> or keep them in the subject's vault folder, then resync.</>} />
+              ) : (
+                <ul className="crs-docs">
+                  {documents.map((d) => <DocumentRow key={d.id} doc={d} open={openDoc === d.id} stale={staleIds.has(d.id)} onToggle={() => setOpenDoc(openDoc === d.id ? null : d.id)} />)}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <section className="crs-section">
+            <SectionHeader title="Google Classroom" description={`${plural(classroom.assignments.length, 'assignment')}${classroom.linked ? ' · linked' : ''}`} />
+            {classroom.assignments.length === 0 ? (
+              <EmptyState
+                compact
+                title="No assignments synced for this course"
+                description={classroom.linked ? 'This course is linked to Google Classroom. Resync to pull its latest assignments (needs a live Classroom connection).' : 'This course has no Classroom link. Connect Google Classroom and sync its courses to fill this in.'}
+              />
+            ) : (
+              <Table caption="Classroom assignments" columns={assignmentColumns} rows={classroom.assignments} rowKey={(a) => a.id} density="comfortable" />
+            )}
+            {classroom.course_url && <a className="crs-link" href={classroom.course_url} target="_blank" rel="noopener noreferrer">Open in Google Classroom<span className="ds-sr-only"> (opens in a new tab)</span></a>}
+            <p className="crs-hint">Classroom sync pulls courses and assignments. Materials and announcements are not synced yet: use the Classroom link for the full course stream.</p>
+          </section>
+
+          <section className="crs-section">
+            <SectionHeader title="Course information" />
+            <dl className="crs-info" style={accent}>
+              {course.color && (<><dt>Accent</dt><dd><span className="crs-swatch" aria-hidden="true" />{course.color}</dd></>)}
+              <dt>Source</dt><dd>{SOURCE_LABEL[source]}</dd>
+              {course.curriculum_subject_id != null && (<><dt>Subject</dt><dd><Link className="crs-link" to={`/subjects/${course.curriculum_subject_id}`}>Open subject</Link></dd></>)}
+              <dt>Study</dt>
+              <dd><Link className="crs-link" to="/practice">Practice</Link><Link className="crs-link" to="/study-plans">Study plans</Link><Link className="crs-link" to="/exams">Exams</Link></dd>
+              {course.google_id && (<><dt>Google ID</dt><dd>{course.google_id}</dd></>)}
+              {course.classroom_url && (<><dt>Classroom</dt><dd><a className="crs-link" href={course.classroom_url} target="_blank" rel="noopener noreferrer">Open in Google Classroom<span className="ds-sr-only"> (opens in a new tab)</span></a></dd></>)}
+              <dt>Second Brain documents</dt><dd>{course.kb_document_count ?? documents.length}</dd>
+              {course.kb_tag_id && (<><dt>Second Brain tag</dt><dd>#{course.kb_tag_id}</dd></>)}
+            </dl>
+          </section>
         </div>
-        <div className="course-info-panel">
-          {course.description && (
-            <div className="info-row">
-              <span className="info-label">Description:</span>
-              <span className="info-value">{course.description}</span>
-            </div>
-          )}
-          {course.color && (
-            <div className="info-row">
-              <span className="info-label">Accent:</span>
-              <span className="info-value">
-                <span className="course-color-dot" style={{ background: course.color }} /> {course.color}
-              </span>
-            </div>
-          )}
-          <div className="info-row">
-            <span className="info-label">Source:</span>
-            <span className="info-value">{sourceEmoji} {sourceLabel}</span>
-          </div>
-          {/* Subject link: default applied by the orchestrator for D8 (INFORMATION_ARCHITECTURE §4), owner not yet decided. Uses the course's curriculum link. */}
-          {course.curriculum_subject_id != null && (
-            <div className="info-row">
-              <span className="info-label">Subject:</span>
-              <span className="info-value">
-                <Link to={`/subjects/${course.curriculum_subject_id}`}>Open subject ↗</Link>
-              </span>
-            </div>
-          )}
-          <div className="info-row">
-            <span className="info-label">Study:</span>
-            <span className="info-value" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <Link to="/practice">Practice</Link>
-              <Link to="/study-plans">Study plans</Link>
-              <Link to="/exams">Exams</Link>
-            </span>
-          </div>
-          {course.google_id && (
-            <div className="info-row">
-              <span className="info-label">Google ID:</span>
-              <span className="info-value">{course.google_id}</span>
-            </div>
-          )}
-          {course.classroom_url && (
-            <div className="info-row">
-              <span className="info-label">Classroom:</span>
-              <a href={course.classroom_url} target="_blank" rel="noopener noreferrer">
-                Open in Google Classroom ↗
-              </a>
-            </div>
-          )}
-          <div className="info-row">
-            <span className="info-label">KB Document Count:</span>
-            <span className="info-value">{course.kb_document_count}</span>
-          </div>
-          {course.kb_tag_id && (
-            <div className="info-row">
-              <span className="info-label">KB Tag ID:</span>
-              <span className="info-value">#{course.kb_tag_id}</span>
-            </div>
-          )}
-        </div>
-      </div>
-      </div>
+        <CourseDialog open={editing} course={course} onClose={() => setEditing(false)} onSaved={() => reload()} />
     </ErrorBoundary>
+  );
+};
+
+/** Older backends return thin topic and concept gaps instead of the actionable engine. */
+const LegacyGaps = ({ gaps }: { gaps: CourseGapsResponse }) => {
+  const topicGaps = gaps.topics.filter((g) => g.is_gap).sort((a, b) => a.coverage - b.coverage);
+  const conceptGaps = gaps.concepts ?? [];
+  return (
+    <div className="crs-gap">
+      <p className="crs-hint">Based on {gaps.document_count} Second Brain document(s) for this subject.</p>
+      {topicGaps.length > 0 && (
+        <section className="crs-gap-block">
+          <SectionHeader level={3} title={`Topics with thin coverage (${topicGaps.length})`} description={`Topics below ${Math.round(gaps.threshold * 100)}% document coverage.`} />
+          <ul className="crs-docs">
+            {topicGaps.slice(0, 20).map((g) => (
+              <li key={g.normalized} className="crs-weight"><span>{g.topic}</span><span className="crs-doc-meta"><span>{plural(g.documents, 'doc')}</span><span>{Math.round(g.coverage * 100)}%</span></span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="crs-gap-block">
+        <SectionHeader level={3} title={`Concept-level gaps (${conceptGaps.length})`} />
+        {conceptGaps.length === 0 ? (
+          <p className="crs-hint">No concept gaps detected for this subject.</p>
+        ) : (
+          <ul className="crs-docs">
+            {conceptGaps.slice(0, 20).map((g) => (
+              <li key={g.concept_id} className="crs-weight" title={g.definition ?? ''}>
+                <span>{g.concept}</span>
+                <span className="crs-doc-meta"><span>{g.evidence.quiz_errors} errors</span><span>{g.evidence.retrieval_misses} misses</span><span>strength {Math.round(g.evidence.strength * 100)}%</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {gaps.classroom.total > 0 && (
+        <section className="crs-gap-block">
+          <SectionHeader level={3} title={`Classroom signals (${gaps.classroom.pending} pending of ${gaps.classroom.total})`} />
+          <ul className="crs-docs">
+            {gaps.classroom.assignments.filter((a) => a.status !== 'Completed').slice(0, 10).map((a) => (
+              <li key={a.id} className="crs-weight"><span>{a.title}</span><span className="crs-doc-meta"><span>{a.status}</span><span>due {formatDate(a.due_date)}</span></span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 };

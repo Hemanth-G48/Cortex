@@ -1,0 +1,31 @@
+/* Shared Quest/Pomodoro widgets (Pomodoro timer, progress bars, settings dialog).
+   Rules mirrored from quest-centre.css and dashboard/dash.css so the shared widgets are self-contained. */
+.qc-card {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4); min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-3);
+}
+.qc-card-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.qc-pomodoro { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); }
+.qc-pomodoro-ring { position: relative; display: grid; place-items: center; }
+.qc-pomodoro-ring > svg { display: block; }
+.qc-pomodoro-readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ds-space-1); }
+.qc-pomodoro-time { font-size: var(--ds-text-3xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.qc-pomodoro-mode { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.qc-pomodoro-count { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.qc-pomodoro-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ds-space-2); }
+
+.qc-progress { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.qc-progress-label { flex: 0 0 auto; min-width: 3.5rem; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.qc-progress-track { flex: 1; min-width: 3rem; height: var(--ds-space-2); border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden; }
+.qc-progress-fill { display: block; height: 100%; width: var(--qc-pct, 0%); background: var(--ds-primary); border-radius: var(--ds-radius-full); transition: width var(--ds-duration-base) var(--ds-ease-standard); }
+.qc-progress.is-success .qc-progress-fill { background: var(--ds-success); }
+.qc-progress.is-info .qc-progress-fill { background: var(--ds-info); }
+.qc-progress.is-warning .qc-progress-fill { background: var(--ds-warning); }
+.qc-progress.is-danger .qc-progress-fill { background: var(--ds-danger); }
+.qc-progress-value { flex: 0 0 auto; min-width: 3ch; text-align: right; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); font-variant-numeric: tabular-nums; }
+.qc-bars { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+
+.md-ring-track { stroke: var(--ds-border); }
+.md-ring-anim { transition: stroke-dashoffset var(--ds-duration-slow) var(--ds-ease-standard); }
+.md-ring-arc { stroke: var(--ds-primary); }
+.md-form { display: flex; flex-direction: column; gap: var(--ds-space-3); }

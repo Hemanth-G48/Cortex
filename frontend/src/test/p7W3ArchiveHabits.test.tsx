@@ -25,16 +25,16 @@ describe('ArchiveHabits page load state (W3)', () => {
   });
 
   it('p7_archive_habits_failed_load_visible', async () => {
-    vi.mocked(endpoints.habits.list)
-      .mockRejectedValueOnce(new Error('down'))
-      .mockResolvedValueOnce([{ id: 4, name: 'Stretching', description: null, archived_reason: null, archived_document_id: null }] as never);
+    // GET requests retry once on their own, so the failure has to persist until the user presses Retry.
+    vi.mocked(endpoints.habits.list).mockRejectedValue(new Error('down'));
 
     renderPage();
 
     // A failed load is an error with Retry, not "No archived habits."
-    expect(await screen.findByText('Could not load archived habits')).toBeInTheDocument();
-    expect(screen.queryByText('No archived habits.')).not.toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load archived habits", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText('No archived habits')).not.toBeInTheDocument();
 
+    vi.mocked(endpoints.habits.list).mockResolvedValue([{ id: 4, name: 'Stretching', description: null, is_archived: true, archived_reason: null, archived_document_id: null }] as never);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Stretching')).toBeInTheDocument();
   });

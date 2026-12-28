@@ -1,9 +1,9 @@
-import { PomodoroWidget } from '../questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../shared/widgets/PomodoroWidget';
 import { endpoints } from '../../services/api';
 
 /**
- * Sidebar Pomodoro (Phases 56-57): reuses the shared quest-centre widget and
- * persists a session with its mode (Focus / Break) whenever a timer completes.
+ * Sidebar Pomodoro: reuses the shared quest-centre widget and persists a session with its mode
+ * (Focus / Break) whenever a timer completes.
  */
 export const HtPomodoro = () => {
   const handleComplete = async (mode: 'focus' | 'break' | 'long-break', durationMinutes: number) => {
@@ -17,14 +17,14 @@ export const HtPomodoro = () => {
         task_description: mode === 'focus' ? 'Focus session' : 'Break session',
       });
     } catch {
-      /* session persistence is best-effort */
+      /* session persistence is best-effort: the timer itself already told the user it finished */
     }
   };
 
   return (
-    <div className="ht-card ht-pomodoro-card">
-      <div className="ht-card-title">Pomodoro Timer</div>
+    <section className="ht-card" aria-labelledby="ht-pomo-title">
+      <h2 id="ht-pomo-title" className="ds-title-card">Pomodoro Timer</h2>
       <PomodoroWidget onComplete={(mode, duration) => void handleComplete(mode, duration)} />
-    </div>
+    </section>
   );
 };

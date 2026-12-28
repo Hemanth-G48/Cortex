@@ -1,4 +1,7 @@
+import type { CSSProperties } from 'react';
 import type { HeatmapDay } from '../../services/api';
+import { mondayKey, weekdayIndex } from '../../utils/insights';
+import '../shared/insights.css';
 
 interface StudyHeatmapProps {
   days: HeatmapDay[];
@@ -8,89 +11,66 @@ interface StudyHeatmapProps {
   noteDays?: Set<string>;
 }
 
-const intensityColor = (minutes: number) => {
-  if (minutes <= 0) return 'var(--bg-hover)';
-  if (minutes < 25) return 'rgba(78, 205, 196, 0.28)';
-  if (minutes < 50) return 'rgba(78, 205, 196, 0.5)';
-  if (minutes < 100) return 'rgba(78, 205, 196, 0.75)';
-  return 'var(--success)';
-};
+/** Five steps of the same hue; the legend and the tooltip carry the numbers, so colour is never the only signal. */
+const level = (minutes: number) => (minutes <= 0 ? 0 : minutes < 25 ? 1 : minutes < 50 ? 2 : minutes < 100 ? 3 : 4);
+
+const parse = (iso: string) => new Date(`${iso}T00:00:00`);
 
 /**
- * 52-week focus heatmap (port of Shiori's StudyHeatmap). Renders one column
- * per week, 7 cells tall, colored by daily focus minutes.
+ * Focus heatmap: one column per week (Monday first), one row per weekday, shaded by that day's focus minutes.
+ * A dot marks a habit log, a ring a vault daily note. Pure presentation: no scrolling, the columns shrink to fit.
  */
 export const StudyHeatmap = ({ days, habitDays, noteDays }: StudyHeatmapProps) => {
-  if (days.length === 0) {
-    return <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '1rem 0' }}>No focus data yet.</div>;
-  }
+  if (days.length === 0) return <p className="ig-muted ig-small">No focus data yet.</p>;
 
-  // Group by ISO week (Monday-start) for column rendering.
-  const weeks = new Map<string, HeatmapDay[]>();
+  const weeks = new Map<string, (HeatmapDay | null)[]>();
   for (const d of days) {
-    const date = new Date(d.date);
-    const monday = new Date(date);
-    const dow = (date.getDay() + 6) % 7; // Monday=0
-    monday.setDate(date.getDate() - dow);
-    const key = monday.toISOString().slice(0, 10);
-    if (!weeks.has(key)) weeks.set(key, []);
-    weeks.get(key)!.push(d);
+    const key = mondayKey(d.date);
+    if (!weeks.has(key)) weeks.set(key, Array.from({ length: 7 }, () => null));
+    weeks.get(key)![weekdayIndex(d.date)] = d;
   }
-
-  const columns = Array.from(weeks.values());
-
+  const columns = [...weeks.entries()];
   const totalMinutes = days.reduce((s, d) => s + d.minutes, 0);
   const activeDays = days.filter((d) => d.minutes > 0).length;
+  const monthLabel = (key: string, i: number) => {
+    const m = parse(key).getMonth();
+    return i === 0 || m !== parse(columns[i - 1][0]).getMonth() ? parse(key).toLocaleDateString(undefined, { month: 'short' }) : '';
+  };
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: '2px', overflowX: 'auto', paddingBottom: '0.5rem' }}>
-        {columns.map((week, wi) => (
-          <div key={wi} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            {week.map((d) => {
-              // Defect #68: same colour scale, but the cell also marks the
-              // vault's habit logs and daily notes for that day.
+    <div className="ig-heat">
+      <div className="ig-heat-grid" style={{ '--ig-cols': columns.length } as CSSProperties}>
+        {columns.map(([key, week], i) => (
+          <div key={key} className="ig-heat-col">
+            <span className="ig-heat-month">{monthLabel(key, i)}</span>
+            {week.map((d, r) => {
+              if (!d) return <span key={r} className="ig-heat-cell is-blank" />;
               const hasHabit = habitDays?.has(d.date) ?? false;
               const hasNote = noteDays?.has(d.date) ?? false;
-              const marks = [hasHabit ? 'habit logged' : null, hasNote ? 'daily note' : null]
-                .filter(Boolean)
-                .join(' · ');
+              const marks = [hasHabit ? 'habit logged' : null, hasNote ? 'daily note' : null].filter(Boolean).join(' · ');
               return (
-                <div
+                <span
                   key={d.date}
                   title={`${d.date}: ${d.minutes} min${marks ? ` (${marks})` : ''}`}
-                  style={{
-                    width: 12,
-                    height: 12,
-                    borderRadius: 2,
-                    background: intensityColor(d.minutes),
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 8,
-                    lineHeight: 1,
-                    color: hasHabit || hasNote ? (d.minutes >= 50 ? '#0d0e0f' : '#ffffff') : 'transparent',
-                  }}
-                >
-                  {hasNote ? '•' : hasHabit ? '·' : ''}
-                </div>
+                  className={`ig-heat-cell is-${level(d.minutes)}${hasHabit ? ' has-habit' : ''}${hasNote ? ' has-note' : ''}`}
+                />
               );
             })}
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+      <div className="ig-heat-foot">
         <span>
           {activeDays} active days · {totalMinutes} min total
           {habitDays && habitDays.size > 0 ? ` · ${habitDays.size} habit-log days` : ''}
           {noteDays && noteDays.size > 0 ? ` · ${noteDays.size} daily notes (today only)` : ''}
         </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+        <span className="ig-heat-legend">
           Less
-          {[0, 25, 50, 100, 150].map((m) => (
-            <span key={m} style={{ width: 10, height: 10, borderRadius: 2, background: intensityColor(m), display: 'inline-block' }} />
-          ))}
+          {[0, 1, 2, 3, 4].map((l) => <span key={l} className={`ig-heat-cell is-${l}`} />)}
           More
+          <span className="ig-heat-key"><span className="ig-heat-cell is-2 has-habit" /> habit logged</span>
+          <span className="ig-heat-key"><span className="ig-heat-cell is-2 has-note" /> daily note</span>
         </span>
       </div>
     </div>

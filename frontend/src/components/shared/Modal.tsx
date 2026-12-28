@@ -10,13 +10,17 @@ interface ModalProps {
   children: ReactNode;
   /** Extra class on the dialog box, for a themed variant (e.g. `ht-pixel-corner`). */
   className?: string;
+  /** Extra class on the overlay (design-layer Drawer aligns it to a side). */
+  overlayClassName?: string;
+  /** id of an element inside the dialog that describes it (aria-describedby). */
+  describedBy?: string;
 }
 
 /**
  * Dialog primitive. Mounting it opens it; unmounting restores focus and scroll.
  * Escape and a click on the backdrop call `onClose`; Tab wraps inside the dialog.
  */
-export const Modal = ({ title, onClose, children, className }: ModalProps) => {
+export const Modal = ({ title, onClose, children, className, overlayClassName, describedBy }: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
@@ -71,12 +75,12 @@ export const Modal = ({ title, onClose, children, className }: ModalProps) => {
   // Portal to body: a transformed ancestor (.fade-in) would otherwise become the containing block (F-01).
   return createPortal(
     <div
-      className="modal-overlay"
+      className={overlayClassName ? `modal-overlay ${overlayClassName}` : 'modal-overlay'}
       onClick={(e) => {
         if (e.target === e.currentTarget) onCloseRef.current();
       }}
     >
-      <div ref={dialogRef} className={className ? `modal ${className}` : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div ref={dialogRef} className={className ? `modal ${className}` : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy}>
         <h2 className="modal-title" id={titleId}>
           {title}
         </h2>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { Journal } from '../pages/Journal';
 import { endpoints, moodApi } from '../services/api';
 
@@ -22,10 +22,10 @@ describe('Journal (P7 W6)', () => {
 
   it('p7_journal_entry_date_is_local', async () => {
     const create = vi.spyOn(endpoints.journal, 'create').mockResolvedValue({} as never);
-    render(<MemoryRouter><Journal /></MemoryRouter>);
-    fireEvent.click(await screen.findByText('+ New Entry'));
+    renderInHub(<Journal />, { hub: 'life', tab: 'journal' });
+    fireEvent.click(await screen.findByRole('button', { name: 'New entry' }));
     fireEvent.change(screen.getByPlaceholderText("What's on your mind?"), { target: { value: 'hello' } });
-    fireEvent.click(screen.getByText('Save Entry'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save entry' }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create.mock.calls[0][0]).toMatchObject({ date: '2026-12-25' });
   });

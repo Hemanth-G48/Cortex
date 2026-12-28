@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'vitest';
-// Vitest turns every CSS import (even ?raw) into an empty string, so read the files directly.
-// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
-import { readFileSync } from 'node:fs';
-
-const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
-const themeCss = read('../styles/theme.css');
-const rpgCss = read('../themes/rpg-theme.css');
-const cyberCss = read('../themes/cyberpunk-theme.css');
-const curriculumCss = read('../themes/curriculum-theme.css');
+import { resolvedTokens } from './cssTokens';
 
 type Tokens = Record<string, string>;
-
-/** Top-level `selector { --token: value; }` blocks (token blocks never nest). */
-const blocks = (css: string): [string, Tokens][] =>
-  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [
-    sel.split(';').pop()!.trim(), // drops a leading @import
-    Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])),
-  ]);
 
 const lum = (hex: string) => {
   const h = hex.replace('#', '');
@@ -30,23 +15,16 @@ const ratio = (a: string, b: string) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-const all = [themeCss, rpgCss, cyberCss, curriculumCss].flatMap(blocks);
-const root = all.find(([sel]) => sel === ':root')![1];
+// Stage I: light and dark over the --ds-* tokens (design/tokens.css). The module islands, the legacy aliases and the
+// retired RPG theme are gone, so the invariant "body text reaches AA on every surface" is checked on the two real themes.
 const themes: [string, Tokens][] = [
-  ['student-os (:root)', root],
-  ...all
-    .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
-    .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
+  ['light', resolvedTokens('light')],
+  ['dark', resolvedTokens('dark')],
 ];
 
 // [text tokens, surface tokens they are drawn on]. Body text needs 4.5:1 (WCAG AA).
 const families: [string[], string[]][] = [
-  [['--text-primary', '--text-secondary', '--text-muted'], ['--bg-primary', '--bg-card', '--bg-hover', '--bg-sidebar']],
-  [['--vault-text-primary', '--vault-text-muted'], ['--vault-bg-main', '--vault-bg-card']],
-];
-const rpgFamily: [string[], string[]] = [
-  ['--rpg-text-primary', '--rpg-text-secondary', '--rpg-text-muted'],
-  ['--rpg-bg-main', '--rpg-bg-card', '--rpg-bg-hover', '--rpg-bg-sidebar'],
+  [['--ds-text', '--ds-text-secondary', '--ds-text-muted'], ['--ds-bg', '--ds-surface', '--ds-surface-hover', '--ds-surface-sunken']],
 ];
 
 const failures = (t: Tokens, fams: [string[], string[]][]) =>
@@ -60,15 +38,11 @@ const failures = (t: Tokens, fams: [string[], string[]][]) =>
   );
 
 describe('p7_design_tokens_text_on_surface_aa', () => {
-  it('finds the theme token sets it checks', () => {
-    expect(themes.length).toBeGreaterThanOrEqual(8);
+  it('finds the two theme token sets it checks', () => {
+    expect(themes.length).toBe(2);
   });
 
   it.each(themes)('%s: text tokens reach 4.5:1 on every surface token', (_name, t) => {
     expect(failures(t, families)).toEqual([]);
-  });
-
-  it('rpg palette text reaches 4.5:1 on its surfaces', () => {
-    expect(failures(all.find(([sel]) => sel === '.theme-rpg')![1], [rpgFamily])).toEqual([]);
   });
 });

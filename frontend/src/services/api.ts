@@ -13,7 +13,8 @@ export { api, downloadAsFile } from './api/core'
 export * from './api/types'
 
 // ----- Profile / mood / related-docs endpoints -----
-export { profileApi, moodApi, kbRelatedApi } from './api/endpoints/profile'
+export { profileApi, moodApi, kbRelatedApi, MOODS } from './api/endpoints/profile'
+export type { MoodEntry, MoodName } from './api/endpoints/profile'
 
 // ----- Upload endpoints -----
 export { uploadApi } from './api/endpoints/upload'

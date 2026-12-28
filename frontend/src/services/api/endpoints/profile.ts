@@ -31,6 +31,23 @@ export const moodApi = {
   // services/api/core.ts) — a leading `/api` would double the prefix
   // (`/api/api/...`) and 404.
   analytics: (days = 30) => request<MoodAnalytics>(`/mood/analytics?days=${days}`),
+  // POST/GET/DELETE /api/mood (routers/mood.py). `mood` is one of MOODS below; energy 1-5.
+  list: (limit = 100) => request<MoodEntry[]>(`/mood?limit=${limit}`),
+  create: (d: { mood: MoodName; energy?: number; note?: string | null }) =>
+    request<MoodEntry>('/mood', { method: 'POST', body: JSON.stringify(d) }),
+  delete: (id: number) => request<{ ok: boolean }>(`/mood/${id}`, { method: 'DELETE' }),
+}
+
+/** The moods the backend accepts (schemas/mood.py MOODS). */
+export const MOODS = ['stressed', 'focused', 'relaxed'] as const
+export type MoodName = (typeof MOODS)[number]
+
+export interface MoodEntry {
+  id: number
+  mood: string
+  energy: number
+  note: string | null
+  logged_at: string
 }
 
 // ── Knowledge Base related documents (defect #42 fix) ────────────────────

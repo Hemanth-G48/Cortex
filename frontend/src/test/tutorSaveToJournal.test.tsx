@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { Tutor } from '../pages/Tutor';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderTutor } from './renderTutor';
 import { endpoints } from '../services/api';
+import { ApiError } from '../data/errors';
 
 vi.mock('../hooks/useTutorStream', () => ({ streamTutorTurn: vi.fn() }));
 
@@ -34,11 +34,7 @@ async function openSavedSession() {
       { id: 2, role: 'assistant', content: 'It predicts a number.', sources: [], mode: 'chat', steps: null, created_at: null },
     ],
   } as never);
-  render(
-    <MemoryRouter initialEntries={['/tutor']}>
-      <Tutor />
-    </MemoryRouter>,
-  );
+  renderTutor(['/tutor']);
   fireEvent.click(await screen.findByRole('button', { name: /Linear regression/ }));
   await screen.findByText('It predicts a number.');
 }
@@ -83,13 +79,17 @@ describe('Tutor: save session to Learning Journal (F1)', () => {
     expect(endpoints.kb.tutor.saveToJournal).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the error in an alert when saving fails', async () => {
+  it('shows the server message in an error toast with Retry when saving fails', async () => {
     await openSavedSession();
-    vi.mocked(endpoints.kb.tutor.saveToJournal).mockRejectedValue(new Error('Journal is unavailable.'));
+    vi.mocked(endpoints.kb.tutor.saveToJournal).mockRejectedValue(
+      new ApiError({ kind: 'http', status: 409, detail: 'Journal is unavailable.', method: 'POST', message: 'API 409: Journal is unavailable.' }),
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Save to journal' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Journal is unavailable.');
+    const toast = await screen.findByText(/Couldn't save to the Learning Journal: Journal is unavailable\./);
+    expect(toast).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save to journal' })).not.toBeDisabled();
   });
 });

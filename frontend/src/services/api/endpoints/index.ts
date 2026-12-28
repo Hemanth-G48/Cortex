@@ -3,6 +3,7 @@
 import { api, BASE, downloadAsFile, request } from '../core'
 import { toIso } from '../../../utils/vaultDates'
 import type { User } from '../types/user'
+import type { AutomationEndpoints } from './automation'
 import type { AIChatResponse, AIClientModels, AICompleteRequest, AICompleteResponse, AIFlashcardsResponse, AIGradeAnswerResponse, AIHealth, AIInsightsResponse, AIProviderConfig, AIProviderTestResult, AIProviderType, AIProvidersResponse, AIQuizResponse, AIStudyPlanResponse, AISyllabusResponse } from '../types/ai'
 import type { AnalyticsSummary, HeatmapDay, WeeklyFocus } from '../types/analytics'
 import type { AcademicResource, Course, CourseContentResponse, CourseDocument, CourseGapsResponse, CourseResyncResult, CourseSyncResult, CourseSyncStatus, KbDomainDetail, KbDomainGapsResponse, KbDomainListResponse } from '../types/course'
@@ -33,6 +34,24 @@ import type { BackupRestoreResult, DayPlanResult, FocusBoard, HealthAudit, Micro
 import type { IntelContextBundle, IntelDayPlanProposal, IntelDismissedList, IntelPreferenceView, IntelRecommendationItem, IntelRecommendationList, IntelRiskCorrectionResult, IntelRiskList, IntelStateResult } from '../types/intel'
 
 // ----- API endpoint helpers -----
+
+// Phase 9 Automation Centre wrappers: loaded on first call from ./automation (dynamic
+// import) so the 17 wrappers stay out of the initial JS bundle. Each call resolves the
+// same path inside the lazily loaded module; the returned surface is identical.
+let automationModule: Promise<typeof import('./automation')> | undefined;
+const automationNode = (path: string[]): unknown =>
+  new Proxy(() => undefined, {
+    get: (_target, key) =>
+      typeof key === 'string' && key !== 'then' ? automationNode([...path, key]) : undefined,
+    apply: (_target, _this, args) =>
+      (automationModule ??= import('./automation')).then((mod) => {
+        let value: unknown = mod.endpoints.automation;
+        for (const key of path) value = (value as Record<string, unknown>)[key];
+        return (value as (...callArgs: unknown[]) => unknown)(...args);
+      }),
+  });
+const loadAutomation = (): unknown => automationNode([]);
+
 export const endpoints = {
   curriculum: {
     institutions: () => api.get<Institution[]>('/curriculum/institutions'),
@@ -191,8 +210,8 @@ export const endpoints = {
     models: () => api.get<AIClientModels>('/ai/models'),
     complete: (d: Partial<AICompleteRequest>) => api.post<AICompleteResponse>('/ai/complete', d),
     quiz: (content?: string) => api.post<AIQuizResponse>('/ai/quiz', { content }),
-    flashcards: (d: { content?: string; topic?: string; difficulty?: string }) =>
-      api.post<AIFlashcardsResponse>('/ai/flashcards', d),
+    flashcards: (d: { content?: string; topic?: string; difficulty?: string }, o?: { signal?: AbortSignal }) =>
+      api.post<AIFlashcardsResponse>('/ai/flashcards', d, o),
     studyPlan: (subject: string, examDate?: string) =>
       api.post<AIStudyPlanResponse>('/ai/study-plan', { subject, exam_date: examDate ?? null }),
     syllabus: (text: string) => api.post<AISyllabusResponse>('/ai/syllabus', { text }),
@@ -269,19 +288,14 @@ export const endpoints = {
     attach: (id: number, file: File) => {
       const form = new FormData();
       form.append('file', file);
-      return fetch(`${BASE}/assignments/${id}/attachment`, {
-        method: 'POST',
-        body: form,
-      }).then((r) => {
-        if (!r.ok) throw new Error(`Attach ${r.status}: ${r.statusText}`);
-        return r.json();
-      }) as Promise<Assignment>;
+      return request<Assignment>(`/assignments/${id}/attachment`, { method: 'POST', body: form });
     },
   },
   exams: {
     list: () => api.get<Exam[]>('/exams'),
     byCourse: (cid: number) => api.get<Exam[]>(`/courses/${cid}/exams`),
     create: (d: Partial<Exam>) => api.post<Exam>('/exams', d),
+    delete: (id: number) => api.del<{ ok: boolean }>(`/exams/${id}`),
   },
   notes: {
     list: () => api.get<Note[]>('/notes'),
@@ -374,6 +388,7 @@ export const endpoints = {
   fitness: {
     workouts: () => api.get<Workout[]>('/workouts'),
     createWorkout: (d: Partial<Workout>) => api.post<Workout>('/workouts', { ...d, user_id: 1 }),
+    deleteWorkout: (id: number) => api.del<{ ok: boolean }>(`/workouts/${id}`),
     // Per-day Weekly-Split actuals (defect #84).
     weekActuals: (weekStart?: string) =>
       api.get<WeekActualsResponse>(`/fitness/week-actuals${weekStart ? `?week_start=${weekStart}` : ''}`),
@@ -826,12 +841,12 @@ export const endpoints = {
         api.post<KbPersonalizedExplainResponse>('/kb/explain/personalized', d),
     },
     quizzes: {
-      generate: (documentId: number, numQuestions = 10, difficulty = 'medium') =>
+      generate: (documentId: number, numQuestions = 10, difficulty = 'medium', o?: { signal?: AbortSignal }) =>
         api.post<Quiz & { document_id: number }>('/kb/quizzes', {
           document_id: documentId,
           num_questions: numQuestions,
           difficulty,
-        }),
+        }, o),
       sourceDocument: (quizId: number) => api.get<KbDocument>(`/kb/quizzes/${quizId}/document`),
     },
     flashcards: {
@@ -911,8 +926,8 @@ export const endpoints = {
       saveToJournal: (sessionId: number) => api.post<TutorJournalSaveResponse>(`/kb/tutor/sessions/${sessionId}/journal`, {}),
     },
     practice: {
-      generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }) =>
-        api.post<PracticeGenerateResponse>('/kb/practice/generate', d),
+      generate: (d: { topic_id: number; count?: number; difficulty?: string; question_types?: string[] }, o?: { signal?: AbortSignal }) =>
+        api.post<PracticeGenerateResponse>('/kb/practice/generate', d, o),
       questions: (params?: { topic_id?: number; status?: string }) => {
         const qs = new URLSearchParams();
         if (params?.topic_id) qs.set('topic_id', String(params.topic_id));
@@ -961,6 +976,7 @@ export const endpoints = {
       start: (mockId: number) => api.post<{ attempt: MockAttemptItem }>(`/kb/mocks/${mockId}/start`),
       submit: (attemptId: number, answers: Record<number, string>) =>
         api.post<MockSubmitResponse>(`/kb/mocks/attempts/${attemptId}/submit`, { answers }),
+      progress: (attemptId: number, answers: unknown) => api.post<unknown>(`/kb/mocks/attempts/${attemptId}/progress`, { answers }),
       attempts: (mockId: number) => api.get<{ items: MockAttemptItem[] }>(`/kb/mocks/${mockId}/attempts`),
     },
     interview: {
@@ -1363,5 +1379,10 @@ export const endpoints = {
     // P8-06 assistant: the same route as kb.tutor.chat; the reply carries evidence, unavailable and fallback_reason.
     assistantChat: (body: Record<string, unknown>) => api.post<TutorChatResponse>('/kb/tutor/chat', body),
   },
+  // ----- Phase 9 Automation Centre (P9-A frozen contracts; routes from P9-F §2.10) -----
+  // The 17 wrappers live in ./automation and load on first call: only the lazily loaded
+  // /automation panels use them, and keeping them out of this eager module keeps the
+  // initial JS bundle inside its budget. `endpoints.automation` keeps the same shape.
+  automation: loadAutomation() as AutomationEndpoints,
 };
 

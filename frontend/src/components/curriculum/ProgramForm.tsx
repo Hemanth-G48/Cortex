@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
+import { useMutation } from '../../data/useMutation';
+import { Button, Field, Input, Textarea } from '../../design/ui';
+import { Plus } from '../../design/icons';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
 
 interface ProgramFormProps {
   institutionId: number;
@@ -9,62 +11,44 @@ interface ProgramFormProps {
 
 /** Create a program under an institution (plan Phase 75). */
 export const ProgramForm = ({ institutionId, onCreated }: ProgramFormProps) => {
-  const { toast } = useToast();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [duration, setDuration] = useState(8);
   const [description, setDescription] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
+  const create = useMutation(
+    (d: { name: string; code: string; duration: number; description: string | null }) => endpoints.admin.createProgram(institutionId, { name: d.name, code: d.code, duration: d.duration, description: d.description }),
+    { success: 'Program created', error: "Couldn't create the program" },
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !code.trim()) {
-      toast('Name and code are required', 'warning');
-      return;
-    }
-    setSaving(true);
-    try {
-      await endpoints.admin.createProgram(institutionId, {
-        name: name.trim(),
-        code: code.trim(),
-        duration,
-        description: description.trim() || null,
-      });
-      toast('Program created', 'success');
-      setName('');
-      setCode('');
-      setDescription('');
-      onCreated();
-    } catch {
-      toast('Could not create program', 'error');
-    } finally {
-      setSaving(false);
-    }
+    setTried(true);
+    if (!name.trim() || !code.trim()) return;
+    const res = await create.mutate({ name: name.trim(), code: code.trim(), duration, description: description.trim() || null });
+    if (!res.ok) return;
+    setName(''); setCode(''); setDescription(''); setTried(false);
+    onCreated();
   };
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)} style={{ display: 'grid', gap: '0.75rem' }}>
-      <h3 style={{ fontSize: '0.9rem', marginBottom: 0 }}>Add program</h3>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. B.Sc. Computer Science" aria-label="Program name" required />
-      </label>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Code</span>
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. CS" aria-label="Program code" required />
-      </label>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Duration (semesters)</span>
-        <input type="number" min={1} max={16} value={duration} onChange={(e) => setDuration(Number(e.target.value))} aria-label="Duration" />
-      </label>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Description (optional)</span>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} aria-label="Description" />
-      </label>
+    <form className="st-form" onSubmit={(e) => void submit(e)} noValidate aria-label="Add program">
+      <Field label="Program name" required error={tried && !name.trim() ? 'Enter the program name.' : undefined}>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. B.Sc. Computer Science" />
+      </Field>
+      <div className="st-form-row">
+        <Field label="Program code" required error={tried && !code.trim() ? 'Enter a code.' : undefined}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. CS" />
+        </Field>
+        <Field label="Duration (semesters)">
+          <Input type="number" min={1} max={16} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
+        </Field>
+      </div>
+      <Field label="Description (optional)">
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+      </Field>
       <div>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-          {saving ? 'Creating…' : '＋ Create'}
-        </button>
+        <Button type="submit" variant="primary" leadingIcon={<Plus size={16} />} loading={create.isPending}>Create program</Button>
       </div>
     </form>
   );

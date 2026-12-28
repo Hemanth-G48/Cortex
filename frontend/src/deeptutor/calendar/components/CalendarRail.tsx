@@ -1,38 +1,23 @@
 // Copyright 2025 Data Intelligence Lab, The University of Hong Kong
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/components/CalendarRail.tsx @ 1961fbe
-// Modified for Cortex: removed the task-board section, the workspace
-// layers toggles and the notification-permission footer (no task board,
-// workspaces or reminder runtime yet — reminders are step 4); next/link
-// and react-i18next replaced; kept MiniMonth + calendars + export.
+// Modified for Cortex: removed the task-board section, the workspace layers
+// toggles and the notification-permission footer; next/link and react-i18next
+// replaced; kept MiniMonth + calendars + export. Calendar options open in the
+// design Popover, the "new calendar" row uses design Field/Input/Button.
 
 'use client'
 
-import { useState, type CSSProperties, type FormEvent } from 'react'
-import {
-  Check,
-  Download,
-  MoreHorizontal,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { Check, Download, Pencil, Trash2 } from '../../../design/icons'
+import { Button, Field, IconButton, Input, Popover } from '../../../design/ui'
+import { Ellipsis, Plus } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'
-import Tooltip from '../shared/Tooltip'
-import { useMenuPopover } from '../shared/useMenuPopover'
+import { CALENDAR_COLORS } from '../model/palette'
 import type { CalendarEntry } from '../transport/api'
 import { MiniMonth } from './MiniMonth'
 
-export const CALENDAR_COLORS = [
-  '#2f6fde',
-  '#0f8b6c',
-  '#d9730d',
-  '#e03e3e',
-  '#8a5cc2',
-  '#c14c8a',
-  '#2b8bb3',
-  '#c29318',
-  '#787774',
-]
+export { CALENDAR_COLORS }
 
 export function calendarName(calendar: CalendarEntry, t: (key: string) => string): string {
   return calendar.is_default && !calendar.name ? t('My calendar') : calendar.name
@@ -45,6 +30,7 @@ export function CalendarRail({
   now,
   onPick,
   calendars,
+  footer,
   onUpdateCalendar,
   onCreateCalendar,
   onDeleteCalendar,
@@ -57,10 +43,9 @@ export function CalendarRail({
   now: Date
   onPick: (day: Date) => void
   calendars: CalendarEntry[]
-  onUpdateCalendar: (
-    calendar: CalendarEntry,
-    changes: Partial<Pick<CalendarEntry, 'name' | 'color' | 'visible'>>
-  ) => void
+  /** Quiet note at the bottom of the rail (the reminder limit). */
+  footer?: ReactNode
+  onUpdateCalendar: (calendar: CalendarEntry, changes: Partial<Pick<CalendarEntry, 'name' | 'color' | 'visible'>>) => void
   onCreateCalendar: (name: string, color: string) => void
   onDeleteCalendar: (calendar: CalendarEntry) => void
   onExportCalendar: (calendar: CalendarEntry) => void
@@ -68,15 +53,15 @@ export function CalendarRail({
 }) {
   const { t } = useTranslation()
   return (
-    <aside className="dt-cal-rail" aria-label={t('Calendar sidebar')}>
+    <div className="dt-cal-rail" role="group" aria-label={t('Calendar sidebar')}>
       <MiniMonth cursor={cursor} range={range} weekStart={weekStart} today={now} onPick={onPick} />
 
-      <section className="dt-cal-rail-section">
+      <section className="dt-cal-rail-section" aria-labelledby="dt-cal-calendars-label">
         <div className="dt-cal-rail-label">
-          <span>{t('Calendars')}</span>
-          <button type="button" className="dt-cal-rail-link" onClick={onExportAll}>
-            {t('Export all calendars')}
-          </button>
+          <h2 id="dt-cal-calendars-label">{t('Calendars')}</h2>
+          <Button size="sm" variant="ghost" aria-label={t('Export all calendars')} leadingIcon={<Download size={14} aria-hidden />} onClick={onExportAll}>
+            {t('Export all')}
+          </Button>
         </div>
         <ul className="dt-cal-calendar-list">
           {calendars.map(calendar => (
@@ -91,19 +76,15 @@ export function CalendarRail({
         </ul>
         <NewCalendar used={calendars.map(calendar => calendar.color)} onCreate={onCreateCalendar} />
       </section>
-    </aside>
+      {footer && <div className="dt-cal-rail-foot">{footer}</div>}
+    </div>
   )
 }
 
 function Swatch({ color, checked }: { color: string; checked: boolean }) {
   return (
-    <span
-      aria-hidden
-      className="dt-cal-swatch"
-      data-checked={checked || undefined}
-      style={{ '--ev': color } as CSSProperties}
-    >
-      {checked && <Check size={11} strokeWidth={3} />}
+    <span aria-hidden className="dt-cal-swatch" data-checked={checked || undefined} style={{ '--ev': color } as CSSProperties}>
+      {checked && <Check size={12} strokeWidth={3} />}
     </span>
   )
 }
@@ -120,10 +101,8 @@ function CalendarRow({
   onExport: () => void
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
-  const rootRef = useMenuPopover<HTMLLIElement>(open, setOpen)
   const label = calendarName(calendar, t)
 
   if (renaming)
@@ -138,23 +117,28 @@ function CalendarRow({
           }}
         >
           <Swatch color={calendar.color} checked={calendar.visible} />
-          <input
-            autoFocus
-            aria-label={t('Calendar name')}
-            value={name}
-            maxLength={80}
-            onChange={event => setName(event.target.value)}
-            onBlur={() => setRenaming(false)}
-            onKeyDown={event => {
-              if (event.key === 'Escape') setRenaming(false)
-            }}
-          />
+          <Field label={t('Calendar name')} hideLabel>
+            <Input
+              autoFocus
+              size="sm"
+              value={name}
+              maxLength={80}
+              onChange={event => setName(event.target.value)}
+              onBlur={() => setRenaming(false)}
+              onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  event.stopPropagation()
+                  setRenaming(false)
+                }
+              }}
+            />
+          </Field>
         </form>
       </li>
     )
 
   return (
-    <li ref={rootRef} className="dt-cal-calendar-item">
+    <li className="dt-cal-calendar-item">
       <button
         type="button"
         role="checkbox"
@@ -165,90 +149,83 @@ function CalendarRow({
         <Swatch color={calendar.color} checked={calendar.visible} />
         <span className="dt-cal-calendar-name">{label}</span>
       </button>
-      <Tooltip label={t('Calendar options')} suppressed={open}>
-        <button
-          type="button"
-          aria-label={t('Calendar options')}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className="dt-cal-icon-button dt-cal-calendar-more"
-          onClick={() => setOpen(value => !value)}
-        >
-          <MoreHorizontal size={14} strokeWidth={1.8} />
-        </button>
-      </Tooltip>
-      {open && (
-        <div role="menu" aria-label={label} className="dt-popover dt-cal-calendar-menu">
-          <div className="dt-cal-color-grid" role="group" aria-label={t('Color')}>
-            {CALENDAR_COLORS.map(color => (
-              <button
-                key={color}
-                type="button"
-                role="menuitemradio"
-                aria-checked={color === calendar.color}
-                aria-label={color}
-                className="dt-cal-color"
-                style={{ '--ev': color } as CSSProperties}
-                onClick={() => {
-                  onUpdate({ color })
-                  setOpen(false)
-                }}
-              >
-                {color === calendar.color && <Check size={11} strokeWidth={3} />}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            className="dt-menu-item"
-            onClick={() => {
-              setOpen(false)
-              onExport()
-            }}
-          >
-            <Download size={14} strokeWidth={1.8} />
-            {t('Export .ics')}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="dt-menu-item"
-            onClick={() => {
-              setName(label)
-              setRenaming(true)
-              setOpen(false)
-            }}
-          >
-            {t('Rename')}
-          </button>
-          {!calendar.is_default && (
-            <button
-              type="button"
-              role="menuitem"
-              className="dt-menu-item dt-cal-danger"
+      <Popover
+        label={`${label}: ${t('Calendar options')}`}
+        placement="bottom-end"
+        trigger={props => (
+          <IconButton size="sm" variant="ghost" aria-label={`${t('Calendar options')}: ${label}`} {...props}>
+            <Ellipsis size={16} aria-hidden />
+          </IconButton>
+        )}
+      >
+        {({ close }) => (
+          <div className="dt-cal-calendar-menu">
+            <div className="dt-cal-color-grid" role="radiogroup" aria-label={t('Color')}>
+              {CALENDAR_COLORS.map(color => (
+                <button
+                  key={color}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === calendar.color}
+                  aria-label={color}
+                  title={color}
+                  className="dt-cal-color"
+                  style={{ '--ev': color } as CSSProperties}
+                  onClick={() => {
+                    onUpdate({ color })
+                    close()
+                  }}
+                />
+              ))}
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              fullWidth
+              leadingIcon={<Download size={14} aria-hidden />}
               onClick={() => {
-                setOpen(false)
-                onDelete()
+                close()
+                onExport()
               }}
             >
-              <Trash2 size={14} strokeWidth={1.8} />
-              {t('Delete calendar')}
-            </button>
-          )}
-        </div>
-      )}
+              {t('Export .ics')}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              fullWidth
+              leadingIcon={<Pencil size={14} aria-hidden />}
+              onClick={() => {
+                setName(label)
+                setRenaming(true)
+                close()
+              }}
+            >
+              {t('Rename')}
+            </Button>
+            {!calendar.is_default && (
+              <Button
+                size="sm"
+                variant="ghost"
+                fullWidth
+                className="dt-cal-danger"
+                leadingIcon={<Trash2 size={14} aria-hidden />}
+                onClick={() => {
+                  close()
+                  onDelete()
+                }}
+              >
+                {t('Delete calendar')}
+              </Button>
+            )}
+          </div>
+        )}
+      </Popover>
     </li>
   )
 }
 
-function NewCalendar({
-  used,
-  onCreate,
-}: {
-  used: string[]
-  onCreate: (name: string, color: string) => void
-}) {
+function NewCalendar({ used, onCreate }: { used: string[]; onCreate: (name: string, color: string) => void }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
@@ -261,32 +238,32 @@ function NewCalendar({
   }
   if (!editing)
     return (
-      <button
-        type="button"
-        className="dt-cal-calendar-row dt-cal-add"
-        onClick={() => setEditing(true)}
-      >
-        <Plus aria-hidden size={14} strokeWidth={1.8} />
-        <span>{t('New calendar')}</span>
-      </button>
+      <Button size="sm" variant="ghost" leadingIcon={<Plus size={14} aria-hidden />} onClick={() => setEditing(true)}>
+        {t('New calendar')}
+      </Button>
     )
   return (
     <form className="dt-cal-calendar-form" onSubmit={submit}>
       <Swatch color={color} checked />
-      <input
-        autoFocus
-        aria-label={t('Calendar name')}
-        placeholder={t('Calendar name')}
-        value={name}
-        maxLength={80}
-        onChange={event => setName(event.target.value)}
-        onBlur={() => {
-          if (!name.trim()) setEditing(false)
-        }}
-        onKeyDown={event => {
-          if (event.key === 'Escape') setEditing(false)
-        }}
-      />
+      <Field label={t('Calendar name')} hideLabel>
+        <Input
+          autoFocus
+          size="sm"
+          placeholder={t('Calendar name')}
+          value={name}
+          maxLength={80}
+          onChange={event => setName(event.target.value)}
+          onBlur={() => {
+            if (!name.trim()) setEditing(false)
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              setEditing(false)
+            }
+          }}
+        />
+      </Field>
     </form>
   )
 }

@@ -93,12 +93,12 @@ describe('FN-33 Unit state per topic', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: /Generate Summary/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Generate summary/ }));
     expect(await screen.findByText('Arrays are contiguous blocks.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Go to unit 8' }));
     await waitFor(() => expect(endpoints.curriculum.unit).toHaveBeenCalledWith(8));
-    await screen.findByRole('button', { name: /Generate Summary/ });
+    await screen.findByRole('button', { name: /Generate summary/ });
     // The summary belonged to the previous topic and must not carry over.
     expect(screen.queryByText('Arrays are contiguous blocks.')).not.toBeInTheDocument();
   });

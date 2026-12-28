@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Badge, Button, Dialog, Field, Input, Select, SectionHeader, Tabs, type Tone } from '../../design/ui';
+import { useRequest } from '../../data/useRequest';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
-import { Modal } from '../shared/Modal';
+import { localIso } from '../../utils/localDate';
+import { FITNESS_KEYS } from '../../hooks/useFitnessHubData';
 import type { SplitDay, WeekActualDay, Workout } from '../../services/api';
 
-import { ClipScroller } from '../shared/ClipScroller';
 interface Props {
   week1: SplitDay[];
   week2: SplitDay[];
@@ -12,179 +14,110 @@ interface Props {
   onWorkoutLogged: () => void;
 }
 
-const SPLIT_CLASS: Record<string, string> = {
-  PUSH: 'push',
-  PULL: 'pull',
-  LEG: 'leg',
-  REST: 'rest',
-};
+const SPLIT_TONE: Record<string, Tone> = { PUSH: 'info', PULL: 'warning', LEG: 'success', REST: 'neutral' };
 
-/** Row 1: Weekly Split (Phases 73-79) — Week 1/2 tabs, Mon-Sat day cards, Log Today's Workout. */
+/** Weekly split: Week 1 / Week 2 plan cards (what you planned), what was actually trained, and "Log Today's Workout". */
 export const FhWeeklySplit = ({ week1, week2, workouts, onWorkoutLogged }: Props) => {
-  const { toast } = useToast();
-  const [tab, setTab] = useState<'1' | '2' | 'custom'>('1');
+  const [week, setWeek] = useState<'1' | '2'>('1');
   const [showLog, setShowLog] = useState(false);
   const [type, setType] = useState('PUSH');
   const [duration, setDuration] = useState('45');
   const [calories, setCalories] = useState('');
-  // Defect #84: what was actually trained each day this week (plan + actuals).
-  const [actuals, setActuals] = useState<Record<number, WeekActualDay>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const today = localIso();
 
-  useEffect(() => {
-    endpoints.fitness
-      .weekActuals()
-      .then((r) => {
-        const byDow: Record<number, WeekActualDay> = {};
-        for (const d of r.days) byDow[d.day_of_week] = d;
-        setActuals(byDow);
-      })
-      .catch(() => setActuals({}));
-  }, [workouts]);
+  // Defect #84: what was actually trained each day this week (plan + actuals). A failed lookup just draws no actuals.
+  const actualsReq = useRequest(['fitness', 'week-actuals'], () => endpoints.fitness.weekActuals());
+  const actuals: Record<number, WeekActualDay> = {};
+  for (const d of actualsReq.data?.days ?? []) actuals[d.day_of_week] = d;
 
-  const days = tab === '1' ? week1 : week2;
-  const today = new Date().toISOString().slice(0, 10);
-  const loggedToday = workouts.some((w) => w.date === today);
+  const log = useMutation(
+    () => endpoints.fitness.createWorkout({ date: today, type, duration_minutes: Number(duration), calories: calories.trim() === '' ? null : Number(calories) }),
+    { invalidate: FITNESS_KEYS, success: 'Workout logged', error: "Couldn't log the workout" },
+  );
 
+  const durationError = Number.isInteger(Number(duration)) && Number(duration) >= 1 ? undefined : 'Minutes must be a whole number above 0.';
+  const caloriesError = calories.trim() === '' || (Number.isInteger(Number(calories)) && Number(calories) >= 0) ? undefined : 'Calories must be a whole number, 0 or more.';
   const submit = async () => {
-    try {
-      await endpoints.fitness.createWorkout({
-        date: today,
-        type,
-        duration_minutes: Number(duration) || 45,
-        calories: Number(calories) || null,
-        user_id: 1,
-      });
-      toast('Workout logged! 💪', 'success');
-      setShowLog(false);
-      onWorkoutLogged();
-    } catch {
-      toast('Could not log workout', 'error');
-    }
+    if (log.isPending) return;
+    setSubmitted(true);
+    if (durationError || caloriesError) return;
+    const res = await log.mutate();
+    if (res.ok) { setShowLog(false); setSubmitted(false); onWorkoutLogged(); }
   };
 
-  return (
-    <section className="fh-row" id="split">
-      <div className="fh-row-head">
-        <div>
-          <div className="fh-section-title">Row 1 · Weekly-Split</div>
-          <div className="fh-tabs" role="tablist" aria-label="Week selection">
-            {(['1', '2'] as const).map((w) => (
-              <button
-                key={w}
-                type="button"
-                role="tab"
-                aria-selected={tab === w}
-                className={`fh-tab${tab === w ? ' active' : ''}`}
-                onClick={() => setTab(w)}
-              >
-                Week {w}
-              </button>
-            ))}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'custom'}
-              className={`fh-tab${tab === 'custom' ? ' active' : ''}`}
-              onClick={() => setTab('custom')}
-            >
-              Customization
-            </button>
-          </div>
-        </div>
-        <button type="button" className="fh-cta-btn" onClick={() => setShowLog(true)}>
-          🏋️ Log Today's Workout
-        </button>
-      </div>
+  const days = week === '1' ? week1 : week2;
+  const loggedToday = workouts.some((w) => w.date === today);
 
-      {tab === 'custom' ? (
-        <div className="fh-empty">
-          <span className="fh-empty-icon" aria-hidden="true">🎛️</span>
-          <span className="fh-empty-title">Customization</span>
-          <span>
-            Drag-and-drop day cards to reorder, or use the create modal to tweak your active week.
-            Changes persist instantly via the workout-split API.
-          </span>
-        </div>
+  return (
+    <section className="fh-row" id="split" aria-label="Weekly split">
+      <SectionHeader
+        title="Weekly split"
+        level={2}
+        actions={<Button variant="primary" onClick={() => setShowLog(true)}>Log Today's Workout</Button>}
+      />
+      <Tabs
+        label="Week"
+        value={week}
+        onChange={(id) => setWeek(id as '1' | '2')}
+        items={[{ id: '1', label: 'Week 1' }, { id: '2', label: 'Week 2' }]}
+      />
+      {days.length === 0 ? (
+        <p className="fh-muted">No split configured for Week {week} yet.</p>
       ) : (
-        <ClipScroller className="fh-split-scroll" label="Weekly split days">
-          {days.length === 0 && (
-            <div className="fh-empty" style={{ flex: 1 }}>
-              <span className="fh-empty-icon" aria-hidden="true">📅</span>
-              <span>No split configured for Week {tab} yet.</span>
-            </div>
-          )}
+        <ul className="fh-split-grid">
           {days.map((d) => {
             const actual = actuals[d.day_of_week];
             const didToday = actual?.logged && actual.date === today;
             return (
-            <div key={d.day} className={`fh-day-card${loggedToday && actual?.date === today ? ' done' : ''}`}>
-              <div className="fh-day-head">
-                <span className="fh-day-label">{d.day}</span>
-                <span className={`fh-split-badge ${SPLIT_CLASS[d.split_name.toUpperCase()] ?? 'rest'}`}>
-                  {d.split_name}
-                </span>
-              </div>
-              <ul className="fh-day-exercises">
-                {d.exercises.slice(0, 5).map((ex) => (
-                  <li key={ex}>{ex}</li>
-                ))}
-                {d.exercises.length === 0 && <li>Rest / Recovery</li>}
-              </ul>
-              {actual && actual.workouts.length > 0 && (
-                <div className="fh-day-exercises" style={{ fontSize: '0.7rem', color: 'var(--fh-text-muted, #999)' }}>
-                  Actual: {actual.workouts.map((w) => w.type).join(', ')}
-                  {actual.total_minutes > 0 ? ` · ${actual.total_minutes}m` : ''}
+              <li key={d.day} className={`fh-day-card${loggedToday && actual?.date === today ? ' done' : ''}`}>
+                <div className="fh-day-head">
+                  <span className="fh-day-label">{d.day}</span>
+                  <Badge tone={SPLIT_TONE[d.split_name.toUpperCase()] ?? 'neutral'} icon={false}>{d.split_name}</Badge>
                 </div>
-              )}
-              {actual?.vault_mentions && actual.workouts.length === 0 && (
-                <div className="fh-day-exercises" style={{ fontSize: '0.7rem', color: 'var(--fh-text-muted, #999)' }}>
-                  📓 Vault note mentions a workout
-                </div>
-              )}
-              {didToday && (
-                <span className="fh-day-done-chip">
-                  ✓ Logged today
-                </span>
-              )}
-            </div>
+                <ul className="fh-day-exercises">
+                  {d.exercises.slice(0, 5).map((ex) => <li key={ex}>{ex}</li>)}
+                  {d.exercises.length === 0 && <li>Rest / recovery</li>}
+                </ul>
+                {actual && actual.workouts.length > 0 && (
+                  <p className="fh-muted">Actual: {actual.workouts.map((w) => w.type).join(', ')}{actual.total_minutes > 0 ? ` · ${actual.total_minutes}m` : ''}</p>
+                )}
+                {actual?.vault_mentions && actual.workouts.length === 0 && <p className="fh-muted">A vault note mentions a workout.</p>}
+                {didToday && <Badge tone="success">Logged today</Badge>}
+              </li>
             );
           })}
-        </ClipScroller>
+        </ul>
       )}
 
-      {showLog && (
-        <Modal title="Log Today's Workout" onClose={() => setShowLog(false)}>
-          <div>
-            <div className="fh-modal-body">
-              <div className="fh-field">
-                <label htmlFor="fh-wk-type">Workout Type</label>
-                <select id="fh-wk-type" value={type} onChange={(e) => setType(e.target.value)}>
-                  <option value="PUSH">PUSH</option>
-                  <option value="PULL">PULL</option>
-                  <option value="LEG">LEG</option>
-                  <option value="Running">Running</option>
-                  <option value="Cardio">Cardio</option>
-                  <option value="Yoga">Yoga</option>
-                </select>
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-wk-duration">Duration (minutes)</label>
-                <input id="fh-wk-duration" type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-wk-cal">Calories (optional)</label>
-                <input id="fh-wk-cal" type="number" min={0} value={calories} onChange={(e) => setCalories(e.target.value)} />
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowLog(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void submit()}>
-                Save Workout
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
+      <Dialog
+        open={showLog}
+        title="Log Today's Workout"
+        description="Saved against today's date."
+        onClose={() => setShowLog(false)}
+        busy={log.isPending}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowLog(false)} disabled={log.isPending}>Cancel</Button>
+            <Button variant="primary" onClick={() => void submit()} loading={log.isPending}>Save Workout</Button>
+          </>
+        }
+      >
+        <form className="fh-form" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+          <Field label="Workout type">
+            <Select value={type} onChange={(e) => setType(e.target.value)} autoFocus>
+              {['PUSH', 'PULL', 'LEG', 'Running', 'Cardio', 'Yoga'].map((t) => <option key={t} value={t}>{t}</option>)}
+            </Select>
+          </Field>
+          <Field label="Duration (minutes)" error={submitted ? durationError : undefined}>
+            <Input type="number" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          </Field>
+          <Field label="Calories (optional)" error={submitted ? caloriesError : undefined}>
+            <Input type="number" min={0} value={calories} onChange={(e) => setCalories(e.target.value)} />
+          </Field>
+          <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        </form>
+      </Dialog>
     </section>
   );
 };

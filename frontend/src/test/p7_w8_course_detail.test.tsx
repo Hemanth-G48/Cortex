@@ -5,7 +5,7 @@ import { CourseDetail } from '../pages/CourseDetail';
 import { endpoints } from '../services/api';
 import type { CourseContentResponse } from '../services/api';
 
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="subject-graph">graph</div>,
 }));
 
@@ -91,18 +91,18 @@ describe('W8 accessibility: keyboard activation of clickable cards and topics', 
     vi.mocked(endpoints.courses.content).mockResolvedValue(content);
   });
 
+  // Topic rows, document links and document headers are native buttons / links now: Enter and Space are the
+  // browser's own activation, so the invariant to keep is "a real, focusable, named control that toggles / navigates".
   it('p7_topic_node_keyboard_activates', async () => {
     renderDetail();
     await waitFor(() => expect(screen.getByText('Scheduling')).toBeInTheDocument());
 
-    const row = screen.getByText('Scheduling').closest('.course-topic-row') as HTMLElement;
-    expect(row).toHaveAttribute('role', 'button');
-    expect(row).toHaveAttribute('tabindex', '0');
-
+    const row = screen.getByRole('button', { name: /Scheduling/ });
+    expect(row.tagName).toBe('BUTTON');
     const before = row.getAttribute('aria-expanded');
-    fireEvent.keyDown(row, { key: 'Enter' });
+    fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).not.toBe(before);
-    fireEvent.keyDown(row, { key: ' ' });
+    fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe(before);
   });
 
@@ -110,11 +110,11 @@ describe('W8 accessibility: keyboard activation of clickable cards and topics', 
     renderDetail();
     await waitFor(() => expect(screen.getByText('Scheduling')).toBeInTheDocument());
 
-    // Topics auto-expand on load, so the compact card is already rendered.
-    // Compact card inside the topic: Enter opens the document, as a click does.
-    const miniCard = document.querySelector('.course-doc-mini') as HTMLElement;
-    expect(miniCard).toHaveAttribute('role', 'button');
-    fireEvent.keyDown(miniCard, { key: 'Enter' });
+    // Topics auto-expand on load, so the compact document link is already rendered; it is an anchor that opens the document.
+    const link = screen.getAllByRole('link', { name: /Processes/ })[0];
+    expect(link.tagName).toBe('A');
+    expect(link).toHaveAttribute('href', '/knowledge-base?doc=101');
+    fireEvent.click(link);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/knowledge-base?doc=101'));
   });
 
@@ -122,14 +122,14 @@ describe('W8 accessibility: keyboard activation of clickable cards and topics', 
     renderDetail();
     await waitFor(() => expect(screen.getByText('Scheduling')).toBeInTheDocument());
 
-    // The Documents section card header toggles on Enter and Space.
-    const header = document.querySelector('.document-card-header') as HTMLElement;
-    expect(header).toHaveAttribute('role', 'button');
-    expect(header).toHaveAttribute('tabindex', '0');
-    const card = header.closest('.document-card') as HTMLElement;
-    fireEvent.keyDown(header, { key: 'Enter' });
-    expect(card).toHaveClass('document-card-expanded');
-    fireEvent.keyDown(header, { key: ' ' });
-    expect(card).not.toHaveClass('document-card-expanded');
+    // The Documents list header toggles; it is a native button with aria-expanded.
+    const header = screen.getAllByRole('button').find((b) => b.closest('.crs-docrow')) as HTMLElement;
+    expect(header.tagName).toBe('BUTTON');
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(header.closest('.crs-docrow')).toHaveClass('is-open');
+    fireEvent.click(header);
+    expect(header).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -1,0 +1,139 @@
+/* H2 Fitness tab (Dashboard + Workouts views): tokens only. Prefix fh-. Layout tracks are asserted by p7G2Layout (minmax(0, 1fr)). */
+
+.fh-page { display: flex; flex-direction: column; gap: var(--ds-space-5); min-width: 0; }
+.fh-muted { color: var(--ds-text-muted); font-size: var(--ds-text-xs); margin: 0; }
+.fh-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--ds-space-3); }
+.fh-panel, .fh-card {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+  padding: var(--ds-space-4); min-width: 0;
+}
+.fh-flush { padding: 0; overflow: hidden; }
+.fh-card { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.fh-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.fh-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--ds-space-3) var(--ds-space-4); }
+.fh-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); flex-wrap: wrap;
+  background: var(--ds-warning-subtle); border: 1px solid var(--ds-warning-border); border-radius: var(--ds-radius-md);
+  padding: var(--ds-space-2) var(--ds-space-3); font-size: var(--ds-text-sm); color: var(--ds-text);
+}
+
+/* Two columns: a 300px rail of quick facts and the main sections */
+.fh-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--ds-space-5); align-items: start; }
+.fh-rail { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.fh-main { display: flex; flex-direction: column; gap: var(--ds-space-6); min-width: 0; }
+@media (max-width: 64rem) { .fh-layout { grid-template-columns: minmax(0, 1fr); } }
+.fh-row { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+
+/* Rail widgets */
+.fh-qa-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-2); }
+.fh-facts { margin: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.fh-facts > div { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-3); font-size: var(--ds-text-sm); }
+.fh-facts dt { color: var(--ds-text-secondary); }
+.fh-facts dd { margin: 0; color: var(--ds-text); font-weight: var(--ds-weight-medium); }
+.fh-progress {
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; height: var(--ds-space-2); border: 0;
+  border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden;
+}
+.fh-progress::-webkit-progress-bar { background: var(--ds-surface-active); border-radius: var(--ds-radius-full); }
+.fh-progress::-webkit-progress-value { background: var(--ds-primary); border-radius: var(--ds-radius-full); }
+.fh-progress::-moz-progress-bar { background: var(--ds-primary); border-radius: var(--ds-radius-full); }
+.fh-pr-list, .fh-diet-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.fh-pr-row { display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.fh-pr-head { display: flex; justify-content: space-between; gap: var(--ds-space-2); font-size: var(--ds-text-sm); }
+.fh-pr-name { color: var(--ds-text); font-weight: var(--ds-weight-medium); }
+.fh-pr-val { color: var(--ds-text-secondary); }
+.fh-diet-item {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); color: var(--ds-text-secondary);
+}
+.fh-diet-item.active { border-color: var(--ds-success-border); background: var(--ds-success-subtle); color: var(--ds-text); }
+
+/* Weekly split */
+.fh-split-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+.fh-day-card {
+  display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); min-width: 0;
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
+}
+.fh-day-card.done { border-color: var(--ds-success-border); }
+.fh-day-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); }
+.fh-day-label { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.fh-day-exercises { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+
+/* Habit heatmaps */
+.fh-heat-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--ds-space-3); }
+.fh-heat-card { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-4); min-width: 0; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
+.fh-heat-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--ds-space-2); }
+.fh-heat-name { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.fh-heat-percent { font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); color: var(--ds-success); }
+.fh-heat-goal { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.fh-goal-edit { display: flex; gap: var(--ds-space-2); align-items: flex-start; }
+.fh-heat-cells { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-1); }
+.fh-heat-cell { aspect-ratio: 1; border-radius: var(--ds-radius-xs); background: var(--ds-surface-active); }
+.fh-heat-cell.filled-1 { background: var(--ds-info-border); }
+.fh-heat-cell.filled-2 { background: var(--ds-info); }
+.fh-heat-cell.filled-3 { background: var(--ds-success); }
+.fh-heat-cell.filled-4 { background: var(--ds-warning); }
+.fh-weak { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-warning); font-weight: var(--ds-weight-medium); }
+
+/* Muscle groups: six tracks */
+.fh-muscle-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ds-space-3); align-items: start; }
+@media (max-width: 80rem) { .fh-muscle-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.fh-muscle-card { background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); min-width: 0; }
+.fh-muscle-card.is-open { border-color: var(--ds-border-strong); }
+.fh-muscle-toggle {
+  display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-2); width: 100%; padding: var(--ds-space-3);
+  background: none; border: 0; border-radius: var(--ds-radius-lg); cursor: pointer; font: inherit; color: var(--ds-text);
+}
+.fh-muscle-toggle:hover { background: var(--ds-surface-hover); }
+.fh-muscle-svg-wrap { display: block; width: 3.5rem; height: 4.5rem; color: var(--ds-info); }
+.fh-muscle-svg { width: 100%; height: 100%; }
+.fh-muscle-name { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); text-align: center; }
+.fh-muscle-meta { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-1); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); text-align: center; }
+.fh-muscle-expanded { padding: var(--ds-space-3); border-top: 1px solid var(--ds-border); }
+.fh-expand-list, .fh-set-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.fh-expand-list li, .fh-set-list li { display: flex; flex-direction: column; gap: var(--ds-space-1); font-size: var(--ds-text-sm); color: var(--ds-text); }
+
+/* Expenses: cards beside a 260px donut */
+.fh-expense-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--ds-space-4); align-items: start; }
+/* Below an ultrawide screen the donut drops under the cards so four cards still have room for a title. */
+@media (max-width: 120rem) {
+  .fh-expense-layout { grid-template-columns: minmax(0, 1fr); }
+  .fh-donut-card { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; justify-self: start; gap: var(--ds-space-6); }
+  .fh-donut-legend { width: auto; min-width: 14rem; gap: var(--ds-space-2); }
+  .fh-legend-row { gap: var(--ds-space-6); }
+}
+.fh-expense-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-3); }
+@media (max-width: 80rem) { .fh-expense-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fh-expense-card { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-3); min-width: 0; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
+.fh-expense-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: break-word; padding-right: var(--ds-space-8); }
+.fh-expense-cost { margin: 0; font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.fh-expense-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
+.fh-expense-delete { position: absolute; top: var(--ds-space-2); right: var(--ds-space-2); }
+.fh-donut-card { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-4); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
+.fh-donut {
+  position: relative; width: 8.5rem; height: 8.5rem; border-radius: var(--ds-radius-full);
+  background: conic-gradient(var(--ds-chart-1) 0 var(--d1, 0%), var(--ds-chart-3) var(--d1, 0%) var(--d2, 0%), var(--ds-chart-2) var(--d2, 0%) 100%);
+}
+.fh-donut::after { content: ''; position: absolute; inset: var(--ds-space-4); border-radius: var(--ds-radius-full); background: var(--ds-surface); }
+.fh-donut-label { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.fh-donut-total { font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.fh-donut-legend { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.fh-legend-row { display: flex; justify-content: space-between; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.fh-legend-dot { display: inline-block; width: var(--ds-space-2); height: var(--ds-space-2); border-radius: var(--ds-radius-full); margin-right: var(--ds-space-2); }
+.fh-legend-dot.dot-1 { background: var(--ds-chart-1); }
+.fh-legend-dot.dot-2 { background: var(--ds-chart-3); }
+.fh-legend-dot.dot-3 { background: var(--ds-chart-2); }
+
+/* Exercises */
+.fh-exercise-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--ds-space-3); }
+.fh-exercise-card { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3) var(--ds-space-4); min-width: 0; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
+.fh-exercise-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); }
+.fh-exercise-name { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.fh-set-label { font-weight: var(--ds-weight-medium); }
+
+/* Workouts view */
+.fh-goal-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--ds-space-3); }
+.fh-goal { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.fh-goal h3 { margin: 0; overflow-wrap: anywhere; }
+.fh-goal-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); }
+.fh-goal-step { display: inline-flex; gap: var(--ds-space-1); }

@@ -1,46 +1,36 @@
+import { Badge, StatCard } from '../../design/ui';
 import type { BookInsights } from '../../services/api';
+
+const MAX_AUTHORS = 8;
 
 interface ReadingInsightsProps {
   insights: BookInsights;
 }
 
-export const ReadingInsights = ({ insights }: ReadingInsightsProps) => (
-  <div className="card" style={{ marginBottom: '1.5rem' }}>
-    <h2 className="widget-title" style={{ marginBottom: '1rem' }}>📊 Reading Insights</h2>
-    <div className="card-grid" style={{ marginBottom: '1rem' }}>
-      <div className="stat-tile" style={{ background: 'var(--bg-primary)', padding: '1rem', borderRadius: 'var(--radius)', textAlign: 'center' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Total</div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{insights.total}</div>
+/** Shelf totals and the authors you read most. Numbers come straight from `GET /books/insights`. */
+export const ReadingInsights = ({ insights }: ReadingInsightsProps) => {
+  const authors = Object.entries(insights.per_author).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const shown = authors.slice(0, MAX_AUTHORS);
+  return (
+    <section className="rd-insights" aria-label="Reading insights">
+      <div className="rd-stats">
+        <StatCard label="Books" value={insights.total} />
+        <StatCard label="Reading" value={insights.reading} />
+        <StatCard label="Finished" value={insights.finished} />
+        <StatCard label="Want to read" value={insights.want} />
+        <StatCard label="Completion" value={`${insights.completion_pct}%`} hint="of your books are finished" />
       </div>
-      <div className="stat-tile" style={{ background: 'var(--bg-primary)', padding: '1rem', borderRadius: 'var(--radius)', textAlign: 'center' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Reading</div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--info)' }}>{insights.reading}</div>
-      </div>
-      <div className="stat-tile" style={{ background: 'var(--bg-primary)', padding: '1rem', borderRadius: 'var(--radius)', textAlign: 'center' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Finished</div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--success)' }}>{insights.finished}</div>
-      </div>
-      <div className="stat-tile" style={{ background: 'var(--bg-primary)', padding: '1rem', borderRadius: 'var(--radius)', textAlign: 'center' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Want</div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--warning)' }}>{insights.want}</div>
-      </div>
-      <div className="stat-tile" style={{ background: 'var(--bg-primary)', padding: '1rem', borderRadius: 'var(--radius)', textAlign: 'center' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Completion</div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{insights.completion_pct}%</div>
-      </div>
-    </div>
-    {Object.keys(insights.per_author).length > 0 && (
-      <div>
-        <h3 style={{ fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Per Author</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-          {Object.entries(insights.per_author).map(([author, count]) => (
-            <div key={author} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.35rem 0.75rem', background: 'var(--bg-primary)', borderRadius: 'var(--radius)', fontSize: '0.85rem' }}>
-              <span>{author}</span>
-              <span style={{ fontWeight: 600 }}>{count}</span>
-            </div>
-          ))}
+      {shown.length > 0 && (
+        <div className="rd-authors">
+          <span className="rd-authors-label" id="rd-authors-label">By author</span>
+          <ul className="rd-authors-list" aria-labelledby="rd-authors-label">
+            {shown.map(([name, count]) => (
+              <li key={name}><Badge icon={false}>{`${name} · ${count}`}</Badge></li>
+            ))}
+            {authors.length > shown.length && <li className="rd-note">+{authors.length - shown.length} more</li>}
+          </ul>
         </div>
-      </div>
-    )}
-  </div>
-);
+      )}
+    </section>
+  );
+};

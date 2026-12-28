@@ -1,277 +1,189 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { Quiz as QuizRunner } from '../components/quiz/Quiz';
+import { useCallback, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { PageState } from '../app/PageState';
+import { invalidate } from '../data/cache';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, EmptyState, ErrorState, Field, LoadingState, Select, Skeleton } from '../design/ui';
+import { Quiz as QuizRunner, type QuizProgress } from '../components/shared/quiz/Quiz';
+import { Notice } from '../components/shared/practice/Notice';
+import { useSession } from '../components/shared/practice/sessionStore';
+import { useLeaveWarning } from '../components/shared/practice/useDrillKeys';
+import { inlineError } from '../components/shared/practice/helpers';
+import '../components/shared/practice/practice.css';
 import { endpoints } from '../services/api';
 import type { KbDocument, Quiz as QuizModel, QuizHistoryItem } from '../services/api';
 
+/** A generated quiz being taken. Kept in the session store so a hub tab change does not lose the questions or the answers. */
+interface Run {
+  quiz: QuizModel;
+  documentId: number;
+  source: KbDocument | null;
+  progress?: QuizProgress;
+}
+
 const DemoNotice = () => (
-  <div
-    role="status"
-    style={{
-      display: 'flex',
-      gap: '0.5rem',
-      alignItems: 'flex-start',
-      background: 'var(--warning-muted)',
-      border: '1px solid var(--warning)',
-      borderRadius: 12,
-      padding: '0.75rem 1rem',
-      marginBottom: '1rem',
-      fontSize: '0.75rem',
-      color: 'var(--warning)',
-      lineHeight: 1.5,
-    }}
-  >
-    <span>⚠️</span>
-    <span>
-      Demo quiz — AI was unavailable, so these are template questions and are not grounded in your note.
-    </span>
-  </div>
+  <Notice tone="warning" role="status">
+    Demo quiz — AI was unavailable, so these are template questions and are not grounded in your note.
+  </Notice>
 );
 
+/** Quiz panel: generate a quiz from a Second Brain note, take it, see the history. Header-less hub tab. */
 export const Quiz = () => {
-  const [phase, setPhase] = useState<'setup' | 'quiz'>('setup');
-  const [quiz, setQuiz] = useState<QuizModel | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [documents, setDocuments] = useState<KbDocument[]>([]);
-  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const [params, setParams] = useSearchParams();
+  const quizIdParam = params.get('id');
+  const [run, setRun] = useSession<Run>('practice-quiz');
   const [selectedDocument, setSelectedDocument] = useState('');
-  // GAP-07: the note a generated quiz came from, shown above the questions.
-  const [sourceDoc, setSourceDoc] = useState<KbDocument | null>(null);
-  const [history, setHistory] = useState<QuizHistoryItem[]>([]);
-  const [aiMode, setAiMode] = useState('Offline');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const quizIdParam = searchParams.get('id');
-  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  useLeaveWarning(run != null);
 
-  useEffect(() => {
-    endpoints.kb.documents
-      .list({ page_size: 50 })
-      .then((r) => {
-        setDocuments((r.items ?? []).filter((d) => d.status !== 'deleted'));
-      })
-      .catch(() => setDocuments([]))
-      .finally(() => setDocumentsLoading(false));
-    endpoints.ai
-      .health()
-      .then((h) => setAiMode(h.available && h.model ? `AI · ${h.model}` : 'Offline'))
-      .catch(() => setAiMode('Offline'));
-    endpoints.quizzes.history().then((r) => setHistory(r)).catch(() => {});
-  }, []);
+  const docs = useRequest<KbDocument[]>(['practice', 'quiz-docs'], async () => ((await endpoints.kb.documents.list({ page_size: 50 })).items ?? []).filter((d) => d.status !== 'deleted'));
+  // Best-effort: when the health check fails the page simply says AI is offline.
+  const health = useRequest(['practice', 'ai-health'], () => endpoints.ai.health(), { retry: false });
+  const aiOffline = !(health.data?.available && health.data.model);
+  const history = useRequest<QuizHistoryItem[]>(['quizzes', 'history'], () => endpoints.quizzes.history());
 
-  const reloadHistory = () => {
-    endpoints.quizzes.history().then((r) => setHistory(r)).catch(() => {});
-  };
+  // Reading quiz: with ?id= present (e.g. "Generate quiz" on a note), load that saved quiz and run it.
+  const saved = useRequest<QuizModel>(['quizzes', 'one', quizIdParam], () => endpoints.quizzes.get(Number(quizIdParam)), { enabled: !!quizIdParam });
 
-  // Reading quiz: with ?id= present (e.g. "Generate quiz" on a note), load
-  // that saved quiz and run it.
-  useEffect(() => {
-    if (!quizIdParam) return;
-    let cancelled = false;
-    setQuizLoadError(null);
-    setQuiz(null);
-    endpoints.quizzes
-      .get(Number(quizIdParam))
-      .then((q) => {
-        if (!cancelled) setQuiz(q);
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setQuizLoadError(e instanceof Error ? e.message : 'Could not load this quiz.');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [quizIdParam]);
-
-  const startQuiz = async () => {
-    if (!selectedDocument) {
+  const generate = useMutation(
+    async (documentId: number) => {
+      const created = await endpoints.kb.quizzes.generate(documentId, 10, 'medium');
+      return endpoints.quizzes.get(created.id);
+    },
+    { error: "Couldn't generate the quiz" },
+  );
+  const start = async (documentId = Number(selectedDocument)) => {
+    if (!documentId) {
       setError('Choose a note or document from your Second Brain to generate a quiz.');
       return;
     }
     setLoading(true);
     setError(null);
-    try {
-      const created = await endpoints.kb.quizzes.generate(Number(selectedDocument), 10, 'medium');
-      const full = await endpoints.quizzes.get(created.id);
-      setQuiz(full);
-      setPhase('quiz');
-      // Provenance is best-effort and never blocks the quiz: fetched after it shows.
-      // The Promise wrapper turns a synchronous throw into a rejection that .catch handles.
-      Promise.resolve()
-        .then(() => endpoints.kb.quizzes.sourceDocument(created.id))
-        .then(setSourceDoc)
-        .catch(() => setSourceDoc(null));
-    } catch (e) {
-      setQuiz(null);
-      setError(e instanceof Error ? e.message : 'Could not generate a quiz from this note.');
-    } finally {
-      setLoading(false);
-    }
+    const r = await generate.mutate(documentId);
+    setLoading(false);
+    if (!r.ok) { setError(inlineError(r.error)); return; }
+    setRun({ quiz: r.data, documentId, source: null });
+    // Provenance is best-effort and never blocks the quiz: fetched after it shows.
+    // The Promise wrapper turns a synchronous throw into a rejection that .catch handles.
+    Promise.resolve()
+      .then(() => endpoints.kb.quizzes.sourceDocument(r.data.id))
+      .then((source) => setRun((cur) => (cur && cur.quiz.id === r.data.id ? { ...cur, source } : cur)))
+      .catch(() => undefined);
   };
 
-  const submitAttempt = async (answers: (number | null)[]) => {
-    if (!quiz) return null;
+  const submitAttempt = async (quiz: QuizModel, answers: (number | null)[]) => {
     const result = await endpoints.quizzes.attempt(quiz.id, answers);
-    reloadHistory();
+    invalidate(['quizzes', 'history']);
     return result;
   };
 
   const quit = () => {
-    // Reading-quiz exit: back to the plain quiz page (query cleared).
-    if (quizIdParam) {
-      setSearchParams({}, { replace: true });
-      setQuizLoadError(null);
-    }
-    setQuiz(null);
-    setPhase('setup');
+    // Reading-quiz exit: back to the plain quiz tab (the id is cleared, the tab stays).
+    if (quizIdParam) setParams((p) => { const n = new URLSearchParams(p); n.delete('id'); return n; }, { replace: true });
+    setRun(null);
     setError(null);
-    reloadHistory();
+    history.reload();
   };
+
+  const onProgress = useCallback((progress: QuizProgress) => setRun((cur) => (cur ? { ...cur, progress } : cur)), [setRun]);
 
   // ── Reading quiz loaded by ?id ──
   if (quizIdParam) {
     return (
-      <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
-        <Header title="Quiz" />
-        {quiz ? (
+      <div className="pr pr-narrow">
+        {saved.status === 'ready' && saved.data ? (
           <>
-            {quiz.generation_source === 'demo' && <DemoNotice />}
-            <QuizRunner quiz={quiz} onSubmit={submitAttempt} onExit={quit} />
+            {saved.data.generation_source === 'demo' && <DemoNotice />}
+            <QuizRunner quiz={saved.data} onSubmit={(a) => submitAttempt(saved.data!, a)} onExit={quit} />
           </>
-        ) : quizLoadError ? (
-          <div className="card empty-state">
-            <div className="empty-icon">❓</div>
-            <div className="empty-title">Could not load this quiz</div>
-            <div className="empty-message">{quizLoadError}</div>
-            <div className="empty-action">
-              <button type="button" className="btn btn-primary" onClick={quit}>Back</button>
-            </div>
-          </div>
+        ) : saved.status === 'error' ? (
+          <ErrorState
+            title="Could not load this quiz"
+            message={saved.error ? (saved.error.method === 'UNKNOWN' ? saved.error.message : saved.error.userMessage) : undefined}
+            onRetry={saved.reload}
+          />
         ) : (
-          <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-            Loading quiz…
-          </div>
+          <LoadingState label="Loading quiz…" />
         )}
+        {saved.status === 'error' && <div><Button onClick={quit}>Back</Button></div>}
       </div>
     );
   }
 
   // ── Quiz phase ──
-  if (phase === 'quiz' && quiz) {
+  if (run) {
     return (
-      <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
-        <Header title="Quiz" />
-        {quiz.generation_source === 'demo' && <DemoNotice />}
-        {sourceDoc && (
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: '0 0 0.6rem' }}>
-            From note: <strong>{sourceDoc.title || `Document #${sourceDoc.id}`}</strong>
-          </p>
-        )}
-        <QuizRunner quiz={quiz} onSubmit={submitAttempt} onExit={quit} />
+      <div className="pr pr-narrow">
+        {run.quiz.generation_source === 'demo' && <DemoNotice />}
+        {run.source && <p className="pr-small">From note: <strong>{run.source.title || `Document #${run.source.id}`}</strong></p>}
+        <QuizRunner key={run.quiz.id} quiz={run.quiz} resume={run.progress} onProgress={onProgress} onSubmit={(a) => submitAttempt(run.quiz, a)} onExit={quit} onRetry={() => { const id = run.documentId; setRun(null); void start(id); }} />
       </div>
     );
   }
 
   // ── Setup phase ──
+  const documents = docs.data ?? [];
   return (
-    <div className="fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
-      <Header title="Quiz" />
-      <div className="card" style={{ padding: '1.75rem' }}>
-        <h2 className="widget-title" style={{ marginBottom: '0.5rem' }}>🧠 Quiz Generator</h2>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-          Test yourself with questions grounded in one of your Second Brain notes or documents.
-        </p>
-        {aiMode === 'Offline' && (
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.5rem',
-              alignItems: 'flex-start',
-              background: 'var(--warning-muted)',
-              border: '1px solid var(--warning)',
-              borderRadius: 12,
-              padding: '0.75rem 1rem',
-              marginBottom: '1.25rem',
-              fontSize: '0.75rem',
-              color: 'var(--warning)',
-              lineHeight: 1.5,
-            }}
-          >
-            <span>⚠️</span> AI is offline — a labelled demo quiz will be generated.
-          </div>
+    <div className="pr pr-narrow">
+      <section className="pr-card">
+        <h2 className="pr-card-title">Quiz generator</h2>
+        <p className="pr-small">Test yourself with questions grounded in one of your Second Brain notes or documents.</p>
+        {aiOffline && health.status !== 'loading' && (
+          <Notice tone="warning">AI is offline — a labelled demo quiz will be generated.</Notice>
         )}
-        {error && (
-          <div
-            role="alert"
-            style={{
-              padding: '0.6rem 1rem',
-              borderRadius: 8,
-              marginBottom: '1rem',
-              background: '#ef444422',
-              color: '#f87171',
-              fontSize: '0.85rem',
-            }}
-          >
-            {error}
-          </div>
+        {error && <Notice tone="danger" role="alert">{error}</Notice>}
+        {docs.status === 'loading' ? (
+          <Skeleton height="2.5rem" />
+        ) : docs.status === 'error' ? (
+          <ErrorState compact title="Couldn't load your notes" message={docs.error?.userMessage} onRetry={docs.reload} />
+        ) : documents.length === 0 ? (
+          <EmptyState
+            compact
+            title="No notes or documents yet"
+            description="Add one to your Second Brain first, then generate a quiz from it."
+            action={<Link className="ds-btn ds-btn-secondary ds-btn-md" to="/knowledge-base">Open Second Brain</Link>}
+          />
+        ) : (
+          <Field label="Choose a note or document">
+            <Select value={selectedDocument} onChange={(e) => setSelectedDocument(e.target.value)}>
+              <option value="">Select a note</option>
+              {documents.map((d) => <option key={d.id} value={d.id}>{d.title || d.path_rel || 'Untitled'}</option>)}
+            </Select>
+          </Field>
         )}
-        <div style={{ marginBottom: '1.25rem' }}>
-          <label
-            htmlFor="quiz-document-select"
-            style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '0.4rem', fontWeight: 700 }}
-          >
-            Choose a note or document
-          </label>
-          {documentsLoading ? (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Loading your notes…</div>
-          ) : documents.length === 0 ? (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              No notes or documents in your Second Brain yet. Add one first to generate a quiz.
-            </div>
-          ) : (
-            <select
-              id="quiz-document-select"
-              value={selectedDocument}
-              onChange={(e) => setSelectedDocument(e.target.value)}
-              style={{ width: '100%' }}
-            >
-              <option value="">— Select a note —</option>
-              {documents.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title || d.path_rel || 'Untitled'}
-                </option>
-              ))}
-            </select>
-          )}
+        <div>
+          <Button variant="primary" onClick={() => void start()} disabled={loading || docs.status === 'loading'}>{loading ? 'Generating…' : 'Start quiz'}</Button>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void startQuiz()}
-          disabled={loading || documentsLoading}
-          style={{ width: '100%', padding: '0.8rem' }}
-        >
-          {loading ? 'Generating…' : '✨ Start Quiz'}
-        </button>
-      </div>
+        <p className="pr-hint">Ten medium questions. With an AI model, writing them can take up to a minute.</p>
+      </section>
 
-      {history.length > 0 && (
-        <div className="card" style={{ marginTop: '1rem' }}>
-          <h2 className="widget-title" style={{ marginBottom: '0.5rem' }}>📜 Quiz History</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            {history.slice(0, 5).map((h) => (
-              <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', padding: '0.4rem 0', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>
-                  Attempt #{h.id}{h.created_at ? ` · ${new Date(h.created_at).toLocaleDateString()}` : ''}
-                </span>
-                {/* A null score means the attempt was never graded; show that, not 0. */}
-                <span style={{ fontWeight: 700 }}>{h.score == null ? 'Not scored' : `${h.score}/${h.total_questions ?? '—'}`}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <section className="pr-card" aria-label="Quiz history">
+        <h2 className="pr-card-title">Quiz history</h2>
+        <PageState
+          request={history}
+          what="quiz history"
+          skeleton={<Skeleton height="2.5rem" />}
+          empty={{ title: 'No quiz attempts yet', description: 'Your scores will show here after your first quiz.' }}
+        >
+          {(items) => (
+            <ul className="pr-list">
+              {items.slice(0, 5).map((h) => (
+                <li key={h.id} className="pr-row">
+                  <span className="pr-small pr-grow">
+                    Attempt #{h.id}{h.created_at ? ` · ${new Date(h.created_at).toLocaleDateString()}` : ''}
+                  </span>
+                  {/* A null score means the attempt was never graded; show that, not 0. */}
+                  {h.score == null ? <Badge>Not scored</Badge> : <span className="pr-small ds-tabular"><strong>{h.score}/{h.total_questions ?? '—'}</strong></span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PageState>
+      </section>
     </div>
   );
 };
+
+export default Quiz;

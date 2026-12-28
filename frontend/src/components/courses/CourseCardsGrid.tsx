@@ -1,39 +1,28 @@
+import { SectionHeader } from '../../design/ui';
 import type { Course } from '../../services/api';
 import { CourseCard } from './CourseCard';
+import { plural } from './courseSource';
+import './courses.css';
 
-interface CourseCardsGridProps {
+interface Props {
   courses: Course[];
   title: string;
-  emoji?: string;
   /** Shown when the group is empty so the user knows why and what to do. */
   emptyHint?: string;
+  onEdit: (course: Course) => void;
+  onDelete: (course: Course) => void;
 }
 
-/**
- * Fully-visible responsive grid of course cards — no horizontal scrolling.
- *
- * Every subject in the group is laid out on the page at once (wrapping grid),
- * so a user can see all of their Second Brain subjects without sliding a row.
- */
-export const CourseCardsGrid = ({ courses, title, emoji, emptyHint }: CourseCardsGridProps) => (
-  <div className="course-source-group" data-testid={`course-group-${title.toLowerCase().replace(/\s+/g, '-')}`}>
-    <div className="course-group-header">
-      <h2>
-        {emoji && <span className="emoji">{emoji}</span>}
-        {title}
-      </h2>
-      <span className="badge badge-muted">
-        {courses.length} course{courses.length === 1 ? '' : 's'}
-      </span>
-    </div>
+/** A source group: a heading, the count, then every card in a wrapping grid (no sideways scrolling). */
+export const CourseCardsGrid = ({ courses, title, emptyHint, onEdit, onDelete }: Props) => (
+  <section className="crs-group" data-testid={`course-group-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+    <SectionHeader title={title} description={plural(courses.length, 'course')} />
     {courses.length === 0 ? (
-      emptyHint ? <div className="notice notice-info">{emptyHint}</div> : null
+      emptyHint ? <p className="crs-hint">{emptyHint}</p> : null
     ) : (
-      <div className="course-grid">
-        {courses.map((c) => (
-          <CourseCard key={c.id} course={c} />
-        ))}
+      <div className="crs-grid">
+        {courses.map((c) => <CourseCard key={c.id} course={c} onEdit={onEdit} onDelete={onDelete} />)}
       </div>
     )}
-  </div>
+  </section>
 );

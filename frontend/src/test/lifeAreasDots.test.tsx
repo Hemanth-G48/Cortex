@@ -30,11 +30,9 @@ describe('/life-areas satisfaction dots', () => {
     expect(dots).toHaveLength(10);
     const filled = dots.slice(0, 3);
     const empty = dots.slice(3);
-    filled.forEach((d) => expect(d.style.color).toBe('var(--accent)'));
-    empty.forEach((d) => {
-      expect(d.style.color).toBe('var(--text-muted)');
-      expect(d.style.color).not.toBe('var(--border)');
-    });
+    // The colours moved from inline style to classes on design tokens; the token check lives in lifeAreasDotsCss.test.ts.
+    filled.forEach((d) => expect(d.className).toBe('lf-dot is-on'));
+    empty.forEach((d) => expect(d.className).toBe('lf-dot'));
   });
 
   it('hides the dot row from assistive technology: the numeric score is already announced in text', async () => {

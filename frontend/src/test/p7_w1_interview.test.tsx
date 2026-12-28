@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Interview } from '../pages/Interview';
+import { ConfirmProvider } from '../design/ui';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -32,23 +34,25 @@ const startSession = async () => {
 describe('FN-22 Interview quit and finish', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPracticeSessions();
   });
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('p7_interview_quit_requires_confirm', async () => {
-    render(<Interview />);
+    render(<ConfirmProvider><Interview /></ConfirmProvider>);
     await startSession();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
 
+    // Quit asks first (a dialog, not window.confirm); declining keeps the answers on screen.
     fireEvent.click(screen.getByRole('button', { name: /Quit/ }));
-    expect(confirm).toHaveBeenCalled();
-    // Declined: the answers stay on screen.
+    expect(await screen.findByRole('dialog', { name: /Quit this interview/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('What is an index?')).toBeInTheDocument();
 
-    confirm.mockReturnValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: /Quit/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Quit interview' }));
     expect(await screen.findByRole('button', { name: /Start interview/ })).toBeInTheDocument();
   });
 
@@ -57,7 +61,7 @@ describe('FN-22 Interview quit and finish', () => {
       index: 0, score: 7, strengths: [], misconceptions: [], action_items: [], ai_used: false,
     });
     vi.mocked(endpoints.kb.interview.finish).mockRejectedValueOnce(new Error('Scoring unavailable'));
-    render(<Interview />);
+    render(<ConfirmProvider><Interview /></ConfirmProvider>);
     await startSession();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'An index speeds up lookups.' } });

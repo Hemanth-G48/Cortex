@@ -1,4 +1,4 @@
-import { readSseStream } from '../deeptutor/readSseStream';
+import { readSseStream } from '../utils/readSseStream';
 import { BASE } from '../services/api/core';
 import type { TutorChatResponse, TutorSource } from '../services/api/types/tutor';
 

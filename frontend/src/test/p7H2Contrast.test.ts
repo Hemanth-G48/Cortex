@@ -2,34 +2,15 @@ import { describe, expect, it } from 'vitest';
 // Vitest turns every CSS import into an empty string, so read the files directly (same as p7DesignTokens).
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
-import { JOB_COLORS } from '../components/kb/library/format';
+import { JOB_TONE, STATUS_TONE } from '../components/kb/library/format';
+import { contrast, designTokens, readCss, resolvedTokens } from './cssTokens';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
-// Theme blocks live in the themes/ files as well as theme.css (same four files as p7DesignTokens).
-const themeCss = [
-  '../styles/theme.css',
-  '../themes/rpg-theme.css',
-  '../themes/cyberpunk-theme.css',
-  '../themes/curriculum-theme.css',
-]
-  .map((f) => read(f))
-  .join('\n')
-  .replace(/\/\*[\s\S]*?\*\//g, '');
-
 type Tokens = Record<string, string>;
-const tokenBlocks = [...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, sel, body]): [string, Tokens] => [
-    sel.split(';').pop()!.trim(),
-    Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])),
-  ],
-);
-const root = tokenBlocks.filter(([sel]) => sel === ':root').reduce<Tokens>((acc, [, t]) => ({ ...acc, ...t }), {});
-// Every theme: the root tokens with its [data-theme] overrides on top.
+// Stage I: the module islands and the legacy aliases are gone; the two themes are light and dark over --ds-* tokens.
 const themes: [string, Tokens][] = [
-  [':root', root],
-  ...tokenBlocks
-    .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
-    .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
+  ['light', resolvedTokens('light')],
+  ['dark', resolvedTokens('dark')],
 ];
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -58,12 +39,12 @@ const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
   return ratio(hex(resolve(text)), bg);
 };
 
-const SURFACES = ['var(--bg-primary)', 'var(--bg-card)', 'var(--bg-hover)'];
+const SURFACES = ['var(--ds-bg)', 'var(--ds-surface)', 'var(--ds-surface-hover)'];
 const src = (rel: string) => read(rel);
 
 describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () => {
-  it('finds every theme token set', () => {
-    expect(themes.length).toBeGreaterThanOrEqual(8);
+  it('finds both theme token sets', () => {
+    expect(themes.length).toBe(2);
   });
 
   // N-06: pending tag chips (DocumentTagsEditor) and the tag warnings (LibraryModals) used #b45309 (2.75:1).
@@ -72,7 +53,7 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/kb/library/LibraryModals.tsx')).not.toContain('#b45309');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // N-01 residual: vault-search source chips (FTS, ...) used #047857 on the #10b98122 tint (2.59:1).
@@ -80,7 +61,7 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/kb/CitationResultCard.tsx')).not.toContain('#047857');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // N-08: the "+ click to add" hint in empty week cells used #505050 on #1e1e1e (2.07:1).
@@ -88,13 +69,21 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/rpg/WeeklyCalendar.tsx')).not.toContain('#505050');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  // N-07: the RUNNING job chip is Chip(color = JOB_COLORS.running) with a 0x1a tint: #3b82f6 was 4.20:1 on the card.
-  it('N-07: running job chip text reaches 4.5:1 on its tint', () => {
-    for (const [name, t] of themes)
-      for (const s of SURFACES)
-        expect(chipRatio(t, JOB_COLORS.running, s, `${JOB_COLORS.running}1a`), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+  // N-07: job and document-status badges (Badge tone="subtle") are text over an opaque tint. Stage B made every tone a theme token,
+  // so the contract is that each tone's text token reaches 4.5:1 on its own subtle fill in light and dark. (Ported from the JOB_COLORS chip.)
+  it('N-07: every job and status badge tone reaches 4.5:1 on its tint', () => {
+    const css = readCss('../design/tokens.css');
+    const tones = new Set([...Object.values(JOB_TONE), ...Object.values(STATUS_TONE)]);
+    for (const mode of ['light', 'dark'] as const) {
+      const t = designTokens(css, mode);
+      for (const tone of tones) {
+        // The neutral badge is secondary text on the active surface (see .ds-badge-neutral.ds-badge-subtle).
+        const [fg, bg] = tone === 'neutral' ? ['--ds-text-secondary', '--ds-surface-active'] : [`--ds-${tone}`, `--ds-${tone}-subtle`];
+        expect(contrast(t[fg], t[bg]), `${tone} ${mode}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

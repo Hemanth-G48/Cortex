@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { PageState } from '../../app/PageState';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { Button, Field, Input, SectionHeader, Select, Skeleton } from '../../design/ui';
 import { endpoints } from '../../services/api';
-import type {
-  KbReviewPresetId,
-  KbReviewStrategies,
-  KbReviewStrategyView,
-} from '../../services/api/types/kb';
+import type { KbReviewPresetId, KbReviewStrategies, KbReviewStrategyView } from '../../services/api/types/kb';
+import '../curriculum/curriculum.css';
 
 // GAP-02: choose the review strategy for one subject. The server stores the
 // binding and applies it from the next review; this card only sends the choice.
@@ -18,109 +19,79 @@ const SOURCE_LABEL: Record<KbReviewStrategyView['effective']['source'], string> 
 };
 
 export function ReviewStrategyCard({ subjectId }: { subjectId: number }) {
-  const [catalog, setCatalog] = useState<KbReviewStrategies | null>(null);
-  const [view, setView] = useState<KbReviewStrategyView | null>(null);
-  const [preset, setPreset] = useState<KbReviewPresetId>('daily-long-term');
-  const [retention, setRetention] = useState<string>('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState('');
+  // Presets and the subject's effective choice arrive together, as before.
+  const current = useRequest(['kb', 'review', 'strategy', subjectId], async () => {
+    const [catalog, view] = await Promise.all([endpoints.kb.review.strategies(), endpoints.kb.review.getStrategy({ subject_id: subjectId })]);
+    return { catalog, view } satisfies { catalog: KbReviewStrategies; view: KbReviewStrategyView };
+  });
+  // null = untouched: show what the server says is in effect.
+  const [preset, setPreset] = useState<KbReviewPresetId | null>(null);
+  const [retention, setRetention] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [cat, current] = await Promise.all([
-          endpoints.kb.review.strategies(),
-          endpoints.kb.review.getStrategy({ subject_id: subjectId }),
-        ]);
-        if (cancelled) return;
-        setCatalog(cat);
-        setView(current);
-        setPreset(current.effective.preset);
-        setRetention(String(current.effective.desired_retention));
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load review strategies.');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [subjectId]);
+  const save = useMutation((body: { preset: KbReviewPresetId; desired_retention: number }) =>
+    endpoints.kb.review.setStrategy({ scope: 'subject', subject_id: subjectId, ...body }),
+  );
 
-  const choosePreset = (id: KbReviewPresetId) => {
-    setPreset(id);
-    const p = catalog?.items.find((x) => x.id === id);
-    if (p) setRetention(String(p.desired_retention));
-  };
-
-  const save = async () => {
-    setError('');
-    setSaved('');
-    const value = Number(retention);
-    if (!Number.isFinite(value) || value < RETENTION_MIN || value > RETENTION_MAX) {
-      setError(`Desired retention must be between ${RETENTION_MIN.toFixed(2)} and ${RETENTION_MAX.toFixed(2)}.`);
-      return;
-    }
-    setSaving(true);
-    try {
-      const updated = await endpoints.kb.review.setStrategy({
-        scope: 'subject',
-        subject_id: subjectId,
-        preset,
-        desired_retention: value,
-      });
-      setView(updated);
-      setSaved('Saved. The new strategy applies from the next review.');
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : 'unknown error';
-      setError(`The review strategy failed to save (${reason}).`);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!catalog || !view) {
-    return error ? <p role="alert">{error}</p> : <p>Loading review strategies…</p>;
-  }
-
-  const current = catalog.items.find((p) => p.id === preset);
   return (
-    <section aria-labelledby="review-strategy-heading" style={{ marginBottom: 16 }}>
-      <h3 id="review-strategy-heading">Review strategy</h3>
-      <p style={{ fontSize: 13, opacity: 0.8 }}>
-        Currently using {view.effective.preset} ({SOURCE_LABEL[view.effective.source]}).
-      </p>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
-        <label>
-          Strategy{' '}
-          <select value={preset} onChange={(e) => choosePreset(e.target.value as KbReviewPresetId)}>
-            {catalog.items.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Desired retention{' '}
-          <input
-            type="number"
-            step="0.01"
-            min={RETENTION_MIN}
-            max={RETENTION_MAX}
-            value={retention}
-            onChange={(e) => setRetention(e.target.value)}
-            style={{ width: 90 }}
-          />
-        </label>
-        <button type="button" onClick={save} disabled={saving}>
-          {saving ? 'Saving…' : 'Save strategy'}
-        </button>
-      </div>
-      {current?.description && <p style={{ fontSize: 13 }}>{current.description}</p>}
-      {error && <p role="alert">{error}</p>}
-      {saved && <p role="status">{saved}</p>}
+    <section className="sj-section" aria-label="Review strategy">
+      <SectionHeader level={2} title="Review strategy" description="How often this subject's cards come back for review. Retention runs from 0.7 up to 0.99." />
+      <PageState
+        request={current}
+        what="review strategies"
+        skeleton={<Skeleton height="6rem" />}
+        isEmpty={() => false}
+      >
+        {({ catalog: cat, view }) => {
+          const activePreset = preset ?? view.effective.preset;
+          const activeRetention = retention ?? String(view.effective.desired_retention);
+          const description = cat.items.find((p) => p.id === activePreset)?.description;
+
+          const choosePreset = (id: KbReviewPresetId) => {
+            setPreset(id);
+            const p = cat.items.find((x) => x.id === id);
+            if (p) setRetention(String(p.desired_retention));
+          };
+
+          const onSave = async () => {
+            setMessage(null);
+            const value = Number(activeRetention);
+            if (!Number.isFinite(value) || value < RETENTION_MIN || value > RETENTION_MAX) {
+              setMessage({ kind: 'error', text: `Desired retention must be between ${RETENTION_MIN.toFixed(2)} and ${RETENTION_MAX.toFixed(2)}.` });
+              return;
+            }
+            const r = await save.mutate({ preset: activePreset, desired_retention: value });
+            if (r.ok) {
+              current.mutate((prev) => (prev ? { ...prev, view: r.data } : prev) as NonNullable<typeof prev>);
+              setMessage({ kind: 'saved', text: 'Saved. The new strategy applies from the next review.' });
+            } else {
+              setMessage({ kind: 'error', text: `The review strategy failed to save (${r.error.userMessage}).` });
+            }
+          };
+
+          return (
+            <div className="sj-form-stack">
+              <p className="sj-note">Currently using {view.effective.preset} ({SOURCE_LABEL[view.effective.source]}).</p>
+              <div className="sj-toolbar">
+                <Field label="Strategy">
+                  <Select value={activePreset} onChange={(e) => choosePreset(e.target.value as KbReviewPresetId)}>
+                    {cat.items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Desired retention">
+                  <Input type="number" step="0.01" min={RETENTION_MIN} max={RETENTION_MAX} value={activeRetention} onChange={(e) => setRetention(e.target.value)} />
+                </Field>
+                <Button variant="primary" loading={save.isPending} onClick={() => void onSave()}>Save strategy</Button>
+              </div>
+              {description && <p className="sj-note">{description}</p>}
+              <div aria-live="polite">
+                {message?.kind === 'error' && <p className="sj-error" role="alert">{message.text}</p>}
+                {message?.kind === 'saved' && <p className="sj-note" role="status">{message.text}</p>}
+              </div>
+            </div>
+          );
+        }}
+      </PageState>
     </section>
   );
 }

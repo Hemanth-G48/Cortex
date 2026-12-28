@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mocks } from '../pages/Mocks';
 import { Practice } from '../pages/Practice';
 import { api, endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 // Payloads mirror backend/tests/test_p6_evidence_labels.py (FIX_G R4-2): an item rejected after it was
 // served is scored but does not count toward mastery; the note text is the backend's own.
@@ -64,6 +65,7 @@ vi.mock('../services/api', () => ({
 }));
 
 beforeEach(() => {
+    resetPracticeSessions();
   window.history.replaceState({}, '', '/');
   vi.clearAllMocks();
   vi.mocked(endpoints.subjects.list).mockResolvedValue({
@@ -88,7 +90,7 @@ describe('Unverified practice note (FIX_G R4-2 payloads)', () => {
     vi.mocked(endpoints.kb.practice.answer).mockResolvedValue(PRACTICE_UNVERIFIED_ANSWER as never);
 
     render(<MemoryRouter><Practice /></MemoryRouter>);
-    fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
+    fireEvent.click(await screen.findByRole('tab', { name: /Adaptive/i }));
     const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
@@ -104,7 +106,7 @@ describe('Unverified practice note (FIX_G R4-2 payloads)', () => {
     vi.mocked(endpoints.kb.mocks.submit).mockResolvedValueOnce(MOCK_UNVERIFIED_RESULT as never);
 
     render(<MemoryRouter><Mocks /></MemoryRouter>);
-    const startBtn = await screen.findByRole('button', { name: /▶ Start/i });
+    const startBtn = await screen.findByRole('button', { name: /Start/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
 

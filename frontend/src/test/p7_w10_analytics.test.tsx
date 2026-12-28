@@ -84,7 +84,8 @@ describe('LearningAnalyticsPanel definitions (P6-INT-3)', () => {
   it('hides with a short notice when the analytics route is missing', async () => {
     vi.mocked(endpoints.kb.learningAnalytics.get).mockRejectedValue(new Error('404'));
     render(<LearningAnalyticsPanel />);
-    expect(await screen.findByText('Learning analytics unavailable.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load learning analytics")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'About Practice accuracy' })).toBeNull();
   });
 });

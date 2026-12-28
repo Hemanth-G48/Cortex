@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mocks } from '../pages/Mocks';
 import { api, endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 const mockPaper = (overrides: Record<string, unknown> = {}) => ({
   id: 5,
@@ -57,6 +58,7 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
+    resetPracticeSessions();
   vi.clearAllMocks();
   vi.mocked(endpoints.subjects.list).mockResolvedValue({
     items: [{ id: 1, status: 'confirmed', curriculum_subject_id: 1, parsed: { title: 'Biology' } }],
@@ -102,7 +104,7 @@ describe('FN-23 Mocks inputs and topic labels', () => {
 
   it('p7_mock_topic_shows_name_not_id', async () => {
     renderPage();
-    const startBtn = await screen.findByRole('button', { name: /▶ Start/i });
+    const startBtn = await screen.findByRole('button', { name: /Start/i });
     await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(startBtn);
 

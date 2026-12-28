@@ -49,7 +49,7 @@ describe('FN-31 Subject summary title', () => {
 
     // Unit 2 has database id 6: the title must show its unit number, not the id.
     fireEvent.click(screen.getByLabelText('Select unit 2 for summary'));
-    fireEvent.click(screen.getByText('✨ Generate Summary'));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate summary' }));
 
     // The summary title is the <strong> element; unit cards use a badge with the same wording.
     expect(await screen.findByText('Unit 2', { selector: 'strong' })).toBeInTheDocument();

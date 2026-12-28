@@ -21,7 +21,7 @@ describe('QuizHistory load errors (SH-05)', () => {
 
     render(<QuizHistory />);
 
-    expect(await screen.findByText(/Could not load quiz history/)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't load quiz history/)).toBeInTheDocument();
     expect(screen.queryByText('No quiz attempts yet')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

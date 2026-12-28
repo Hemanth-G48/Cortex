@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Goals } from '../pages/Goals';
 import { endpoints } from '../services/api';
+import { renderInHub } from './renderInHub';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -36,17 +36,12 @@ describe('W8 accessibility: Goals', () => {
     vi.mocked(endpoints.habits.list).mockResolvedValue([]);
   });
 
-  const renderGoals = () =>
-    render(
-      <MemoryRouter>
-        <Goals />
-      </MemoryRouter>,
-    );
+  const renderGoals = () => renderInHub(<Goals />, { hub: 'goals', tab: 'goals' });
 
   it('p7_form_fields_have_labels', async () => {
     renderGoals();
     await waitFor(() => expect(screen.getByText('Finish OS course')).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /New Goal/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New goal' }));
 
     expect(screen.getByLabelText('Goal title')).toBeInTheDocument();
     expect(screen.getByLabelText('Quarter')).toBeInTheDocument();

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Modal } from '../shared/Modal';
-import { RpgButton } from './RpgButton';
+import { Button, Field, Input, Textarea } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { LifeArea } from '../../services/api';
+import '../questcentre/quest-centre.css';
 
 interface LifeAreaModalProps {
   area: LifeArea | null;
@@ -10,135 +12,37 @@ interface LifeAreaModalProps {
   onSaved: (updated: LifeArea) => void;
 }
 
+/** Edit a life area's name, goal and progress. (The Quest Centre now edits areas in LifeAreasGridQC; this stays for its tests and callers.) */
 export function LifeAreaModal({ area, onClose, onSaved }: LifeAreaModalProps) {
   const [name, setName] = useState(area?.name ?? '');
   const [description, setDescription] = useState(area?.description ?? '');
   const [progress, setProgress] = useState(area?.progress_percent ?? 0);
-  const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const nameError = name.trim() ? undefined : 'Enter a name for the life area.';
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const updated = await endpoints.lifeAreas.update(area!.id, {
-        name,
-        description,
-        progress_percent: progress,
-      });
-      onSaved(updated);
-    } finally {
-      setSaving(false);
-    }
-  }
+  const save = useMutation(
+    () => endpoints.lifeAreas.update(area!.id, { name: name.trim(), description, progress_percent: progress }),
+    { invalidate: [['life-areas'], ['quest-centre']], success: 'Life area saved', error: "Couldn't save the life area" },
+  );
+
+  const submit = async () => {
+    setSubmitted(true);
+    if (nameError || !area || save.isPending) return;
+    const res = await save.mutate();
+    if (res.ok) onSaved(res.data);
+  };
 
   return (
     <Modal title="Edit Life Area" onClose={onClose}>
-      <form onSubmit={handleSave}>
-        <div style={{ marginBottom: 12 }}>
-          <label
-            style={{
-              display: 'block',
-              marginBottom: 4,
-              color: '#b0b0b0',
-              fontSize: 13,
-              fontFamily: 'monospace',
-            }}
-          >
-            Name
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Life Area Name"
-            style={{
-              width: '100%',
-              backgroundColor: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              padding: '8px',
-              borderRadius: 6,
-              color: '#fff',
-              fontSize: 14,
-              boxSizing: 'border-box',
-              outline: 'none',
-            }}
-          />
-        </div>
-
-        <div style={{ marginBottom: 12 }}>
-          <label
-            style={{
-              display: 'block',
-              marginBottom: 4,
-              color: '#b0b0b0',
-              fontSize: 13,
-              fontFamily: 'monospace',
-            }}
-          >
-            Description / Goal
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe this area..."
-            rows={3}
-            style={{
-              width: '100%',
-              backgroundColor: '#2a2a2a',
-              border: '1px solid #3a3a3a',
-              padding: '8px',
-              borderRadius: 6,
-              color: '#fff',
-              fontSize: 14,
-              boxSizing: 'border-box',
-              outline: 'none',
-              resize: 'vertical',
-              fontFamily: 'inherit',
-            }}
-          />
-        </div>
-
-        <div style={{ marginBottom: 20 }}>
-          <label
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              marginBottom: 4,
-              color: '#b0b0b0',
-              fontSize: 13,
-              fontFamily: 'monospace',
-            }}
-          >
-            <span>Progress</span>
-            <span>{progress}%</span>
-          </label>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={progress}
-            onChange={(e) => setProgress(Number(e.target.value))}
-            style={{
-              width: '100%',
-              accentColor: '#e8740c',
-              cursor: 'pointer',
-            }}
-          />
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            justifyContent: 'flex-end',
-          }}
-        >
-          <RpgButton variant="ghost" onClick={onClose} type="button">
-            Cancel
-          </RpgButton>
-          <RpgButton variant="orange" type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
-          </RpgButton>
+      <form className="qc-form" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <Field label="Name" error={submitted ? nameError : undefined}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Description / Goal"><Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label={`Progress: ${progress}%`}>
+          <Input type="range" min={0} max={100} value={progress} onChange={(e) => setProgress(Number(e.target.value))} />
+        </Field>
+        <div className="qc-actions-row">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" loading={save.isPending}>Save</Button>
         </div>
       </form>
     </Modal>

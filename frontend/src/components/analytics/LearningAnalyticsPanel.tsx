@@ -1,12 +1,17 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { PageState } from '../../app/PageState';
+import { useRequest } from '../../data/useRequest';
+import { IconButton, SectionHeader, Skeleton, Tooltip } from '../../design/ui';
+import { Info } from '../../design/icons';
 import { endpoints, type KbLearningAnalytics } from '../../services/api';
+import '../insights/insights.css';
 
 /**
  * Learning analytics for Weekly Review and Analytics (P6-INT-3, P6-29 contract).
  *
  * Every metric shows its definition from the server: on hover and on keyboard
- * focus of its info button. A failed or missing route hides the panel behind a
- * short notice. Ratios show as percentages here; exam readiness stays buckets-only.
+ * focus of its info button. A failed or missing route is an error with Retry,
+ * never an empty panel. Ratios show as percentages here; exam readiness stays buckets-only.
  */
 
 type Metrics = KbLearningAnalytics['metrics'];
@@ -35,44 +40,19 @@ const NONE = 'No data in this window';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-const MetricRow = ({ label, definition, children }: { label: string; definition: string; children: ReactNode }) => {
-  const [open, setOpen] = useState(false);
-  const tipId = useId();
-  return (
-    <div className="dash-row" style={{ alignItems: 'flex-start' }}>
-      <span style={{ fontSize: '0.78rem', fontWeight: 600, minWidth: '11rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-        {label}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-label={`About ${label}`}
-          aria-describedby={open ? tipId : undefined}
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => setOpen(false)}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
-          style={{ padding: '0 0.3rem', lineHeight: 1.2, color: 'var(--text-secondary)' }}
-        >
-          ⓘ
-        </button>
-        {open && (
-          <span
-            role="tooltip"
-            id={tipId}
-            style={{
-              position: 'absolute', zIndex: 5, maxWidth: '20rem', padding: '0.4rem 0.55rem', borderRadius: 6,
-              background: 'var(--bg-card, #fff)', border: '1px solid var(--border)', fontSize: '0.72rem', fontWeight: 400,
-              color: 'var(--text-secondary)',
-            }}
-          >
-            {definition}
-          </span>
-        )}
-      </span>
-      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{children}</span>
-    </div>
-  );
-};
+const MetricRow = ({ label, definition, children }: { label: string; definition: string; children: ReactNode }) => (
+  <div className="ig-metric">
+    <dt className="ig-metric-label">
+      {label}
+      <Tooltip content={definition} delay={0}>
+        <IconButton aria-label={`About ${label}`} size="sm">
+          <Info size={14} aria-hidden="true" />
+        </IconButton>
+      </Tooltip>
+    </dt>
+    <dd className="ig-metric-value">{children}</dd>
+  </div>
+);
 
 const valueFor = (key: keyof Metrics, m: Metrics, windowDays: number): ReactNode => {
   switch (key) {
@@ -89,7 +69,7 @@ const valueFor = (key: keyof Metrics, m: Metrics, windowDays: number): ReactNode
       if (r.value == null) return NONE;
       return (
         <>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{pct(r.value)}</span>
+          <strong className="ig-num">{pct(r.value)}</strong>
           <span> · {r.items_reviewed ?? 0} of {r.items_due ?? 0} items</span>
         </>
       );
@@ -99,7 +79,7 @@ const valueFor = (key: keyof Metrics, m: Metrics, windowDays: number): ReactNode
       if (p.value == null) return NONE;
       return (
         <>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{pct(p.value)}</span>
+          <strong className="ig-num">{pct(p.value)}</strong>
           <span> · {p.correct ?? 0} of {p.verified_answers ?? 0} verified answers correct</span>
         </>
       );
@@ -111,7 +91,7 @@ const valueFor = (key: keyof Metrics, m: Metrics, windowDays: number): ReactNode
       if (p.value == null) return NONE;
       return (
         <>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{pct(p.value)}</span>
+          <strong className="ig-num">{pct(p.value)}</strong>
           <span> · {p.completed ?? 0} of {p.scheduled ?? 0} tasks</span>
         </>
       );
@@ -130,49 +110,34 @@ const valueFor = (key: keyof Metrics, m: Metrics, windowDays: number): ReactNode
   }
 };
 
+const Loading = (
+  <div className="ig-card">
+    <Skeleton height="1rem" width="40%" /><Skeleton height="1rem" /><Skeleton height="1rem" width="85%" /><Skeleton height="1rem" width="70%" />
+  </div>
+);
+
 export const LearningAnalyticsPanel = () => {
-  const [data, setData] = useState<KbLearningAnalytics | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ok' | 'error'>('loading');
-
-  useEffect(() => {
-    let live = true;
-    // Inside try: a missing route (or a mock without it) must degrade, not throw during render.
-    const run = async () => {
-      try {
-        const res = await endpoints.kb.learningAnalytics.get();
-        if (live) { setData(res); setStatus('ok'); }
-      } catch {
-        if (live) setStatus('error');
-      }
-    };
-    void run();
-    return () => { live = false; };
-  }, []);
-
-  if (status === 'error') {
-    return <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Learning analytics unavailable.</p>;
-  }
-  if (status === 'loading' || !data) {
-    return <p role="status" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Loading learning analytics…</p>;
-  }
-
+  const request = useRequest<KbLearningAnalytics>(['kb', 'learning-analytics'], () => endpoints.kb.learningAnalytics.get());
   const keys = Object.keys(LABELS) as (keyof Metrics)[];
   return (
-    <section className="page-section" aria-labelledby="learning-analytics-heading" style={{ position: 'relative' }}>
-      <div className="dash-sec-head">
-        <h2 id="learning-analytics-heading">Learning analytics</h2>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>last {data.window_days} days</span>
-      </div>
-      <div className="card">
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
-          Observed evidence only. Not counted: {data.excluded.join(', ')}.
-        </p>
-        {keys.map((k) => (
-          <MetricRow key={k} label={LABELS[k]} definition={data.metrics[k].definition}>
-            {valueFor(k, data.metrics, data.window_days)}
-          </MetricRow>
-        ))}
-      </div>
+    <section className="ig-section" aria-label="Learning analytics">
+      <PageState request={request} what="learning analytics" skeleton={Loading} isEmpty={() => false}>
+        {(data) => (
+          <>
+            <SectionHeader
+              title="Learning analytics"
+              description={`Last ${data.window_days} days. Observed evidence only. Not counted: ${data.excluded.join(', ')}.`}
+            />
+            <dl className="ig-card ig-metrics">
+              {keys.map((k) => (
+                <MetricRow key={k} label={LABELS[k]} definition={data.metrics[k].definition}>
+                  {valueFor(k, data.metrics, data.window_days)}
+                </MetricRow>
+              ))}
+            </dl>
+          </>
+        )}
+      </PageState>
     </section>
   );
 };

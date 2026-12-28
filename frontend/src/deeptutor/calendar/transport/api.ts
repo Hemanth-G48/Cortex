@@ -12,6 +12,8 @@
  * with an exclusive end.
  */
 
+import { request } from '../../../services/api/core'
+
 export type EditScope = 'this' | 'following' | 'all'
 export type EventOrigin = 'user' | 'dito' | 'import'
 
@@ -75,34 +77,11 @@ export interface Occurrence extends Omit<EventFields, 'calendar_id'> {
   source: EventOrigin
 }
 
-const endpoint = '/api/calendar'
+const endpoint = '/calendar'
 
-async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${endpoint}${path}`, {
-    cache: 'no-store',
-    ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
-  })
-  if (!response.ok) {
-    let detail = ''
-    try {
-      detail = String((await response.json())?.detail ?? '')
-    } catch {
-      /* no body */
-    }
-    throw new CalendarRequestError(response.status, detail)
-  }
-  return response.json() as Promise<T>
-}
-
-export class CalendarRequestError extends Error {
-  readonly status: number
-  readonly detail: string
-  constructor(status: number, detail: string) {
-    super(detail || `Calendar request failed (${status})`)
-    this.status = status
-    this.detail = detail
-  }
+/** One door through the app's request helper: timeout, abort and typed `ApiError` (server message in `userMessage`). */
+function json<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(`${endpoint}${path}`, { cache: 'no-store', ...init })
 }
 
 function query(params: Record<string, string | null | undefined>): string {

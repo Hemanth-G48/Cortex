@@ -1,9 +1,10 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import type { KbExamReadiness, KbExamReadinessTopic } from '../../services/api';
+import './dash.css';
 
 /**
- * Exam readiness on the Dashboard (DASH-4, P6-INT-1).
+ * Exam readiness on the Overview (DASH-4, P6-INT-1).
  *
  * Buckets only (D20): no percentage, grade or score is rendered. The engine
  * ``reason`` sentences are not shown here; they carry the gate score.
@@ -27,44 +28,42 @@ export const ExamReadinessCard = ({ data }: { data: KbExamReadiness }) => {
     : `${data.days_remaining} ${data.days_remaining === 1 ? 'day' : 'days'} to exam`;
 
   return (
-    <section className="page-section" aria-labelledby={headId}>
-      <div className="dash-sec-head">
-        <h2 id={headId}>Exam readiness</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{dayLabel}</span>
-          <Link className="btn btn-ghost btn-sm" to={`/subjects/${data.subject_id}`}>Open subject →</Link>
+    <section className="md-card" aria-labelledby={headId}>
+      <div className="md-card-head">
+        <div>
+          <h2 id={headId} className="md-card-title">Exam readiness</h2>
+          <p className="md-card-sub">Buckets from observed results only. Nothing here is a prediction.</p>
+        </div>
+        <div className="md-card-tools">
+          <span className="md-meta">{dayLabel}</span>
+          <Link className="ds-btn ds-btn-ghost ds-btn-sm" to={`/subjects/${data.subject_id}`}>Open subject →</Link>
         </div>
       </div>
-      <div className="card">
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
-          Buckets from observed results only. Nothing here is a prediction.
-        </p>
+      <dl className="md-defs">
         {GROUPS.map((g) => (
-          <div key={g.key} className="dash-row" style={{ alignItems: 'baseline' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, minWidth: '11rem' }}>
+          <div key={g.key} className="md-def">
+            <dt>
               <span>{g.label}</span>
-              {b[g.key].length > 0 && <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> ({b[g.key].length})</span>}
-            </span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-              {names(b[g.key] as KbExamReadinessTopic[])}
-            </span>
+              {b[g.key].length > 0 && <span className="md-meta"> ({b[g.key].length})</span>}
+            </dt>
+            <dd>{names(b[g.key] as KbExamReadinessTopic[])}</dd>
           </div>
         ))}
         {data.priority_revision.length > 0 && (
-          <div className="dash-row" style={{ alignItems: 'baseline' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, minWidth: '11rem' }}>Revise first</span>
-            <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{names(data.priority_revision)}</span>
+          <div className="md-def">
+            <dt>Revise first</dt>
+            <dd>{names(data.priority_revision)}</dd>
           </div>
         )}
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '0.5rem 0 0.25rem' }}>
-          Course weighting: {data.weighting}. Confidence: {data.confidence}.
-        </p>
-        {data.data_limitations.length > 0 && (
-          <ul aria-label="Data limitations" style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, paddingLeft: '1.1rem' }}>
-            {data.data_limitations.map((line) => <li key={line}>{line}</li>)}
-          </ul>
-        )}
-      </div>
+      </dl>
+      <p className="md-note">
+        Course weighting: {data.weighting}. Confidence: {data.confidence}.
+      </p>
+      {data.data_limitations.length > 0 && (
+        <ul aria-label="Data limitations" className="md-ul">
+          {data.data_limitations.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      )}
     </section>
   );
 };

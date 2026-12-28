@@ -1,181 +1,152 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { Modal } from '../components/shared/Modal';
-import { EmptyState } from '../components/shared/EmptyState';
+import { useState } from 'react';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, Dialog, Field, Select, Skeleton, Tag, useToast, type Tone } from '../design/ui';
+import { inlineError } from '../components/insights/helpers';
+import { Meter } from '../components/insights/Meter';
+import { Notice } from '../components/insights/Notice';
+import '../components/insights/insights.css';
 import { endpoints, type SubjectProfile, type UserSkillItem } from '../services/api';
 
-const levelColor = (level: number) => (level >= 4 ? '#10b981' : level >= 3 ? '#3b82f6' : level >= 2 ? '#f59e0b' : '#9aa0a6');
-const levelLabel = (level: number) => ['None', 'Novice', 'Developing', 'Proficient', 'Advanced', 'Expert'][Math.min(5, Math.max(0, Math.round(level)))] ?? 'Novice';
+const LEVELS = ['None', 'Novice', 'Developing', 'Proficient', 'Advanced', 'Expert'];
+const levelLabel = (level: number) => LEVELS[Math.min(5, Math.max(0, Math.round(level)))] ?? 'Novice';
+const levelTone = (level: number): Tone => (level >= 4 ? 'success' : level >= 3 ? 'info' : level >= 2 ? 'warning' : 'neutral');
+const meterTone = (level: number) => (level >= 4 ? 'success' : level >= 3 ? 'info' : level >= 2 ? 'warning' : 'primary');
 
+type Format = 'markdown' | 'json';
+
+const GridSkeleton = (
+  <div className="ig-cards">
+    {Array.from({ length: 6 }, (_, i) => <div key={i} className="ig-card ig-stack"><Skeleton height="1rem" width="60%" /><Skeleton height="0.5rem" /><Skeleton height="0.75rem" width="40%" /></div>)}
+  </div>
+);
+
+/** Skills tab: the skill profile derived from topics and mastery; map a confirmed subject; export the portfolio. Header-less hub panel. */
 export const Skills = () => {
-  const [skills, setSkills] = useState<UserSkillItem[]>([]);
-  const [subjects, setSubjects] = useState<SubjectProfile[]>([]);
-  const [subjectId, setSubjectId] = useState<number | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportText, setExportText] = useState('');
-  const [exportFormat, setExportFormat] = useState<'markdown' | 'json'>('markdown');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
+  const skills = useRequest<UserSkillItem[]>(['insights', 'skills'], async () => (await endpoints.kb.skills.profile()).skills ?? []);
+  const subjectsReq = useRequest<SubjectProfile[]>(['insights', 'subjects'], async () => ((await endpoints.subjects.list()).items ?? []).filter((s) => s.status === 'confirmed'));
+  const subjects = subjectsReq.data ?? [];
+  const [choice, setChoice] = useState<number | null>(null);
+  const subjectId = choice ?? (subjects.length ? (subjects[0].curriculum_subject_id ?? subjects[0].id) : null);
 
-  const load = useCallback(async () => {
-    try {
-      const [sk, subj] = await Promise.all([endpoints.kb.skills.profile(), endpoints.subjects.list()]);
-      setSkills(sk.skills ?? []);
-      const confirmed = (subj.items ?? []).filter((s) => s.status === 'confirmed');
-      setSubjects(confirmed);
-      if (confirmed.length && subjectId == null) setSubjectId(confirmed[0].curriculum_subject_id ?? confirmed[0].id);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [preview, setPreview] = useState<{ format: Format; text: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<Format | null>(null);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const map = useMutation((id: number) => endpoints.kb.skills.map(id), {
+    invalidate: [['insights', 'skills']],
+    success: 'Skill profile updated from the subject.',
+    error: "Couldn't map the subject",
+  });
+  const exportSkills = useMutation((format: Format) => endpoints.kb.skills.export(format), { error: "Couldn't export the skills" });
+  const busy = map.isPending || exportSkills.isPending;
 
   const mapSubject = async () => {
     if (subjectId == null) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await endpoints.kb.skills.map(subjectId);
-      const sk = await endpoints.kb.skills.profile();
-      setSkills(sk.skills ?? []);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    setActionError(null);
+    const r = await map.mutate(subjectId);
+    if (!r.ok) setActionError(inlineError(r.error));
   };
 
-  const downloadExport = async (fmt: 'markdown' | 'json') => {
+  const openExport = async (format: Format) => {
     if (busy) return;
-    setExportFormat(fmt);
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await endpoints.kb.skills.export(fmt);
-      setExportText(res.content);
-      setExportOpen(true);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    setActionError(null);
+    setExporting(format);
+    const r = await exportSkills.mutate(format);
+    setExporting(null);
+    if (r.ok) setPreview({ format, text: r.data.content });
+    else setActionError(inlineError(r.error));
   };
 
   const saveFile = () => {
-    const blob = new Blob([exportText], { type: exportFormat === 'json' ? 'application/json' : 'text/markdown' });
-    const url = URL.createObjectURL(blob);
+    if (!preview) return;
+    const name = `skills-portfolio.${preview.format === 'json' ? 'json' : 'md'}`;
+    const url = URL.createObjectURL(new Blob([preview.text], { type: preview.format === 'json' ? 'application/json' : 'text/markdown' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `skills-portfolio.${exportFormat === 'json' ? 'json' : 'md'}`;
+    a.download = name;
     a.click();
     URL.revokeObjectURL(url);
+    toast(`Downloaded ${name}`, 'success');
   };
 
   return (
-    <div className="page-section">
-      <Header title="Skill Profile" />
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-        Skills derived from your topics and mastery — interview scores and practice nudges keep the profile fresh.
-      </p>
+    <div className="ig">
+      <p className="ig-intro">Skills derived from your topics and mastery — interview scores and practice nudges keep the profile fresh.</p>
+      {actionError && <Notice tone="danger" role="alert">{actionError}</Notice>}
 
-      {error && (
-        <div style={{ padding: '0.6rem 1rem', borderRadius: 8, marginBottom: '0.75rem', background: '#ef444422', color: '#f87171', fontSize: '0.85rem' }}>
-          {error}
-        </div>
-      )}
-
-      {/* Actions */}
-      <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Map a confirmed subject’s topics → skills:</span>
-        <select aria-label="Subject to map to skills" value={subjectId ?? ''} onChange={(e) => setSubjectId(Number(e.target.value) || null)} style={{ minWidth: 220 }}>
-          {subjects.map((s) => (
-            <option key={s.id} value={s.curriculum_subject_id ?? s.id}>
-              {s.parsed?.title ?? `Subject #${s.id}`}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => void mapSubject()} disabled={busy || subjectId == null}>
-          {busy ? 'Mapping…' : '🗺 Map subject'}
-        </button>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.4rem' }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('markdown')} aria-disabled={busy}>
-            ⬇ Markdown
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void downloadExport('json')} aria-disabled={busy}>
-            ⬇ JSON
-          </button>
+      <div className="ig-card ig-toolbar" role="group" aria-label="Map and export">
+        <Field label="Subject to map to skills" help="Maps a confirmed subject's topics to skills.">
+          <Select value={subjectId ?? ''} onChange={(e) => setChoice(Number(e.target.value) || null)} disabled={subjects.length === 0}>
+            {subjects.length === 0 && <option value="">No confirmed subjects</option>}
+            {subjects.map((s) => (
+              <option key={s.id} value={s.curriculum_subject_id ?? s.id}>{s.parsed?.title ?? `Subject #${s.id}`}</option>
+            ))}
+          </Select>
+        </Field>
+        <Button variant="primary" loading={map.isPending} disabled={subjectId == null} onClick={() => void mapSubject()}>Map subject</Button>
+        <div className="ig-spacer ig-row">
+          <Button loading={exporting === 'markdown'} onClick={() => void openExport('markdown')}>Export Markdown</Button>
+          <Button loading={exporting === 'json'} onClick={() => void openExport('json')}>Export JSON</Button>
         </div>
       </div>
-
-      {skills.length === 0 ? (
-        // A failed load is the error above, never "No skills mapped yet" (W3 load-state pass).
-        error ? null : <EmptyState icon="🛠️" title="No skills mapped yet" message="Map a confirmed subject to build your skill profile — or complete an interview to seed it." />
-      ) : (
-        <div className="card-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
-          {skills.map((s) => (
-            <div key={s.skill_id} className="card" style={{ padding: '0.9rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: levelColor(s.level), background: `${levelColor(s.level)}1f`, borderRadius: 999, padding: '0.15rem 0.6rem' }}>
-                  Lv {s.level}
-                </span>
-                <strong style={{ fontSize: '0.82rem', flex: 1 }}>{s.name}</strong>
-              </div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                {levelLabel(s.level)}
-              </div>
-              <div style={{ height: 8, borderRadius: 4, background: 'var(--bg-hover)', overflow: 'hidden' }}>
-                <div style={{ width: `${Math.round(s.mastery * 100)}%`, height: '100%', background: levelColor(s.level), transition: 'width 0.5s ease' }} />
-              </div>
-              <div style={{ fontSize: '0.68rem', color: 'var(--text-secondary)' }}>{Math.round(s.mastery * 100)}% mastery</div>
-              {s.contributing_topics.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
-                  {s.contributing_topics.slice(0, 5).map((t) => (
-                    <span key={t.topic_id} style={{ fontSize: '0.62rem', color: 'var(--text-muted)', background: 'var(--bg-hover)', borderRadius: 999, padding: '0.1rem 0.45rem' }}>
-                      {t.topic_name}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+      {subjectsReq.status === 'error' && (
+        <Notice tone="warning" action={<Button size="sm" onClick={subjectsReq.reload}>Retry</Button>}>
+          Couldn't load your subjects, so a subject can't be mapped right now.
+        </Notice>
       )}
 
-      {/* Export preview modal */}
-      {exportOpen && (
-        <Modal title={`Skill portfolio (${exportFormat})`} onClose={() => setExportOpen(false)}>
-          <pre
-            style={{
-              width: 'min(600px, 80vw)',
-              boxSizing: 'border-box',
-              maxHeight: '50vh',
-              overflow: 'auto',
-              fontSize: '0.72rem',
-              lineHeight: 1.5,
-              background: 'var(--bg-hover)',
-              borderRadius: 8,
-              padding: '0.75rem',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-              margin: 0,
-            }}
-          >
-            {exportText}
-          </pre>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExportOpen(false)}>Close</button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={saveFile}>
-              ⬇ Download file
-            </button>
-          </div>
-        </Modal>
-      )}
+      <PageState
+        request={skills}
+        what="skills"
+        skeleton={GridSkeleton}
+        empty={{
+          title: 'No skills mapped yet',
+          description: subjects.length ? 'Pick a confirmed subject above and map it to build your skill profile, or complete an interview to seed it.' : 'Confirm a subject in Subjects first, then map it here to build your skill profile. Completing an interview also seeds it.',
+          action: subjects.length ? <Button variant="primary" loading={map.isPending} onClick={() => void mapSubject()}>Map subject</Button> : undefined,
+        }}
+      >
+        {(list) => (
+          <ul className="ig-cards">
+            {list.map((s) => {
+              const pct = Math.round(s.mastery * 100);
+              return (
+                <li key={s.skill_id} className="ig-card ig-skill">
+                  <div className="ig-row">
+                    <h3 className="ds-title-card ig-grow">{s.name}</h3>
+                    <Badge tone={levelTone(s.level)}>Level {s.level} · {levelLabel(s.level)}</Badge>
+                  </div>
+                  <Meter value={pct} label={`${s.name} mastery`} tone={meterTone(s.level)} />
+                  <p className="ig-small ig-muted ig-num">{pct}% mastery</p>
+                  {s.contributing_topics.length > 0 && (
+                    <div className="ig-row">
+                      {s.contributing_topics.slice(0, 5).map((t) => <Tag key={t.topic_id}>{t.topic_name}</Tag>)}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </PageState>
+
+      <Dialog
+        open={preview !== null}
+        title={`Skill portfolio (${preview?.format ?? 'markdown'})`}
+        description="A preview of the file. Download it to keep a copy."
+        size="lg"
+        onClose={() => setPreview(null)}
+        footer={
+          <>
+            <Button onClick={() => setPreview(null)}>Close</Button>
+            <Button variant="primary" onClick={saveFile}>Download file</Button>
+          </>
+        }
+      >
+        <pre className="ig-pre">{preview?.text}</pre>
+      </Dialog>
     </div>
   );
 };
-
-export default Skills;

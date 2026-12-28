@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GapAnalysis } from '../pages/GapAnalysis';
+import { ApiError } from '../data/errors';
 import { endpoints } from '../services/api';
 import type { GapAnalysisResponse, GapGoalInfo } from '../services/api';
 
@@ -67,8 +68,8 @@ describe('GapAnalysis page load state (W3)', () => {
 
   it('p7_gap_analysis_error_has_retry', async () => {
     vi.mocked(endpoints.kb.gaps.goal)
-      .mockRejectedValueOnce(new Error('Analysis unavailable'))
-      .mockRejectedValueOnce(new Error('Analysis unavailable'));
+      .mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'Analysis unavailable', message: 'API 400: Analysis unavailable' }))
+      .mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'Analysis unavailable', message: 'API 400: Analysis unavailable' }));
 
     renderPage();
 
@@ -85,7 +86,7 @@ describe('GapAnalysis page load state (W3)', () => {
     renderPage();
 
     // 24 gaps are listed (the "next" one is excluded): the heading counts what is listed.
-    expect(await screen.findByText(/Knowledge Gaps \(24\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Knowledge gaps \(24\)/)).toBeInTheDocument();
     expect(screen.getByText('Showing the top 20 of 24.')).toBeInTheDocument();
     expect(screen.getByText('G1')).toBeInTheDocument();
     expect(screen.queryByText('G21')).not.toBeInTheDocument();

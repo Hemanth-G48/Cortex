@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { SubjectWorkspace } from '../pages/SubjectWorkspace';
 import { endpoints } from '../services/api';
+import { ToastContext } from '../hooks/ToastContext';
 
 vi.mock('../components/mastery/MasteryMap', () => ({ MasteryMap: () => null }));
 vi.mock('../components/subject/ReviewStrategyCard', () => ({ ReviewStrategyCard: () => null }));
@@ -35,17 +36,21 @@ const graph = {
   edges: [],
 };
 
+const toast = vi.fn();
+
 const renderAt = (tab: 'dependencies' | 'roadmap') => {
   vi.mocked(endpoints.subjects.get).mockResolvedValue(profile);
   vi.mocked(endpoints.subjects.dependencies.get).mockResolvedValue(graph as never);
   render(
-    <MemoryRouter initialEntries={['/subjects/7']}>
-      <Routes>
-        <Route path="/subjects/:id" element={<SubjectWorkspace />} />
-      </Routes>
-    </MemoryRouter>,
+    <ToastContext.Provider value={{ toasts: [], toast, dismiss: () => {} }}>
+      <MemoryRouter initialEntries={['/subjects/7']}>
+        <Routes>
+          <Route path="/subjects/:id" element={<SubjectWorkspace />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastContext.Provider>,
   );
-  return screen.findByRole('button', { name: new RegExp(tab === 'dependencies' ? 'Dependencies' : 'Roadmap') }).then((b) => fireEvent.click(b));
+  return screen.findByRole('tab', { name: new RegExp(tab === 'dependencies' ? 'Dependencies' : 'Roadmap') }).then((b) => fireEvent.click(b));
 };
 
 describe('FN-20 SubjectWorkspace recovery and roadmap state', () => {
@@ -60,7 +65,8 @@ describe('FN-20 SubjectWorkspace recovery and roadmap state', () => {
     const seed = await screen.findByRole('button', { name: /Seed from syllabus/ });
     fireEvent.click(seed);
 
-    await screen.findByText('network down');
+    // A failed call surfaces as an error toast with the standard prefix (it used to be raw inline text).
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("Couldn't seed dependencies"), 'error', expect.anything()));
     // A failed call must not leave the shared busy flag set and the controls stuck disabled.
     await waitFor(() => expect(screen.getByRole('button', { name: /Seed from syllabus/ })).toBeEnabled());
   });
@@ -83,7 +89,7 @@ describe('FN-20 SubjectWorkspace recovery and roadmap state', () => {
     vi.mocked(endpoints.subjects.roadmap.get).mockRejectedValue(new Error('500'));
     await renderAt('roadmap');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load your roadmap/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't load your roadmap/);
     expect(screen.queryByText('No roadmap yet')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });

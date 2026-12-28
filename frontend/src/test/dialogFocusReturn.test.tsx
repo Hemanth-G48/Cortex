@@ -8,7 +8,7 @@ import { ShortcutModal } from '../components/ShortcutModal';
 import { Modal } from '../components/shared/Modal';
 import { CommandPalette } from '../components/kb/CommandPalette';
 import { QuestionImportModal } from '../components/practice/QuestionImportModal';
-import { AnchoredPopover } from '../deeptutor/calendar/components/AnchoredPopover';
+import { Drawer } from '../design/ui';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -152,13 +152,14 @@ describe('dialog focus return', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('AnchoredPopover: Escape closes it and returns focus to the trigger', async () => {
+  // D4: the calendar's event-details card (AnchoredPopover) is now the design Drawer; same invariant.
+  it('Calendar event details (Drawer): Escape closes it and returns focus to the trigger', async () => {
     render(
       <Harness>
         {(close) => (
-          <AnchoredPopover anchor={{ top: 0, left: 0, right: 0, bottom: 0 }} onClose={close} label="Event details">
+          <Drawer open title="Event details" onClose={close}>
             <button type="button">inside</button>
-          </AnchoredPopover>
+          </Drawer>
         )}
       </Harness>,
     );

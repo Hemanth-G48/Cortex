@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QualityList } from '../pages/QualityList';
+import { ApiError } from '../data/errors';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -24,7 +25,7 @@ describe('QualityList page load state (W3)', () => {
 
   it('p7_quality_failed_load_not_empty', async () => {
     vi.mocked(endpoints.kb.quality.list)
-      .mockRejectedValueOnce(new Error('down'))
+      .mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'down', message: 'API 400: down' }))
       .mockResolvedValueOnce({
         items: [{
           document_id: 4, title: 'Cells', doc_type: 'md', score: 40, suggestions: 0,
@@ -36,7 +37,7 @@ describe('QualityList page load state (W3)', () => {
     renderPage();
 
     // A failed load must not be presented as "No notes yet".
-    expect(await screen.findByText('Could not load notes')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load notes")).toBeInTheDocument();
     expect(screen.queryByText('No notes yet')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

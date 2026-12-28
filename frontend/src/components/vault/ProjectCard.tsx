@@ -1,7 +1,7 @@
 import { Badge, Button } from '../../design/ui';
 import type { Project, ProjectSummary } from '../../services/api';
 import { EditIcon } from './EditIcon';
-import { deadlineBadge, statusTone } from '../taskmanager/taskUtils';
+import { deadlineBadge, statusTone } from '../../utils/taskUtils';
 import '../taskmanager/tasks.css';
 
 interface ProjectCardProps {

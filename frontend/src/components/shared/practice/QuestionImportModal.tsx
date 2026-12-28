@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Button, Dialog } from '../../design/ui';
-import { endpoints, type ImportCommitResult, type ImportPreviewResult } from '../../services/api';
-import { toApiError } from '../../data/errors';
+import { Button, Dialog } from '../../../design/ui';
+import { endpoints, type ImportCommitResult, type ImportPreviewResult } from '../../../services/api';
+import { toApiError } from '../../../data/errors';
 import { Notice } from './Notice';
 import { inlineError } from './helpers';
 import './practice.css';

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MasteryMap } from '../components/mastery/MasteryMap';
+import { MasteryMap } from '../components/shared/mastery/MasteryMap';
 import { endpoints } from '../services/api';
 
 // Assumed contract (see W4_TEST_PLAN.md): the overview payload of

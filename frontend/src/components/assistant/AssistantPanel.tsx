@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BASE, api } from '../../services/api/core';
-import { readSseStream } from '../../deeptutor/readSseStream';
-import { useSmoothStreamText } from '../../deeptutor/useSmoothStreamText';
+import { readSseStream } from '../../utils/readSseStream';
+import { useSmoothStreamText } from '../../hooks/useSmoothStreamText';
 import { useStickToBottom } from '../tutor/useStickToBottom';
 import { Button, Field, IconButton, Textarea } from '../../design/ui';
 import { Trash2, X } from '../../design/icons';

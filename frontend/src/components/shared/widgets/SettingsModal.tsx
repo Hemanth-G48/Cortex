@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, Field, Input } from '../../design/ui';
-import '../dashboard/dash.css';
+import { Button, Dialog, Field, Input } from '../../../design/ui';
+import './widgets.css';
 
 interface SettingsModalProps {
   focusMinutes: number;

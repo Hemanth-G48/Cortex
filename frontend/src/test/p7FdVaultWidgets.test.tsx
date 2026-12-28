@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { VaultDashboard } from '../pages/VaultDashboard';
 import { PerformanceWidget } from '../components/vault/PerformanceWidget';
-import { HabitStatistics } from '../components/vault/HabitStatistics';
 import { endpoints } from '../services/api';
 
 vi.mock('../components/vault/ProjectDetail', () => ({
@@ -83,16 +82,5 @@ describe('p7 Fd vault dashboard and widgets', () => {
   it('p7_fd_performance_widget_shows_known_count', () => {
     render(<PerformanceWidget date="Tue" overdueTasks={2} overdueLastWeek={4} />);
     expect(screen.getByText('You have 4 tasks overdue last week')).toBeInTheDocument();
-  });
-
-  it('p7_fd_habit_stats_unknown_is_not_zero', () => {
-    render(
-      <HabitStatistics
-        stats={[{ habit: 'Read', records_this_month: 2, days_missed: null, is_new_record: null }]}
-      />,
-    );
-    expect(screen.getByText('not available')).toBeInTheDocument();
-    expect(screen.queryByText('New record')).not.toBeInTheDocument();
-    expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 });

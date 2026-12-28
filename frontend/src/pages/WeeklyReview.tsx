@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LearningAnalyticsPanel } from '../components/analytics/LearningAnalyticsPanel';
-import { stateLabel } from '../components/mastery/stateLabels';
+import { LearningAnalyticsPanel } from '../components/shared/LearningAnalyticsPanel';
+import { stateLabel } from '../components/shared/mastery/stateLabels';
 import { friendlyError, loadError } from '../components/dashboard/dashUtils';
 import { endpoints } from '../services/api';
 import { useRequest } from '../data/useRequest';

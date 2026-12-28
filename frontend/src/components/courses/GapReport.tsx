@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SectionHeader } from '../../design/ui';
 import { useGapNote } from '../../hooks/useGapNote';
-import { GapCard, GapPathPhaseView, LevelBadge } from '../kb/GapAnalysisComponents';
+import { GapCard, GapPathPhaseView, LevelBadge } from '../shared/GapAnalysisComponents';
 import type { GapAnalysisResponse, GapCoverage, GapItem, GapPathPhase } from '../../services/api';
 import './courses.css';
 

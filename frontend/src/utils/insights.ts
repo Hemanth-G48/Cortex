@@ -1,4 +1,4 @@
-import type { ApiError } from '../../data/errors';
+import type { ApiError } from '../data/errors';
 
 /**
  * Text for an inline alert. An ApiError shows the server's message or the friendly transport sentence,

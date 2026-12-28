@@ -5,10 +5,10 @@ import { useRequest } from '../../data/useRequest';
 import { Badge, Button, Field, Input, Select, Skeleton, useConfirm, type Tone } from '../../design/ui';
 import { endpoints } from '../../services/api';
 import type { KbEmbeddingSpaceInfo, KbEmbeddingSpacesOverview } from '../../services/api/types/kb';
-import { inlineError } from '../insights/helpers';
+import { inlineError } from '../../utils/insights';
 import { Meter } from '../insights/Meter';
 import { Notice } from '../insights/Notice';
-import '../insights/insights.css';
+import '../shared/insights.css';
 
 const STATUS: Record<string, { label: string; tone: Tone; meaning: string }> = {
   active: { label: 'In use', tone: 'success', meaning: 'Search and new notes use this model.' },

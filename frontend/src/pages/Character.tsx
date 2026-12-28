@@ -4,7 +4,7 @@ import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
 import type { KbMastery, LifeArea } from '../services/api';
-import { QcProgress } from '../components/questcentre/Progress';
+import { QcProgress } from '../components/shared/widgets/Progress';
 import { XP_KEYS, useCharacter, useLifeAreas, useMastery, useOwnerId, xpLevel } from '../components/questcentre/qcData';
 import '../components/questcentre/quest-centre.css';
 

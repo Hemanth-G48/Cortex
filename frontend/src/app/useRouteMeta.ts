@@ -53,7 +53,11 @@ export function useRouteMeta(): string {
     if (!main) return;
     const wasInPage = () => {
       const a = document.activeElement;
-      return !a || a === document.body || main.contains(a);
+      if (!a || a === document.body || main.contains(a)) return true;
+      // Persistent chrome (the sidebar link that was just used, the top bar) is not an overlay:
+      // a route change still moves focus to the new h1. Only a focus owner inside an open
+      // dialog/alertdialog/popover (one that took focus) wins.
+      return !(a instanceof Element && a.closest('[role="dialog"],[role="alertdialog"],[data-dialog-backdrop]'));
     };
     const parts = titleParts(pathname, window.location.search);
     setAnnouncement(`Navigated to ${parts[0] ?? PRODUCT}`);

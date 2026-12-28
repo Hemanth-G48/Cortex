@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Quiz } from '../pages/Quiz';
 import { endpoints } from '../services/api';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 const QUIZ = {
   id: 21,

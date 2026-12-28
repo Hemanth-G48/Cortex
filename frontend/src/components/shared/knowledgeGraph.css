@@ -1,0 +1,16 @@
+/* Knowledge graph canvas (shared by Second Brain and Course Detail). Rules mirrored from
+   components/kb/secondBrain.css so the shared canvas carries its own styles. */
+.sb-graph-frame {
+  position: relative; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); background: var(--ds-surface-sunken);
+  height: clamp(24rem, 62vh, 44rem); overflow: hidden;
+}
+.sb-graph-canvas { width: 100%; height: 100%; }
+.sb-graph-legend { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+.sb-legend-item { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
+.sb-swatch { display: inline-block; width: var(--ds-space-3); height: var(--ds-space-3); border-radius: var(--ds-radius-full); }
+.sb-swatch-document { background: var(--ds-chart-1); }
+.sb-swatch-concept { background: var(--ds-chart-2); }
+.sb-swatch-tag { background: var(--ds-chart-3); }
+.sb-graph-controls { position: absolute; right: var(--ds-space-3); bottom: var(--ds-space-3); display: flex; flex-direction: column; gap: var(--ds-space-1); }
+.sb-graph-hint { position: absolute; top: var(--ds-space-3); left: 50%; transform: translateX(-50%); padding: var(--ds-space-1) var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-raised); color: var(--ds-text-secondary); font-size: var(--ds-text-xs); pointer-events: none; }
+.sb-graph-frame > .sb-graph-legend { position: absolute; left: var(--ds-space-3); bottom: var(--ds-space-3); margin: 0; padding: var(--ds-space-1) var(--ds-space-3); list-style: none; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-raised); pointer-events: none; }

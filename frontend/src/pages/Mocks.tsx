@@ -4,12 +4,12 @@ import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { Badge, Button, Field, Input, Select, Skeleton, useConfirm } from '../design/ui';
 import { Plus } from '../design/icons';
-import { ChoiceList } from '../components/practice/ChoiceList';
-import { Notice } from '../components/practice/Notice';
-import { useSession } from '../components/practice/sessionStore';
-import { useLeaveWarning } from '../components/practice/useDrillKeys';
-import { clock, inlineError, pct } from '../components/practice/helpers';
-import '../components/practice/practice.css';
+import { ChoiceList } from '../components/shared/practice/ChoiceList';
+import { Notice } from '../components/shared/practice/Notice';
+import { useSession } from '../components/shared/practice/sessionStore';
+import { useLeaveWarning } from '../components/shared/practice/useDrillKeys';
+import { clock, inlineError, pct } from '../components/shared/practice/helpers';
+import '../components/shared/practice/practice.css';
 import {
   endpoints,
   type MockAttemptItem,

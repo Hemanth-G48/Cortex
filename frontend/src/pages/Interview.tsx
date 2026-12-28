@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation } from '../data/useMutation';
 import { Badge, Button, Field, Input, Textarea, useConfirm, type Tone } from '../design/ui';
-import { Notice } from '../components/practice/Notice';
-import { useSession } from '../components/practice/sessionStore';
-import { useLeaveWarning } from '../components/practice/useDrillKeys';
-import { inlineError } from '../components/practice/helpers';
-import '../components/practice/practice.css';
+import { Notice } from '../components/shared/practice/Notice';
+import { useSession } from '../components/shared/practice/sessionStore';
+import { useLeaveWarning } from '../components/shared/practice/useDrillKeys';
+import { inlineError } from '../components/shared/practice/helpers';
+import '../components/shared/practice/practice.css';
 import {
   endpoints,
   type InterviewSession,

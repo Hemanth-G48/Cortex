@@ -1,4 +1,4 @@
-import type { KbLearnerState } from '../../services/api/types/kb';
+import type { KbLearnerState } from '../../../services/api/types/kb';
 
 /** Display names of the six learner states (P6-12). Kept apart from StateLabel.tsx so that file exports only components. */
 const LABELS: Record<KbLearnerState, string> = {

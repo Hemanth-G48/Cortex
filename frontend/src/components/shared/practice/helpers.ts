@@ -1,4 +1,4 @@
-import type { ApiError } from '../../data/errors';
+import type { ApiError } from '../../../data/errors';
 
 /**
  * The sentence to show inline for a failed call. A plain Error (not an HTTP/transport failure) keeps its own text;

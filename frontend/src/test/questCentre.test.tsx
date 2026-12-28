@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { StatusWindowWidget } from '../components/questcentre/StatusWindowWidget';
 import { PriorityWindow } from '../components/questcentre/PriorityWindow';
-import { PomodoroWidget } from '../components/questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../components/shared/widgets/PomodoroWidget';
 import { WeeklyCalendar } from '../components/rpg/WeeklyCalendar';
 
 // The calendar fetches on mount; mock the API module so it stays silent.

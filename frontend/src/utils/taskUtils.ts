@@ -1,6 +1,6 @@
-import type { Task } from '../../services/api';
-import type { Tone } from '../../design/ui';
-import { localIso } from '../../utils/localDate';
+import type { Task } from '../services/api';
+import type { Tone } from '../design/ui';
+import { localIso } from './localDate';
 
 /** One place for the task vocabulary used by the Tasks list, the Board and the project checklist. */
 export const STATUSES = ['Not started', 'In progress', 'Completed'] as const;

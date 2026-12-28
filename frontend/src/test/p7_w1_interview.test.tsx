@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Interview } from '../pages/Interview';
 import { ConfirmProvider } from '../design/ui';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({

@@ -7,7 +7,7 @@ import { CourseDetail } from '../pages/CourseDetail';
 import { endpoints } from '../services/api';
 import type { CourseContentResponse } from '../services/api';
 
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="subject-graph">graph</div>,
 }));
 

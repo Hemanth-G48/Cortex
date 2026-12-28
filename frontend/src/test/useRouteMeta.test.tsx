@@ -40,7 +40,7 @@ describe('useRouteMeta', () => {
     expect(documentTitle(titleParts('/habits', '?tab=logs'))).toBe('Logs · Habits · Cortex');
     expect(documentTitle(titleParts('/courses', '?tab=courses'))).toBe('Courses · Cortex'); // tab label = hub label
     expect(documentTitle(titleParts('/courses/5', ''))).toBe('Course · Courses · Cortex');
-    expect(documentTitle(titleParts('/nope', ''))).toBe('Cortex');
+    expect(documentTitle(titleParts('/nope', ''))).toBe('Page not found · Cortex');
   });
 
   it('sets the document title on load and never leaves the static student-os-frontend', () => {
@@ -78,13 +78,29 @@ describe('useRouteMeta', () => {
     expect(screen.getByTestId('live')).toHaveTextContent('');
   });
 
-  it('leaves focus alone when something outside the page (a dialog) already took it', async () => {
+  it('moves focus to the h1 when the navigation came from a sidebar link outside main', async () => {
     mount('/');
-    const outside = screen.getByRole('button', { name: 'outside' });
+    const sidebar = document.createElement('a');
+    sidebar.href = '/habits';
+    document.body.appendChild(sidebar);
+    sidebar.focus();
+    act(() => go('/habits'));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Habits page' })).toHaveFocus());
+    sidebar.remove();
+  });
+
+  it('leaves focus alone when something inside an open dialog outside the page already took it', async () => {
+    mount('/');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const outside = document.createElement('button');
+    dialog.appendChild(outside);
+    document.body.appendChild(dialog);
     outside.focus();
     act(() => go('/habits'));
     await new Promise((r) => setTimeout(r, 30));
     expect(outside).toHaveFocus();
+    dialog.remove();
   });
 
   it('useDocumentTitle names a detail page once its record loads, and not before', async () => {

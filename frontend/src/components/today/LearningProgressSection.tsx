@@ -1,6 +1,6 @@
 import { endpoints, type TodayOverview } from '../../services/api';
 import { useKeyedSource } from '../../hooks/useDashboardData';
-import { StateLabel } from '../mastery/StateLabel';
+import { StateLabel } from '../shared/mastery/StateLabel';
 import { SectionFrame } from './SectionFrame';
 
 // Callers: pages/Today.tsx (full view). Mastery comes from GET /api/kb/mastery; weak topics come

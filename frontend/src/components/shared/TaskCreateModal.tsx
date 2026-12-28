@@ -4,8 +4,8 @@ import { useMutation } from '../../data/useMutation';
 import { emit } from '../../data/events';
 import { useProfile } from '../../hooks/useProfile';
 import { endpoints, type Project, type Task } from '../../services/api';
-import { PRIORITIES, STATUSES } from '../taskmanager/taskUtils';
-import '../taskmanager/tasks.css';
+import { PRIORITIES, STATUSES } from '../../utils/taskUtils';
+import './TaskCreateModal.css';
 
 interface TaskCreateModalProps {
   /** Projects for the project-select dropdown. */

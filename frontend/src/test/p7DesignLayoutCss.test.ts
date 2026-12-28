@@ -9,6 +9,8 @@ const css = readFileSync(new URL(rel, import.meta.url), 'utf8') as string;
 // Stage B: the theme switcher moved to the design layer (design/ui/ui.css).
 const uiRel = '../design/ui/ui.css';
 const uiCss = readFileSync(new URL(uiRel, import.meta.url), 'utf8') as string;
+const shellRel = '../components/layout/shell.css';
+const shellCss = readFileSync(new URL(shellRel, import.meta.url), 'utf8') as string;
 const rule = (selector: string, source: string = css) => {
   const m = source.match(new RegExp(`(?:^|\\n)${selector.replace(/[.[\]]/g, '\\$&')}\\s*\\{([^}]*)\\}`));
   return m ? m[1] : '';
@@ -23,6 +25,6 @@ describe('DS-4 layout defects (stylesheet)', () => {
 
   it('p7_main_content_clears_floating_buttons: page bottom padding leaves room for the FABs', () => {
     // FABs sit at bottom 1.5rem and are 52-56px high, so the content needs >= 5.5rem below it.
-    expect(rule('.main-content')).toMatch(/padding-bottom:\s*(6|7)rem/);
+    expect(rule('.app-shell > .shell-col > .main-content', shellCss)).toMatch(/padding:[^;]*\s(6|7)rem\s*;|padding-bottom:\s*(6|7)rem/);
   });
 });

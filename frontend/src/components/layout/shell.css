@@ -5,14 +5,15 @@
 .app-shell { --shell-top-h: 3.25rem; --shell-content-max: 96rem; --shell-rail-w: 3.5rem; }
 .shell-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
-/* The page column. Specific on purpose: the legacy `.main-content` rule (margin-left 240px, max-width 1200px, and
-   its breakpoint overrides) must not win now that the sidebar is a flex sibling. */
+/* The page column (the legacy `.main-content` rule in theme.css was deleted in Stage I). */
 .app-shell > .shell-col > .main-content {
   flex: 1;
   width: 100%;
   max-width: var(--shell-content-max);
+  min-width: 0; /* a wide child must not push the column past the viewport */
   margin: 0 auto;
   padding: var(--ds-space-6) var(--ds-space-8) 6rem; /* bottom room for the Assistant button */
+  animation: fadeIn 0.25s ease;
 }
 @media (max-width: 1100px) {
   .app-shell > .shell-col > .main-content { padding-inline: var(--ds-space-4); }

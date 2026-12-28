@@ -22,67 +22,9 @@ a:hover { color: var(--ds-primary-hover); }
   min-height: 100vh;
 }
 
-.sidebar {
-  width: 240px;
-  background: var(--ds-surface);
-  border-right: 1px solid var(--ds-border);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 100vh;
-  z-index: 100;
-  /* The nav is ~50 links long; without this the bottom groups
-     (System → Settings) are clipped below the fold and unreachable. */
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.main-content {
-  flex: 1;
-  /* Flex items default to min-width:auto — wide inline content (long task
-     titles, header chips) then forces the whole column past the viewport on
-     small screens. min-width:0 lets the column shrink and its children
-     truncate/wrap instead (dashboard mobile audit). */
-  min-width: 0;
-  margin-left: 240px;
-  padding: 2rem;
-  /* The bottom padding keeps the last controls (Tutor Send) clear of the fixed
-     AI-assistant and quick-capture buttons, which sit in the bottom-right 5.5rem. */
-  padding-bottom: 6rem;
-  max-width: 1200px;
-  animation: fadeIn 0.25s ease;
-}
-
 /* Header */
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-}
-
-.header h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
 
 /* Cards */
-.card {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-lg);
-  padding: 1.25rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.card:hover {
-  border-color: color-mix(in srgb, var(--ds-border-strong) 40%, var(--ds-border));
-  box-shadow: var(--ds-shadow-md);
-}
 
 /* Status badges */
 
@@ -186,26 +128,6 @@ input::placeholder, textarea::placeholder {
 
 /* ── Course source groups — every subject fully visible (no horizontal scroll) ── */
 
-.course-group-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.85rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid var(--ds-border);
-}
-
-.course-group-header h2 {
-  font-size: 1rem;
-  font-weight: 700;
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 /* ── Resource cards ── */
 
 /* ── Dashboard 2‑col layout ── */
@@ -227,19 +149,6 @@ input::placeholder, textarea::placeholder {
 /* ── Timetable grid ── */
 
 /* ── Academic calendar ── */
-
-.calendar-day {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  padding: 0.5rem;
-  min-height: 100px;
-}
-
-.calendar-day.today {
-  border-color: var(--ds-primary);
-  box-shadow: 0 0 0 1px var(--ds-primary);
-}
 
 /* ── Enhanced task list ── */
 
@@ -346,25 +255,7 @@ input::placeholder, textarea::placeholder {
 
 /* ── Responsive breakpoints ── */
 
-@media (max-width: 768px) {
-  .sidebar { width: 200px; }
-  .main-content { margin-left: 200px; padding: 1.25rem 1.25rem 6rem; }
-}
-
-@media (max-width: 480px) {
-  .sidebar { width: 56px; }
-  .main-content { margin-left: 56px; padding: 1rem 1rem 6rem; }
-}
-
 /* ── Productivity Vault utilities ── */
-
-.vault-card {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
-  padding: 16px;
-}
 
 .vault-grid {
   display: grid;
@@ -375,38 +266,6 @@ input::placeholder, textarea::placeholder {
 /* Change Grid (spec UX): fixed column count driven by --vault-cols (1/2/3/4). */
 .vault-grid.vault-grid-fixed {
   grid-template-columns: repeat(var(--vault-cols, 3), minmax(0, 1fr));
-}
-
-.vault-section {
-  margin-bottom: 24px;
-}
-
-.vault-grid-gap-lg { gap: 20px; }
-
-.vault-border { border: 1px solid var(--ds-border); }
-.vault-radius { border-radius: 6px; }
-
-.vault-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--ds-text);
-  line-height: 1.5;
-}
-
-.vault-heading {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--ds-text);
-}
-
-.vault-body {
-  font-size: 14px;
-  color: var(--ds-text);
-}
-
-.vault-muted {
-  font-size: 13px;
-  color: var(--ds-text-muted);
 }
 
 /* ── Vault heatmap ── */
@@ -562,19 +421,11 @@ textarea:focus-visible,
   outline-offset: 2px;
 }
 
-.vault-card:focus-visible,
-.vault-card button:focus-visible,
 .heatmap-carousel:focus-visible {
   outline-color: var(--ds-info);
 }
 
 /* ── Vault completed-task visual state (spec UX #1) ── */
-
-.task-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ds-text);
-}
 
 /* ════════════════════════════════════════════════════════════
    ── Life Planner widgets (Life OS Group 6, Phases 16-20) ──
@@ -615,15 +466,6 @@ textarea:focus-visible,
 /* Goal-level Gap Analysis: right-aligned Re-analyze action above the report. */
 
 /* Gap Analysis history timeline (subjects + goals) */
-.gap-history {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.gap-history-title {
-  margin: 0;
-  font-size: 0.85rem;
-}
 
 /* ── Redesigned Gap Analysis (actionable learning/skill-gap engine) ── */
 
@@ -638,22 +480,6 @@ textarea:focus-visible,
 /* Goal picker + domain breakdown */
 
 /* ── STUDENT-PLANAR UI utilities (reading tracker, assignments, schedule, teacher) ── */
-.tab {
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--ds-text-secondary);
-  padding: 0.4rem 0.75rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-.tab.active {
-  color: var(--ds-primary, #4ecdc4);
-  border-bottom-color: var(--ds-primary, #4ecdc4);
-}
-.text-muted { color: var(--ds-text-secondary); font-size: 0.8rem; }
 
 /* ── Course card link ── */
 
@@ -725,3 +551,17 @@ input[type="date"]:focus-within {
 /* F-08 / F-07: horizontal card strips (ClipScroller). A thin visible scrollbar, a fade on the side
    that is clipped (data-clip-start / data-clip-end are set by the component), and a focus ring. */
 
+/* Inline notice used by the crash fallback and the learning journal card. */
+.notice {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border-radius: var(--ds-radius-md);
+  font-size: var(--ds-text-sm);
+  margin-bottom: var(--ds-space-4);
+  border: 1px solid transparent;
+}
+
+.notice-error {
+  background: var(--ds-danger-subtle);
+  border-color: var(--ds-danger);
+  color: var(--ds-danger);
+}

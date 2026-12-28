@@ -1,18 +1,5 @@
 
 
-.panel {
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-lg);
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1.25rem;
-}
-
-.muted {
-  color: var(--ds-text-muted);
-  font-size: 0.78rem;
-}
-
 .notice {
   padding: 0.6rem 0.9rem;
   border-radius: var(--ds-radius-md);
@@ -28,25 +15,5 @@
 }
 
 /* ── Quick capture FAB + panel ── */
-
-.quick-capture {
-  position: fixed;
-  bottom: 5.5rem;
-  right: 1.5rem;
-  z-index: 950;
-  width: min(360px, calc(100vw - 2rem));
-  background: var(--ds-surface);
-  border: 1px solid color-mix(in srgb, var(--ds-border-strong) 40%, var(--ds-border));
-  border-radius: var(--ds-radius-lg);
-  padding: 1.1rem 1.2rem 1rem;
-  box-shadow: var(--ds-shadow-lg);
-  animation: fadeIn 0.18s ease;
-}
-
-.quick-capture input[type='text'],
-.quick-capture > input {
-  width: 100%;
-  margin-bottom: 0.6rem;
-}
 
 /* ── Shortcut modal ── */

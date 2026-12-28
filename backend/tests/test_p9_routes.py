@@ -317,6 +317,7 @@ def _install_events_module(monkeypatch):
         if row.status not in ("dead", "failed"):
             raise EventRefused("not_retryable")
         row.status = "new"
+        row.attempts = 0
         row.last_error = None
         row.next_attempt_at = None
         db.commit()

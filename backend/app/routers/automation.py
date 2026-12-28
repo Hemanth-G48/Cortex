@@ -295,6 +295,35 @@ def _manual_retry_event(events, db: Session, user_id: int, event_id: int):
     return retry(db, user_id, event_id)
 
 
+def _validate_workflow_params(workflow_key: str, params: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate params against the fixed template's Pydantic model before ``nl.start_run``.
+
+    Frozen P9-E/P9-F contract (orchestrator, 2026-12-28): ``template.params_model``
+    validates the params before the P9-E run entry; extra keys (including a
+    supplied ``level``) are rejected here with 422. When the P9-E workflow
+    catalog is not present on this base, ``nl.start_run`` validates the params
+    itself and reports the same 422 through the ValueError/ValidationError path.
+    """
+    try:
+        from app.services.autonomy.workflows import get_workflow
+    except ImportError:
+        return dict(params)
+    template = get_workflow(workflow_key)
+    if template is None:
+        raise HTTPException(
+            status_code=422,
+            detail={"reason": "unknown_workflow", "workflow_key": workflow_key},
+        )
+    try:
+        validated = template.params_model.model_validate(dict(params))
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"reason": "invalid_params", "message": str(exc)[:500]},
+        )
+    return validated.model_dump(mode="json")
+
+
 def _run_id_of(value: Any) -> int | None:
     """Extract a run id from whatever the P9-E planner returns."""
     if value is None:
@@ -448,9 +477,10 @@ def create_run(
 
     The request never supplies a level (``RunCreate`` forbids extra keys). The
     plan comes from the fixed workflow template and levels from the registry;
-    ``nl.start_run`` creates the run and dispatches it (in pytest / sync mode
-    the executor runs inline, so the response already shows steps, levels and
-    any approvals needed).
+    params are validated with ``template.params_model`` before the P9-E
+    ``nl.start_run`` entry creates the run and dispatches it (in pytest / sync
+    mode the executor runs inline, so the response already shows steps, levels
+    and any approvals needed).
     """
     uid = int(current_user.id)
     nl = _nl_module()
@@ -482,6 +512,7 @@ def create_run(
             status_code=422,
             detail={"reason": "unknown_workflow", "workflow_key": workflow_key},
         )
+    params = _validate_workflow_params(workflow_key, params)
     try:
         run = _start_workflow_run(nl, db, uid, workflow_key, params, request_text)
     except ValidationError as exc:

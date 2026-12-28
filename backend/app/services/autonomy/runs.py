@@ -12,6 +12,7 @@ State machine (exactly §2.5)::
            -> completed | completed_with_skips | failed
     running <-> paused
     running -> cancelled          (cooperative: checked between steps)
+    queued -> cancelled           (A-21: queued event runs cancelled when a rule is disabled)
     failed -> queued              (retry: only steps not done run again)
     running -> interrupted        (startup recovery)
     interrupted -> running        (user Resume; L2 steps ask again unless approved)
@@ -76,11 +77,13 @@ RUN_ACTIVE_STATUSES: tuple[str, ...] = (
     "verifying",
 )
 
-#: Allowed status transitions (§2.5). Every edge below is listed in §2.5; the only
-#: reverse edge added is ``interrupted -> running`` for the user Resume of an
+#: Allowed status transitions (§2.5). Every edge below is listed in §2.5; the
+#: only reverse edge added is ``interrupted -> running`` for the user Resume of an
 #: interrupted run (the brief: "The user sees interrupted runs with Resume").
+#: A-21 adds ``queued -> cancelled`` so disabling a rule cancels queued event
+#: runs directly (``cancel_queued`` / ``cancel``), leaving done/dead history.
 RUN_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "queued": ("planning",),
+    "queued": ("planning", "cancelled"),
     "planning": ("awaiting_approval", "running"),
     "awaiting_approval": ("running",),
     "running": ("paused", "awaiting_approval", "verifying", "cancelled", "interrupted"),
@@ -783,10 +786,13 @@ def resume(
 
 
 def cancel(db: Session, user_id: int, run_id: int, *, now: datetime | None = None) -> WorkflowRun:
-    """Cancel a running run: ``running -> cancelled`` (cooperative, checked between steps).
+    """Cancel a running or queued run: ``running -> cancelled`` or ``queued -> cancelled``.
 
-    A step already in flight completes and is verified; the executor observes the
-    cancelled status at the next step boundary and starts nothing further.
+    A-21: queued event-triggered runs are cancelled directly when their rule is
+    disabled (no claim, no executor); a running run is cancelled cooperatively —
+    a step already in flight completes and is verified, and the executor
+    observes the cancelled status at the next step boundary and starts nothing
+    further. Every other source status is refused with ``RunTransitionError``.
     """
     run = _require_run(db, user_id, run_id)
     if not transition(
@@ -794,7 +800,31 @@ def cancel(db: Session, user_id: int, run_id: int, *, now: datetime | None = Non
         run_id,
         "cancelled",
         user_id=user_id,
-        expected_from=("running",),
+        expected_from=("running", "queued"),
+        now=now,
+        clear_lease=True,
+    ):
+        raise RunTransitionError(run_id, run.status, "cancelled")
+    cancelled = get_run(db, run_id, user_id=user_id)
+    assert cancelled is not None
+    return cancelled
+
+
+def cancel_queued(db: Session, user_id: int, run_id: int, *, now: datetime | None = None) -> WorkflowRun:
+    """Cancel a queued run: ``queued -> cancelled`` (A-21 public helper).
+
+    Uses one conditional ``UPDATE ... WHERE status = 'queued'`` (A-14 rule 6)
+    through :func:`transition`; it never claims the run, never touches an
+    active run's slot and does not write the status in any other module (A-13).
+    Raises ``RunTransitionError`` when the run is not ``queued``.
+    """
+    run = _require_run(db, user_id, run_id)
+    if not transition(
+        db,
+        run_id,
+        "cancelled",
+        user_id=user_id,
+        expected_from=("queued",),
         now=now,
         clear_lease=True,
     ):
@@ -1115,6 +1145,7 @@ __all__ = [
     "acquire_lease",
     "actor_for_trigger",
     "cancel",
+    "cancel_queued",
     "claim_planning",
     "complete_run",
     "count_finished_steps",

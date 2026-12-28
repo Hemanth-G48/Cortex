@@ -160,7 +160,7 @@ def _set_run_status(db, run_id: int, status: str, **fields) -> None:
 
 def test_transition_table_matches_section_2_5():
     expected = {
-        "queued": {"planning"},
+        "queued": {"planning", "cancelled"},  # A-21: queued -> cancelled
         "planning": {"awaiting_approval", "running"},
         "awaiting_approval": {"running"},
         "running": {"paused", "awaiting_approval", "verifying", "cancelled", "interrupted"},
@@ -210,11 +210,10 @@ def test_pause_resume_cancel_are_checked_transitions(db_session):
     )
     run_id = run.id
 
-    # queued: pause/resume/cancel are all refused
-    for call in (runs.pause, runs.cancel):
-        with pytest.raises(runs.RunTransitionError) as exc:
-            call(db, uid, run_id)
-        assert exc.value.status_code == 409
+    # queued: pause and resume are refused; cancel is queued -> cancelled (A-21)
+    with pytest.raises(runs.RunTransitionError) as exc:
+        runs.pause(db, uid, run_id)
+    assert exc.value.status_code == 409
     with pytest.raises(runs.RunTransitionError):
         runs.resume(db, uid, run_id, dispatch=False)
     assert runs.get_run(db, run_id).status == "queued"
@@ -222,7 +221,7 @@ def test_pause_resume_cancel_are_checked_transitions(db_session):
     _set_run_status(db, run_id, "running")
     paused = runs.pause(db, uid, run_id)
     assert paused.status == "paused"
-    # paused: cancel is refused (only running -> cancelled), resume is allowed
+    # paused: cancel is refused (only running/queued -> cancelled), resume is allowed
     with pytest.raises(runs.RunTransitionError):
         runs.cancel(db, uid, run_id)
     assert runs.get_run(db, run_id).status == "paused"

@@ -2,14 +2,11 @@ import { Badge, Button, Drawer, EmptyState, SectionHeader, Table, type Column } 
 import { PageState } from '../../app/PageState';
 import type { UseRequestResult } from '../../data/useRequest';
 import type { KbJob } from '../../services/api';
-import { useJobDetail } from './automationData';
+import { autoRuns, useJobDetail } from './automationData';
 import { formatDateTime, itemsText, jobStatus, summaryText } from './format';
 import './automation.css';
 
 const SHOWN = 15;
-
-/** Auto-run jobs only: scans and imports have their own list in Second Brain. */
-export const autoRuns = (jobs: KbJob[]): KbJob[] => jobs.filter((j) => j.job_type === 'auto');
 
 interface HistoryProps {
   request: UseRequestResult<KbJob[]>;

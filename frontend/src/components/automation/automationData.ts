@@ -27,6 +27,9 @@ export const useHealthAudit = () => useRequest<HealthAudit>(['kb', 'health-audit
 export const useAutomationJobs = () =>
   useRequest<KbAutomationJob[]>(['kb', 'automation', 'jobs'], () => endpoints.kb.automation.jobs().then((r) => r.jobs ?? []));
 
+/** Auto-run jobs only: scans and imports have their own list in Second Brain. */
+export const autoRuns = (jobs: KbJob[]): KbJob[] => jobs.filter((j) => j.job_type === 'auto');
+
 export const isActiveJob = (j: Pick<KbJob, 'status'>): boolean => j.status === 'queued' || j.status === 'running';
 
 /** Job history (shared key with the Second Brain library). Polls fast only while a run is in flight. */

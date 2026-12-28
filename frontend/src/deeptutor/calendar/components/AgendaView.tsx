@@ -8,7 +8,7 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { CalendarSearch, CalendarX2, Repeat } from 'lucide-react'
+import { CalendarSearch, CalendarX2, Repeat } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'
 import {
   addDays,

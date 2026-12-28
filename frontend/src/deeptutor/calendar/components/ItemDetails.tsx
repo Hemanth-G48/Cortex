@@ -9,7 +9,7 @@
 'use client'
 
 import type { CSSProperties, ReactNode } from 'react'
-import { Bell, CalendarDays, Copy, MapPin, Pencil, Repeat, Sparkles, Text, Trash2, Link2 } from 'lucide-react'
+import { Bell, CalendarDays, Copy, MapPin, Pencil, Repeat, Sparkles, Text, Trash2, Link2 } from '../../../design/icons'
 import { Badge, Button, Dialog, Drawer } from '../../../design/ui'
 import { useTranslation } from '../shared/useTranslation'
 import { formatDate, fromDateKey } from '../model/dates'

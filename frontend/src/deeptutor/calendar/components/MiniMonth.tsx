@@ -7,7 +7,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'
 import { IconButton } from '../../../design/ui'
 import {

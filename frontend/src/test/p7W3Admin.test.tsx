@@ -38,9 +38,9 @@ describe('Admin page load state (W3)', () => {
     render(<MemoryRouter><Admin /></MemoryRouter>);
 
     // A failed load shows an error with Retry, not a skeleton that never clears.
-    expect(await screen.findByText('Could not load institutions')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load institutions")).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect((await screen.findAllByText('National University')).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Could not load institutions')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load institutions")).not.toBeInTheDocument();
   });
 });

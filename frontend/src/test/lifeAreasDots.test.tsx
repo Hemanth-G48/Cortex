@@ -1,5 +1,3 @@
-// @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -32,14 +30,9 @@ describe('/life-areas satisfaction dots', () => {
     expect(dots).toHaveLength(10);
     const filled = dots.slice(0, 3);
     const empty = dots.slice(3);
-    // The colours moved from inline style to classes on design tokens; the same invariant is asserted on the CSS.
+    // The colours moved from inline style to classes on design tokens; the token check lives in lifeAreasDotsCss.test.ts.
     filled.forEach((d) => expect(d.className).toBe('lf-dot is-on'));
     empty.forEach((d) => expect(d.className).toBe('lf-dot'));
-    const css = readFileSync(new URL('../components/lifeplanner/life.css', import.meta.url), 'utf8') as string;
-    const rule = (sel: string) => css.match(new RegExp(`${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
-    expect(rule('.lf-dot')).toContain('color: var(--ds-text-muted)');
-    expect(rule('.lf-dot')).not.toContain('--ds-border');
-    expect(rule('.lf-dot.is-on')).toContain('color: var(--ds-primary)');
   });
 
   it('hides the dot row from assistive technology: the numeric score is already announced in text', async () => {

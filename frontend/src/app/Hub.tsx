@@ -57,7 +57,7 @@ export function Hub({ id, panels }: { id: string; panels: Panel[] }) {
 
   const items = visible.filter((t) => !t.adminOnly || profile?.is_admin).map((t) => ({ id: t.id, label: t.label }));
   const strip = (
-    <Tabs items={items} value={tab.id} onChange={(next) => setParams({ tab: next })} label={`${hub.label} sections`}>
+    <Tabs items={items} value={tab.id} onChange={(next) => setParams({ tab: next })} label={`${hub.label} sections`} className="app-hub-tabs">
       <TabPanel id={tab.id} className={`app-hub-panel${panel.legacy ? ' is-legacy' : ''}`}>{body}</TabPanel>
     </Tabs>
   );

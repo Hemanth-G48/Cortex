@@ -8,7 +8,9 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
  * One fetch per mount through a shared key (the old `[load]` effect looped on '/', 1,253 calls in 6 s;
- * regression test `todayCaptures.requests`). Refreshes every 60 s while the tab is visible.
+ * regression test `todayCaptures.requests`). No background poll: a 60 s tick here sent three requests a
+ * minute and pushed `/` over the steady-state idle budget (<= 4 requests/min, Stage J plan 9.2-21); the
+ * widget refetches when Overview mounts again or the key is invalidated.
  */
 const loadCaptures = async (): Promise<KbDailyNotes> => {
   const [notes, , journal] = await Promise.all([
@@ -29,7 +31,7 @@ const loadCaptures = async (): Promise<KbDailyNotes> => {
 };
 
 export const TodayCaptures = () => {
-  const { data } = useRequest(['today', 'captures'], () => loadCaptures(), { pollMs: 60_000 });
+  const { data } = useRequest(['today', 'captures'], () => loadCaptures());
 
   // Nothing to show until the first load lands; each source above already degrades to an empty list.
   if (!data) return null;

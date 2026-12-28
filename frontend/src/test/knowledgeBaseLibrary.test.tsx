@@ -50,7 +50,7 @@ const api = vi.hoisted(() => {
     indexed_at: '2026-08-05T10:00:00',
     chunk_count: 2,
   };
-  const job = (status: string) => ({
+  const job = (status: string, created_at: string = new Date().toISOString()) => ({
     id: 5,
     job_type: 'scan',
     status,
@@ -58,7 +58,7 @@ const api = vi.hoisted(() => {
     processed_items: status === 'done' ? 4 : 1,
     error: null,
     summary: null,
-    created_at: '2026-08-05T10:00:00',
+    created_at,
     finished_at: null,
   });
   return {
@@ -203,15 +203,30 @@ describe('Knowledge Base polling', () => {
     expect(api.jobsList).toHaveBeenCalledTimes(jobCalls); // polling stopped
   });
 
-  it('refreshes in the background once a minute', async () => {
+  it('does not fast-poll a stale running job left behind by a dead process', async () => {
+    vi.useFakeTimers();
+    api.jobsList.mockResolvedValue({ items: [api.job('running', '2026-08-05T10:00:00')], total: 1 });
+    renderPage();
+    await settle();
+
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
+    await advance(10_000);
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
+    expect(api.sourcesList).toHaveBeenCalledTimes(1);
+    expect(api.documentsList).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not poll in the background at idle (the shell owns the 60 s jobs poll)', async () => {
     vi.useFakeTimers();
     renderPage();
     await settle();
 
     await advance(60_000);
 
-    expect(api.sourcesList).toHaveBeenCalledTimes(2);
-    expect(api.documentsList).toHaveBeenCalledTimes(2);
+    expect(api.sourcesList).toHaveBeenCalledTimes(1);
+    expect(api.stats).toHaveBeenCalledTimes(1);
+    expect(api.documentsList).toHaveBeenCalledTimes(1);
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -331,7 +346,7 @@ describe('Knowledge Base search', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(180_000)));
 
     expect(api.searchRun).toHaveBeenCalledTimes(1);
-    expect(api.sourcesList.mock.calls.length).toBeGreaterThan(1); // the overview still refreshes
+    expect(api.sourcesList).toHaveBeenCalledTimes(1); // no background poll at idle either
   });
 
   it('says so when a search matches nothing, and clears back to the list', async () => {

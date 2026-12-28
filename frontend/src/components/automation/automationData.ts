@@ -3,6 +3,7 @@ import { useConfirm, useToast } from '../../design/ui';
 import { useRequest } from '../../data/useRequest';
 import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
+import { isLiveJob } from '../../utils/kbJobs';
 import type {
   FocusBoard,
   HealthAudit,
@@ -30,7 +31,8 @@ export const useAutomationJobs = () =>
 /** Auto-run jobs only: scans and imports have their own list in Second Brain. */
 export const autoRuns = (jobs: KbJob[]): KbJob[] => jobs.filter((j) => j.job_type === 'auto');
 
-export const isActiveJob = (j: Pick<KbJob, 'status'>): boolean => j.status === 'queued' || j.status === 'running';
+/** A queued/running job that is recent enough to be treated as live (stale rows never fast-poll). */
+export const isActiveJob = (j: Pick<KbJob, 'status' | 'created_at'>): boolean => isLiveJob(j);
 
 /** Job history (shared key with the Second Brain library). Polls fast only while a run is in flight. */
 export function useJobHistory() {

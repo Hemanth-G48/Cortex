@@ -77,7 +77,7 @@ const SummaryRegion = ({ summary, onLog }: { summary: SleepSummary; onLog: () =>
   );
 };
 
-const LogsRegion = ({ onEdit, onLog }: { onEdit: (l: SleepLog) => void; onLog: () => void }) => {
+const LogsRegion = ({ onEdit }: { onEdit: (l: SleepLog) => void }) => {
   const logs = useSleepLogs();
   const confirm = useConfirm();
   const remove = useMutation((l: SleepLog) => endpoints.sleep.remove(l.id), {
@@ -115,7 +115,7 @@ const LogsRegion = ({ onEdit, onLog }: { onEdit: (l: SleepLog) => void; onLog: (
         request={logs}
         what="your sleep log"
         skeleton={<Skeleton height="10rem" />}
-        empty={{ title: 'No nights logged', description: 'Nights you log appear here, newest first.', action: <Button variant="primary" onClick={onLog}>Log sleep</Button> }}
+        empty={{ title: 'No nights logged', description: 'Nights you log appear here, newest first. Use Log sleep above to add one.' }}
       >
         {(rows) => <div className="lf-panel lf-flush"><Table caption="Sleep log" columns={columns} rows={rows} rowKey={(l) => l.id} /></div>}
       </PageState>
@@ -164,7 +164,7 @@ export const SleepScreen = () => {
       <PageState request={summary} isEmpty={() => false} what="sleep data" skeleton={<SummarySkeleton />}>
         {(s) => <SummaryRegion summary={s} onLog={() => setEditing('new')} />}
       </PageState>
-      <LogsRegion onEdit={setEditing} onLog={() => setEditing('new')} />
+      <LogsRegion onEdit={setEditing} />
       <MoodRegion />
       {editing && <SleepLogDialog log={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>

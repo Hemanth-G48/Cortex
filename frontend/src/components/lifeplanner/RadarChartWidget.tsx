@@ -1,38 +1,47 @@
+import { Link } from 'react-router-dom';
+import { ChartContainer, EmptyState, Table, type Column } from '../../design/ui';
 import { StudentRadarChart } from '../visualization/RadarChart';
-import { EmptyState } from '../shared/EmptyState';
+import './life.css';
 
 export interface LifeDimension {
   label: string;
   value: number;
 }
 
+const columns: Column<LifeDimension>[] = [
+  { id: 'label', header: 'Dimension', cell: (d) => d.label },
+  { id: 'value', header: 'Score (0-100)', numeric: true, cell: (d) => Math.round(d.value) },
+];
+
 /**
- * Life dimensions radar in the Life Planner magenta accent.
- *
- * Defect #39: the axes are whatever the live sources return — the parent maps
- * life-area progress and this week's vault mastery into ``dimensions``. There is
- * no hardcoded default series, so an empty result shows the shared empty state
- * instead of invented numbers.
+ * Life dimensions radar. Defect #39: the axes are whatever the live sources return (the parent maps life-area
+ * progress and this week's vault mastery into `dimensions`); an empty result shows the empty state, never made-up numbers.
  */
 export const RadarChartWidget = ({ dimensions }: { dimensions?: LifeDimension[] }) => {
-  const data = (dimensions ?? []).map((d) => ({
-    subject: d.label,
-    score: d.value,
-    fullMark: 100,
-  }));
-
-  return (
-    <div>
-      <div className="lp-section-title">Life Dimensions</div>
-      {data.length === 0 ? (
+  const list = dimensions ?? [];
+  if (list.length === 0) {
+    return (
+      <section className="lf-panel" aria-label="Life dimensions">
         <EmptyState
-          icon="📊"
           title="No life dimensions yet"
-          message="Create life areas or study in the vault to populate this radar."
+          description="Create life areas or study in the vault to populate this chart."
+          action={<Link className="ds-btn ds-btn-secondary ds-btn-md" to="/life-planner?tab=areas">Add a life area</Link>}
         />
-      ) : (
-        <StudentRadarChart data={data} color="#e8496d" />
-      )}
-    </div>
+      </section>
+    );
+  }
+  const strongest = [...list].sort((a, b) => b.value - a.value)[0];
+  const weakest = [...list].sort((a, b) => a.value - b.value)[0];
+  return (
+    <section className="lf-panel" aria-label="Life dimensions">
+      <ChartContainer
+        title="Life dimensions"
+        summary={`${list.length} dimensions. Strongest: ${strongest.label} (${Math.round(strongest.value)}). Weakest: ${weakest.label} (${Math.round(weakest.value)}).`}
+        height={280}
+        dataTable={<Table caption="Life dimension scores" columns={columns} rows={list} rowKey={(d) => d.label} />}
+      >
+        <StudentRadarChart data={list.map((d) => ({ subject: d.label, score: d.value, fullMark: 100 }))} />
+      </ChartContainer>
+    </section>
   );
 };

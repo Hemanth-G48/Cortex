@@ -35,11 +35,11 @@ describe('LifeAreas page load state (W3)', () => {
 
     renderPage();
 
-    // A failed load shows the error and Retry, not "No life areas yet".
-    expect(await screen.findByText(/Could not load life areas/)).toBeInTheDocument();
+    // A failed load shows the error (PageState wording) and Retry, not "No life areas yet".
+    expect(await screen.findByText(/Couldn't load life areas/)).toBeInTheDocument();
     expect(screen.queryByText('No life areas yet')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Health')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Health' })).toBeInTheDocument();
   });
 });

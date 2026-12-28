@@ -28,7 +28,9 @@ export const JournalEntryDialog = ({ entry, moods, onClose }: Props) => {
       // The API replaces the whole entry: refetch so the PUT carries the stored copy, not this page's snapshot.
       const fresh = (await endpoints.journal.list()).find((x) => x.id === entry.id);
       if (!fresh) throw new Error('This entry no longer exists.');
-      return endpoints.journal.update(entry.id, { ...fresh, ...d });
+      // Only fields this form changed override the stored copy, so an edit elsewhere to the others survives.
+      const changed = Object.fromEntries(Object.entries(d).filter(([k, v]) => v !== (entry[k as keyof typeof d] ?? ''))) as Partial<typeof d>;
+      return endpoints.journal.update(entry.id, { ...fresh, ...changed });
     },
     { invalidate: [['journal']], success: entry ? 'Entry updated' : 'Entry saved', error: "Couldn't save the entry" },
   );

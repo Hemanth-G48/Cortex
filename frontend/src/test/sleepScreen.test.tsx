@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SleepScreen } from '../pages/SleepScreen';
-import { endpoints } from '../services/api';
+import { endpoints, moodApi } from '../services/api';
+import { renderInHub } from './renderInHub';
 
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -22,6 +23,8 @@ const fixture = [
 
 describe('SleepScreen', () => {
   beforeEach(() => {
+    vi.spyOn(endpoints.sleep, 'list').mockResolvedValue([]);
+    vi.spyOn(moodApi, 'analytics').mockResolvedValue({ total_entries: 0, distribution: [], dominant_mood: null, avg_energy: null } as never);
     vi.spyOn(endpoints.sleep, 'summary').mockResolvedValue({
       target_hours: 8,
       last_night: fixture[2],
@@ -36,14 +39,14 @@ describe('SleepScreen', () => {
   });
 
   it('renders the sleep chart from the summary data', async () => {
-    render(<SleepScreen />);
+    renderInHub(<SleepScreen />, { hub: 'life', tab: 'sleep' });
     await waitFor(() => expect(screen.getByTestId('sleep-line-chart')).toBeInTheDocument());
     expect(screen.getByText(/Average 7\.2h/)).toBeInTheDocument();
     expect(screen.getByText(/2 night\(s\) under/)).toBeInTheDocument();
   });
 
   it('p7_sleep_chart_has_text_summary', async () => {
-    render(<SleepScreen />);
+    renderInHub(<SleepScreen />, { hub: 'life', tab: 'sleep' });
     await waitFor(() => expect(screen.getByTestId('sleep-line-chart')).toBeInTheDocument());
     // DS-5: the chart has a text alternative under it (average, nights under target, last night).
     expect(screen.getByText(/Average 7\.2h · 2 night\(s\) under the 8h target · Last night 8\.0h/)).toBeInTheDocument();
@@ -57,7 +60,7 @@ describe('SleepScreen', () => {
       avg_hours: null,
       nights_under_target: 0,
     });
-    render(<SleepScreen />);
+    renderInHub(<SleepScreen />, { hub: 'life', tab: 'sleep' });
     await waitFor(() => expect(screen.getByTestId('sleep-empty-state')).toBeInTheDocument());
     expect(screen.queryByTestId('sleep-line-chart')).not.toBeInTheDocument();
   });

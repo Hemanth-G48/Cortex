@@ -1,4 +1,6 @@
 import { useRef, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from '../../design/icons';
+import './habit-cards.css';
 
 interface HeatmapCarouselProps {
   children: ReactNode;
@@ -29,7 +31,7 @@ export const HeatmapCarousel = ({ children, label = 'Habit heatmaps' }: HeatmapC
         aria-label={`Previous ${label}`}
         onClick={() => scrollByCard(-1)}
       >
-        ‹
+        <ChevronLeft size={16} aria-hidden="true" />
       </button>
       <div className="heatmap-carousel" ref={ref} role="region" aria-label={label}>
         {children}
@@ -40,7 +42,7 @@ export const HeatmapCarousel = ({ children, label = 'Habit heatmaps' }: HeatmapC
         aria-label={`Next ${label}`}
         onClick={() => scrollByCard(1)}
       >
-        ›
+        <ChevronRight size={16} aria-hidden="true" />
       </button>
     </div>
   );

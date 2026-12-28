@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Button } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
+import { HT_REFRESH } from '../../hooks/useHabitTrackerData';
 import type { Reward } from '../../services/api';
 
 interface Props {
@@ -9,60 +10,44 @@ interface Props {
   onClaimed?: () => void;
 }
 
-/**
- * Compact sidebar rewards list (Phase 58-59): thumbnail, "XP Needed: X" and a
- * "Claim Reward" button that pulses gold when affordable.
- */
+/** Rewards list: cost as text and a Claim button that is enabled only when you have the XP. */
 export const HtRewards = ({ rewards, totalXp, onClaimed }: Props) => {
-  const { toast } = useToast();
-  const [claiming, setClaiming] = useState<number | null>(null);
-
-  const claim = async (reward: Reward) => {
-    if (claiming === reward.id) return;
-    setClaiming(reward.id);
-    try {
-      await endpoints.rewards.claim(reward.id, 1);
-      toast(`Reward claimed! 🎉 ${reward.title}`, 'success');
-      onClaimed?.();
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not claim reward', 'error');
-    } finally {
-      setClaiming(null);
-    }
-  };
+  const claim = useMutation((r: Reward) => endpoints.rewards.claim(r.id, 1), {
+    invalidate: HT_REFRESH,
+    success: (_res, r) => `Reward claimed: ${r.title}`,
+    error: "Couldn't claim the reward",
+  });
 
   return (
-    <div className="ht-card">
-      <div className="ht-card-title">Rewards</div>
+    <section className="ht-card" aria-labelledby="ht-rewards-title">
+      <h2 id="ht-rewards-title" className="ds-title-card">Rewards</h2>
       {rewards.length === 0 ? (
-        <div className="ht-cal-empty">No rewards available — earn XP to unlock.</div>
+        <p className="ht-empty">No rewards available — earn XP to unlock.</p>
       ) : (
-        <div className="ht-rewards-list">
+        <ul className="ht-rewards-list">
           {rewards.map((r) => {
             const affordable = totalXp >= r.xp_cost;
             return (
-              <div key={r.id} className={`ht-reward-item${affordable ? ' affordable' : ''}`}>
-                <div className="ht-reward-thumb" aria-hidden="true">
-                  {r.image_url ? <img src={r.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : '🎁'}
-                </div>
+              <li key={r.id} className="ht-reward-item">
+                {r.image_url && <img className="ht-reward-thumb" src={r.image_url} alt="" />}
                 <div className="ht-reward-body">
-                  <div className="ht-reward-name">{r.title}</div>
-                  <div className="ht-reward-cost">XP Needed: {r.xp_cost}</div>
+                  <span className="ht-reward-name">{r.title}</span>
+                  <span className="ht-muted">XP Needed: {r.xp_cost}{affordable ? '' : ` · ${r.xp_cost - totalXp} more to go`}</span>
                 </div>
-                <button
-                  type="button"
-                  className={`ht-claim-btn${affordable ? ' affordable' : ''}`}
-                  disabled={!affordable || claiming === r.id}
-                  onClick={() => void claim(r)}
+                <Button
+                  size="sm"
+                  variant={affordable ? 'primary' : 'secondary'}
+                  disabled={!affordable || claim.isPending}
+                  onClick={() => void claim.mutate(r).then((res) => { if (res.ok) onClaimed?.(); })}
                   aria-label={`Claim ${r.title} for ${r.xp_cost} XP`}
                 >
-                  {claiming === r.id ? '…' : 'Claim Reward'}
-                </button>
-              </div>
+                  Claim Reward
+                </Button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </section>
   );
 };

@@ -206,8 +206,8 @@ describe('FN-08 StudyPlans offline sample and draft', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByPlaceholderText('Subject or topic (e.g. Calculus Final)'), { target: { value: 'Physics' } });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Generate plan' })).toBeEnabled());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Generate plan' }));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Generate sample' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Generate sample' }));
 
     await waitFor(() => expect(screen.getByText(/Sample preview/)).toBeInTheDocument());
     expect(endpoints.studyPlans.create).not.toHaveBeenCalled();

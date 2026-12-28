@@ -47,3 +47,8 @@
 .sp-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
 .sp-form-note { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 @media (max-width: 40rem) { .sp-editor-head { grid-template-columns: minmax(0, 1fr); } }
+
+/* The app's floating assistant and quick-capture buttons sit bottom-right; keep Save and Cancel clear of them. */
+@media (max-width: 1500px) {
+  .sp-savebar { padding-inline-end: 7.5rem; }
+}

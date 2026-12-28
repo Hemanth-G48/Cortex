@@ -43,7 +43,7 @@ export const GeneratePlanDialog = ({ open, aiOnline, aiChecking, busy, onSubmit,
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button variant="primary" type="submit" form={formId} loading={busy} disabled={aiChecking}>
-            {busy ? 'Generating…' : 'Generate plan'}
+            {busy ? 'Generating…' : aiOnline ? 'Generate plan' : 'Generate sample'}
           </Button>
         </>
       }

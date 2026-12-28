@@ -26,6 +26,11 @@ const EMPTY_COPY: Record<TabId, string> = {
   completed: 'No completed missions yet.',
 };
 
+// The backend stores canonical statuses with either casing ("In Progress" in seeded/legacy rows,
+// "Not started" from MissionCreateForm) and returns by_status keyed by the stored string. Compare
+// case-insensitively so tabs, counts and the filter match both spellings.
+const sameStatus = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** The one mission list: status tabs with server counts, search, priority filter, create / edit dialog. */
 export const MissionCenter = () => {
   const [params, setParams] = useSearchParams();
@@ -49,11 +54,15 @@ export const MissionCenter = () => {
   const all = missions.data ?? [];
   const byStatus = board.data?.missions?.by_status;
   const countFor = (t: (typeof TABS)[number]) =>
-    t.status ? byStatus?.[t.status] ?? all.filter((m) => m.status === t.status).length : board.data?.missions?.total ?? all.length;
+    t.status
+      ? (byStatus
+          ? Object.entries(byStatus).filter(([key]) => sameStatus(key, t.status as string)).reduce((n, [, v]) => n + v, 0)
+          : all.filter((m) => sameStatus(m.status, t.status as string)).length)
+      : board.data?.missions?.total ?? all.length;
 
   const shown = all.filter((m) => {
     const status = TABS.find((t) => t.id === tab)?.status;
-    if (status && m.status !== status) return false;
+    if (status && !sameStatus(m.status, status)) return false;
     if (priority && m.priority !== priority) return false;
     if (search && !m.title.toLowerCase().includes(search.toLowerCase())) return false;
     return true;

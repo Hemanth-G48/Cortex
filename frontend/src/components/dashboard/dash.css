@@ -40,6 +40,8 @@
 .md-card:hover .md-card-controls, .md-card:focus-within .md-card-controls { opacity: 1; }
 .md-card-foot { margin-top: var(--ds-space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .md-card.is-accent { border-inline-start: 3px solid var(--ds-primary); }
+.md-notice-card { padding: var(--ds-space-3) var(--ds-space-4); }
+.md-notice-card > :last-child { margin-bottom: 0; }
 
 /* ── Lists and rows ── */
 .md-list { list-style: none; margin: 0; padding: 0; }
@@ -106,6 +108,15 @@ a.md-row:hover .md-row-main { color: var(--ds-primary); }
 .md-item-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); margin-top: var(--ds-space-3); }
 .md-item-line { font-size: var(--ds-text-sm); color: var(--ds-text); margin-top: var(--ds-space-2); line-height: var(--ds-leading-snug); }
 .md-item-line .md-meta { display: inline; }
+/* Collapsible repeated detail (evidence, factors, estimate) on Today's priority and risk cards. */
+.md-more { margin-top: var(--ds-space-2); }
+.md-more-toggle {
+  width: fit-content; cursor: pointer; font-size: var(--ds-text-xs); color: var(--ds-text-secondary);
+  border-radius: var(--ds-radius-sm);
+}
+.md-more-toggle:hover { color: var(--ds-text); }
+.md-more > .md-item-meta { margin-top: var(--ds-space-2); }
+.md-more > .md-label { margin-top: var(--ds-space-3); }
 
 /* ── Stat rows (evening review, week) ── */
 .md-stat { display: flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) 0; border-bottom: 1px solid var(--ds-border); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }

@@ -146,7 +146,7 @@ export const VaultSearch = () => {
         }}
         search={
           <form className="sb-search-box" onSubmit={submit}>
-            <SearchInput className="sb-grow" aria-label="Search query" placeholder="Search your notes… (natural language works in Hybrid mode)" value={query} onValueChange={setQuery} />
+            <SearchInput className="sb-grow" aria-label="Search query" placeholder="Search your notes…" value={query} onValueChange={setQuery} />
             <Button type="submit" variant="primary" loading={search.isFetching && q !== ''} disabled={!query.trim()}>
               {search.isFetching && q !== '' ? 'Searching…' : 'Search'}
             </Button>
@@ -166,6 +166,8 @@ export const VaultSearch = () => {
           </Select>
         </Field>
       </FilterBar>
+
+      <p className="sb-hint">Natural-language questions work in Hybrid mode; Keyword matches exact words.</p>
 
       <div className="sb-row">
         <div className="sb-modes" role="group" aria-label="Search mode">

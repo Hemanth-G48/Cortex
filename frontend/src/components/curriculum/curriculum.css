@@ -34,15 +34,17 @@
 
 /* Catalogue: three columns that read left to right (institution, program, subjects) */
 .sj-cascade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-6); align-items: start; }
-.sj-level { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.sj-level { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
 .sj-level-head { display: flex; align-items: baseline; gap: var(--ds-space-2); }
 .sj-level-step { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
 .sj-level-title { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); text-transform: uppercase; letter-spacing: var(--ds-tracking-caps); }
+/* Shared caption row: each level starts its cards on the same line (semester titles on the subjects level). */
+.sj-level-hint, .sj-semester-title { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: var(--ds-tracking-caps); margin: 0; line-height: 1.5; }
 .sj-cards { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 .sj-card {
   display: flex; flex-direction: column; gap: var(--ds-space-1);
   width: 100%; text-align: start; font: inherit; color: inherit;
-  padding: var(--ds-space-3) var(--ds-space-4); min-width: 0;
+  padding: var(--ds-space-3) var(--ds-space-4); min-width: 0; min-height: 7rem;
   background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg);
   transition: background var(--ds-duration-fast) var(--ds-ease-standard), border-color var(--ds-duration-fast) var(--ds-ease-standard);
 }
@@ -52,10 +54,9 @@ button.sj-card:hover { background: var(--ds-surface-hover); }
 .sj-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-2); }
 .sj-card-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
 .sj-card-sub { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
-.sj-card-desc { font-size: var(--ds-text-sm); color: var(--ds-text-muted); line-height: var(--ds-leading-snug); }
+.sj-card-desc { font-size: var(--ds-text-sm); color: var(--ds-text-muted); line-height: var(--ds-leading-snug); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sj-semester { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 .sj-semester + .sj-semester { margin-top: var(--ds-space-3); }
-.sj-semester-title { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: var(--ds-tracking-caps); }
 
 /* Import */
 .sj-import { display: flex; flex-direction: column; gap: var(--ds-space-4); max-width: 56rem; }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, LoadingState, Skeleton, StatCard } from '../design/ui';
+import { Button, Skeleton, StatCard } from '../design/ui';
 import { Plus } from '../design/icons';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -13,7 +13,7 @@ import '../components/taskmanager/tasks.css';
 
 const PlanSkeleton = () => (
   <div className="tk-page" aria-busy="true">
-    <LoadingState label="Loading goals…" compact />
+    <span role="status" className="ds-sr-only">Loading goals…</span>
     <div className="tk-stats">{[0, 1, 2].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="tk-panel tk-skeleton-rows"><Skeleton height="1.25rem" width="30%" /><Skeleton height="2.5rem" /><Skeleton height="2.5rem" /></div>
   </div>

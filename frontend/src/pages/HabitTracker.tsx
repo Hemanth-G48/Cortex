@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, LoadingState, SectionHeader, Skeleton, StatCard } from '../design/ui';
+import { Button, SectionHeader, Skeleton, StatCard } from '../design/ui';
 import { Plus } from '../design/icons';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -18,7 +18,7 @@ const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t
 
 const TodaySkeleton = () => (
   <div className="hb-page" aria-busy="true">
-    <LoadingState label="Loading habits…" compact />
+    <span role="status" className="ds-sr-only">Loading habits…</span>
     <div className="hb-stats">{[0, 1, 2, 3].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="hb-panel hb-skeleton-rows">{[0, 1, 2].map((i) => <Skeleton key={i} height="2.5rem" />)}</div>
   </div>

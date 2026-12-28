@@ -92,7 +92,8 @@
 div.crs-tt-event { cursor: default; }
 .crs-tt-event:hover { background: color-mix(in srgb, var(--crs-accent) 24%, var(--ds-surface)); }
 .crs-tt-name { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); line-height: var(--ds-leading-tight); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crs-tt-event.is-short { justify-content: center; padding-block: 0; }
+.crs-tt-event.is-short { justify-content: center; min-height: 2.25rem; padding-block: 0; }
+.crs-tt-event.is-short .crs-tt-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .crs-tt-event.is-short .crs-tt-when { display: none; }
 .crs-tt-when { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

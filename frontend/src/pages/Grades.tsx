@@ -3,7 +3,7 @@ import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
-import { Badge, Button, ChartContainer, EmptyState, Field, Input, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm, type Column, type Tone } from '../design/ui';
+import { Badge, Button, ChartContainer, EmptyState, Field, Input, Pagination, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm, type Column, type Tone } from '../design/ui';
 import { Plus } from '../design/icons';
 import { CourseDialog } from '../components/courses/CourseDialog';
 import { plural } from '../components/courses/courseSource';
@@ -19,6 +19,7 @@ const letterTone = (letter: string | null): Tone => (!letter ? 'neutral' : lette
 const gpaBand = (gpa: number): { tone: Tone; label: string } =>
   gpa >= 3.5 ? { tone: 'success', label: 'Strong' } : gpa >= 3.0 ? { tone: 'warning', label: 'Steady' } : { tone: 'danger', label: 'Needs attention' };
 
+const COURSE_PAGE_SIZE = 10;
 const inRange = (n: number) => !Number.isNaN(n) && n >= 0 && n <= 100;
 const useDebounced = <T,>(value: T, ms: number): T => {
   const [v, setV] = useState(value);
@@ -40,6 +41,7 @@ export const Grades = () => {
   const courses = useMemo(() => coursesReq.data ?? [], [coursesReq.data]);
 
   const [trendCourse, setTrendCourse] = useState<number | null>(null);
+  const [coursePage, setCoursePage] = useState(1);
   const [newCourse, setNewCourse] = useState(false);
   const [gradeFor, setGradeFor] = useState<{ open: boolean; courseId?: number; grade?: Grade | null }>({ open: false });
   const [weightsFor, setWeightsFor] = useState<GPACourse | null>(null);
@@ -168,6 +170,9 @@ export const Grades = () => {
           const graded = data.courses.filter((c) => c.percentage !== null).length;
           const m = mastery.data;
           const band = data.gpa !== null ? gpaBand(data.gpa) : null;
+          const coursePageCount = Math.max(1, Math.ceil(data.courses.length / COURSE_PAGE_SIZE));
+          const shownPage = Math.min(coursePage, coursePageCount);
+          const courseRows = data.courses.slice((shownPage - 1) * COURSE_PAGE_SIZE, shownPage * COURSE_PAGE_SIZE);
           return (
             <>
               <div className="crs-stats">
@@ -178,7 +183,15 @@ export const Grades = () => {
 
               <section className="crs-panel" aria-label="Course grades">
                 <SectionHeader title="Courses" description="Select a course to see its trend." />
-                <Table caption="Course grades" columns={columns} rows={data.courses} rowKey={(c) => c.course_id} density="comfortable" maxHeight="24rem" />
+                <Table caption="Course grades" columns={columns} rows={courseRows} rowKey={(c) => c.course_id} density="comfortable" />
+                {data.courses.length > COURSE_PAGE_SIZE && (
+                  <Pagination
+                    page={shownPage}
+                    pageCount={coursePageCount}
+                    onPageChange={setCoursePage}
+                    summary={`Showing ${(shownPage - 1) * COURSE_PAGE_SIZE + 1}–${Math.min(data.courses.length, shownPage * COURSE_PAGE_SIZE)} of ${data.courses.length} courses`}
+                  />
+                )}
               </section>
 
               {active && (

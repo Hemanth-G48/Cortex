@@ -14,15 +14,18 @@ const cardSkeleton = (n: number) => (
   <div className="sj-cards">{Array.from({ length: n }, (_, i) => <Skeleton key={i} height="4.5rem" />)}</div>
 );
 
-const Level = ({ step, title, children }: { step: number; title: string; children: ReactNode }) => (
+const Level = ({ step, title, hint, children }: { step: number; title: string; hint?: ReactNode; children: ReactNode }) => (
   <section className="sj-level" aria-label={title}>
     <h2 className="sj-level-head">
       <span className="sj-level-step" aria-hidden="true">{step}</span>
       <span className="sj-level-title">{title}</span>
     </h2>
+    {hint !== undefined && <p className="sj-level-hint">{hint}</p>}
     {children}
   </section>
 );
+
+const countLabel = (n: number | undefined, one: string, many: string) => (n === undefined ? '\u00a0' : `${n} ${n === 1 ? one : many}`);
 
 /** Catalogue tab (header-less): institution, then program, then its subjects by semester. The selection lives in the URL. */
 export const Browse = () => {
@@ -69,7 +72,7 @@ export const Browse = () => {
     <div className="sj">
       <p className="sj-desc">Explore institutions, programs and subjects from the public catalogue, then open a subject for its units, materials, summaries and quizzes.</p>
       <div className="sj-cascade">
-        <Level step={1} title="Institution">
+        <Level step={1} title="Institution" hint={countLabel(institutions.data?.length, 'institution', 'institutions')}>
           <PageState
             request={institutions}
             what="institutions"
@@ -86,7 +89,7 @@ export const Browse = () => {
           </PageState>
         </Level>
 
-        <Level step={2} title="Program">
+        <Level step={2} title="Program" hint={countLabel(instId === null ? undefined : programs.data?.length, 'program', 'programs')}>
           {instId === null ? (
             <EmptyState compact title="Pick an institution" description="Its programs appear here." />
           ) : (

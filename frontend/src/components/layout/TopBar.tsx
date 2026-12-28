@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { emit } from '../../data/events';
 import { Plus, Search } from '../../design/icons';
 import { PanelLeft } from './navIcons';
@@ -10,8 +11,8 @@ import { RAIL_BREAKPOINT } from './Sidebar';
 import { UserMenu } from './UserMenu';
 import './shell.css';
 
-/** Sticky top bar: sidebar toggle, the command-palette trigger, Quick capture, notifications, account. */
-export function TopBar() {
+/** Sticky top bar: sidebar toggle, the command-palette trigger, the Assistant trigger, Quick capture, notifications, account. */
+export function TopBar({ assistant }: { assistant?: ReactNode } = {}) {
   const { collapsed } = useSidebar();
   const narrow = useMediaQuery(RAIL_BREAKPOINT);
   return (
@@ -27,6 +28,7 @@ export function TopBar() {
         <kbd className="shell-kbd">{showKeys('Mod+K')}</kbd>
       </button>
       <div className="shell-top-spacer" />
+      {assistant}
       <Button size="sm" variant="secondary" leadingIcon={<Plus size={14} aria-hidden="true" />} aria-keyshortcuts="Control+Shift+A" onClick={() => emit('shell:capture', {})}>
         New
       </Button>

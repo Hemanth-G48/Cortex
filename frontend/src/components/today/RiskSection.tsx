@@ -71,37 +71,41 @@ export const RiskSection = () => {
                   <Badge tone="info" icon={false}>{KIND_LABEL[item.kind] ?? item.kind}</Badge>
                   <strong className="md-item-title">{item.title}</strong>
                 </div>
-                <div className="md-meta">{tier.help}</div>
+                {/* The repeated evidence/facts, factors and estimate lines collapse by default. */}
+                <details className="md-more">
+                  <summary className="md-more-toggle">Evidence, factors and estimate</summary>
+                  <div className="md-meta">{tier.help}</div>
 
-                <div className="md-label">Evidence (facts)</div>
-                <ul className="md-ul">
-                  {item.evidence.map((f, i) => (
-                    <li key={`${f.source}-${i}`}>{f.label}: {f.value} <span className="md-meta">({f.source})</span></li>
-                  ))}
-                </ul>
+                  <div className="md-label">Evidence (facts)</div>
+                  <ul className="md-ul">
+                    {item.evidence.map((f, i) => (
+                      <li key={`${f.source}-${i}`}>{f.label}: {f.value} <span className="md-meta">({f.source})</span></li>
+                    ))}
+                  </ul>
 
-                {item.factors.length > 0 && (
-                  <>
-                    <div className="md-label">Factors</div>
-                    <ul className="md-ul">
-                      {item.factors.map((f, i) => (
-                        <li key={`${f.name}-${i}`}>{f.name}: {String(f.value)} (weight {f.weight})</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+                  {item.factors.length > 0 && (
+                    <>
+                      <div className="md-label">Factors</div>
+                      <ul className="md-ul">
+                        {item.factors.map((f, i) => (
+                          <li key={`${f.name}-${i}`}>{f.name}: {String(f.value)} (weight {f.weight})</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
 
-                {item.prediction && (
-                  <div className="md-item-line">
-                    <strong>Estimate</strong> ({item.prediction.method_id}): {item.prediction.statement}
+                  {item.prediction && (
+                    <div className="md-item-line">
+                      <strong>Estimate</strong> ({item.prediction.method_id}): {item.prediction.statement}
+                    </div>
+                  )}
+
+                  <div className="md-item-meta">
+                    <span>Freshness: {item.freshness}</span>
+                    <span>Confidence {Math.round(item.confidence * 100)}%</span>
+                    {item.corrected && <span>Corrected by you</span>}
                   </div>
-                )}
-
-                <div className="md-item-meta">
-                  <span>Freshness: {item.freshness}</span>
-                  <span>Confidence {Math.round(item.confidence * 100)}%</span>
-                  {item.corrected && <span>Corrected by you</span>}
-                </div>
+                </details>
 
                 <div className="md-item-actions">
                   <Button size="sm" variant="ghost" aria-label={`Correct ${item.title}`} onClick={() => setCorrecting(item)}>

@@ -55,7 +55,9 @@
 .ds-btn-danger { background: var(--ds-danger); color: var(--ds-on-danger); }
 .ds-btn-danger:hover:not(:disabled):not(.is-loading) { filter: brightness(0.92); }
 
-.ds-btn:disabled { background: var(--ds-surface-sunken); color: var(--ds-text-disabled); border-color: var(--ds-border); box-shadow: none; cursor: not-allowed; }
+/* Disabled primary actions keep their label readable (muted text is 5.3:1 light / 6.9:1 dark on the sunken surface);
+   the sunken fill, missing border accent and not-allowed cursor still say "disabled". */
+.ds-btn:disabled { background: var(--ds-surface-sunken); color: var(--ds-text-muted); border-color: var(--ds-border); box-shadow: none; cursor: not-allowed; }
 .ds-btn.is-loading { cursor: progress; opacity: 0.85; }
 
 /* ── Field and controls ── */

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { EmptyState, ErrorState, LoadingState, Skeleton } from '../design/ui';
+import { EmptyState, ErrorState, Skeleton } from '../design/ui';
 import type { UseRequestResult } from '../data/useRequest';
 
 export interface PageStateProps<T> {
@@ -28,8 +28,17 @@ export function PageState<T>({ request, isEmpty = defaultEmpty, empty, skeleton,
       <div aria-busy="true">
         {skeleton ?? (
           <>
-            <LoadingState label={`Loading${what ? ` ${what}` : ''}…`} compact />
-            <Skeleton height="1rem" /><Skeleton height="1rem" width="80%" />
+            {/* The label is for assistive tech only; visually the region is skeleton blocks shaped like a list. */}
+            <span role="status" className="ds-sr-only">{`Loading${what ? ` ${what}` : ''}…`}</span>
+            <div className="app-skeleton-stack" aria-hidden="true">
+              <Skeleton height="1.5rem" width="40%" />
+              <div className="app-skeleton-list">
+                <Skeleton height="2rem" />
+                <Skeleton height="2rem" />
+                <Skeleton height="2rem" />
+                <Skeleton height="2rem" width="70%" />
+              </div>
+            </div>
           </>
         )}
       </div>

@@ -1,170 +1,122 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { endpoints } from '../services/api';
-import type { Institution, Program, Subject } from '../services/api';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { PageState } from '../app/PageState';
+import { useRequest } from '../data/useRequest';
+import { EmptyState, Skeleton } from '../design/ui';
 import { InstitutionCard } from '../components/curriculum/InstitutionCard';
 import { ProgramCard } from '../components/curriculum/ProgramCard';
 import { SemesterGroup } from '../components/curriculum/SemesterGroup';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
+import { endpoints } from '../services/api';
+import type { Institution, Program, Subject } from '../services/api';
+import '../components/curriculum/curriculum.css';
 
+const cardSkeleton = (n: number) => (
+  <div className="sj-cards">{Array.from({ length: n }, (_, i) => <Skeleton key={i} height="4.5rem" />)}</div>
+);
+
+const Level = ({ step, title, children }: { step: number; title: string; children: ReactNode }) => (
+  <section className="sj-level" aria-label={title}>
+    <h2 className="sj-level-head">
+      <span className="sj-level-step" aria-hidden="true">{step}</span>
+      <span className="sj-level-title">{title}</span>
+    </h2>
+    {children}
+  </section>
+);
+
+/** Catalogue tab (header-less): institution, then program, then its subjects by semester. The selection lives in the URL. */
 export const Browse = () => {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const instId = Number(params.get('inst')) || null;
+  const progId = Number(params.get('prog')) || null;
 
-  const [institutions, setInstitutions] = useState<Institution[] | null>(null);
-  const [programs, setPrograms] = useState<Program[] | null>(null);
-  const [subjects, setSubjects] = useState<Subject[] | null>(null);
-  const [instId, setInstId] = useState<number | null>(null);
-  const [progId, setProgId] = useState<number | null>(null);
-  // Each level has its own error and Retry: a failed level never shows a skeleton forever (W3).
-  const [institutionsError, setInstitutionsError] = useState(false);
-  const [programsError, setProgramsError] = useState(false);
-  const [subjectsError, setSubjectsError] = useState(false);
-  const [institutionsKey, setInstitutionsKey] = useState(0);
-  const [programsKey, setProgramsKey] = useState(0);
-  const [subjectsKey, setSubjectsKey] = useState(0);
+  const institutions = useRequest<Institution[]>(['curriculum', 'institutions'], () => endpoints.curriculum.institutions());
+  const programs = useRequest<Program[]>(['curriculum', 'programs', instId], () => endpoints.curriculum.programs(instId as number), { enabled: instId !== null });
+  const subjects = useRequest<Subject[]>(['curriculum', 'subjects', progId], () => endpoints.curriculum.subjects(progId as number), { enabled: progId !== null });
 
+  const select = (patch: Record<string, string | null>) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      for (const [k, v] of Object.entries(patch)) {
+        if (v) next.set(k, v);
+        else next.delete(k);
+      }
+      return next;
+    }, { replace: true });
+
+  // A single institution or program is selected for you.
+  const onlyInstitution = institutions.data?.length === 1 ? institutions.data[0].id : null;
   useEffect(() => {
-    setInstitutionsError(false);
-    endpoints.curriculum
-      .institutions()
-      .then((rows) => {
-        setInstitutions(rows);
-        if (rows.length === 1) setInstId(rows[0].id);
-      })
-      .catch(() => setInstitutionsError(true));
-  }, [institutionsKey]);
-
+    if (instId === null && onlyInstitution !== null) select({ inst: String(onlyInstitution) });
+  }, [instId, onlyInstitution]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onlyProgram = programs.data?.length === 1 ? programs.data[0].id : null;
   useEffect(() => {
-    if (instId == null) return;
-    let stale = false;
-    setPrograms(null);
-    setSubjects(null);
-    setProgId(null);
-    setProgramsError(false);
-    endpoints.curriculum
-      .programs(instId)
-      .then((rows) => {
-        if (stale) return;
-        setPrograms(rows);
-        if (rows.length === 1) setProgId(rows[0].id);
-      })
-      .catch(() => !stale && setProgramsError(true));
-    return () => {
-      stale = true;
-    };
-  }, [instId, programsKey]);
-
-  useEffect(() => {
-    if (progId == null) return;
-    let stale = false;
-    setSubjects(null);
-    setSubjectsError(false);
-    endpoints.curriculum
-      .subjects(progId)
-      .then((rows) => !stale && setSubjects(rows))
-      .catch(() => !stale && setSubjectsError(true));
-    return () => {
-      stale = true;
-    };
-  }, [progId, subjectsKey]);
-
-  const selectedInstitution = useMemo(
-    () => institutions?.find((i) => i.id === instId) ?? null,
-    [institutions, instId],
-  );
-  const selectedProgram = useMemo(() => programs?.find((p) => p.id === progId) ?? null, [programs, progId]);
+    if (instId !== null && progId === null && onlyProgram !== null) select({ prog: String(onlyProgram) });
+  }, [instId, progId, onlyProgram]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const semesterGroups = useMemo(() => {
-    if (!subjects) return [];
     const groups = new Map<string, Subject[]>();
-    for (const s of subjects) {
-      // Defect #9: the label is resolved by the backend — render it verbatim.
+    for (const s of subjects.data ?? []) {
+      // The label is resolved by the backend: render it verbatim.
       const key = s.semester_label ?? 'Other';
       groups.set(key, [...(groups.get(key) ?? []), s]);
     }
     return [...groups.entries()];
-  }, [subjects]);
+  }, [subjects.data]);
 
   return (
-    <div className="fade-in">
-      <Header title="Browse Curriculum" />
-      <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
-        Explore institutions, programs and subjects from the public catalog — then dive into units, materials, summaries and quizzes.
-      </p>
+    <div className="sj">
+      <p className="sj-desc">Explore institutions, programs and subjects from the public catalogue, then open a subject for its units, materials, summaries and quizzes.</p>
+      <div className="sj-cascade">
+        <Level step={1} title="Institution">
+          <PageState
+            request={institutions}
+            what="institutions"
+            skeleton={cardSkeleton(2)}
+            empty={{ title: 'No institutions yet', description: 'The catalogue is empty. Institutions are added by the owner account.' }}
+          >
+            {(rows) => (
+              <div className="sj-cards">
+                {rows.map((i) => (
+                  <InstitutionCard key={i.id} institution={i} selected={i.id === instId} onClick={() => select({ inst: String(i.id), prog: null })} />
+                ))}
+              </div>
+            )}
+          </PageState>
+        </Level>
 
-      <div className="browse-cascade" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', alignItems: 'start' }}>
-        {/* Level 1 — Institutions */}
-        <section aria-label="Institutions">
-          <h3 className="browse-level-label">1 · Institution</h3>
-          {institutionsError ? (
-            <EmptyState
-              icon="⚠️"
-              title="Could not load institutions"
-              message="The catalog failed to load. Retry to try again."
-              onRetry={() => setInstitutionsKey((k) => k + 1)}
-            />
-          ) : institutions === null ? (
-            <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /><SkeletonCard /></div>
-          ) : institutions.length === 0 ? (
-            <EmptyState icon="🏛️" title="No institutions yet" message="The catalog is empty — check back soon." />
+        <Level step={2} title="Program">
+          {instId === null ? (
+            <EmptyState compact title="Pick an institution" description="Its programs appear here." />
           ) : (
-            <div style={{ display: 'grid', gap: '0.75rem' }}>
-              {institutions.map((i) => (
-                <InstitutionCard key={i.id} institution={i} selected={i.id === instId} onClick={() => setInstId(i.id)} />
-              ))}
-            </div>
+            <PageState request={programs} what="programs" skeleton={cardSkeleton(1)} empty={{ title: 'No programs', description: 'This institution has no active programs yet.' }}>
+              {(rows) => (
+                <div className="sj-cards">
+                  {rows.map((p) => (
+                    <ProgramCard key={p.id} program={p} selected={p.id === progId} onClick={() => select({ prog: String(p.id) })} />
+                  ))}
+                </div>
+              )}
+            </PageState>
           )}
-        </section>
+        </Level>
 
-        {/* Level 2 — Programs */}
-        <section aria-label="Programs">
-          <h3 className="browse-level-label">2 · Program</h3>
-          {!selectedInstitution ? (
-            <EmptyState icon="👈" title="Pick an institution" message="Programs appear here once you select one." />
-          ) : programsError ? (
-            <EmptyState
-              icon="⚠️"
-              title="Could not load programs"
-              message="The programs failed to load. Retry to try again."
-              onRetry={() => setProgramsKey((k) => k + 1)}
-            />
-          ) : programs === null ? (
-            <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /></div>
-          ) : programs.length === 0 ? (
-            <EmptyState icon="🎓" title="No programs" message="This institution has no active programs yet." />
+        <Level step={3} title="Subjects">
+          {progId === null ? (
+            <EmptyState compact title="Pick a program" description="Its subjects appear here, grouped by semester." />
           ) : (
-            <div style={{ display: 'grid', gap: '0.75rem' }}>
-              {programs.map((p) => (
-                <ProgramCard key={p.id} program={p} selected={p.id === progId} onClick={() => setProgId(p.id)} />
-              ))}
-            </div>
+            <PageState request={subjects} what="subjects" skeleton={cardSkeleton(3)} empty={{ title: 'No subjects', description: 'This program has no subjects yet.' }}>
+              {() => (
+                <>
+                  {semesterGroups.map(([label, group]) => (
+                    <SemesterGroup key={label} label={label} subjects={group} onOpenSubject={(id) => navigate(`/subjects/${id}`)} />
+                  ))}
+                </>
+              )}
+            </PageState>
           )}
-        </section>
-
-        {/* Level 3 — Subjects by semester */}
-        <section aria-label="Subjects">
-          <h3 className="browse-level-label">3 · Subjects</h3>
-          {!selectedProgram ? (
-            <EmptyState icon="👈" title="Pick a program" message="Semester-grouped subjects appear here once you select one." />
-          ) : subjectsError ? (
-            <EmptyState
-              icon="⚠️"
-              title="Could not load subjects"
-              message="The subjects failed to load. Retry to try again."
-              onRetry={() => setSubjectsKey((k) => k + 1)}
-            />
-          ) : subjects === null ? (
-            <div style={{ display: 'grid', gap: '0.75rem' }}><SkeletonCard /><SkeletonCard /></div>
-          ) : subjects.length === 0 ? (
-            <EmptyState icon="📘" title="No subjects" message="This program has no subjects yet." />
-          ) : (
-            semesterGroups.map(([label, groupSubjects]) => (
-              <SemesterGroup key={label} label={label} subjects={groupSubjects} onOpenSubject={(id) => navigate(`/subjects/${id}`)} />
-            ))
-          )}
-        </section>
+        </Level>
       </div>
     </div>
   );

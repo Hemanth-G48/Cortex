@@ -211,7 +211,7 @@ export const SyllabusImport = () => {
       {fileError && <p className="sj-error" role="alert">{fileError}</p>}
       {parseError && !busy && (
         <div className="sj-error" role="alert">
-          <span>{parseError.userMessage}</span>
+          <span>{parseError.userMessage}{parseError.kind === 'timeout' && ' A slow parse may still have saved a proposal: check My subjects before you retry.'}</span>
           <Button size="sm" onClick={() => lastParse.current?.()}>Retry</Button>
         </div>
       )}

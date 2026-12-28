@@ -57,7 +57,7 @@ from sqlalchemy.orm import sessionmaker
 import app.models  # noqa: F401
 from app.config import settings
 from app.database import Base, get_db
-from app.models import Task, User
+from app.models import KbGenerationLog, Task, User
 from app.models.kb.autonomy import (
     ActionAudit,
     Approval,
@@ -838,6 +838,78 @@ def test_run_control_transitions_pause_resume_cancel_retry(client, db_session):
     # unknown run -> 404 on every control
     for action in ("pause", "resume", "cancel", "retry"):
         assert client.post(f"/api/automation/runs/999999/{action}").status_code == 404
+
+
+def test_f1_post_runs_text_model_intent_persists_run_and_meter_after_request_db_closes(
+    tmp_path, monkeypatch
+):
+    """F1: POST /api/automation/runs {text} with the real record_generation and a
+    file-backed request session commits the run and the workflow meter row."""
+    from app.services.autonomy import nl as nl_module
+
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'f1-route.db'}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    seed = Session()
+    owner = User(name="owner", email="owner@f1-route.local", password_hash="x", role="student")
+    seed.add(owner)
+    seed.flush()
+    uid = int(owner.id)
+    seed.add(
+        AutomationRule(
+            user_id=uid, scope="workflow:daily_startup", enabled=True, max_level=2, limits_json="{}"
+        )
+    )
+    seed.add(
+        Task(
+            user_id=uid,
+            title="F1 route task",
+            due_date=local_today(),
+            status="Not started",
+            priority_tag="High",
+        )
+    )
+    seed.commit()
+    seed.close()
+
+    payload = json.dumps({"workflow_key": "daily_startup", "params": {}})
+    monkeypatch.setattr(nl_module.ai_client, "ai_available", lambda: True)
+    monkeypatch.setattr(nl_module.ai_client, "generate", lambda prompt, **kwargs: payload)
+
+    def override_get_db():
+        db = Session()
+        try:
+            yield db
+        finally:
+            db.close()  # a production-style request session close rolls back leftovers
+
+    api_app = FastAPI()
+    api_app.include_router(automation.router)
+    api_app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(api_app) as client:
+            resp = client.post(
+                "/api/automation/runs", json={"text": "please arrange something vague and unusual"}
+            )
+    finally:
+        api_app.dependency_overrides.pop(get_db, None)
+
+    assert resp.status_code == 200, resp.text
+    run_id = resp.json()["id"]
+    check = Session()
+    try:
+        run = check.get(WorkflowRun, run_id)
+        assert run is not None, "the run must be committed after the request session closes (F1)"
+        assert run.workflow_key == "daily_startup"
+        assert (
+            check.query(KbGenerationLog).filter_by(user_id=uid, kind="workflow").count() == 1
+        ), "the workflow generation row must be durable after the session closes (F1)"
+    finally:
+        check.close()
+        engine.dispose()
 
 
 # ---------------------------------------------------------------------------

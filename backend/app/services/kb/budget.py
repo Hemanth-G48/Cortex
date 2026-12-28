@@ -125,14 +125,45 @@ def background_gate(db: Session, user_id: int, *, background: bool) -> bool:
     return False
 
 
+def _caller_owns_transaction(db: Session) -> bool:
+    """True when the session's SQLite connection already has an open transaction.
+
+    Mirrors ``services.autonomy.audit._in_transaction``: SQLAlchemy's
+    ``Session.in_transaction()`` becomes true on any prior SELECT (autobegin)
+    while pysqlite has not emitted BEGIN yet, so the DBAPI connection's own
+    ``in_transaction`` flag is the signal that a real SQLite transaction (a
+    caller-owned unit) is open.
+    """
+    try:
+        conn = db.connection()
+        if conn.engine.dialect.name != "sqlite":
+            return bool(db.in_transaction())
+        raw = conn.connection.dbapi_connection
+        return bool(getattr(raw, "in_transaction", False))
+    except Exception:  # noqa: BLE001 - detached/mock session: treat as standalone
+        return False
+
+
 def record_generation(db: Session, user_id: int, kind: str) -> None:
-    """Record one real LLM generation against the daily cap (best-effort)."""
+    """Record one real LLM generation against the daily cap.
+
+    Standalone KB callers keep the best-effort meter: the row is flushed and a
+    meter failure is swallowed with a rollback so the meter never breaks the
+    flow. When the caller already owns a transaction (a write unit or raw
+    SQLite transaction is open) the insert joins that unit: the meter never
+    rolls back the owner's pending work, and a flush error propagates so the
+    owner can retry or roll back the whole unit (F6).
+    """
     if kind not in GEN_KINDS:
         kind = "summary"
+    caller_owned = _caller_owns_transaction(db)
     db.add(KbGenerationLog(user_id=user_id, kind=kind))
+    if caller_owned:
+        db.flush()
+        return
     try:
         db.flush()
-    except Exception:  # noqa: BLE001 — budget meter must never break the flow
+    except Exception:  # noqa: BLE001 — standalone budget meter must never break the flow
         db.rollback()
 
 

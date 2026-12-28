@@ -1542,3 +1542,25 @@ def test_frozen_public_names_manual_retry_list_events_and_scan_cursor_constant(h
     assert row.id == dead.id and row.status == "new" and row.attempts == 0
     rows = events.list_events(h.db, h.uid)
     assert [int(r.id) for r in rows] == [int(dead.id)]
+
+
+def test_f5_events_write_unit_does_not_roll_back_caller_owned_transaction(h):
+    from sqlalchemy import text
+
+    db = h.db
+    db.execute(text("BEGIN IMMEDIATE"))
+    task = Task(title="F5 events caller work", due_date=None, status="Not started", user_id=h.uid)
+    db.add(task)
+    db.flush()
+    assert db.connection().connection.dbapi_connection.in_transaction is True
+
+    def boom():
+        raise RuntimeError("caller-owned unit failure")
+
+    with pytest.raises(RuntimeError):
+        events._write_unit(db, boom)
+
+    # F5: started=False -> no rollback; the caller's pending work survives
+    assert db.connection().connection.dbapi_connection.in_transaction is True
+    assert db.query(Task).filter_by(id=task.id).one().title == "F5 events caller work"
+    db.rollback()

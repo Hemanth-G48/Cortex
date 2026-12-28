@@ -161,7 +161,7 @@ def _set_run_status(db, run_id: int, status: str, **fields) -> None:
 def test_transition_table_matches_section_2_5():
     expected = {
         "queued": {"planning", "cancelled"},  # A-21: queued -> cancelled
-        "planning": {"awaiting_approval", "running"},
+        "planning": {"awaiting_approval", "running", "cancelled", "interrupted"},  # A-24
         "awaiting_approval": {"running"},
         "running": {"paused", "awaiting_approval", "verifying", "cancelled", "interrupted"},
         "paused": {"running"},
@@ -1046,3 +1046,41 @@ def test_a13_only_runs_py_writes_workflow_runs_status():
     runs_source = runs_path.read_text()
     assert "def _update_status(" in runs_source and "WorkflowRun.status.in_" in runs_source
     assert '{"status": to_status, "updated_at"' in runs_source or "to_status, allowed_from" in runs_source
+
+
+# ---------------------------------------------------------------------------
+# F5: write_unit never rolls back a caller-owned transaction (started=False)
+# ---------------------------------------------------------------------------
+
+
+def test_f5_runs_write_unit_does_not_roll_back_caller_owned_transaction(db_session):
+    from sqlalchemy.exc import OperationalError
+
+    db = db_session
+    uid = _uid(db)
+    # the caller owns the transaction: BEGIN IMMEDIATE + a flushed pending row
+    db.execute(text("BEGIN IMMEDIATE"))
+    task = Task(user_id=uid, title="F5 caller work", due_date=local_today(), status="Not started")
+    db.add(task)
+    db.flush()
+    raw = db.connection().connection.dbapi_connection
+    assert raw.in_transaction is True
+
+    def boom():
+        raise OperationalError("INSERT INTO workflow_runs", {}, Exception("boom"))
+
+    with pytest.raises(OperationalError):
+        runs.write_unit(db, boom)  # started=False: must re-raise without rolling back
+
+    # F5: the caller's pending work and its transaction are intact
+    assert db.connection().connection.dbapi_connection.in_transaction is True
+    assert db.query(Task).filter_by(id=task.id).one().title == "F5 caller work"
+    db.rollback()
+
+    # started=True keeps the unit's own rollback behaviour
+    def boom_own():
+        raise RuntimeError("unit failure")
+
+    with pytest.raises(RuntimeError):
+        runs.write_unit(db, boom_own)
+    assert db.connection().connection.dbapi_connection.in_transaction is False

@@ -1011,3 +1011,108 @@ def test_recover_on_startup_callable_without_arguments(tmp_path, monkeypatch):
         assert check.get(WorkflowRun, run_id).status == "interrupted"
     finally:
         check.close()
+
+
+# ---------------------------------------------------------------------------
+# F2 (A-24): crash between claim_planning and planning -> running
+# ---------------------------------------------------------------------------
+
+
+def _stuck_planning_run(db, uid: int):
+    return runs.create_run(
+        db,
+        user_id=uid,
+        workflow_key="weekly_review",
+        steps=[
+            {"tool": "weekly.review", "inputs": {}},
+            {"tool": "analytics.summary", "inputs": {}},
+            {"tool": "weekly.draft_next", "inputs": {}},
+        ],
+        template_version_hash=TEMPLATE,
+    )
+
+
+def test_f2_crash_between_claim_planning_and_planning_to_running_is_recovered(db_session, monkeypatch):
+    """F2/A-24: a crash after ``claim_planning`` and before ``planning -> running``
+    must not wedge the single-run slot: startup recovery marks the stale planning
+    run interrupted (error_code=planning_interrupted, lease cleared), the next
+    queued run can start, and the recovered run can be resumed (or cancelled)."""
+    db = db_session
+    uid = _owner_id(db)
+    _rule(db, "weekly_review", 1)
+    r1 = _stuck_planning_run(db, uid)
+
+    original_transition = runs.transition
+
+    def crashing_transition(*args, **kwargs):
+        if len(args) >= 3 and args[2] == "running" and kwargs.get("expected_from") == ("planning",):
+            raise SimulatedCrash("crash between claim_planning and planning->running")
+        return original_transition(*args, **kwargs)
+
+    monkeypatch.setattr(runs, "transition", crashing_transition)
+    with pytest.raises(SimulatedCrash):
+        executor.execute_run(db, r1.id)
+    monkeypatch.setattr(runs, "transition", original_transition)
+
+    db.expire_all()
+    stuck = runs.get_run(db, r1.id)
+    assert stuck.status == "planning", "the crash window left the run in planning"
+    assert stuck.lease_owner is None and stuck.lease_until is None
+
+    # while stuck in planning the user's single-run slot is jammed
+    r2 = _stuck_planning_run(db, uid)
+    assert runs.claim_planning(db, r2.id) is False
+    assert runs.get_run(db, r2.id).status == "queued"
+
+    # startup recovery marks the stale planning run interrupted
+    summary = runs.recover_on_startup(db, now=runs.utcnow())
+    assert summary["interrupted"] == [r1.id]
+    db.expire_all()
+    recovered = runs.get_run(db, r1.id)
+    assert recovered.status == "interrupted"
+    assert recovered.error_code == "planning_interrupted"
+    assert recovered.lease_owner is None and recovered.lease_until is None
+    # no step was started by planning or recovery
+    assert [s.status for s in _steps_of(db, r1.id)] == ["pending", "pending", "pending"]
+
+    # the next queued run can start (slot freed)
+    report = executor.execute_run(db, r2.id)
+    assert report["status"] == "completed"
+    assert runs.get_run(db, r2.id).status == "completed"
+
+    # the recovered run can be resumed, then cancelled through the running edge
+    resumed = runs.resume(db, uid, r1.id, dispatch=False)
+    assert resumed.status == "running" and resumed.error_code is None
+    cancelled = runs.cancel(db, uid, r1.id)
+    assert cancelled.status == "cancelled"
+
+
+def test_f2_a24_cancel_is_allowed_from_planning_and_a_live_lease_is_left_alone(db_session):
+    """A-24 allows cancelling a run stuck in planning; a planning row with a live
+    lease is not marked interrupted by recovery."""
+    db = db_session
+    uid = _owner_id(db)
+    _rule(db, "weekly_review", 1)
+
+    # cancel from planning is allowed and frees the slot
+    planned = _stuck_planning_run(db, uid)
+    assert runs.claim_planning(db, planned.id) is True
+    cancelled = runs.cancel(db, uid, planned.id)
+    assert cancelled.status == "cancelled"
+    following = _stuck_planning_run(db, uid)
+    assert runs.claim_planning(db, following.id) is True
+    assert runs.cancel(db, uid, following.id).status == "cancelled"
+
+    # a planning row with a live lease is not stale and is not interrupted
+    live = _stuck_planning_run(db, uid)
+    assert runs.claim_planning(db, live.id) is True
+    row = db.get(WorkflowRun, live.id)
+    row.lease_owner = "worker:live"
+    row.lease_until = runs.utcnow() + timedelta(minutes=5)
+    db.commit()
+    summary = runs.recover_on_startup(db, now=runs.utcnow())
+    assert live.id not in summary["interrupted"]
+    db.expire_all()
+    kept = runs.get_run(db, live.id)
+    assert kept.status == "planning"
+    assert kept.lease_owner == "worker:live" and kept.lease_until is not None

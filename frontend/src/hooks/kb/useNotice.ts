@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
+import { errorText } from '../../data/errors';
+import { useToast } from '../useToast';
 
-const NOTICE_MS = 3500;
-
-/** Text for a failed request, whatever was thrown. */
-export const errorMessage = (e: unknown): string =>
-  e instanceof Error && e.message ? e.message : 'Request failed';
+/** User-facing sentence for a failed request, whatever was thrown (never the raw `API 500: …` text). */
+export const errorMessage = (e: unknown): string => errorText(e);
 
 /**
  * Run `fn` and return `fallback` if it throws or rejects. For secondary data
@@ -18,28 +17,11 @@ export async function attempt<T>(fn: () => Promise<T>, fallback: T): Promise<T> 
   }
 }
 
-export type Flash = (message: string) => void;
+/** Result feedback. `success` is the default; failures pass `'error'` so they are announced as errors. */
+export type Flash = (message: string, tone?: 'success' | 'error' | 'info') => void;
 
-/** A transient status message. A new message replaces the current one. */
-export function useNotice(): { notice: string | null; flash: Flash } {
-  const [notice, setNotice] = useState<string | null>(null);
-  const timer = useRef<number | null>(null);
-
-  const flash = useCallback((message: string) => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    setNotice(message);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      setNotice(null);
-    }, NOTICE_MS);
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  return { notice, flash };
+/** Feedback through the shared toast region (aria-live), replacing the page's own banner. */
+export function useFlash(): Flash {
+  const { toast } = useToast();
+  return useCallback((message, tone = 'success') => toast(message, tone), [toast]);
 }

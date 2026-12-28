@@ -86,7 +86,7 @@ describe('VaultSearch page', () => {
     fireEvent.change(input, { target: { value: 'quick' } });
     fireEvent.submit(input.closest('form')!);
 
-    await waitFor(() => expect(screen.getByText('notes/hello.md')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText('notes/hello.md').length).toBeGreaterThan(0));
     // The path appears both as the title and the citation line.
     expect(screen.getAllByText(/papers\/paper\.pdf/).length).toBeGreaterThan(0);
     // <mark> highlight from FTS snippet tokens + retriever source chips.
@@ -150,7 +150,7 @@ describe('VaultSearch page', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }));
 
     await waitFor(() => {
       const lastOptions = run.mock.calls[run.mock.calls.length - 1][1];

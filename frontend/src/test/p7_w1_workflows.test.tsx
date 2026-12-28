@@ -37,7 +37,8 @@ describe('FN-11 Workflows audit state', () => {
 
   it('p7_workflows_failed_audit_is_not_healthy', async () => {
     renderPage();
-    await screen.findByRole('alert');
+    // GET requests retry once on their own (400 ms), so allow for both attempts.
+    await screen.findByRole('alert', {}, { timeout: 3000 });
 
     expect(screen.queryByText(/Nothing missing/)).not.toBeInTheDocument();
     expect(screen.queryByText(/looks healthy/)).not.toBeInTheDocument();
@@ -46,9 +47,11 @@ describe('FN-11 Workflows audit state', () => {
 
   it('p7_workflows_error_uses_error_style', async () => {
     renderPage();
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveClass('notice-error');
-    expect(alert).not.toHaveClass('notice-success');
+    // G3: the failed audit is the shared ErrorState (role=alert) instead of the old `notice-error` box.
+    const alert = await screen.findByRole('alert', {}, { timeout: 3000 });
+    expect(alert).toHaveClass('ds-error');
+    expect(alert).toHaveTextContent(/Couldn't load the vault health audit/);
+    expect(alert).not.toHaveTextContent(/API \d+/);
 
     // Retry reloads the audit.
     vi.mocked(endpoints.kb.healthAudit.audit).mockResolvedValueOnce({
@@ -57,6 +60,6 @@ describe('FN-11 Workflows audit state', () => {
       sections: { missing_notes: [], outdated_notes: [], duplicates: [], low_quality: [] },
     } as never);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByText(/Nothing missing/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Nothing missing/)).toBeInTheDocument(), { timeout: 3000 });
   });
 });

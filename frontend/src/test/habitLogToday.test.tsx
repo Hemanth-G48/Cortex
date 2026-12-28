@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { ToastProvider } from '../components/shared/Toast';
+import { ConfirmProvider } from '../design/ui';
 import { HabitTracker } from '../pages/HabitTracker';
+import { renderInHub } from './renderInHub';
 import { endpoints } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -36,30 +37,31 @@ beforeEach(() => {
 });
 
 const renderPage = () =>
-  render(
-    <MemoryRouter>
+  renderInHub(
+    <ConfirmProvider>
       <ToastProvider>
         <HabitTracker />
       </ToastProvider>
-    </MemoryRouter>,
+    </ConfirmProvider>,
+    { hub: 'habits' },
   );
 
 describe('HabitTracker "Log Today" for habits already logged today', () => {
   it('shows a done state, disabled, for a habit logged today', async () => {
     renderPage();
-    const done = await screen.findByRole('button', { name: '✓ Logged today' });
+    const done = await screen.findByRole('button', { name: 'Logged today: Read' });
     expect(done).toBeDisabled();
     // The habit not yet logged still offers the action.
-    expect(screen.getByRole('button', { name: '✓ Log Today' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Log today: Review' })).toBeEnabled();
   });
 
   it('does not repost a habit already logged today; an unlogged habit still logs', async () => {
     renderPage();
-    await screen.findByRole('button', { name: '✓ Logged today' });
-    fireEvent.click(screen.getByRole('button', { name: '✓ Logged today' }));
+    await screen.findByRole('button', { name: 'Logged today: Read' });
+    fireEvent.click(screen.getByRole('button', { name: 'Logged today: Read' }));
     expect(endpoints.habits.logToday).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: '✓ Log Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Log today: Review' }));
     await waitFor(() => expect(endpoints.habits.logToday).toHaveBeenCalledTimes(1));
     expect(endpoints.habits.logToday).toHaveBeenCalledWith(2);
   });

@@ -5,7 +5,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { EmbeddingSpacesCard } from '../components/kb/EmbeddingSpacesCard';
+import { EmbeddingSpacesCard as Card } from '../components/kb/EmbeddingSpacesCard';
+import { ConfirmProvider } from '../design/ui';
+import { ApiError } from '../data/errors';
 
 const api = vi.hoisted(() => ({
   list: vi.fn(),
@@ -63,9 +65,20 @@ const overview = (spaces: unknown[], over: Record<string, unknown> = {}) => ({
 const row = (model: string) =>
   screen.getAllByText(model).map((el) => el.closest('li')).find(Boolean) as HTMLElement;
 
+// The card confirms switches in the design-system dialog (no native confirm), so it needs the provider.
+const EmbeddingSpacesCard = () => <ConfirmProvider><Card /></ConfirmProvider>;
+
+// Answer the open confirm dialog; returns the dialog so a test can read its text.
+const answer = async (button: string) => {
+  const dialog = await screen.findByRole('dialog');
+  const text = dialog.textContent ?? '';
+  fireEvent.click(within(dialog).getByRole('button', { name: button }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  return text;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -201,7 +214,7 @@ describe('Embedding model card', () => {
     expect(item.getByText(/all 2 checks passed/)).toBeInTheDocument();
     fireEvent.click(item.getByRole('button', { name: 'Switch to this model' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("The current model's vectors are kept"));
+    expect(await answer('Switch search')).toContain("The current model's vectors are kept");
     await waitFor(() => expect(api.activate).toHaveBeenCalledWith(2));
     expect(
       await screen.findByText('Search now uses sentence-transformers/all-MiniLM-L6-v2. The previous model is kept; you can switch back.'),
@@ -213,12 +226,13 @@ describe('Embedding model card', () => {
     render(<EmbeddingSpacesCard />);
     const button = await screen.findByRole('button', { name: 'Switch to this model' });
 
-    vi.mocked(window.confirm).mockReturnValueOnce(false);
     fireEvent.click(button);
+    await answer('Cancel');
     expect(api.activate).not.toHaveBeenCalled();
 
-    api.activate.mockRejectedValue(new Error('3 passage(s) have no vector yet'));
+    api.activate.mockRejectedValue(new ApiError({ kind: 'http', status: 409, detail: '3 passage(s) have no vector yet', message: 'API 409: 3 passage(s) have no vector yet' }));
     fireEvent.click(button);
+    await answer('Switch search');
     expect(await screen.findByText('Not done: 3 passage(s) have no vector yet')).toBeInTheDocument();
   });
 
@@ -240,6 +254,7 @@ describe('Embedding model card', () => {
     expect(back).toHaveLength(1);
     expect(within(row('BAAI/bge-small-en-v1.5')).getByRole('button', { name: 'Switch back to this model' })).toBe(back[0]);
     fireEvent.click(back[0]);
+    await answer('Switch back');
 
     await waitFor(() => expect(api.rollback).toHaveBeenCalledTimes(1));
     expect(
@@ -301,12 +316,13 @@ describe('Embedding model card', () => {
   });
 
   it('shows an error with retry when the list cannot be loaded', async () => {
-    api.list.mockRejectedValueOnce(new Error('offline'));
+    api.list.mockRejectedValueOnce(new ApiError({ kind: 'http', status: 400, detail: 'offline', message: 'API 400: offline' }));
     api.list.mockResolvedValue(overview([space({})]));
     render(<EmbeddingSpacesCard />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Couldn’t load embedding models: offline');
+    expect(alert).toHaveTextContent("Couldn't load embedding models");
+    expect(alert).toHaveTextContent('offline');
     fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText(/Search uses/)).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { Notes } from '../pages/Notes';
+import { renderSb } from './renderSecondBrain';
 
 const h = vi.hoisted(() => {
   const notes = [
@@ -56,7 +57,7 @@ describe('Notes editor', () => {
   });
 
   it('renders the note list and selects the first note', async () => {
-    render(<Notes />);
+    renderSb(<Notes />, 'notes');
     await waitFor(() => expect(screen.getAllByText(/Integration Techniques/).length).toBeGreaterThan(0));
     expect(screen.getByText(/BST Notes/)).toBeInTheDocument();
     // Editor shows the selected note title + content
@@ -65,20 +66,20 @@ describe('Notes editor', () => {
   });
 
   it('edits and saves a note', async () => {
-    render(<Notes />);
+    renderSb(<Notes />, 'notes');
     await waitFor(() => expect(screen.getByDisplayValue('Integration Techniques')).toBeInTheDocument());
 
     const titleInput = screen.getByDisplayValue('Integration Techniques');
     fireEvent.change(titleInput, { target: { value: 'Integration — Updated' } });
-    fireEvent.click(screen.getByText('💾 Save'));
-    await waitFor(() => expect(screen.getByText('Saved ✓')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByText('All changes saved')).toBeInTheDocument());
   });
 
   it('creates a new note', async () => {
-    render(<Notes />);
+    renderSb(<Notes />, 'notes');
     await waitFor(() => expect(screen.getByDisplayValue('Integration Techniques')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('＋ New Note'));
+    fireEvent.click(screen.getByRole('button', { name: /New note/ }));
     await waitFor(() => expect(screen.getByDisplayValue('Untitled')).toBeInTheDocument());
   });
 });

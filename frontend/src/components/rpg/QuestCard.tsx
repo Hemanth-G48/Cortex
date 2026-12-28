@@ -1,95 +1,63 @@
-import { useState } from 'react';
-import { RpgCard } from './RpgCard';
-import { RpgBadge } from './RpgBadge';
-import { RpgButton } from './RpgButton';
+import { Badge, Button, useConfirm } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints, kbCaptureXpApi } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
-import { confirmDelete } from '../../utils/confirm';
 import type { Quest } from '../../services/api';
+import { XP_KEYS, priorityTone, statusTone } from '../questcentre/qcData';
+import '../questcentre/quest-centre.css';
 
-interface QuestCardProps {
+interface Props {
   quest: Quest;
-  onComplete?: (quest: Quest) => void;
-  onDelete?: (quest: Quest) => void;
-  onEdit?: (quest: Quest) => void;
+  today: string;
+  onEdit: (q: Quest) => void;
 }
 
-export const QuestCard = ({ quest, onComplete, onDelete, onEdit }: QuestCardProps) => {
-  const [completing, setCompleting] = useState(false);
-  const [flash, setFlash] = useState(false);
-  const { toast } = useToast();
+/** One quest: status and priority in words, Complete (XP comes from the server), Edit, Delete with confirmation. */
+export const QuestCard = ({ quest, today, onEdit }: Props) => {
+  const confirm = useConfirm();
+  const done = quest.status === 'Completed';
+  const overdue = !done && quest.due_date != null && quest.due_date < today;
 
-  const statusVariant =
-    quest.status === 'Completed' ? 'green' : quest.status === 'In progress' ? 'orange' : 'red';
-
-  const priorityVariant =
-    quest.priority === 'High' ? 'red' : quest.priority === 'Medium' ? 'orange' : 'green';
-
-  const handleComplete = async () => {
-    setCompleting(true);
-    try {
-      const completedQuest = await endpoints.quests.complete(quest.id);
-      setFlash(true);
-      toast(`Quest Complete! +${completedQuest.xp_reward} XP`, 'success');
-      // Defect #79 fix: also award Second Brain capture XP so quest
-      // completion feeds the vault-side XP tracker, not just the quest wallet.
-      kbCaptureXpApi.award(completedQuest.xp_reward).catch(() => {});
-      setTimeout(() => setFlash(false), 500);
-      onComplete?.(completedQuest);
-    } finally {
-      setCompleting(false);
-    }
-  };
-
-  const handleDelete = () => {
-    if (!confirmDelete('this quest')) return;
-    endpoints.quests.delete(quest.id).then(() => onDelete?.(quest));
+  const complete = useMutation(
+    async () => {
+      const q = await endpoints.quests.complete(quest.id);
+      // best-effort: also feed the Second Brain XP tracker (defect #79); the quest is already complete.
+      kbCaptureXpApi.award(q.xp_reward).catch(() => {});
+      return q;
+    },
+    { invalidate: [...XP_KEYS], success: (q) => `Quest complete: +${q.xp_reward} XP`, error: "Couldn't complete the quest" },
+  );
+  const del = useMutation(() => endpoints.quests.delete(quest.id), { invalidate: [['quests'], ['quest-centre']], success: 'Quest deleted', error: "Couldn't delete the quest" });
+  const remove = async () => {
+    const ok = await confirm({ title: `Delete “${quest.title}”?`, message: 'This permanently removes the quest. It cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
+    if (ok) await del.mutate();
   };
 
   return (
-    <RpgCard className={flash ? 'qc-done-flash' : ''}>
-      <h3 style={{ color: '#fff', margin: '0 0 4px 0' }}>{quest.title}</h3>
-
-      {quest.description && (
-        <p style={{ color: '#b0b0b0', fontSize: '0.85rem', margin: '0 0 8px 0' }}>
-          {quest.description}
-        </p>
-      )}
-
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        <RpgBadge variant={statusVariant}>{quest.status}</RpgBadge>
-        <RpgBadge variant={priorityVariant}>{quest.priority}</RpgBadge>
-        {quest.category && <RpgBadge variant="orange">{quest.category}</RpgBadge>}
-        <RpgBadge variant="gold">+{quest.xp_reward} XP</RpgBadge>
+    <li className={`qc-card qc-item${done ? ' is-done' : ''}`}>
+      <div className="qc-item-head">
+        <h3 className="qc-item-title">{quest.title}</h3>
+        <Badge tone="info">+{quest.xp_reward} XP</Badge>
       </div>
-
-      <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
-        {quest.due_date && <span style={{ marginRight: '12px' }}>Due: {quest.due_date}</span>}
-        {quest.time_estimate && <span>{quest.time_estimate} min</span>}
+      {quest.description && <p className="qc-item-desc">{quest.description}</p>}
+      <div className="qc-item-meta">
+        <Badge tone={statusTone(quest.status)}>{quest.status}</Badge>
+        <Badge tone={priorityTone(quest.priority)}>{quest.priority} priority</Badge>
+        {quest.category && <Badge tone="neutral">{quest.category}</Badge>}
+        {overdue && <Badge tone="danger">Overdue</Badge>}
       </div>
-
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          paddingTop: '8px',
-          borderTop: '1px solid #2a2a2a',
-        }}
-      >
-        {quest.status !== 'Completed' && (
-          <RpgButton variant="green" size="sm" disabled={completing} onClick={handleComplete}>
-            {completing ? 'Completing...' : 'Complete'}
-          </RpgButton>
+      <div className="qc-item-due">
+        {quest.due_date ? `Due ${quest.due_date}` : 'No due date'}
+        {quest.time_estimate ? ` · ${quest.time_estimate} min` : ''}
+      </div>
+      <div className="qc-item-foot">
+        {done ? <span className="qc-muted">Completed</span> : (
+          <Button variant="primary" size="sm" loading={complete.isPending} onClick={() => void complete.mutate()} aria-label={`Complete quest: ${quest.title}`}>Complete</Button>
         )}
-        {onEdit && (
-          <RpgButton variant="ghost" size="sm" onClick={() => onEdit(quest)} aria-label={`Edit quest: ${quest.title}`}>
-            ✎ Edit
-          </RpgButton>
-        )}
-        <RpgButton variant="ghost" size="sm" onClick={handleDelete}>
-          Delete
-        </RpgButton>
+        <div className="qc-item-foot-end">
+          <Button variant="ghost" size="sm" aria-label={`Edit quest: ${quest.title}`} onClick={() => onEdit(quest)}>Edit</Button>
+          <Button variant="ghost" size="sm" aria-label={`Delete quest: ${quest.title}`} disabled={del.isPending} onClick={() => void remove()}>Delete</Button>
+        </div>
       </div>
-    </RpgCard>
+    </li>
   );
 };

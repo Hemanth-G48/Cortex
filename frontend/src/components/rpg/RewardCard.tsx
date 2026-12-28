@@ -1,94 +1,67 @@
-import { useState } from 'react';
-import { RpgCard } from './RpgCard';
-import { RpgBadge } from './RpgBadge';
-import { RpgButton } from './RpgButton';
-import { useToast } from '../../hooks/useToast';
-import { confirmDelete } from '../../utils/confirm';
+import { Badge, Button, useConfirm } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { endpoints } from '../../services/api';
 import type { Reward } from '../../services/api';
+import { XP_KEYS, useOwnerId } from '../questcentre/qcData';
+import '../questcentre/quest-centre.css';
 
-interface RewardCardProps {
+interface Props {
   reward: Reward;
-  characterXp: number;
-  onClaim?: (reward: Reward) => void;
-  onDelete?: (reward: Reward) => void;
-  onEdit?: (reward: Reward) => void;
+  /** XP balance when known; unknown means the server decides on claim. */
+  balance: number | null;
+  onEdit: (r: Reward) => void;
 }
 
-export const RewardCard = ({ reward, characterXp, onClaim, onDelete, onEdit }: RewardCardProps) => {
-  const [flash, setFlash] = useState(false);
-  const { toast } = useToast();
-  const isClaimed = !reward.is_available || !!reward.claimed_date;
-  const isAffordable = characterXp >= reward.xp_cost;
-  const unlocked = !isClaimed && isAffordable;
+/** One reward. Claiming asks first (it states the cost) and the XP change always comes from the server. */
+export const RewardCard = ({ reward, balance, onEdit }: Props) => {
+  const confirm = useConfirm();
+  const ownerId = useOwnerId();
+  const claimed = !reward.is_available || !!reward.claimed_date;
+  const short = balance != null && balance < reward.xp_cost;
 
-  const statusVariant = isClaimed ? 'green' : unlocked ? 'gold' : 'red';
-  const statusLabel = isClaimed ? 'Claimed' : unlocked ? 'Available' : 'Not available';
+  const claim = useMutation(() => endpoints.rewards.claim(reward.id, ownerId), {
+    invalidate: [...XP_KEYS],
+    success: () => 'Reward claimed!',
+    error: "Couldn't claim the reward",
+  });
+  const del = useMutation(() => endpoints.rewards.delete(reward.id), { invalidate: [['rewards']], success: 'Reward deleted', error: "Couldn't delete the reward" });
 
-  const handleClaim = () => {
-    if (unlocked) {
-      setFlash(true);
-      toast(`Reward unlocked! Claimed ${reward.title}`, 'success');
-      setTimeout(() => setFlash(false), 500);
-    }
-    onClaim?.(reward);
+  const doClaim = async () => {
+    const ok = await confirm({
+      title: `Claim “${reward.title}”?`,
+      message: `This spends ${reward.xp_cost} XP${balance != null ? ` of your ${balance} XP` : ''}. It cannot be undone.`,
+      confirmLabel: `Claim for ${reward.xp_cost} XP`,
+    });
+    if (ok) await claim.mutate();
   };
-
-  const handleDelete = () => {
-    if (!confirmDelete('this reward')) return;
-    onDelete?.(reward);
+  const remove = async () => {
+    if (await confirm({ title: `Delete “${reward.title}”?`, message: 'This permanently removes the reward. It cannot be undone.', confirmLabel: 'Delete', tone: 'danger' })) await del.mutate();
   };
 
   return (
-    <RpgCard className={`${flash ? 'qc-done-flash' : ''} ${unlocked ? 'qc-reward-unlocked' : ''}`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <h3 style={{ color: '#fff', margin: 0 }}>{reward.title}</h3>
-        <RpgBadge variant="gold">{reward.xp_cost} XP</RpgBadge>
+    <li className={`qc-card qc-item${claimed ? ' is-done' : ''}`}>
+      <div className="qc-item-head">
+        <h3 id={`reward-${reward.id}-title`} className="qc-item-title">{reward.title}</h3>
+        <Badge tone="info">{reward.xp_cost} XP</Badge>
       </div>
-
-      {reward.description && (
-        <p style={{ color: '#b0b0b0', fontSize: '0.85rem', margin: '4px 0 8px 0' }}>
-          {reward.description}
-        </p>
-      )}
-
-      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
-        {reward.category && <RpgBadge variant="orange">{reward.category}</RpgBadge>}
-        <RpgBadge variant={statusVariant}>{statusLabel}</RpgBadge>
+      {reward.description && <p className="qc-item-desc">{reward.description}</p>}
+      <div className="qc-item-meta">
+        {reward.category && <Badge tone="neutral">{reward.category}</Badge>}
+        <Badge tone={claimed ? 'success' : short ? 'warning' : 'primary'}>{claimed ? 'Claimed' : short ? 'Not enough XP' : 'Available'}</Badge>
       </div>
-      {!unlocked && !isClaimed && (
-        <div style={{ fontSize: '0.72rem', color: '#f87171', fontWeight: 700, marginBottom: '8px' }}>
-          Not available — need {reward.xp_cost} XP (have {characterXp})
-        </div>
-      )}
-
-      {reward.claimed_date && (
-        <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: '8px' }}>
-          Claimed: {reward.claimed_date}
-        </div>
-      )}
-
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          paddingTop: '8px',
-          borderTop: '1px solid #2a2a2a',
-        }}
-      >
-        {!isClaimed && (
-          <RpgButton variant="green" size="sm" disabled={!isAffordable} onClick={handleClaim}>
-            Claim
-          </RpgButton>
+      {short && !claimed && <p className="qc-note">You need {reward.xp_cost} XP and have {balance}.</p>}
+      {reward.claimed_date && <div className="qc-item-due">Claimed {reward.claimed_date}</div>}
+      <div className="qc-item-foot">
+        {claimed ? <span className="qc-muted">Claimed</span> : (
+          <Button variant="primary" size="sm" disabled={short} loading={claim.isPending} onClick={() => void doClaim()} aria-describedby={`reward-${reward.id}-title`}>Claim</Button>
         )}
-        {onEdit && (
-          <RpgButton variant="ghost" size="sm" onClick={() => onEdit(reward)} aria-label={`Edit reward: ${reward.title}`}>
-            ✎ Edit
-          </RpgButton>
+        {!claimed && (
+          <div className="qc-item-foot-end">
+            <Button variant="ghost" size="sm" aria-label={`Edit reward: ${reward.title}`} onClick={() => onEdit(reward)}>Edit</Button>
+            <Button variant="ghost" size="sm" aria-label={`Delete reward: ${reward.title}`} disabled={del.isPending} onClick={() => void remove()}>Delete</Button>
+          </div>
         )}
-        <RpgButton variant="ghost" size="sm" onClick={handleDelete}>
-          Delete
-        </RpgButton>
       </div>
-    </RpgCard>
+    </li>
   );
 };

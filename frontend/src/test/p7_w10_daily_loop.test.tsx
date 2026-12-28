@@ -115,7 +115,7 @@ describe('Today daily loop (P6-INT-4)', () => {
     void [priority_topics, due_revisions, upcoming_assessments, weak_areas, progress];
     vi.mocked(endpoints.kb.today.overview).mockResolvedValue(older as never);
     render(<MemoryRouter><Today /></MemoryRouter>);
-    await screen.findByText('🌅 Morning review');
+    await screen.findByText('Morning review');
     expect(screen.queryByRole('region', { name: 'Daily loop' })).toBeNull();
   });
 });

@@ -1,26 +1,13 @@
+import { Button } from '../../design/ui';
+
 interface EditIconProps {
   onClick: () => void;
   title?: string;
 }
 
-/** Small pencil button (spec UX improvement #4). */
+/** Edit action: a small text button (text, not an emoji, so it themes and reads aloud). Name kept for existing callers. */
 export const EditIcon = ({ onClick, title = 'Edit' }: EditIconProps) => (
-  <button
-    aria-label={title}
-    title={title}
-    onClick={onClick}
-    style={{
-      background: 'none',
-      border: '1px solid var(--vault-border)',
-      borderRadius: 6,
-      color: 'var(--vault-text-muted)',
-      cursor: 'pointer',
-      fontSize: 13,
-      lineHeight: 1,
-      padding: '4px 6px',
-      flexShrink: 0,
-    }}
-  >
-    ✏️
-  </button>
+  <Button variant="ghost" size="sm" aria-label={title} title={title} onClick={onClick}>
+    Edit
+  </Button>
 );

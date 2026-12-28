@@ -1,53 +1,45 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
-import { endpoints, type Course } from '../../services/api';
+import { useRef, useState, type DragEvent } from 'react';
+import { invalidate } from '../../data/cache';
+import { useRequest } from '../../data/useRequest';
+import { errorText } from '../../data/errors';
+import { Button, Field, LoadingState, Select } from '../../design/ui';
+import { endpoints } from '../../services/api';
 import { useToast } from '../../hooks/useToast';
+import './curriculum.css';
 
 const ACCEPTED = ['pdf', 'docx', 'txt', 'md'];
 const MAX_MB = 10;
+const LINK_LABEL = 'Link to my course (optional)';
 
 interface MaterialUploadProps {
   unitId: number;
-  /** Subject owning this unit — lets the uploader link a personal course (Phase 81). */
+  /** Subject owning this unit: lets the uploader link a personal course. */
   subjectId?: number | null;
   onUploaded: () => void;
 }
 
-/** Drag-drop / click upload with client-side validation and progress (plan Phase 61). */
+/** Drag-drop / button upload with client-side validation, plus an optional personal-course link. */
 export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUploadProps) => {
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  // G12 (Phase 81): optional personal-course link for this unit's subject.
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [linkCourseId, setLinkCourseId] = useState<number | ''>('');
   const [linking, setLinking] = useState(false);
-
-  useEffect(() => {
-    setCourses([]);
-    setLinkCourseId('');
-    if (!subjectId) return;
-    endpoints.courses
-      .list()
-      .then((rows) => {
-        setCourses(rows);
-        // Auto-select the course already linked to this subject, if any.
-        const linked = rows.find((c) => c.curriculum_subject_id === subjectId);
-        if (linked) setLinkCourseId(linked.id);
-      })
-      .catch(() => undefined);
-  }, [subjectId]);
+  // null = untouched: show the course already linked to this subject.
+  const [choice, setChoice] = useState<number | '' | null>(null);
+  const coursesReq = useRequest(['courses'], () => endpoints.courses.list(), { enabled: !!subjectId });
+  const courses = coursesReq.data ?? [];
+  const linked = courses.find((c) => c.curriculum_subject_id === subjectId);
+  const selected = choice ?? linked?.id ?? '';
 
   // The PUT replaces the whole course, so send the stored copy fetched now (not the mount-time
-  // snapshot) with only the link changed. The list is refreshed after, so the next change compares
-  // against current data.
+  // snapshot) with only the link changed.
   const putCourseLink = async (id: number, link: number | null) => {
     try {
       const fresh = await endpoints.courses.get(id);
       await endpoints.courses.update(id, { ...fresh, curriculum_subject_id: link });
     } finally {
-      await endpoints.courses.list().then(setCourses).catch(() => undefined);
+      invalidate(['courses']);
     }
   };
 
@@ -56,21 +48,18 @@ export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUpload
     setLinking(true);
     try {
       if (courseId === '') {
-        // Unlink the previously linked course (set FK to null).
-        const prev = courses.find((c) => c.curriculum_subject_id === subjectId);
-        if (prev) {
-          await putCourseLink(prev.id, null);
+        if (linked) {
+          await putCourseLink(linked.id, null);
           toast('Unlinked from course', 'success');
         }
         return;
       }
-      const course = courses.find((c) => c.id === courseId);
-      if (!course) return;
+      if (!courses.some((c) => c.id === courseId)) return;
       await putCourseLink(courseId, subjectId);
       toast('Linked to course', 'success');
-    } catch {
-      toast('Could not update course link', 'error');
-      setLinkCourseId('');
+    } catch (e) {
+      toast(`Could not update course link: ${errorText(e)}`, 'error');
+      setChoice(null);
     } finally {
       setLinking(false);
     }
@@ -90,21 +79,14 @@ export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUpload
       return;
     }
     setUploading(true);
-    setProgress(15);
-    const tick = window.setInterval(() => {
-      setProgress((p) => Math.min(90, p + 12));
-    }, 250);
     try {
       await endpoints.materials.upload(unitId, file);
-      setProgress(100);
       toast('Material uploaded', 'success');
       onUploaded();
     } catch (e) {
       toast(e instanceof Error ? e.message.replace('API ', '') : 'Upload failed', 'error');
     } finally {
-      window.clearInterval(tick);
       setUploading(false);
-      window.setTimeout(() => setProgress(0), 400);
     }
   };
 
@@ -112,84 +94,58 @@ export const MaterialUpload = ({ unitId, subjectId, onUploaded }: MaterialUpload
     e.preventDefault();
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) void upload(file);
+    if (file && !uploading) void upload(file);
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label="Upload a material file"
-      onClick={() => !uploading && inputRef.current?.click()}
-      onKeyDown={(e) => e.key === 'Enter' && !uploading && inputRef.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={(e) => void onDrop(e)}
-      className="material-dropzone"
-      style={{
-        border: `2px dashed ${dragging ? 'var(--accent)' : 'var(--border)'}`,
-        borderRadius: 'var(--radius)',
-        padding: '1.25rem 1rem',
-        textAlign: 'center',
-        cursor: uploading ? 'default' : 'pointer',
-        transition: 'border-color 0.2s ease, background 0.2s ease',
-        background: dragging ? 'var(--accent-muted, rgba(59,130,246,0.08))' : 'var(--bg-hover)',
-        display: 'grid',
-        gap: '0.35rem',
-        justifyContent: 'center',
-      }}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept={ACCEPTED.map((e) => `.${e}`).join(',')}
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void upload(file);
-          e.target.value = '';
-        }}
-      />
-      <div style={{ fontSize: '1.4rem' }} aria-hidden>📤</div>
-      <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>
-        {uploading ? 'Uploading…' : 'Drop a file here or click to browse'}
+    <div className="sj-upload">
+      <div
+        className={`sj-drop sj-drop-compact${dragging ? ' is-over' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+      >
+        {uploading ? (
+          <LoadingState compact label="Uploading…" />
+        ) : (
+          <>
+            <p className="sj-drop-title">Drop a file here</p>
+            <p className="sj-drop-hint">PDF, DOCX, TXT or MD, up to {MAX_MB} MB</p>
+          </>
+        )}
+        <Button disabled={uploading} onClick={() => inputRef.current?.click()}>Choose file</Button>
+        <input
+          ref={inputRef}
+          className="sj-hidden-input"
+          type="file"
+          accept={ACCEPTED.map((x) => `.${x}`).join(',')}
+          aria-label="Upload a material file"
+          tabIndex={-1}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void upload(file);
+            e.target.value = '';
+          }}
+        />
       </div>
-      <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
-        PDF · DOCX · TXT · MD — up to {MAX_MB} MB
-      </div>
-      {uploading && (
-        <div style={{ height: 6, borderRadius: 3, overflow: 'hidden', background: 'var(--bg-card)', marginTop: '0.5rem', minWidth: 200 }}>
-          <div style={{ height: '100%', width: `${progress}%`, background: 'var(--accent)', borderRadius: 3, transition: 'width 0.25s ease' }} />
-        </div>
-      )}
 
       {subjectId && !uploading && courses.length > 0 && (
-        <label
-          style={{ display: 'grid', gap: '0.3rem', marginTop: '0.75rem', minWidth: 260, textAlign: 'left' }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <span style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)', letterSpacing: '0.04em', textTransform: 'uppercase' }}>
-            🔗 Link to my course (optional)
-          </span>
-          <select
-            aria-label="Link to my course (optional)"
-            value={linkCourseId}
+        <Field label={LINK_LABEL}>
+          <Select
+            value={selected}
             disabled={linking}
             onChange={(e) => {
               const id = e.target.value ? Number(e.target.value) : '';
-              setLinkCourseId(id);
+              setChoice(id);
               void linkCourse(id);
             }}
           >
-            <option value="">{linking ? 'Updating…' : '— None —'}</option>
+            <option value="">{linking ? 'Updating…' : 'None'}</option>
             {courses.map((c) => (
-              <option key={c.id} value={c.id}>{c.title}{c.curriculum_subject_id === subjectId ? ' ✓' : ''}</option>
+              <option key={c.id} value={c.id}>{c.title}{c.curriculum_subject_id === subjectId ? ' (linked)' : ''}</option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
     </div>
   );

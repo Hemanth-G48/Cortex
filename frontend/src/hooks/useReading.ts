@@ -1,84 +1,43 @@
-import { useCallback, useEffect, useState } from 'react';
-import { bookApi, type Book, type BookInsights } from '../services/api';
+import { ApiError } from '../data/errors';
+import { useRequest } from '../data/useRequest';
+import { bookApi, type Book, type BookCategory } from '../services/api';
 
-interface UseReadingReturn {
-  books: Book[];
-  insights: BookInsights | null;
-  loading: boolean;
-  refresh: () => Promise<void>;
-  addBook: (title: string, author: string | null, category: 'reading' | 'finished' | 'want') => Promise<void>;
-  updateBook: (id: number, partial: Partial<Pick<Book, 'title' | 'author' | 'category'>>) => Promise<void>;
-  removeBook: (id: number) => Promise<void>;
-  setCategory: (c: 'all' | 'reading' | 'finished' | 'want') => void;
-  category: 'all' | 'reading' | 'finished' | 'want';
-  page: number;
-  setPage: (p: number) => void;
+/** Matches the backend BOOK_MAX_UPLOAD_MB default (configurable via env). */
+export const BOOK_MAX_MB = 100;
+/** Books per page on the shelf. The server caps `page_size` at 100. */
+export const BOOK_PAGE_SIZE = 24;
+
+/** Cache key prefix of every reading request: `invalidate([BOOKS_KEY])` refreshes the shelf and the insights. */
+export const BOOKS_KEY = ['books'] as const;
+
+export type BookFilter = 'all' | BookCategory;
+
+/** One page of the shelf, optionally narrowed to a category. Keeps the previous page on screen while the next loads. */
+export const useBooks = (filter: BookFilter, page: number) =>
+  useRequest(
+    ['books', 'list', filter, page],
+    () => bookApi.list({ category: filter === 'all' ? undefined : filter, page, page_size: BOOK_PAGE_SIZE }),
+    { keepPreviousData: true },
+  );
+
+export const useBookInsights = () => useRequest(['books', 'insights'], () => bookApi.insights());
+
+/**
+ * Upload a PDF and add it to the shelf as a new book titled after the file. The upload and the two
+ * book calls are separate requests on the server, so a failure part-way reports the step that failed.
+ */
+export async function uploadBookPdf(file: File): Promise<Book> {
+  const { url } = await bookApi.uploadFile(file).catch((e: unknown) => {
+    // uploadFile throws a plain Error carrying the server's sentence ("Upload failed: …"); typed here so
+    // the mutation toast shows it instead of the generic network text. CR-F2-2 asks core to throw ApiError.
+    throw e instanceof Error && /^Upload/.test(e.message)
+      ? new ApiError({ kind: 'http', status: 400, detail: e.message, method: 'POST', message: e.message })
+      : e;
+  });
+  const created = await bookApi.create({ title: file.name.replace(/\.pdf$/i, '') || 'Untitled book', category: 'reading' });
+  return bookApi.update(created.id, { file_url: url });
 }
 
-export const useReading = (): UseReadingReturn => {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [insights, setInsights] = useState<BookInsights | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState<'all' | 'reading' | 'finished' | 'want'>('all');
-  const [page, setPage] = useState(1);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: { category?: 'reading' | 'finished' | 'want'; page?: number; page_size?: number } = {};
-      if (category !== 'all') params.category = category;
-      params.page = page;
-      params.page_size = 20;
-      const res = await bookApi.list(params);
-      setBooks(res.items);
-      const ins = await bookApi.insights();
-      setInsights(ins);
-    } catch {
-      /* silent */
-    } finally {
-      setLoading(false);
-    }
-  }, [category, page]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  const addBook = useCallback(async (title: string, author: string | null, cat: 'reading' | 'finished' | 'want') => {
-    await bookApi.create({ title, author, category: cat });
-    await refresh();
-  }, [refresh]);
-
-  const updateBook = useCallback(async (id: number, partial: Partial<Pick<Book, 'title' | 'author' | 'category'>>) => {
-    await bookApi.update(id, partial);
-    await refresh();
-  }, [refresh]);
-
-  const removeBook = useCallback(async (id: number) => {
-    await bookApi.remove(id);
-    await refresh();
-  }, [refresh]);
-
-  const handleSetCategory = useCallback((c: 'all' | 'reading' | 'finished' | 'want') => {
-    setCategory(c);
-    setPage(1);
-  }, []);
-
-  const handleSetPage = useCallback((p: number) => {
-    setPage(p);
-  }, []);
-
-  return {
-    books,
-    insights,
-    loading,
-    refresh,
-    addBook,
-    updateBook,
-    removeBook,
-    setCategory: handleSetCategory,
-    category,
-    page,
-    setPage: handleSetPage,
-  };
-};
+/** Client-side size check before the upload, with the sentence to show; null when the file is fine. */
+export const pdfSizeError = (file: File): string | null =>
+  file.size > BOOK_MAX_MB * 1024 * 1024 ? `That file is too large (the limit is ${BOOK_MAX_MB} MB).` : null;

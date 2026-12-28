@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Button } from '../../design/ui';
-import { usePomodoro, type PomodoroMode } from '../../hooks/usePomodoro';
-import { ProgressRing } from '../pomodoro/ProgressRing';
-import { SettingsModal } from '../pomodoro/SettingsModal';
-import './quest-centre.css';
+import { Button } from '../../../design/ui';
+import { usePomodoro, type PomodoroMode } from '../../../hooks/usePomodoro';
+import { ProgressRing } from './ProgressRing';
+import { SettingsModal } from './SettingsModal';
+import './widgets.css';
 
 interface PomodoroWidgetProps {
   /** Fired once when a running timer reaches 00:00 (used to persist sessions). */

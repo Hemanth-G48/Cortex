@@ -12,7 +12,7 @@ import {
   HtDailyBadHabits,
   HtCompletedCalendar,
 } from '../components/habittracker';
-import { ProgressBarsQC } from '../components/questcentre/ProgressBarsQC';
+import { ProgressBarsQC } from '../components/shared/widgets/ProgressBarsQC';
 import '../components/habits/habits.css';
 import '../components/habittracker/habitTracker.css';
 

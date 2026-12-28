@@ -4,7 +4,7 @@ import { useRequest } from '../../data/useRequest';
 import { IconButton, SectionHeader, Skeleton, Tooltip } from '../../design/ui';
 import { Info } from '../../design/icons';
 import { endpoints, type KbLearningAnalytics } from '../../services/api';
-import '../insights/insights.css';
+import './insights.css';
 
 /**
  * Learning analytics for Weekly Review and Analytics (P6-INT-3, P6-29 contract).

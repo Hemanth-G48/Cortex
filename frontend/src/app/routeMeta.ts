@@ -22,7 +22,7 @@ export function titleParts(pathname: string, search: string): string[] {
   }
   if (pathname === ONBOARDING_PATH) return ['Complete your profile'];
   if (pathname === '/design-system') return ['Design system'];
-  return [];
+  return ['Page not found'];
 }
 
 export const documentTitle = (parts: string[]): string => [...parts, PRODUCT].join(' · ');

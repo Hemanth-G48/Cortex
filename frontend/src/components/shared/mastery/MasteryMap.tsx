@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { endpoints } from '../../services/api';
-import type { KbKnowledgeType, KbMasteryGateTopic, KbMasteryStage } from '../../services/api/types/kb';
-import { Button, Field, Select } from '../../design/ui';
+import { endpoints } from '../../../services/api';
+import type { KbKnowledgeType, KbMasteryGateTopic, KbMasteryStage } from '../../../services/api/types/kb';
+import { Button, Field, Select } from '../../../design/ui';
 import { StateLabel } from './StateLabel';
-import '../dashboard/dash.css';
+import './mastery.css';
 
 // GAP-01: per-objective mastery gates for one curriculum subject. The stage and
 // the gate come from the server; this component shows them and sends the

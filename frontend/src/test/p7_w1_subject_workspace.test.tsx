@@ -5,7 +5,7 @@ import { SubjectWorkspace } from '../pages/SubjectWorkspace';
 import { endpoints } from '../services/api';
 import { ToastContext } from '../hooks/ToastContext';
 
-vi.mock('../components/mastery/MasteryMap', () => ({ MasteryMap: () => null }));
+vi.mock('../components/shared/mastery/MasteryMap', () => ({ MasteryMap: () => null }));
 vi.mock('../components/subject/ReviewStrategyCard', () => ({ ReviewStrategyCard: () => null }));
 
 vi.mock('../services/api', () => ({

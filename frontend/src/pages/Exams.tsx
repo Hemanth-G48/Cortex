@@ -7,7 +7,7 @@ import { useRequest } from '../data/useRequest';
 import { Badge, Button, EmptyState, FilterBar, SectionHeader, Select, Skeleton, Table, useConfirm, type Column } from '../design/ui';
 import { Plus, Trash2 } from '../design/icons';
 import { ExamDialog } from '../components/academics/ExamDialog';
-import { daysUntil, formatDay, urgency } from '../components/academics/dueDate';
+import { daysUntil, formatDay, urgency } from '../utils/dueDate';
 import { endpoints } from '../services/api';
 import type { Course, Exam } from '../services/api';
 import '../components/academics/academics.css';

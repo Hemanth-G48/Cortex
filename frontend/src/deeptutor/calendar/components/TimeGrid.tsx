@@ -51,7 +51,7 @@ import {
   TASK_BLOCK_MINUTES,
   TASK_DRAG_TYPE,
   type DraggedTask,
-} from '../taskDrag'
+} from '../../../utils/taskDrag'
 
 const HOUR = 48
 const SNAP = 15

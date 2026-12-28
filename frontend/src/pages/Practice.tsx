@@ -5,14 +5,14 @@ import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { Badge, Button, EmptyState, Field, Select, Skeleton, TabPanel, Tabs, Textarea, type Tone } from '../design/ui';
 import { Check, CircleCheck, CircleX, Clock, Plus, RefreshCw, X } from '../design/icons';
-import { ChoiceList } from '../components/practice/ChoiceList';
-import { Notice } from '../components/practice/Notice';
-import { QuestionImportModal } from '../components/practice/QuestionImportModal';
-import { ReviewQueuePanel } from '../components/practice/ReviewQueuePanel';
-import { useSession } from '../components/practice/sessionStore';
-import { useDrillKeys } from '../components/practice/useDrillKeys';
-import { inlineError, letterOf, pct } from '../components/practice/helpers';
-import '../components/practice/practice.css';
+import { ChoiceList } from '../components/shared/practice/ChoiceList';
+import { Notice } from '../components/shared/practice/Notice';
+import { QuestionImportModal } from '../components/shared/practice/QuestionImportModal';
+import { ReviewQueuePanel } from '../components/shared/practice/ReviewQueuePanel';
+import { useSession } from '../components/shared/practice/sessionStore';
+import { useDrillKeys } from '../components/shared/practice/useDrillKeys';
+import { inlineError, letterOf, pct } from '../components/shared/practice/helpers';
+import '../components/shared/practice/practice.css';
 import {
   endpoints,
   type AdaptiveSession,

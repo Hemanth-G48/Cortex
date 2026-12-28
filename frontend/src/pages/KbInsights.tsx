@@ -7,10 +7,10 @@ import { Badge, Button, SectionHeader, Skeleton, type Tone } from '../design/ui'
 import { RefreshCw } from '../design/icons';
 import { IndexIntegrityCard } from '../components/kb/IndexIntegrityCard';
 import { EmbeddingSpacesCard } from '../components/kb/EmbeddingSpacesCard';
-import { inlineError, plural } from '../components/insights/helpers';
+import { inlineError, plural } from '../utils/insights';
 import { Meter } from '../components/insights/Meter';
 import { Notice } from '../components/insights/Notice';
-import '../components/insights/insights.css';
+import '../components/shared/insights.css';
 import { endpoints } from '../services/api';
 import type { KbConceptGap, KbGapsResponse, KbHealth, KbMemoryItem, KbMissingNoteSuggestion, KbOutdatedNote } from '../services/api';
 
@@ -59,7 +59,7 @@ export const KbInsights = () => {
   const idBase = useId();
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const health = useRequest<KbHealth>(['insights', 'health'], () => endpoints.kb.health());
+  const health = useRequest<KbHealth>(['kb', 'health'], () => endpoints.kb.health(), { staleTime: 120_000 });
   const coverage = useRequest<KbGapsResponse>(['insights', 'coverage'], () => endpoints.kb.gaps.all());
   const concepts = useRequest<KbConceptGap[]>(['insights', 'concepts'], async () => (await endpoints.kb.gaps.concepts()).items);
   const suggestions = useRequest<KbMissingNoteSuggestion[]>(['insights', 'suggestions'], async () => (await endpoints.kb.missingNotes.list()).items);

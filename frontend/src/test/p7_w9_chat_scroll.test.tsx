@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AIChat } from '../components/AIChat';
-import { readSseStream } from '../deeptutor/readSseStream';
+import { readSseStream } from '../utils/readSseStream';
 
-vi.mock('../deeptutor/readSseStream', () => ({ readSseStream: vi.fn() }));
+vi.mock('../utils/readSseStream', () => ({ readSseStream: vi.fn() }));
 
 describe('PERF-5 AIChat scrolling', () => {
   beforeEach(() => localStorage.clear());

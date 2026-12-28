@@ -10,7 +10,7 @@ import type { EdgeDisplayData, NodeDisplayData, RenderParams } from 'sigma/types
 import { Button, EmptyState, IconButton } from '../../design/ui';
 import { Minus, Plus } from '../../design/icons';
 import { KIND_COLORS, resolveColor, readToken, NEUTRAL_COLOR } from './graphConstants';
-import './secondBrain.css';
+import './knowledgeGraph.css';
 
 export interface KnowledgeGraphCanvasNode {
   id: string;

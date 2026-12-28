@@ -4,7 +4,7 @@ import { Badge, Button, Dialog, Field, Input } from '../../design/ui';
 import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { QuestCentreLifeArea } from '../../services/api';
-import { QcProgress } from './Progress';
+import { QcProgress } from '../shared/widgets/Progress';
 
 import './quest-centre.css';
 

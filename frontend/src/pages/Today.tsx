@@ -5,7 +5,7 @@ import { usePageActions } from '../app/pageContext';
 import { useRequest } from '../data/useRequest';
 import { useMutation } from '../data/useMutation';
 import { LearningJournalCard } from '../components/today/LearningJournalCard';
-import { StateLabel } from '../components/mastery/StateLabel';
+import { StateLabel } from '../components/shared/mastery/StateLabel';
 import { DailyLoopSections } from '../components/today/DailyLoopSections';
 import { PrioritiesSection } from '../components/today/PrioritiesSection';
 import { RiskSection } from '../components/today/RiskSection';
@@ -400,7 +400,7 @@ export const Today = () => {
 
       <div className="md-card-foot">
         <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/today?tab=focus">Start a pomodoro</Link>
-        <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/flashcard-review">Review queue</Link>
+        <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/practice?tab=review">Review queue</Link>
         <Link className="ds-btn ds-btn-ghost ds-btn-sm" to="/today?tab=week">Weekly review</Link>
       </div>
     </div>

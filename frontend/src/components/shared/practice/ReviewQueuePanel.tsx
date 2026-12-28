@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { PageState } from '../../app/PageState';
-import { useMutation } from '../../data/useMutation';
-import { useRequest } from '../../data/useRequest';
-import { Button, Input, Skeleton } from '../../design/ui';
-import { Check } from '../../design/icons';
-import { endpoints, type ReviewQueueItem, type ReviewQueueResponse, type ReviewRating } from '../../services/api';
+import { PageState } from '../../../app/PageState';
+import { useMutation } from '../../../data/useMutation';
+import { useRequest } from '../../../data/useRequest';
+import { Button, Input, Skeleton } from '../../../design/ui';
+import { Check } from '../../../design/icons';
+import { endpoints, type ReviewQueueItem, type ReviewQueueResponse, type ReviewRating } from '../../../services/api';
 import { Notice } from './Notice';
 import { inlineError } from './helpers';
 import './practice.css';

@@ -5,10 +5,10 @@ import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { errorText } from '../data/errors';
-import { Badge, Button, EmptyState, FilterBar, IconButton, Menu, SearchInput, SectionHeader, Select, Skeleton, Table, Tabs, useConfirm, useToast, type Column } from '../design/ui';
+import { Badge, Button, EmptyState, FilterBar, IconButton, Menu, SearchInput, SectionHeader, Select, Skeleton, Table, TabPanel, Tabs, useConfirm, useToast, type Column } from '../design/ui';
 import { Calendar, Ellipsis, Plus } from '../design/icons';
 import { AssignmentDialog } from '../components/academics/AssignmentDialog';
-import { daysUntil, formatDay, urgency } from '../components/academics/dueDate';
+import { daysUntil, formatDay, urgency } from '../utils/dueDate';
 import { endpoints } from '../services/api';
 import type { Assignment, Course } from '../services/api';
 import '../components/academics/academics.css';
@@ -256,35 +256,38 @@ export const Assignments = () => {
                 <span className="acad-summary-item"><strong>{soon}</strong> due in 7 days</span>
                 <span className="acad-summary-item"><strong>{data.length - open.length}</strong> completed</span>
               </p>
-              <Tabs items={VIEWS} value={view} onChange={(id) => setParam('list', id === 'current' ? '' : id)} label="Assignment views" />
-              <FilterBar
-                label="Filter assignments"
-                search={<SearchInput aria-label="Search assignments by title" placeholder="Search by title" value={q} onValueChange={(v) => setParam('q', v)} />}
-                activeCount={activeCount}
-                onClear={clearFilters}
-              >
-                <Select aria-label="Filter by course" value={courseFilter} onChange={(e) => setParam('course', e.target.value)}>
-                  <option value="">All courses</option>
-                  {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-                </Select>
-              </FilterBar>
-              {groups.length === 0 ? (
-                <EmptyState
-                  compact
-                  title={activeCount ? 'No assignments match these filters' : view === 'completed' ? 'Nothing completed yet' : 'Nothing open right now'}
-                  description={activeCount ? undefined : view === 'completed' ? 'Completed assignments show up here.' : 'You are all caught up.'}
-                  action={activeCount ? <Button onClick={clearFilters}>Clear filters</Button> : undefined}
-                />
-              ) : (
-                <div className="acad-groups">
-                  {groups.map((g) => (
-                    <section key={g.title} className="acad-group" aria-label={g.title}>
-                      {view !== 'completed' && <SectionHeader title={g.title} description={plural(g.rows.length, 'assignment')} />}
-                      <Table caption={`${g.title} assignments`} columns={columns} rows={g.rows} rowKey={(a) => a.id} density="comfortable" />
-                    </section>
-                  ))}
-                </div>
-              )}
+              <Tabs items={VIEWS} value={view} onChange={(id) => setParam('list', id === 'current' ? '' : id)} label="Assignment views">
+                <TabPanel id={view}>
+                  <FilterBar
+                    label="Filter assignments"
+                    search={<SearchInput aria-label="Search assignments by title" placeholder="Search by title" value={q} onValueChange={(v) => setParam('q', v)} />}
+                    activeCount={activeCount}
+                    onClear={clearFilters}
+                  >
+                    <Select aria-label="Filter by course" value={courseFilter} onChange={(e) => setParam('course', e.target.value)}>
+                      <option value="">All courses</option>
+                      {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                    </Select>
+                  </FilterBar>
+                  {groups.length === 0 ? (
+                    <EmptyState
+                      compact
+                      title={activeCount ? 'No assignments match these filters' : view === 'completed' ? 'Nothing completed yet' : 'Nothing open right now'}
+                      description={activeCount ? undefined : view === 'completed' ? 'Completed assignments show up here.' : 'You are all caught up.'}
+                      action={activeCount ? <Button onClick={clearFilters}>Clear filters</Button> : undefined}
+                    />
+                  ) : (
+                    <div className="acad-groups">
+                      {groups.map((g) => (
+                        <section key={g.title} className="acad-group" aria-label={g.title}>
+                          {view !== 'completed' && <SectionHeader title={g.title} description={plural(g.rows.length, 'assignment')} />}
+                          <Table caption={`${g.title} assignments`} columns={columns} rows={g.rows} rowKey={(a) => a.id} density="comfortable" />
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                </TabPanel>
+              </Tabs>
             </>
           );
         }}

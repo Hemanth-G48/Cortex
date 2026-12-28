@@ -9,7 +9,7 @@ import { endpoints } from '../services/api';
 import type { CourseContentResponse } from '../services/api';
 import { renderE3 } from './e3Harness';
 
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="subject-graph">graph</div>,
 }));
 

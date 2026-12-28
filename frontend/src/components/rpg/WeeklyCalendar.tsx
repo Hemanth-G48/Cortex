@@ -161,7 +161,7 @@ export const WeeklyCalendar = ({ view: viewProp }: Props = {}) => {
           <IconButton aria-label={view === 'week' ? 'Next week' : 'Next month'} variant="secondary" size="sm" onClick={forward}><ChevronRight size={16} aria-hidden="true" /></IconButton>
           <Button variant="secondary" size="sm" onClick={today}>Today</Button>
           {view === 'week' && <Button variant="secondary" size="sm" leadingIcon={<Plus size={14} aria-hidden="true" />} onClick={() => setDialog({ event: null, day: dowOf(new Date()) })}>Add event</Button>}
-          <Link to="/schedule" className="app-link-button">Open in Calendar</Link>
+          <Link to="/calendar" className="app-link-button">Open in Calendar</Link>
         </div>
       </div>
 

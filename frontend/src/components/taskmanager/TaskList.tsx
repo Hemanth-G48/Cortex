@@ -6,10 +6,10 @@ import { emit } from '../../data/events';
 import { endpoints } from '../../services/api';
 import type { Task } from '../../services/api';
 import { relativeDate } from '../../utils/formatters';
-import { setTaskDragData } from '../../deeptutor/calendar/taskDrag';
+import { setTaskDragData } from '../../utils/taskDrag';
 import { useInlineFormEscape } from '../../hooks/useInlineFormEscape';
 import { useProfile } from '../../hooks/useProfile';
-import { PRIORITIES, dueState, isDone, priorityTone } from './taskUtils';
+import { PRIORITIES, dueState, isDone, priorityTone } from '../../utils/taskUtils';
 import './tasks.css';
 
 interface TaskListProps {

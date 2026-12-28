@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { SettingsModal } from '../components/pomodoro/SettingsModal';
+import { SettingsModal } from '../components/shared/widgets/SettingsModal';
 import { ProjectModal } from '../components/vault/ProjectModal';
 import { FhCreateModal } from '../components/fitnesshub/FhCreateModals';
 import { FhWeeklySplit } from '../components/fitnesshub/FhWeeklySplit';

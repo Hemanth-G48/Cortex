@@ -18,7 +18,7 @@ vi.mock('../services/api', () => ({
 }));
 
 // This file is about the review's own errors; the analytics panel has its own tests (and its own error alert).
-vi.mock('../components/analytics/LearningAnalyticsPanel', () => ({ LearningAnalyticsPanel: () => null }));
+vi.mock('../components/shared/LearningAnalyticsPanel', () => ({ LearningAnalyticsPanel: () => null }));
 
 const data = {
   week_label: 'Dec 21 – Dec 27',

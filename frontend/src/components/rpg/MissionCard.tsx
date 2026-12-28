@@ -4,7 +4,7 @@ import { useRequest } from '../../data/useRequest';
 import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
 import type { Mission } from '../../services/api';
-import { QcProgress } from '../questcentre/Progress';
+import { QcProgress } from '../shared/widgets/Progress';
 import { XP_KEYS, priorityTone, statusTone } from '../questcentre/qcData';
 import '../questcentre/quest-centre.css';
 

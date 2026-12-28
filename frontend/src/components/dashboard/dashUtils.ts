@@ -2,7 +2,7 @@ import type { ApiError } from '../../data/errors';
 import type { Tone } from '../../design/ui';
 import type { KbRecommendItem, Task, TodayScheduleItem } from '../../services/api';
 import { loadErrorText } from '../../hooks/useIntel';
-import { stateLabel } from '../mastery/stateLabels';
+import { stateLabel } from '../shared/mastery/stateLabels';
 
 /** D-P7-02: three items per section. Default applied by the orchestrator, owner not yet decided. */
 export const MAX_ITEMS = 3;

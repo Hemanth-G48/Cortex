@@ -4,13 +4,13 @@ import { usePageActions } from '../app/pageContext';
 import { Button, EmptyState, ErrorState, FilterBar, SearchInput, SectionHeader, Select, Skeleton } from '../design/ui';
 import { RefreshCw } from '../design/icons';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
-import { KIND_COLORS } from '../components/kb/graphConstants';
+import { KIND_COLORS } from '../components/shared/graphConstants';
 import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import '../components/kb/secondBrain.css';
 
 // sigma and graphology are ~160 KB; they load only when the graph is actually drawn.
-const KnowledgeGraphCanvas = lazy(() => import('../components/kb/KnowledgeGraphCanvas').then((m) => ({ default: m.KnowledgeGraphCanvas })));
+const KnowledgeGraphCanvas = lazy(() => import('../components/shared/KnowledgeGraphCanvas').then((m) => ({ default: m.KnowledgeGraphCanvas })));
 
 const RELATION_LABELS = ['WIKILINK', 'BACKLINK', 'MENTIONS', 'RELATED', 'SHARES_CONCEPT', 'DUPLICATE_OF'];
 

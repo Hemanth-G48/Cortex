@@ -39,7 +39,7 @@ export const EnrollmentBadge = () => {
         <span>{summary.units.length} units</span>
         <span>{summary.material_count} materials</span>
       </div>
-      <p className="md-note"><Link className="md-link" to="/browse">Browse catalog →</Link></p>
+      <p className="md-note"><Link className="md-link" to="/subjects?tab=catalogue">Browse catalog →</Link></p>
     </section>
   );
 };

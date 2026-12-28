@@ -3,9 +3,9 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { AIChat } from '../components/AIChat';
 import { openAIChat } from '../components/assistant/assistantBus';
 import { toggleAIChat } from '../utils/aiChatBus';
-import { readSseStream } from '../deeptutor/readSseStream';
+import { readSseStream } from '../utils/readSseStream';
 
-vi.mock('../deeptutor/readSseStream', () => ({ readSseStream: vi.fn() }));
+vi.mock('../utils/readSseStream', () => ({ readSseStream: vi.fn() }));
 const mockRead = vi.mocked(readSseStream);
 
 // The panel loads on first open, so opening is async.

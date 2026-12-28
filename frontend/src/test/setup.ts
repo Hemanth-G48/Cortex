@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach } from 'vitest';
 import { resetRequestCache } from '../data/testing';
-import { resetPracticeSessions } from '../components/practice/sessionStore';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 // The request cache is module-level: without this a value cached by one test leaks into the next.
 beforeEach(() => {

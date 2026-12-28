@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { Fitness } from '../pages/Fitness';
 import { endpoints } from '../services/api';
 
@@ -16,12 +16,8 @@ vi.mock('../services/api', () => ({
   },
 }));
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <Fitness />
-    </MemoryRouter>,
-  );
+// The Log workout / New goal buttons live in the hub header, so render inside Page at the Workouts view URL.
+const renderPage = () => renderInHub(<Fitness />, { hub: 'life', tab: 'fitness', view: 'workouts' });
 
 describe('FN-25 Fitness inputs and partial failures', () => {
   beforeEach(() => {
@@ -32,12 +28,13 @@ describe('FN-25 Fitness inputs and partial failures', () => {
 
   it('p7_fitness_blank_number_rejected', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: '+ Log Workout' }));
+    fireEvent.click(await screen.findAllByRole('button', { name: 'Log workout' }).then((b) => b[0]));
 
-    fireEvent.change(screen.getByPlaceholderText('Minutes'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Minutes'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Log' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Minutes must be a whole number above 0.');
+    expect(await screen.findByText('Minutes must be a whole number above 0.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Minutes')).toBeInvalid();
     expect(endpoints.fitness.createWorkout).not.toHaveBeenCalled();
   });
 
@@ -46,7 +43,7 @@ describe('FN-25 Fitness inputs and partial failures', () => {
     renderPage();
 
     // Goals loaded fine; the workout history failed. It must not read as "no workouts".
-    expect(await screen.findByText('Could not load your workouts.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your workouts")).toBeInTheDocument();
     expect(screen.queryByText('No workouts yet')).not.toBeInTheDocument();
     expect(screen.getByText('No fitness goals yet')).toBeInTheDocument();
   });

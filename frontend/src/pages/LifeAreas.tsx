@@ -1,138 +1,118 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Header } from '../components/layout/Header';
+import { useState } from 'react';
+import { Badge, Button, IconButton, SectionHeader, Skeleton, StatCard, useConfirm } from '../design/ui';
+import { Minus, Plus, Trash2 } from '../design/icons';
+import { PageState } from '../app/PageState';
+import { usePageActions } from '../app/pageContext';
+import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
 import type { LifeArea } from '../services/api';
+import { LifeAreaDialog } from '../components/lifeplanner/LifeAreaDialog';
+import { useLifeAreas } from '../components/lifeplanner/lifeData';
+import '../components/lifeplanner/life.css';
 
+const LIFE_AREA_KEYS = [['life-areas'], ['life-planner']];
+
+const AreasSkeleton = () => (
+  <div className="lf-page" aria-busy="true">
+    <div className="lf-stats">{[0, 1, 2].map((i) => <Skeleton key={i} height="4.5rem" />)}</div>
+    <div className="lf-area-grid">{[0, 1, 2].map((i) => <Skeleton key={i} height="9rem" />)}</div>
+  </div>
+);
+
+/** Life areas tab of the Life hub: satisfaction per area, a goal each, add / edit / delete. */
 export const LifeAreas = () => {
-  const [areas, setAreas] = useState<LifeArea[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  // A failed load is shown by the error banner, never as "No life areas yet" (W3).
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ name: '', satisfaction_score: 5, goal: '' });
+  const areas = useLifeAreas();
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState<LifeArea | 'new' | null>(null);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    setLoadFailed(false);
-    endpoints.lifeAreas.list()
-      .then(setAreas)
-      // Defect #35 fix: surface load failures.
-      .catch(() => {
-        setLoadFailed(true);
-        setError('Could not load life areas — is the backend running?');
-      })
-      .finally(() => setLoading(false));
-  }, []);
+  usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setEditing('new')}>New life area</Button>);
 
-  useEffect(() => { load(); }, [load]);
+  // One idempotent record, rolled back if the server refuses (FRONTEND_ARCHITECTURE 6.5): safe to show at once.
+  const setScore = useMutation(({ area, score }: { area: LifeArea; score: number }) => endpoints.lifeAreas.update(area.id, { satisfaction_score: score }), {
+    invalidate: LIFE_AREA_KEYS,
+    optimistic: {
+      key: ['life-areas'],
+      update: (prev: LifeArea[], { area, score }: { area: LifeArea; score: number }) => prev.map((a) => (a.id === area.id ? { ...a, satisfaction_score: score } : a)),
+    },
+    error: "Couldn't update the life area",
+  });
+  const remove = useMutation((a: LifeArea) => endpoints.lifeAreas.delete(a.id), {
+    invalidate: LIFE_AREA_KEYS,
+    success: (_r, a) => `Deleted “${a.name}”`,
+    error: "Couldn't delete the life area",
+  });
 
-  // Defect #34 fix: create/delete from this page.
-  const handleCreate = async () => {
-    if (!form.name.trim()) return;
-    try {
-      await endpoints.lifeAreas.create({
-        name: form.name.trim(),
-        satisfaction_score: Number(form.satisfaction_score) || 1,
-        goal: form.goal || null,
-      });
-      setForm({ name: '', satisfaction_score: 5, goal: '' });
-      setShowCreate(false);
-      load();
-    } catch {
-      setError('Could not create the life area');
-    }
+  const askDelete = async (a: LifeArea) => {
+    const ok = await confirm({
+      title: `Delete “${a.name}”?`,
+      message: 'This life area is removed from your wheel of life. This cannot be undone.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) void remove.mutate(a);
   };
-
-  const handleDelete = (id: number) => {
-    if (!confirmDelete('this life area')) return;
-    endpoints.lifeAreas.delete(id).then(load).catch(() => setError('Could not delete the life area'));
-  };
-
-  // Inline satisfaction adjustment.
-  const setScore = (a: LifeArea, score: number) => {
-    endpoints.lifeAreas.update(a.id, { satisfaction_score: Math.max(1, Math.min(10, score)) })
-      .then(load)
-      .catch(() => setError('Could not update the life area'));
-  };
-
-  const avgScore = areas.length ? Math.round(areas.reduce((s, a) => s + a.satisfaction_score, 0) / areas.length * 10) / 10 : 0;
-
-  const renderDots = (score: number) =>
-    Array.from({ length: 10 }, (_, i) => (
-      <span key={i} style={{ color: i < score ? 'var(--accent)' : 'var(--text-muted)', fontSize: '1.25rem', lineHeight: 1 }}>●</span>
-    ));
 
   return (
-    <div>
-      <Header title="Life Areas" />
-      <div style={{ marginBottom: '1rem' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setShowCreate(!showCreate)}>
-          {showCreate ? '− Cancel' : '+ New Life Area'}
-        </button>
-      </div>
-
-      {showCreate && (
-        <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <input placeholder="Area name (e.g. Health, Career, Relationships)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <input type="number" min={1} max={10} placeholder="Satisfaction (1-10)" value={form.satisfaction_score} onChange={(e) => setForm({ ...form, satisfaction_score: Number(e.target.value) })} style={{ width: 170 }} />
-            <input placeholder="Goal (optional)" value={form.goal} onChange={(e) => setForm({ ...form, goal: e.target.value })} style={{ flex: 1, minWidth: 200 }} />
-            <button type="button" className="btn btn-primary" onClick={() => void handleCreate()} disabled={!form.name.trim()}>Create</button>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--danger)' }}>
-          <div style={{ color: 'var(--danger)', marginBottom: '0.5rem' }}>⚠ {error}</div>
-          <button type="button" className="btn btn-primary" onClick={load}>Retry</button>
-        </div>
-      )}
-
-      <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Areas Tracked</div><div className="value">{areas.length}</div></div>
-        <div className="stat-tile"><div className="label">Avg Satisfaction</div><div className="value">{avgScore}/10</div></div>
-      </div>
-      <div className="card-grid">
-        {loading ? (
-          // Defect #35/#88 fix: skeletons while loading.
-          <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
-        ) : areas.length === 0 ? (
-          loadFailed ? null : <EmptyState
-            icon="🎯"
-            title="No life areas yet"
-            message="Track the areas of your life that matter most."
-            action={<button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>+ New Life Area</button>}
-          />
-        ) : areas.map((a) => (
-          <div className="card" key={a.id}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-              <h3 style={{ marginBottom: '0.5rem' }}>{a.name}</h3>
-              <button onClick={() => handleDelete(a.id)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>✕</button>
-            </div>
-            <div style={{ marginBottom: '0.5rem' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>Satisfaction: {a.satisfaction_score}/10</div>
-              {/* Decorative: the score is already stated in the text line above. */}
-              <div aria-hidden="true">{renderDots(a.satisfaction_score)}</div>
-              <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.25rem' }}>
-                <button className="btn btn-ghost btn-sm" onClick={() => setScore(a, a.satisfaction_score - 1)} aria-label="Lower satisfaction">−</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => setScore(a, a.satisfaction_score + 1)} aria-label="Raise satisfaction">＋</button>
+    <div className="lf-page">
+      <PageState
+        request={areas}
+        what="life areas"
+        skeleton={<AreasSkeleton />}
+        empty={{
+          title: 'No life areas yet',
+          description: 'Track the areas of your life that matter most.',
+          action: <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setEditing('new')}>New life area</Button>,
+        }}
+      >
+        {(list) => {
+          const avg = Math.round((list.reduce((s, a) => s + a.satisfaction_score, 0) / list.length) * 10) / 10;
+          const lowest = [...list].sort((a, b) => a.satisfaction_score - b.satisfaction_score)[0];
+          return (
+            <>
+              <div className="lf-stats">
+                <StatCard label="Areas tracked" value={list.length} />
+                <StatCard label="Average satisfaction" value={`${avg}/10`} />
+                <StatCard label="Needs attention" value={lowest.name} hint={`Satisfaction ${lowest.satisfaction_score}/10`} />
               </div>
-            </div>
-            {a.goal && (
-              <div style={{ paddingTop: '0.5rem', borderTop: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.15rem' }}>Goal</div>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)' }}>{a.goal}</p>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+              <section aria-label="Life areas">
+                <SectionHeader title="Your life areas" level={2} />
+                <ul className="lf-area-grid">
+                  {list.map((a) => (
+                    <li key={a.id} className="lf-panel lf-area">
+                      <div className="lf-area-head">
+                        <h3 className="ds-title-card">{a.name}</h3>
+                        {a.status === 'Completed' && <Badge tone="success">Completed</Badge>}
+                        <div className="lf-area-actions">
+                          <Button size="sm" variant="ghost" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a)}>Edit</Button>
+                          <IconButton size="sm" aria-label={`Delete ${a.name}`} onClick={() => void askDelete(a)}><Trash2 size={14} /></IconButton>
+                        </div>
+                      </div>
+                      <div className="lf-score">
+                        <p className="lf-score-text">Satisfaction: {a.satisfaction_score}/10</p>
+                        {/* Decorative: the score is already stated in the text line above. */}
+                        <div className="lf-dots" aria-hidden="true">
+                          {Array.from({ length: 10 }, (_, i) => <span key={i} className={`lf-dot${i < a.satisfaction_score ? ' is-on' : ''}`}>●</span>)}
+                        </div>
+                        <div className="lf-score-step">
+                          <IconButton size="sm" variant="secondary" aria-label={`Lower satisfaction for ${a.name}`} disabled={a.satisfaction_score <= 1} onClick={() => void setScore.mutate({ area: a, score: a.satisfaction_score - 1 })}><Minus size={14} /></IconButton>
+                          <IconButton size="sm" variant="secondary" aria-label={`Raise satisfaction for ${a.name}`} disabled={a.satisfaction_score >= 10} onClick={() => void setScore.mutate({ area: a, score: a.satisfaction_score + 1 })}><Plus size={14} /></IconButton>
+                        </div>
+                      </div>
+                      {a.goal && (
+                        <div className="lf-goal-line">
+                          <p className="ds-eyebrow">Goal</p>
+                          <p className="lf-body">{a.goal}</p>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          );
+        }}
+      </PageState>
+      {editing && <LifeAreaDialog area={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
 };

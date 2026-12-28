@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { Fitness } from '../pages/Fitness';
 import { endpoints } from '../services/api';
 
@@ -16,12 +16,8 @@ vi.mock('../services/api', () => ({
   },
 }));
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <Fitness />
-    </MemoryRouter>,
-  );
+// The Log workout / New goal buttons live in the hub header, so render inside Page at the Workouts view URL.
+const renderPage = () => renderInHub(<Fitness />, { hub: 'life', tab: 'fitness', view: 'workouts' });
 
 describe('Fitness load state and local dates (phase 7, F-C)', () => {
   beforeEach(() => {
@@ -41,9 +37,9 @@ describe('Fitness load state and local dates (phase 7, F-C)', () => {
     renderPage();
 
     // Both lists failed: the page must say so, not show "no workouts" or "no goals".
-    expect(await screen.findByText(/Could not load fitness data/)).toBeInTheDocument();
-    expect(screen.getByText('Could not load your workouts.')).toBeInTheDocument();
-    expect(screen.getByText('Could not load your goals.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load your workouts")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load your goals")).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(2);
     expect(screen.queryByText('No workouts yet')).not.toBeInTheDocument();
     expect(screen.queryByText('No fitness goals yet')).not.toBeInTheDocument();
   });
@@ -53,10 +49,10 @@ describe('Fitness load state and local dates (phase 7, F-C)', () => {
     vi.stubEnv('TZ', 'Asia/Calcutta');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-25T00:30:00+05:30'));
-    const { container } = renderPage();
+    renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: '+ Log Workout' }));
-    const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.click(await screen.findAllByRole('button', { name: 'Log workout' }).then((b) => b[0]));
+    const dateInput = screen.getByLabelText('Date') as HTMLInputElement;
     expect(dateInput.value).toBe('2026-12-25');
   });
 
@@ -68,7 +64,7 @@ describe('Fitness load state and local dates (phase 7, F-C)', () => {
     vi.mocked(endpoints.fitness.updateGoal).mockResolvedValue({} as never);
     renderPage();
 
-    fireEvent.click(await screen.findByLabelText('Increase progress'));
+    fireEvent.click(await screen.findByLabelText('Increase progress for Run'));
     await waitFor(() =>
       expect(endpoints.fitness.updateGoal).toHaveBeenCalledWith(5, expect.objectContaining({ name: 'Run EDITED', current: 3 })),
     );

@@ -1,193 +1,158 @@
 import { useState } from 'react';
+import { Button, Dialog, Field, Input, Select } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
-import { Modal } from '../shared/Modal';
+import { useProfile } from '../../hooks/useProfile';
+import { localIso } from '../../utils/localDate';
+import { FITNESS_KEYS } from '../../hooks/useFitnessHubData';
 import type { FhQuickActionKind } from './FhQuickActions';
 
 interface Props {
   kind: FhQuickActionKind;
   onClose: () => void;
   onCreated: () => void;
+  /** Muscle groups an exercise can belong to (without one it would not show in the grid). */
+  muscleGroups?: { id: number; name: string }[];
 }
 
-/** Quick-Action create modals (Phase 71): Exercise / Expense / Muscle Group / Weight Goal / Habit. */
-export const FhCreateModal = ({ kind, onClose, onCreated }: Props) => {
-  const { toast } = useToast();
-  const [saving, setSaving] = useState(false);
+const TITLES: Record<FhQuickActionKind, string> = {
+  exercise: 'Add Exercise',
+  expense: 'Add New Expense',
+  'muscle-group': 'Add Muscle Group',
+  habit: 'Add New Habit',
+  'weight-goal': 'Add New Weight Goal',
+};
+
+const DONE: Record<FhQuickActionKind, string> = {
+  exercise: 'Exercise added',
+  expense: 'Expense added',
+  'muscle-group': 'Muscle group added',
+  habit: 'Habit created',
+  'weight-goal': 'Weight goal saved',
+};
+
+/** The five quick-action forms in one dialog. Every field is validated before anything is sent. */
+export const FhCreateModal = ({ kind, onClose, onCreated, muscleGroups = [] }: Props) => {
+  const { profile } = useProfile();
   const [name, setName] = useState('');
   const [cost, setCost] = useState('');
   const [category, setCategory] = useState('Supplement');
   const [bodyPart, setBodyPart] = useState('Upper');
+  const [groupId, setGroupId] = useState('');
   const [sets, setSets] = useState('3');
   const [reps, setReps] = useState('10');
   const [weight, setWeight] = useState('');
   const [initial, setInitial] = useState('');
   const [current, setCurrent] = useState('');
   const [target, setTarget] = useState('');
+  const [submitted, setSubmitted] = useState(false);
 
-  const titles: Record<FhQuickActionKind, string> = {
-    exercise: 'Add Exercise',
-    expense: 'Add New Expense',
-    'muscle-group': 'Add Muscle Group',
-    habit: 'Add New Habit',
-    'weight-goal': 'Add New Weight Goal',
-  };
-
-  const submit = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
+  const save = useMutation(
+    async () => {
       if (kind === 'exercise') {
-        await endpoints.fitnessHub.createExercise({
-          name: name.trim(),
-          muscle_group_id: null,
-          sets: Number(sets) || 3,
-          reps: Number(reps) || 10,
-          weight: Number(weight) || 0,
-          user_id: 1,
-        });
-      } else if (kind === 'expense') {
-        if (!name.trim() || !cost) throw new Error('Title and cost are required');
-        await endpoints.fitnessHub.createExpense({
-          title: name.trim(),
-          cost: Number(cost),
-          category,
-          date: new Date().toISOString().slice(0, 10),
-          user_id: 1,
-        });
-      } else if (kind === 'muscle-group') {
-        await endpoints.fitnessHub.createMuscleGroup({
-          name: name.trim(),
-          body_part: bodyPart,
-          sort_order: 99,
-          user_id: 1,
-        });
-      } else if (kind === 'habit') {
-        if (!name.trim()) throw new Error('Name is required');
-        await endpoints.habits.create({
-          name: name.trim(),
-          habit_type: 'good',
-          xp_reward: 30,
-          xp_penalty: 20,
-          frequency: 'daily',
-          target_count: 1,
-          user_id: 1,
-        });
-      } else if (kind === 'weight-goal') {
-        await endpoints.fitnessHub.updateWeightGoal(1, {
-          initial: Number(initial),
-          current: Number(current),
-          target: Number(target),
+        return endpoints.fitnessHub.createExercise({
+          name: name.trim(), muscle_group_id: groupId ? Number(groupId) : null, sets: Number(sets) || 3, reps: Number(reps) || 10, weight: Number(weight) || 0,
         });
       }
-      toast(`Created ${titles[kind]}! ✅`, 'success');
-      onCreated();
-      onClose();
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not create', 'error');
-    } finally {
-      setSaving(false);
-    }
+      if (kind === 'expense') return endpoints.fitnessHub.createExpense({ title: name.trim(), cost: Number(cost), category, date: localIso() });
+      if (kind === 'muscle-group') return endpoints.fitnessHub.createMuscleGroup({ name: name.trim(), body_part: bodyPart, sort_order: 99 });
+      if (kind === 'habit') {
+        return endpoints.habits.create({ name: name.trim(), habit_type: 'good', xp_reward: 30, xp_penalty: 20, frequency: 'daily', target_count: 1, user_id: 1 });
+      }
+      return endpoints.fitnessHub.updateWeightGoal(profile?.id ?? 1, { initial: Number(initial), current: Number(current), target: Number(target) });
+    },
+    { invalidate: kind === 'habit' ? [...FITNESS_KEYS, ['habits']] : FITNESS_KEYS, success: DONE[kind], error: "Couldn't save" },
+  );
+
+  const needsName = kind !== 'weight-goal';
+  const number = (v: string) => (v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+  const positive = (v: string) => (number(v) ?? 0) > 0;
+  const errors = {
+    name: needsName && !name.trim() ? 'Enter a name.' : undefined,
+    cost: kind === 'expense' && (number(cost) ?? -1) < 0 ? 'Enter the cost, 0 or more.' : undefined,
+    initial: kind === 'weight-goal' && !positive(initial) ? 'Enter your starting weight.' : undefined,
+    current: kind === 'weight-goal' && !positive(current) ? 'Enter your current weight.' : undefined,
+    target: kind === 'weight-goal' && !positive(target) ? 'Enter your target weight.' : undefined,
   };
+  const hasError = Object.values(errors).some(Boolean);
+
+  const submit = async () => {
+    if (save.isPending) return;
+    setSubmitted(true);
+    if (hasError) return;
+    const res = await save.mutate();
+    if (res.ok) { onCreated(); onClose(); }
+  };
+  const show = (k: keyof typeof errors) => (submitted ? errors[k] : undefined);
+  const placeholder = { expense: 'e.g. Whey Protein', 'muscle-group': 'e.g. Neck', habit: 'e.g. Morning Run', exercise: 'e.g. Squat', 'weight-goal': '' }[kind];
 
   return (
-    <Modal title={titles[kind]} onClose={onClose}>
-      <div style={{ minWidth: 330 }}>
-        <div className="fh-modal-body">
-          {(kind === 'exercise' || kind === 'expense' || kind === 'muscle-group' || kind === 'habit') && (
-            <div className="fh-field">
-              <label htmlFor="fh-name">Name</label>
-              <input
-                id="fh-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={
-                  kind === 'expense' ? 'e.g. Whey Protein' :
-                  kind === 'muscle-group' ? 'e.g. Neck' :
-                  kind === 'habit' ? 'e.g. Morning Run' :
-                  'e.g. Squat'
-                }
-                autoFocus
-                onKeyDown={(e) => { if (e.key === 'Enter') void submit(); if (e.key === 'Escape') onClose(); }}
-              />
+    <Dialog
+      open
+      title={TITLES[kind]}
+      onClose={onClose}
+      busy={save.isPending}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>Create</Button>
+        </>
+      }
+    >
+      <form className="fh-form" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+        {needsName && (
+          <Field label={kind === 'expense' ? 'Title' : 'Name'} required error={show('name')}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} autoFocus />
+          </Field>
+        )}
+        {kind === 'expense' && (
+          <>
+            <Field label="Cost ($)" required error={show('cost')}>
+              <Input type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} />
+            </Field>
+            <Field label="Category">
+              <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="Supplement">Supplement</option>
+                <option value="Equipment">Equipment</option>
+                <option value="Gym">Gym</option>
+              </Select>
+            </Field>
+          </>
+        )}
+        {kind === 'muscle-group' && (
+          <Field label="Body part">
+            <Select value={bodyPart} onChange={(e) => setBodyPart(e.target.value)}>
+              <option value="Upper">Upper</option>
+              <option value="Lower">Lower</option>
+            </Select>
+          </Field>
+        )}
+        {kind === 'exercise' && (
+          <>
+            {muscleGroups.length > 0 && (
+              <Field label="Muscle group" help="Without one the exercise only shows under All exercises.">
+                <Select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                  <option value="">None</option>
+                  {muscleGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </Select>
+              </Field>
+            )}
+            <div className="fh-form-row">
+              <Field label="Sets"><Input type="number" min={1} value={sets} onChange={(e) => setSets(e.target.value)} /></Field>
+              <Field label="Reps"><Input type="number" min={1} value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
+              <Field label="Weight (kg)"><Input type="number" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)} /></Field>
             </div>
-          )}
-
-          {kind === 'expense' && (
-            <>
-              <div className="fh-field">
-                <label htmlFor="fh-cost">Cost ($)</label>
-                <input id="fh-cost" type="number" min={0} step="0.01" value={cost} onChange={(e) => setCost(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-category">Category</label>
-                <select id="fh-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="Supplement">Supplement</option>
-                  <option value="Equipment">Equipment</option>
-                  <option value="Gym">Gym</option>
-                </select>
-              </div>
-            </>
-          )}
-
-          {kind === 'muscle-group' && (
-            <div className="fh-field">
-              <label htmlFor="fh-body-part">Body Part</label>
-              <select id="fh-body-part" value={bodyPart} onChange={(e) => setBodyPart(e.target.value)}>
-                <option value="Upper">Upper</option>
-                <option value="Lower">Lower</option>
-              </select>
-            </div>
-          )}
-
-          {kind === 'exercise' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
-              <div className="fh-field">
-                <label htmlFor="fh-sets">Sets</label>
-                <input id="fh-sets" type="number" min={1} value={sets} onChange={(e) => setSets(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-reps">Reps</label>
-                <input id="fh-reps" type="number" min={1} value={reps} onChange={(e) => setReps(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-weight">Weight (kg)</label>
-                <input id="fh-weight" type="number" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)} />
-              </div>
-            </div>
-          )}
-
-          {kind === 'weight-goal' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.5rem' }}>
-              <div className="fh-field">
-                <label htmlFor="fh-initial">Initial</label>
-                <input id="fh-initial" type="number" min={0} step="0.1" value={initial} onChange={(e) => setInitial(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-current">Current</label>
-                <input id="fh-current" type="number" min={0} step="0.1" value={current} onChange={(e) => setCurrent(e.target.value)} />
-              </div>
-              <div className="fh-field">
-                <label htmlFor="fh-target">Target</label>
-                <input id="fh-target" type="number" min={0} step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} />
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => void submit()}
-            disabled={saving || (kind === 'expense' && (!name.trim() || !cost)) || (kind === 'weight-goal' && (!initial || !current || !target))}
-          >
-            {saving ? 'Saving…' : 'Create'}
-          </button>
-        </div>
-      </div>
-    </Modal>
+          </>
+        )}
+        {kind === 'weight-goal' && (
+          <div className="fh-form-row">
+            <Field label="Initial (kg)" error={show('initial')}><Input type="number" min={0} step="0.1" value={initial} onChange={(e) => setInitial(e.target.value)} autoFocus /></Field>
+            <Field label="Current (kg)" error={show('current')}><Input type="number" min={0} step="0.1" value={current} onChange={(e) => setCurrent(e.target.value)} /></Field>
+            <Field label="Target (kg)" error={show('target')}><Input type="number" min={0} step="0.1" value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
+          </div>
+        )}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+      </form>
+    </Dialog>
   );
 };

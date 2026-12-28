@@ -1,5 +1,9 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Checkbox, SectionHeader } from '../../design/ui';
 import type { LifePlannerEvent, Reminder, Task } from '../../services/api';
 import { formatTime } from '../../utils/formatters';
+import './life.css';
 
 interface QuickTaskManagerProps {
   reminders: Reminder[];
@@ -10,80 +14,57 @@ interface QuickTaskManagerProps {
   onToggleEvent: (e: LifePlannerEvent) => void;
 }
 
-/** Middle row: three horizontal cards — Reminders, Mini To-Do, Events. */
-export const QuickTaskManager = ({
-  reminders, todos, events,
-  onToggleReminder, onToggleTodo, onToggleEvent,
-}: QuickTaskManagerProps) => (
-  <div className="quick-task-manager">
-    <div className="card quick-task-card">
-      <div className="qtc-title">⏰ Reminders</div>
-      {reminders.length === 0 && <div className="reminders-empty">No reminders</div>}
-      <div className="reminders-list">
-        {reminders.slice(0, 5).map((r) => (
-          <label key={r.id} className="reminder-row" style={{ cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={r.is_completed}
-              onChange={() => onToggleReminder(r)}
-              className="todo-checkbox"
-              aria-label={`Toggle reminder ${r.title}`}
-            />
-            <div className="reminder-body">
-              <div className="reminder-title" style={{ textDecoration: r.is_completed ? 'line-through' : 'none' }}>
-                {r.title}
-              </div>
-              {r.time && <div className="reminder-meta">at {formatTime(r.time)}</div>}
-            </div>
-          </label>
-        ))}
-      </div>
-    </div>
+const LIMIT = 5;
 
-    <div className="card quick-task-card">
-      <div className="qtc-title">✅ Mini To-Do</div>
-      {todos.length === 0 && <div className="mini-todo-empty">No tasks</div>}
-      <div className="mini-todo">
-        {todos.slice(0, 5).map((t) => (
-          <label key={t.id} className="todo-row">
-            <input
-              type="checkbox"
-              checked={t.status === 'Completed'}
-              onChange={() => onToggleTodo(t)}
-              className="todo-checkbox"
-              aria-label={`Toggle task ${t.title}`}
-            />
-            <span className={`todo-text${t.status === 'Completed' ? ' done' : ''}`}>{t.title}</span>
-          </label>
-        ))}
-      </div>
-    </div>
+interface CardProps {
+  title: string;
+  empty: string;
+  total: number;
+  more?: { to: string; label: string };
+  children: ReactNode;
+}
 
-    <div className="card quick-task-card">
-      <div className="qtc-title">📅 Today's Events</div>
-      {events.length === 0 && <div className="reminders-empty">No events today</div>}
-      <div className="reminders-list">
-        {events.slice(0, 5).map((e) => (
-          <label key={e.id} className="reminder-row" style={{ cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={e.is_completed}
-              onChange={() => onToggleEvent(e)}
-              className="todo-checkbox"
-              aria-label={`Toggle event ${e.title}`}
-            />
-            <div className="reminder-body">
-              <div className="reminder-title" style={{ textDecoration: e.is_completed ? 'line-through' : 'none' }}>
-                {e.title}
-              </div>
-              <div className="reminder-meta">
-                {e.time && <span>{formatTime(e.time)}</span>}
-                {e.location && <span>· {e.location}</span>}
-              </div>
-            </div>
-          </label>
-        ))}
-      </div>
-    </div>
+const Card = ({ title, empty, total, more, children }: CardProps) => (
+  <section className="lf-panel lf-quick" aria-label={title}>
+    <SectionHeader title={title} level={3} />
+    {total === 0 ? <p className="lf-muted">{empty}</p> : <ul className="lf-check-list">{children}</ul>}
+    {more && total > LIMIT && <Link className="lf-more" to={more.to}>{more.label} ({total - LIMIT} more)</Link>}
+  </section>
+);
+
+/** Middle row: three cards (reminders, tasks, today's events), each item a checkbox that writes through. */
+export const QuickTaskManager = ({ reminders, todos, events, onToggleReminder, onToggleTodo, onToggleEvent }: QuickTaskManagerProps) => (
+  <div className="lf-quick-row">
+    <Card title="Reminders" empty="No reminders" total={reminders.length}>
+      {reminders.slice(0, LIMIT).map((r) => (
+        <li key={r.id}>
+          <Checkbox
+            label={r.title}
+            description={r.time ? `at ${formatTime(r.time)}` : undefined}
+            checked={r.is_completed}
+            onChange={() => onToggleReminder(r)}
+          />
+        </li>
+      ))}
+    </Card>
+    <Card title="To-do" empty="No tasks" total={todos.length} more={{ to: '/tasks', label: 'All tasks' }}>
+      {todos.slice(0, LIMIT).map((t) => (
+        <li key={t.id}>
+          <Checkbox label={t.title} checked={t.status === 'Completed'} onChange={() => onToggleTodo(t)} />
+        </li>
+      ))}
+    </Card>
+    <Card title="Today's events" empty="No events today" total={events.length} more={{ to: '/calendar', label: 'Calendar' }}>
+      {events.slice(0, LIMIT).map((e) => (
+        <li key={e.id}>
+          <Checkbox
+            label={e.title}
+            description={[e.time ? formatTime(e.time) : null, e.location].filter(Boolean).join(' · ') || undefined}
+            checked={e.is_completed}
+            onChange={() => onToggleEvent(e)}
+          />
+        </li>
+      ))}
+    </Card>
   </div>
 );

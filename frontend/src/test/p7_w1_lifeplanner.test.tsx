@@ -1,18 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { LifePlannerDashboard } from '../pages/LifePlannerDashboard';
 import { endpoints } from '../services/api';
-
-vi.mock('../components/lifeplanner/DailyLogWidget', () => ({
-  DailyLogWidget: ({ onLogIn }: { onLogIn: () => void }) => <button onClick={onLogIn}>Log In Today</button>,
-}));
-vi.mock('../components/lifeplanner/MiniCalendar', () => ({ MiniCalendar: () => null }));
-vi.mock('../components/lifeplanner/LifeNavigationGrid', () => ({ LifeNavigationGrid: () => null }));
-vi.mock('../components/lifeplanner/RadarChartWidget', () => ({ RadarChartWidget: () => null }));
-vi.mock('../components/lifeplanner/QuickTaskManager', () => ({ QuickTaskManager: () => null }));
-vi.mock('../components/lifeplanner/LifeAreasGoals', () => ({ LifeAreasGoals: () => null }));
-vi.mock('../components/lifeplanner/EisenhowerMatrixWidget', () => ({ EisenhowerMatrixWidget: () => null }));
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -37,12 +27,9 @@ describe('FN-06 LifePlannerDashboard daily log', () => {
   });
 
   it('p7_life_planner_log_does_not_post_fixed_minutes', async () => {
-    render(
-      <MemoryRouter>
-        <LifePlannerDashboard />
-      </MemoryRouter>,
-    );
-    fireEvent.click(await screen.findByRole('button', { name: 'Log In Today' }));
+    // The "Log focus time" action lives in the hub header now, so render inside Page at the planner tab.
+    renderInHub(<LifePlannerDashboard />, { hub: 'life', tab: 'planner' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Log focus time' }));
 
     // Nothing is posted on the user's behalf: the form opens with the minutes empty.
     expect(endpoints.dailyLogs.create).not.toHaveBeenCalled();

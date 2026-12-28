@@ -1,79 +1,68 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { IconButton, SectionHeader } from '../../design/ui';
+import { ChevronLeft, ChevronRight } from '../../design/icons';
+import { useRequest } from '../../data/useRequest';
 import { endpoints } from '../../services/api';
+import './life.css';
 
 const DOW = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-function inSameDay(a: Date, b: Date): boolean {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-/** Compact month calendar with navigation arrows — Defect #44 fix: dots days
- * that have a daily note in the Second Brain (live from GET /kb/daily-notes)
- * in addition to highlighting today. */
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Compact Monday-first month grid. Days with a daily note in the Second Brain carry a dot AND the words "has a daily note". */
 export const MiniCalendar = () => {
   const [cursor, setCursor] = useState(() => new Date());
-  const [noteDates, setNoteDates] = useState<Set<string>>(new Set());
   const today = new Date();
-
-  useEffect(() => {
-    endpoints.kb.dailyNotes.today().then((d) => {
-      if (d?.date) setNoteDates(new Set([d.date]));
-    }).catch(() => {});
-  }, []);
+  // Decorative: a failed lookup just draws no dots (no retry button on a calendar).
+  const note = useRequest(['life-planner', 'daily-note-today'], () => endpoints.kb.dailyNotes.today());
+  const noteDate = note.data?.date ?? null;
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
-  const firstDay = new Date(year, month, 1);
-  const startOffset = (firstDay.getDay() + 6) % 7; // Monday-first
+  const startOffset = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const daysInPrev = new Date(year, month, 0).getDate();
-
-  const cells: { day: number; other: boolean; dateStr: string | null }[] = [];
-  for (let i = 0; i < startOffset; i++) {
-    const d = daysInPrev - startOffset + i + 1;
-    cells.push({ day: d, other: true, dateStr: null });
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-    cells.push({ day: d, other: false, dateStr });
-  }
-  while (cells.length % 7 !== 0) {
-    const idx = cells.length;
-    const d = idx - startOffset - daysInMonth + 1;
-    cells.push({ day: d, other: true, dateStr: null });
-  }
-
+  const total = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+  const cells = Array.from({ length: total }, (_, i) => new Date(year, month, i - startOffset + 1));
   const shift = (delta: number) => setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1));
+  const title = cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
   return (
-    <div className="card mini-calendar">
-      <div className="lp-section-title">Calendar</div>
-      <div className="mc-header">
-        <button type="button" className="mc-nav" onClick={() => shift(-1)} aria-label="Previous month">‹</button>
-        <div className="mc-title">
-          {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-        </div>
-        <button type="button" className="mc-nav" onClick={() => shift(1)} aria-label="Next month">›</button>
+    <section className="lf-panel lf-cal" aria-label="Calendar">
+      <SectionHeader title="Calendar" level={2} />
+      <div className="lf-cal-nav">
+        <IconButton size="sm" aria-label="Previous month" onClick={() => shift(-1)}><ChevronLeft size={16} /></IconButton>
+        <span className="lf-cal-title" aria-live="polite">{title}</span>
+        <IconButton size="sm" aria-label="Next month" onClick={() => shift(1)}><ChevronRight size={16} /></IconButton>
       </div>
-      <div className="mc-grid">
-        {DOW.map((d) => (
-          <div key={d} className="mc-dow">{d}</div>
-        ))}
-        {cells.map((c, i) => {
-          const hasNote = c.dateStr != null && noteDates.has(c.dateStr);
-          const realDate = c.other
-            ? (i < startOffset ? new Date(year, month - 1, c.day) : new Date(year, month + 1, c.day))
-            : new Date(year, month, c.day);
-          return (
-            <div
-              key={i}
-              className={`mc-day${c.other ? ' other' : ''}${inSameDay(realDate, today) ? ' today' : ''}${hasNote ? ' has-note' : ''}`}
-            >
-              {c.day}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      <table className="lf-cal-grid">
+        <caption className="ds-sr-only">{title}</caption>
+        <thead><tr>{DOW.map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
+        <tbody>
+          {Array.from({ length: total / 7 }, (_, w) => (
+            <tr key={w}>
+              {cells.slice(w * 7, w * 7 + 7).map((d) => {
+                const other = d.getMonth() !== month;
+                const isToday = sameDay(d, today);
+                const hasNote = noteDate !== null && iso(d) === noteDate;
+                return (
+                  <td
+                    key={d.getTime()}
+                    className={`lf-cal-day${other ? ' is-other' : ''}${isToday ? ' is-today' : ''}${hasNote ? ' has-note' : ''}`}
+                    aria-current={isToday ? 'date' : undefined}
+                  >
+                    {d.getDate()}
+                    {isToday && <span className="ds-sr-only"> (today)</span>}
+                    {hasNote && <span className="ds-sr-only"> has a daily note</span>}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 };

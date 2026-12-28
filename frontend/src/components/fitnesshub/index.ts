@@ -1,6 +1,5 @@
-export { FhHeader } from './FhHeader';
+export { FhStats } from './FhStats';
 export { FhQuickActions, type FhQuickActionKind } from './FhQuickActions';
-export { FhNavigation } from './FhNavigation';
 export { FhWeightGoal } from './FhWeightGoal';
 export { FhPRTracker } from './FhPRTracker';
 export { FhMembership } from './FhMembership';

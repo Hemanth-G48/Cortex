@@ -1,63 +1,49 @@
 import { useState, type FormEvent } from 'react';
+import { useMutation } from '../../data/useMutation';
+import { Button, Field, Input, Textarea } from '../../design/ui';
+import { Plus } from '../../design/icons';
 import { endpoints } from '../../services/api';
-import { useToast } from '../../hooks/useToast';
 
 interface InstitutionFormProps {
   onCreated: () => void;
 }
 
-/** Create-institution form (plan Phase 74). */
+/** Create-institution form (plan Phase 74). New institutions start as Pending until approved in the table. */
 export const InstitutionForm = ({ onCreated }: InstitutionFormProps) => {
-  const { toast } = useToast();
   const [name, setName] = useState('');
   const [shortName, setShortName] = useState('');
   const [description, setDescription] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [tried, setTried] = useState(false);
+  const create = useMutation(
+    (d: { name: string; short_name: string; description: string | null }) => endpoints.admin.createInstitution(d),
+    { success: (i) => `Institution “${i.name}” created`, error: "Couldn't create the institution" },
+  );
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !shortName.trim()) {
-      toast('Name and short name are required', 'warning');
-      return;
-    }
-    setSaving(true);
-    try {
-      await endpoints.admin.createInstitution({
-        name: name.trim(),
-        short_name: shortName.trim(),
-        description: description.trim() || null,
-      });
-      toast('Institution created', 'success');
-      setName('');
-      setShortName('');
-      setDescription('');
-      onCreated();
-    } catch {
-      toast('Could not create institution', 'error');
-    } finally {
-      setSaving(false);
-    }
+    setTried(true);
+    if (!name.trim() || !shortName.trim()) return;
+    const res = await create.mutate({ name: name.trim(), short_name: shortName.trim(), description: description.trim() || null });
+    if (!res.ok) return;
+    setName(''); setShortName(''); setDescription(''); setTried(false);
+    onCreated();
   };
 
   return (
-    <form className="card" onSubmit={(e) => void submit(e)} style={{ display: 'grid', gap: '0.75rem' }}>
-      <h3 style={{ fontSize: '0.9rem', marginBottom: 0 }}>Add institution</h3>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. National University of Science" aria-label="Institution name" required />
-      </label>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Short name</span>
-        <input value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="e.g. NUS" aria-label="Short name" required />
-      </label>
-      <label style={{ display: 'grid', gap: '0.3rem' }}>
-        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Description (optional)</span>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} aria-label="Description" />
-      </label>
+    <form className="st-form" onSubmit={(e) => void submit(e)} noValidate>
+      <div className="st-form-row is-narrow-first">
+        <Field label="Institution name" required error={tried && !name.trim() ? 'Enter the institution name.' : undefined}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. National University of Science" />
+        </Field>
+        <Field label="Short name" required error={tried && !shortName.trim() ? 'Enter a short name.' : undefined}>
+          <Input value={shortName} onChange={(e) => setShortName(e.target.value)} placeholder="e.g. NUS" />
+        </Field>
+      </div>
+      <Field label="Description (optional)">
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
+      </Field>
       <div>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
-          {saving ? 'Creating…' : '＋ Create'}
-        </button>
+        <Button type="submit" variant="primary" leadingIcon={<Plus size={16} />} loading={create.isPending}>Create institution</Button>
       </div>
     </form>
   );

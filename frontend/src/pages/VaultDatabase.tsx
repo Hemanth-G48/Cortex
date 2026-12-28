@@ -1,56 +1,45 @@
-import { useCallback, useEffect, useState } from 'react';
-import { VaultHeader } from '../components/vault';
+import { PageState } from '../app/PageState';
+import { useRequest } from '../data/useRequest';
+import { Skeleton, StatCard } from '../design/ui';
 import { DatabaseViewTable } from '../components/vault/DatabaseViewTable';
-import { EmptyState } from '../components/shared/EmptyState';
+import { SettingsSection } from '../components/settings/SettingsUi';
 import { endpoints, type DatabaseCounts, type DatabaseRow } from '../services/api';
 
-/** Vault Database page (Phase 57 stub — fleshed out in Phase 79). */
+/**
+ * Settings › Data: read-only view of the local database (table counts and rows).
+ * Header-less tab content: the Settings hub renders the page header.
+ */
 export const VaultDatabase = () => {
-  const [counts, setCounts] = useState<DatabaseCounts | null>(null);
-  const [rows, setRows] = useState<DatabaseRow[] | null>(null);
-  // A failed load is an error with Retry, never "Loading…" or an empty table (W3).
-  const [countsError, setCountsError] = useState(false);
-  const [rowsError, setRowsError] = useState(false);
-
-  const load = useCallback(() => {
-    setCountsError(false);
-    setRowsError(false);
-    endpoints.vault.database().then(setCounts).catch(() => setCountsError(true));
-    endpoints.vault.databaseRows().then(setRows).catch(() => setRowsError(true));
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const counts = useRequest<DatabaseCounts>(['vault', 'database'], () => endpoints.vault.database());
+  const rows = useRequest<DatabaseRow[]>(['vault', 'database', 'rows'], () => endpoints.vault.databaseRows());
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--vault-bg-main)', color: 'var(--vault-text-primary)' }}>
-      <VaultHeader title="Database" />
-      <div style={{ padding: 16 }}>
-        {countsError ? (
-          <EmptyState icon="⚠️" title="Could not load table counts" message="The database counts failed to load. Retry to try again." onRetry={load} />
-        ) : !counts && <div className="vault-muted">Loading…</div>}
-        {counts && (
-          <div className="vault-grid">
-            {Object.entries(counts).map(([table, count]) => (
-              <div key={table} className="vault-card">
-                <div className="vault-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>{table}</div>
-                <div className="vault-title" style={{ fontSize: 32 }}>{count}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        {rowsError ? (
-          <div style={{ marginTop: 24 }}>
-            <EmptyState icon="⚠️" title="Could not load rows" message="The database rows failed to load. Retry to try again." onRetry={load} />
-          </div>
-        ) : rows !== null && (
-          <div style={{ marginTop: 24 }}>
-            <h2>Rows</h2>
-            <DatabaseViewTable rows={rows} />
-          </div>
-        )}
+    <SettingsSection title="Database" description="A read-only look at what is stored on this machine: row counts per table and the rows themselves. Nothing here can be edited.">
+      <div className="ds-stack">
+        <PageState
+          request={counts}
+          what="table counts"
+          isEmpty={(d) => Object.keys(d).length === 0}
+          skeleton={<div className="st-db-counts"><Skeleton height="4.5rem" /><Skeleton height="4.5rem" /><Skeleton height="4.5rem" /></div>}
+          empty={{ title: 'No tables reported' }}
+        >
+          {(data) => (
+            <div className="st-db-counts">
+              {Object.entries(data).map(([table, count]) => <StatCard key={table} label={table} value={count} />)}
+            </div>
+          )}
+        </PageState>
+        <PageState
+          request={rows}
+          what="database rows"
+          skeleton={<Skeleton height="12rem" />}
+          empty={{ title: 'No rows yet', description: 'Rows appear here as soon as you add tasks, habits or goals.' }}
+        >
+          {(data) => <DatabaseViewTable rows={data} />}
+        </PageState>
       </div>
-    </div>
+    </SettingsSection>
   );
 };
+
+export default VaultDatabase;

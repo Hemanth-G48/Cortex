@@ -1,163 +1,118 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
+import { useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Page } from '../app/Page';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Button, Field, Select, Skeleton } from '../design/ui';
+import { CircleAlert, CircleCheck } from '../design/icons';
 import { useProfile } from '../hooks/useProfile';
-import { useToast } from '../hooks/useToast';
 import { endpoints } from '../services/api';
-import type { Institution, Program, EnrollmentSummary } from '../services/api';
-import { SkeletonCard } from '../components/shared/Skeleton';
+import type { EnrollmentSummary, Institution, Program } from '../services/api';
+import '../components/settings/settings-ui.css';
 
+/**
+ * Enrolment: choose the institution and program that drive the curriculum, materials and quiz progress.
+ * One focused form. It renders inside the app frame (the onboarding route is not yet outside the shell: CR-H1-2).
+ */
 export const CompleteProfile = () => {
   // Single-owner app: no auth gate — the profile is always the owner's.
-  const { loading: authLoading, refresh: refreshMe } = useProfile();
-  const { toast } = useToast();
+  const { refresh: refreshMe } = useProfile();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [institutions, setInstitutions] = useState<Institution[] | null>(null);
-  const [programs, setPrograms] = useState<Program[] | null>(null);
-  const [enrollment, setEnrollment] = useState<EnrollmentSummary | null>(null);
   const [instId, setInstId] = useState<number | null>(null);
   const [progId, setProgId] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [enrollmentError, setEnrollmentError] = useState(false);
-  // A failed programs load is an error with Retry, not "Loading programs…" forever.
-  const [programsError, setProgramsError] = useState(false);
+  const [tried, setTried] = useState(false);
 
-  const currentInstId = enrollment?.institution_id ?? null;
-  const currentProgId = enrollment?.program_id ?? null;
+  const institutions = useRequest<Institution[]>(['curriculum', 'institutions'], () => endpoints.curriculum.institutions());
+  // One request for the enrolment: the Overview badge and this page share the cache key.
+  const enrollment = useRequest<EnrollmentSummary>(['enrollment', 'summary'], () => endpoints.enrollment.summary(), { retry: false });
+  const current = enrollment.data ?? null;
+  const currentInstId = current?.institution_id ?? null;
+  const currentProgId = current?.program_id ?? null;
 
-  useEffect(() => {
-    endpoints.curriculum.institutions().then(setInstitutions).catch(() => toast('Could not load institutions', 'error'));
-    endpoints.enrollment.summary()
-      .then((s) => { setEnrollment(s); setEnrollmentError(false); })
-      .catch(() => setEnrollmentError(true));
-  }, [toast]);
+  // The institution whose programs are listed: the freshly picked one, or the current enrolment.
+  const target = instId ?? currentInstId;
+  const programs = useRequest<Program[]>(['curriculum', 'programs', target], () => endpoints.curriculum.programs(target as number), { enabled: target != null, retry: false });
 
-  const loadPrograms = useCallback((target: number) => {
-    setPrograms(null);
-    setProgramsError(false);
-    endpoints.curriculum.programs(target).then(setPrograms).catch(() => setProgramsError(true));
-  }, []);
+  const save = useMutation(
+    (d: { institution_id: number; program_id: number }) => endpoints.enrollment.update(d),
+    { invalidate: [['enrollment']], success: 'Enrollment saved', error: "Couldn't save your enrollment" },
+  );
 
-  useEffect(() => {
-    // Load programs for the freshly picked institution — or for the user's
-    // current enrollment when they arrive already enrolled.
-    const target = instId ?? currentInstId;
-    if (target == null) return;
-    setProgId(null);
-    loadPrograms(target);
-  }, [instId, currentInstId, loadPrograms]);
+  const selectedInstitution = useMemo(() => institutions.data?.find((i) => i.id === instId) ?? null, [institutions.data, instId]);
+  const instValue = instId ?? currentInstId;
+  // The enrolled program only applies until the user picks another institution.
+  const progValue = progId ?? (instId == null ? currentProgId : null);
 
-  const canSave = instId != null && progId != null;
-
-  const handleSave = async () => {
-    if (!canSave) return;
-    setSaving(true);
-    try {
-      await endpoints.enrollment.update({ institution_id: instId, program_id: progId });
-      await refreshMe();
-      toast('Enrollment saved', 'success');
-      navigate('/');
-    } catch {
-      toast('Could not save enrollment', 'error');
-    } finally {
-      setSaving(false);
-    }
+  const onSave = async () => {
+    setTried(true);
+    if (instValue == null || progValue == null) return;
+    const res = await save.mutate({ institution_id: instValue, program_id: progValue });
+    if (!res.ok) return;
+    await refreshMe();
+    navigate('/');
   };
-
-  const selectedInstitution = useMemo(() => institutions?.find((i) => i.id === instId) ?? null, [institutions, instId]);
-
-  if (authLoading) {
-    return (
-      <div className="page fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
-        <Header title="Complete Profile" />
-        <SkeletonCard />
-      </div>
-    );
-  }
+  const onCancel = () => { if (location.key === 'default') navigate('/'); else navigate(-1); };
 
   return (
-    <div className="page fade-in" style={{ maxWidth: 560, margin: '0 auto' }}>
-      <Header title="Complete Profile" />
-
-      {enrollmentError && (
-        <div className="notice notice-error" role="alert" style={{ marginBottom: '1rem' }}>
-          Could not load your current enrollment. You can still choose one below.
-        </div>
-      )}
-
-      {enrollment?.institution_name ? (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--success)' }}>
-          <div style={{ fontWeight: 600, marginBottom: '0.25rem' }}>Currently enrolled</div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-            {enrollment.institution_name} · {enrollment.program_name} · {enrollment.subjects.length} subjects
+    <Page title="Complete your profile" description="Choose your institution and program so Cortex can show your curriculum, materials and quiz progress.">
+      <div className="cp-card">
+        {enrollment.status === 'error' && (
+          <div className="st-result is-fail" role="alert">
+            <CircleAlert size={16} aria-hidden="true" />
+            <span>Could not load your current enrollment. You can still choose one below.</span>
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-            Pick a new institution/program below to switch.
+        )}
+        {current?.institution_name && (
+          <div className="cp-current" role="status">
+            <strong><CircleCheck size={16} aria-hidden="true" />Currently enrolled</strong>
+            <span>{current.institution_name} · {current.program_name} · {current.subjects.length} subjects</span>
+            <span className="st-muted">Pick a new institution or program below to switch.</span>
           </div>
-        </div>
-      ) : (
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-          Choose your institution and program so the dashboard can show your curriculum, materials and quiz progress.
-        </p>
-      )}
-
-      <div className="card" style={{ display: 'grid', gap: '1rem' }}>
-        <label style={{ display: 'grid', gap: '0.35rem' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Institution</span>
-          <select
-            aria-label="Institution"
-            value={instId ?? currentInstId ?? ''}
-            onChange={(e) => setInstId(e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">— Select institution —</option>
-            {institutions?.map((i) => (
-              <option key={i.id} value={i.id}>{i.name} ({i.short_name})</option>
-            ))}
-          </select>
-        </label>
-
-        <label style={{ display: 'grid', gap: '0.35rem' }}>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Program</span>
-          <select
-            aria-label="Program"
-            // The enrolled program only applies until the user picks another institution.
-            value={progId ?? (instId == null ? currentProgId : null) ?? ''}
-            onChange={(e) => setProgId(e.target.value ? Number(e.target.value) : null)}
-            disabled={!selectedInstitution && !currentInstId}
-          >
-            <option value="">{instId != null && programs === null && !programsError ? 'Loading programs…' : '— Select program —'}</option>
-            {programs?.map((p) => (
-              <option key={p.id} value={p.id}>{p.code ? `${p.name} (${p.code})` : p.name}</option>
-            ))}
-          </select>
-        </label>
-
-        {programsError && (
-          <p style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>
-            Could not load programs.{' '}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => { const target = instId ?? currentInstId; if (target != null) loadPrograms(target); }}
-            >
-              Retry
-            </button>
-          </p>
         )}
 
-        {instId != null && programs !== null && programs.length === 0 && (
-          <p style={{ fontSize: '0.75rem', color: 'var(--warning)' }}>No active programs for this institution yet.</p>
-        )}
+        <PageState
+          request={institutions}
+          what="institutions"
+          skeleton={<div className="st-form"><Skeleton height="3.5rem" /><Skeleton height="3.5rem" /></div>}
+          empty={{ title: 'No institutions available', description: 'Ask the owner account to add one under Settings › Curriculum admin.' }}
+        >
+          {(list) => (
+            <form className="st-form" noValidate onSubmit={(e) => { e.preventDefault(); void onSave(); }}>
+              <Field label="Institution" required error={tried && instValue == null ? 'Choose your institution.' : undefined}>
+                <Select aria-label="Institution" value={instValue ?? ''} onChange={(e) => { setInstId(e.target.value ? Number(e.target.value) : null); setProgId(null); }}>
+                  <option value="">— Select institution —</option>
+                  {list.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.short_name})</option>)}
+                </Select>
+              </Field>
 
-        <div className="modal-actions" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={() => void handleSave()} disabled={!canSave || saving}>
-            {saving ? 'Saving…' : 'Save enrollment'}
-          </button>
-        </div>
+              <Field label="Program" required error={tried && instValue != null && progValue == null ? 'Choose your program.' : undefined}>
+                <Select aria-label="Program" value={progValue ?? ''} onChange={(e) => setProgId(e.target.value ? Number(e.target.value) : null)} disabled={!selectedInstitution && currentInstId == null}>
+                  <option value="">{target != null && programs.status === 'loading' ? 'Loading programs…' : '— Select program —'}</option>
+                  {programs.data?.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.name} (${p.code})` : p.name}</option>)}
+                </Select>
+              </Field>
+
+              {programs.status === 'error' && (
+                <p className="st-inline" role="alert">
+                  <CircleAlert size={16} aria-hidden="true" />
+                  <span>Could not load programs.</span>
+                  <Button size="sm" variant="ghost" onClick={programs.reload}>Retry</Button>
+                </p>
+              )}
+              {target != null && programs.data?.length === 0 && <p className="st-muted" role="status">No active programs for this institution yet.</p>}
+
+              <div className="cp-actions">
+                <Button variant="ghost" onClick={onCancel} disabled={save.isPending}>Cancel</Button>
+                <Button variant="primary" type="submit" loading={save.isPending}>Save enrollment</Button>
+              </div>
+            </form>
+          )}
+        </PageState>
       </div>
-    </div>
+    </Page>
   );
 };
 

@@ -193,6 +193,17 @@ def _maybe_run_automations(session_factory: Callable) -> None:
             except Exception:  # noqa: BLE001 — one user's jobs must not kill the loop
                 db.rollback()
                 logger.exception("Automation pass failed for user %s", uid)
+        # P9-D: one scheduler tick on the same existing interval (§2.6): expire
+        # approvals, scan/dispatch events, cancel disabled work, start the next
+        # queued run, run due retries and prune retention (each phase isolated
+        # inside tick, so a failure here must not kill the loop either).
+        try:
+            from app.services.autonomy import scheduler as autonomy_scheduler
+
+            _retry_locked(db, lambda: autonomy_scheduler.tick(db))
+        except Exception:  # noqa: BLE001 — one bad tick must not kill the loop
+            db.rollback()
+            logger.exception("Automation scheduler tick failed")
         # Stamp the timer only after the pass completed (or was fully handled)
         # so a crash does not skip the next scheduled window.
         _auto_last_run = time.monotonic()

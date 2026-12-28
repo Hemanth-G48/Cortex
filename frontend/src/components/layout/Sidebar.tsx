@@ -1,117 +1,147 @@
-import { useEffect, useState } from 'react';
-import { NavLinks } from '../widgets/NavLinks';
-import { ThemeSwitcher } from '../shared/ThemeSwitcher';
-import { DigitalClock } from '../widgets/DigitalClock';
-import { ProgressBars } from '../widgets/ProgressBars';
-import { QuickActions } from '../widgets/QuickActions';
-import { GoalTracker } from '../widgets/GoalTracker';
-import { PerformanceWidget } from '../vault/PerformanceWidget';
-import { HabitStatistics } from '../vault/HabitStatistics';
-import { endpoints, type VaultSummary } from '../../services/api';
-import { useProfile } from '../../hooks/useProfile';
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { HUBS, SECTIONS } from '../../app/nav';
+import { activeHub } from '../../app/routeMeta';
+import { ChevronDown } from '../../design/icons';
+import { cx } from '../../design/ui';
+import { setSectionOpen, useSidebar } from '../../hooks/useSidebar';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { FALLBACK_ICON, HUB_ICONS } from './navIcons';
+import './shell.css';
 
-interface HabitStat {
-  habit: string;
-  records_this_month: number;
-  days_missed: number;
-  is_new_record: boolean;
-}
+/** Below this width the sidebar is always the icon rail (the saved preference is left alone). */
+export const RAIL_BREAKPOINT = '(max-width: 1100px)';
 
-export const Sidebar = () => {
-  // Single-owner app: the owner profile is always present — no login/logout.
-  const { profile: user } = useProfile();
-  const [summary, setSummary] = useState<VaultSummary | null>(null);
-  const [stats, setStats] = useState<HabitStat[]>([]);
-  const [streakGraph, setStreakGraph] = useState<{ date: string; streak_length: number }[]>([]);
-  // Defect #97 fix: poll vault jobs + health audit so the sidebar bell
-  // reflects running/failed reindex jobs and new health flags without reload.
-  const [jobCount, setJobCount] = useState(0);
-  const [healthScore, setHealthScore] = useState<number | null>(null);
+interface Tip { text: string; top: number; left: number }
 
-  useEffect(() => {
-    endpoints.vault.summary().then(setSummary).catch(() => {});
-    endpoints.habits.list().then((habits) => {
-      // One stats request per habit: the first habit's streak graph comes from the same response
-      // as its statistics (it used to be fetched twice).
-      Promise.all(
-        habits.slice(0, 4).map((h) =>
-          endpoints.habits.stats(h.id).then((s) => ({
-            stat: {
-              habit: h.name,
-              records_this_month: s.records_this_month,
-              days_missed: s.days_missed,
-              is_new_record: s.is_new_record,
-            },
-            graph: s.streak_graph,
-          })).catch(() => null), // one habit failing must not hide the others
-        ),
-      ).then((rows) => {
-        const ok = rows.filter((r): r is NonNullable<typeof r> => r !== null);
-        setStats(ok.map((r) => r.stat));
-        if (rows[0]) setStreakGraph(rows[0].graph);
-      });
-    }).catch(() => {});
+/**
+ * Primary navigation: 7 section groups, 20 hubs, one icon system. Collapsible to an icon rail (preference in
+ * `cortex.sidebar`), foldable groups, `aria-current` on the active hub, roving focus (Up/Down/Home/End; the
+ * active hub is the single Tab stop) and rail tooltips. Everything comes from `app/nav.ts`: no widgets, no requests.
+ */
+export function Sidebar() {
+  const { pathname } = useLocation();
+  const { collapsed, closed } = useSidebar();
+  const narrow = useMediaQuery(RAIL_BREAKPOINT);
+  const rail = collapsed || narrow;
+  const current = activeHub(pathname);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
 
-    // Initial load of jobs + health.
-    Promise.all([
-      endpoints.kb.jobs.list().then((j) => j.items.filter((x) => x.status === 'queued' || x.status === 'running').length),
-      endpoints.kb.health().then((h) => h.score).catch(() => null),
-    ]).then(([jobs, health]) => {
-      setJobCount(jobs);
-      setHealthScore(health);
-    }).catch(() => {});
+  const sections = SECTIONS.map((s) => ({ ...s, hubs: s.hubs.flatMap((id) => HUBS.filter((h) => h.id === id)) }));
+  const isOpen = (id: string) => rail || !closed.includes(id);
 
-    // Poll every 60s so the bell stays live.
-    const t = window.setInterval(() => {
-      // A failed poll keeps the last known values: it must not read as "0 jobs" (W3).
-      Promise.all([
-        endpoints.kb.jobs.list().then((j) => j.items.filter((x) => x.status === 'queued' || x.status === 'running').length).catch(() => null),
-        endpoints.kb.health().then((h) => h.score).catch(() => null),
-      ]).then(([jobs, health]) => {
-        if (jobs !== null) setJobCount(jobs);
-        if (health !== null) setHealthScore(health);
-      }).catch(() => {});
-    }, 60_000);
-    return () => window.clearInterval(t);
-  }, []);
+  // Focusable items in visual order: group heads (expanded mode only) and the links of open groups.
+  const ids: string[] = [];
+  for (const s of sections) {
+    if (!rail) ids.push(`sec:${s.id}`);
+    if (isOpen(s.id)) for (const h of s.hubs) ids.push(`hub:${h.id}`);
+  }
+  // The single Tab stop: the last focused item, else the active hub, else its group head, else the first item.
+  const sectionOfCurrent = current && sections.find((s) => s.hubs.some((h) => h.id === current.hub.id))?.id;
+  const stop = [cursor, current && `hub:${current.hub.id}`, sectionOfCurrent && `sec:${sectionOfCurrent}`].find((c): c is string => !!c && ids.includes(c)) ?? ids[0];
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') setTip(null);
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = Array.from(scrollRef.current?.querySelectorAll<HTMLElement>('[data-nav-id]') ?? []);
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const last = items.length - 1;
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? last : e.key === 'ArrowDown' ? Math.min(at + 1, last) : Math.max(at - 1, 0);
+    e.preventDefault();
+    items[next]?.focus();
+  };
+
+  const onFocus = (e: FocusEvent<HTMLElement>) => {
+    const id = (e.target as HTMLElement).dataset.navId;
+    if (id) setCursor(id);
+    if (rail && (e.target as HTMLElement).matches(':focus-visible')) showTip(e.target as HTMLElement);
+  };
+
+  const showTip = (el: HTMLElement) => {
+    const host = el.closest<HTMLElement>('[data-tip]');
+    if (!rail || !host) return setTip(null);
+    const r = host.getBoundingClientRect();
+    setTip({ text: host.dataset.tip ?? '', top: r.top + r.height / 2, left: r.right + 8 });
+  };
+  const onOver = (e: MouseEvent<HTMLElement>) => showTip(e.target as HTMLElement);
 
   return (
-    <aside className="sidebar">
-      <div className="sidebar-logo">🎓 Student OS</div>
-      {user && (
-        <div className="sidebar-user">
-          <span>{user.name}</span>
-        </div>
-      )}
-      <ThemeSwitcher />
-      <NavLinks />
-      <div className="sidebar-widgets">
-        {summary && (
-          <PerformanceWidget
-            date={new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-            overdueTasks={summary.overdue_tasks}
-            overdueLastWeek={summary.overdue_tasks}
-            streakGraph={streakGraph}
-          />
-        )}
-        {stats.length > 0 && <HabitStatistics stats={stats} />}
-        {jobCount > 0 && (
-          <div className="sidebar-widget" style={{ padding: '0.5rem 0.75rem', background: 'var(--warning-muted)', color: 'var(--warning)', borderRadius: 6, fontSize: '0.72rem', fontWeight: 600 }}
-            title="Active vault jobs (reindex / scan / health audit)">
-            ⚙️ {jobCount} vault job{jobCount !== 1 ? 's' : ''} running
-          </div>
-        )}
-        {healthScore != null && healthScore < 45 && (
-          <div className="sidebar-widget" style={{ padding: '0.5rem 0.75rem', background: 'var(--danger-muted)', color: 'var(--danger)', borderRadius: 6, fontSize: '0.72rem', fontWeight: 600 }}
-            title="Vault health audit score below 45 — consider running a rescan">
-            🩺 Vault health {Math.round(healthScore)}/100
-          </div>
-        )}
-        <GoalTracker />
-        <QuickActions />
-        <ProgressBars />
-        <DigitalClock />
+    <nav
+      className={cx('shell-sb', rail && 'is-rail')}
+      aria-label="Primary"
+      data-testid="sidebar"
+      data-collapsed={rail ? 'true' : 'false'}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      onBlur={() => setTip(null)}
+      onMouseOver={onOver}
+      onMouseLeave={() => setTip(null)}
+    >
+      <Link to="/" className="shell-sb-brand" aria-label="Cortex, go to Overview" data-tip="Cortex">
+        <span className="shell-sb-mark" aria-hidden="true">C</span>
+        <span className="shell-sb-name">Cortex</span>
+      </Link>
+
+      <div className="shell-sb-scroll" ref={scrollRef}>
+        {sections.map((s) => {
+          const open = isOpen(s.id);
+          const listId = `shell-sb-list-${s.id}`;
+          return (
+            <div className="shell-sb-section" key={s.id}>
+              {rail ? (
+                <hr className="shell-sb-sep" />
+              ) : (
+                <button
+                  type="button"
+                  className="shell-sb-head"
+                  aria-expanded={open}
+                  aria-controls={listId}
+                  data-nav-id={`sec:${s.id}`}
+                  tabIndex={stop === `sec:${s.id}` ? 0 : -1}
+                  onClick={() => setSectionOpen(s.id, !open)}
+                >
+                  <span>{s.label}</span>
+                  <ChevronDown size={12} aria-hidden="true" className="shell-sb-chevron" />
+                </button>
+              )}
+              {open && (
+                <ul id={listId} className="shell-sb-list" aria-label={rail ? s.label : undefined}>
+                  {s.hubs.map((h) => {
+                    const Icon = HUB_ICONS[h.id] ?? FALLBACK_ICON;
+                    const here = current?.hub.id === h.id;
+                    return (
+                      <li key={h.id}>
+                        <Link
+                          to={h.path}
+                          className={cx('shell-sb-link', here && 'is-active')}
+                          aria-current={here ? (current?.exact ? 'page' : 'true') : undefined}
+                          data-nav-id={`hub:${h.id}`}
+                          data-tip={h.label}
+                          tabIndex={stop === `hub:${h.id}` ? 0 : -1}
+                        >
+                          <Icon size={16} aria-hidden="true" className="shell-sb-icon" />
+                          <span className={rail ? 'ds-sr-only' : 'shell-sb-label'}>{h.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </aside>
+      {tip &&
+        createPortal(
+          <div role="tooltip" className="shell-tip" style={{ top: tip.top, left: tip.left }}>
+            {tip.text}
+          </div>,
+          document.body,
+        )}
+    </nav>
   );
-};
+}

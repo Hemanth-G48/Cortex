@@ -1,14 +1,17 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Sidebar } from '../components/layout/Sidebar';
+import { TopBar } from '../components/layout/TopBar';
+import { OfflineBanner } from '../components/layout/OfflineBanner';
+import { on } from '../data/events';
 import { AIChat } from '../components/AIChat';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { PageLoader } from '../components/shared/PageLoader';
 import { CrashFallback } from '../components/shared/CrashFallback';
-import { CommandPalette } from '../components/kb/CommandPalette';
+import { CommandPalette } from '../components/layout/CommandPalette';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { ShortcutModal } from '../components/ShortcutModal';
-import { QuickCapture } from '../components/QuickCapture';
+import { QuickCapture, type CaptureKind } from '../components/QuickCapture';
 import { InstallBanner } from '../components/InstallBanner';
 import { CalendarRuntime } from '../deeptutor/calendar/reminders/CalendarRuntime';
 import { isChunkLoadError } from '../utils/chunkErrors';
@@ -27,35 +30,38 @@ const routeCrashFallback = (error: Error, reset: () => void) => (
   </div>
 );
 
-/** Sidebar + main + global overlays. The sidebar/top bar redesign is C2; C1 keeps the old chrome. */
+/** Sidebar, top bar, page column and the global overlays (palette, quick capture, shortcut help). */
 export function AppShell() {
   const [shortcutOpen, setShortcutOpen] = useState(false);
-  const [captureOpen, setCaptureOpen] = useState(false);
+  const [capture, setCapture] = useState<{ open: boolean; kind?: CaptureKind }>({ open: false });
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const announcement = useRouteMeta();
 
-  // Global keyboard shortcuts: g+letter navigation, Ctrl+K AI chat, Ctrl+Shift+A quick capture, `?` help.
-  useKeyboardShortcuts({
-    onShortcutHelp: () => setShortcutOpen(true),
-    onQuickCapture: () => setCaptureOpen(true),
-  });
+  // Keys, the top bar, the palette and the menus all reach these overlays through the typed event bus.
+  useKeyboardShortcuts();
+  useEffect(() => on('shell:shortcuts', () => setShortcutOpen(true)), []);
+  useEffect(() => on('shell:capture', (d) => setCapture({ open: true, kind: d?.kind })), []);
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Sidebar />
-      <main id="main-content" tabIndex={-1} className="main-content">
-        <ErrorBoundary resetKey={`${pathname}?${params.get('tab') ?? ''}`} fallback={routeCrashFallback}>
-          <Suspense fallback={<PageLoader />}>
-            <AppRoutes />
-          </Suspense>
-        </ErrorBoundary>
-      </main>
+      <div className="shell-col">
+        <TopBar />
+        <OfflineBanner />
+        <main id="main-content" tabIndex={-1} className="main-content shell-main">
+          <ErrorBoundary resetKey={`${pathname}?${params.get('tab') ?? ''}`} fallback={routeCrashFallback}>
+            <Suspense fallback={<PageLoader />}>
+              <AppRoutes />
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
       <div role="status" aria-live="polite" className="ds-sr-only" data-testid="route-announcer">{announcement}</div>
       <AIChat />
       <CommandPalette />
-      <QuickCapture open={captureOpen} onOpenChange={setCaptureOpen} />
+      <QuickCapture open={capture.open} kind={capture.kind} onClose={() => setCapture({ open: false })} />
       <ShortcutModal open={shortcutOpen} onClose={() => setShortcutOpen(false)} />
       <InstallBanner />
       <CalendarRuntime />

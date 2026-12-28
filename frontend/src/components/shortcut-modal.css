@@ -1,0 +1,10 @@
+/* Keyboard help dialog (C2). Tokens only. */
+.sc { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-6); }
+@media (max-width: 720px) { .sc { grid-template-columns: 1fr; } }
+.sc-head { margin: var(--ds-space-3) 0 var(--ds-space-1); color: var(--ds-text-muted); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); letter-spacing: var(--ds-tracking-caps); text-transform: uppercase; }
+.sc section > .sc-head:first-child { margin-top: 0; }
+.sc-list { margin: 0; }
+.sc-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding: var(--ds-space-1) 0; border-bottom: 1px solid var(--ds-border); }
+.sc-label { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.sc-keys { display: flex; flex-shrink: 0; gap: var(--ds-space-1); margin: 0; }
+.sc kbd { min-width: 1.5rem; padding: 0 var(--ds-space-1); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface-sunken); color: var(--ds-text); font-family: var(--ds-font-sans); font-size: var(--ds-text-xs); line-height: 1.5; text-align: center; }

@@ -1,0 +1,6 @@
+/* Quick capture dialog layout (C2). Tokens only. */
+.qc { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.qc-row { display: flex; align-items: flex-end; gap: var(--ds-space-3); }
+.qc-row > .ds-field { flex: 1; min-width: 0; }
+.qc-today { margin-bottom: var(--ds-space-1); }
+.qc-warn { margin: 0; color: var(--ds-danger); font-size: var(--ds-text-sm); }

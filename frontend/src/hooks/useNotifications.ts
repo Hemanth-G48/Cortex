@@ -1,74 +1,49 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useRequest } from '../data/useRequest';
+import { useMutation } from '../data/useMutation';
 import { notificationApi, type AppNotification } from '../services/api';
 
-interface UseNotificationsReturn {
-  notifications: AppNotification[];
-  unread: number;
-  refresh: () => Promise<void>;
-  markRead: (id: number) => Promise<void>;
-  markAllRead: () => Promise<void>;
-  remove: (id: number) => Promise<void>;
-  clearAll: () => Promise<void>;
-}
+const KEY = ['notifications'] as const;
+/** Steady-state budget (FRONTEND_ARCHITECTURE 6.6): one list request a minute, none while the tab is hidden. */
+export const NOTIFICATION_POLL_MS = 60_000;
 
-export const useNotifications = (): UseNotificationsReturn => {
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [unread, setUnread] = useState(0);
+/**
+ * The owner's notifications through the request cache. `unread` is derived from the list (the endpoint returns
+ * every row), so the bell costs one request per poll instead of two. Mutations patch the cache first and roll
+ * back with an error toast if the server refuses.
+ */
+export const useNotifications = () => {
+  const list = useRequest<AppNotification[]>(KEY, () => notificationApi.list(), { pollMs: NOTIFICATION_POLL_MS, staleTime: 20_000 });
+  const notifications = list.data ?? [];
+  const unread = notifications.filter((n) => !n.read).length;
 
-  const refresh = useCallback(async () => {
-    try {
-      const [list, count] = await Promise.all([notificationApi.list(), notificationApi.unreadCount()]);
-      setNotifications(list);
-      setUnread(count.unread);
-    } catch {
-      /* silent */
-    }
-  }, []);
+  const markRead = useMutation((id: number) => notificationApi.markRead(id), {
+    optimistic: { key: KEY, update: (prev: AppNotification[], id: number) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)) },
+    error: "Couldn't mark it as read",
+  });
+  const markAllRead = useMutation(() => notificationApi.markAllRead(), {
+    optimistic: { key: KEY, update: (prev: AppNotification[]) => prev.map((n) => ({ ...n, read: true })) },
+    error: "Couldn't mark all as read",
+  });
+  const remove = useMutation((id: number) => notificationApi.remove(id), {
+    optimistic: { key: KEY, update: (prev: AppNotification[], id: number) => prev.filter((n) => n.id !== id) },
+    error: "Couldn't delete the notification",
+  });
+  const clearAll = useMutation(() => notificationApi.clearAll(), {
+    optimistic: { key: KEY, update: () => [] as AppNotification[] },
+    invalidate: [KEY],
+    success: 'Notifications cleared',
+    error: "Couldn't clear the notifications",
+  });
 
-  useEffect(() => {
-    void refresh();
-    const id = setInterval(() => void refresh(), 30_000);
-    return () => clearInterval(id);
-  }, [refresh]);
-
-  const markRead = useCallback(async (id: number) => {
-    try {
-      await notificationApi.markRead(id);
-      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-      setUnread((prev) => Math.max(0, prev - 1));
-    } catch {
-      /* silent */
-    }
-  }, []);
-
-  const markAllRead = useCallback(async () => {
-    try {
-      await notificationApi.markAllRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      setUnread(0);
-    } catch {
-      /* silent */
-    }
-  }, []);
-
-  const remove = useCallback(async (id: number) => {
-    try {
-      await notificationApi.remove(id);
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    } catch {
-      /* silent */
-    }
-  }, []);
-
-  const clearAll = useCallback(async () => {
-    try {
-      await notificationApi.clearAll();
-      setNotifications([]);
-      setUnread(0);
-    } catch {
-      /* silent */
-    }
-  }, []);
-
-  return { notifications, unread, refresh, markRead, markAllRead, remove, clearAll };
+  return {
+    notifications,
+    unread,
+    status: list.status,
+    error: list.error,
+    reload: list.reload,
+    markRead: markRead.mutate,
+    markAllRead: markAllRead.mutate,
+    remove: remove.mutate,
+    clearAll: clearAll.mutate,
+  };
 };

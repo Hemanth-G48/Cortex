@@ -1,85 +1,93 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toggleAIChat } from '../utils/aiChatBus';
+import { GO_SHORTCUTS } from '../app/shortcuts';
+import { emit } from '../data/events';
+import { toggleSidebar } from './useSidebar';
 
-// Navigation shortcuts: press `g` then a letter (within 600ms) to jump.
-export const SHORTCUTS: { key: string; label: string; path: string }[] = [
-  { key: 'gh', label: 'Go to Dashboard', path: '/' },
-  { key: 'ga', label: 'Go to Assignments', path: '/assignments' },
-  { key: 'gt', label: 'Go to Tasks', path: '/tasks' },
-  { key: 'gs', label: 'Go to Schedule', path: '/schedule' },
-  { key: 'gx', label: 'Go to Exams', path: '/exams' },
-  { key: 'gg', label: 'Go to Grades', path: '/grades' },
-  { key: 'gd', label: 'Go to Flashcards', path: '/flashcards' },
-  { key: 'gp', label: 'Go to Study Plans', path: '/study-plans' },
-  { key: 'gq', label: 'Go to AI Quiz', path: '/quiz' },
-  { key: 'gi', label: 'Import Syllabus', path: '/import' },
-  { key: 'gn', label: 'Go to Notes', path: '/notes' },
-  { key: 'gb', label: 'Go to Habits', path: '/habits' },
-  { key: 'gr', label: 'Go to Analytics', path: '/analytics' },
-  { key: 'gv', label: 'Go to Vault', path: '/vault' },
-];
-
-export const GLOBAL_SHORTCUTS = [
-  { key: 'Ctrl+K', label: 'Open AI Chat' },
-  { key: 'Ctrl+Shift+K', label: 'Global search' },
-  { key: 'Ctrl+Shift+A', label: 'Quick add assignment' },
-  { key: '?', label: 'Show this help' },
-];
+// Re-exported so older imports keep resolving; the map itself lives in app/shortcuts.ts.
+export { GO_SHORTCUTS, GLOBAL_SHORTCUTS } from '../app/shortcuts';
 
 interface Options {
+  /** Defaults to opening the shortcut dialog through the shell event. */
   onShortcutHelp?: () => void;
   onQuickCapture?: () => void;
 }
 
+const typing = (target: EventTarget | null): boolean => {
+  const el = target as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+};
+
+/**
+ * Global keys (map in app/shortcuts.ts). The command palette (Mod+K, Ctrl+Shift+K) and the Assistant (Mod+J) listen for
+ * their own chords next to their components.
+ *   Ctrl+Shift+A  quick capture (works while typing)
+ *   ?  help       [  sidebar      /  page search      g then a letter  go to
+ * Plain keys never fire while typing, while a modal dialog is open, or with Ctrl/Alt/Cmd held. The `g` buffer starts
+ * only on `g`, so a stray letter cannot swallow the next chord.
+ */
 export const useKeyboardShortcuts = ({ onShortcutHelp, onQuickCapture }: Options = {}) => {
   const navigate = useNavigate();
-  const sequenceRef = useRef('');
+  const pendingG = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cbRef = useRef({ onShortcutHelp, onQuickCapture });
   cbRef.current = { onShortcutHelp, onQuickCapture };
 
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const clearG = () => {
+      pendingG.current = false;
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
 
-      // Ctrl/Cmd-based globals. Ctrl+Shift+K is reserved for the global
-      // search palette (Phase 3, Idea 30) — only plain Ctrl+K toggles AI chat.
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key.toLowerCase() === 'k' && !e.shiftKey) {
-          e.preventDefault();
-          toggleAIChat();
-          return;
-        }
-        if (e.shiftKey && e.key.toLowerCase() === 'a') {
-          e.preventDefault();
-          cbRef.current.onQuickCapture?.();
-          return;
-        }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const modalOpen = !!document.querySelector('[aria-modal="true"]');
+
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+        if (modalOpen || (e.target as HTMLElement | null)?.closest?.('[data-shortcuts="off"]')) return;
+        e.preventDefault();
+        (cbRef.current.onQuickCapture ?? (() => emit('shell:capture', {})))();
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey || modalOpen || typing(e.target)) return;
 
-      // `?` opens the shortcut help. It is shift+/ on US layouts, so Shift is expected here.
+      // `?` is Shift+/ on US layouts, so Shift is expected here.
       if (e.key === '?') {
         e.preventDefault();
-        cbRef.current.onShortcutHelp?.();
+        clearG();
+        (cbRef.current.onShortcutHelp ?? (() => emit('shell:shortcuts')))();
+        return;
+      }
+      if (e.key === '[') {
+        e.preventDefault();
+        toggleSidebar();
+        return;
+      }
+      if (e.key === '/') {
+        // Only pages that mount a search field marked `data-page-search` get this key, so it is never a dead shortcut.
+        const field = document.querySelector<HTMLInputElement>('input[data-page-search]');
+        if (field) {
+          e.preventDefault();
+          field.focus();
+          field.select();
+        }
         return;
       }
 
       const key = e.key.toLowerCase();
       if (!/^[a-z]$/.test(key)) return;
 
-      sequenceRef.current += key;
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => {
-        sequenceRef.current = '';
-      }, 600);
-
-      const match = SHORTCUTS.find((s) => s.key === sequenceRef.current);
-      if (match) {
-        sequenceRef.current = '';
+      if (!pendingG.current) {
+        if (key !== 'g') return;
+        pendingG.current = true;
         if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(clearG, 600);
+        return;
+      }
+      clearG();
+      const match = GO_SHORTCUTS.find((s) => s.key === `g${key}`);
+      if (match) {
+        e.preventDefault();
         navigate(match.path);
       }
     };

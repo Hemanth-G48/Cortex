@@ -1,89 +1,61 @@
-import { useEffect, useState } from 'react';
-import { endpoints } from '../../services/api';
+import { useState } from 'react';
+import { Badge, EmptyState, SectionHeader } from '../../design/ui';
 import { MuscleDiagram } from './MuscleDiagram';
 import type { Exercise, MuscleGroupOverview } from '../../services/api';
 
 interface Props {
   groups: MuscleGroupOverview[];
+  /** Exercises by muscle group id (already loaded: expanding a card needs no request). */
+  exerciseByGroup: Record<number, Exercise[]>;
 }
 
-/** Row 3: Muscle-Group 3D grid (Phases 87-91) — 12 cards, click to expand exercises. */
-export const FhMuscleGroupGrid = ({ groups }: Props) => {
+/** Muscle groups: one button card per group; expanding shows that group's exercises. */
+export const FhMuscleGroupGrid = ({ groups, exerciseByGroup }: Props) => {
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [exercises, setExercises] = useState<Record<number, Exercise[]>>({});
-
-  useEffect(() => {
-    if (expanded === null || exercises[expanded]) return;
-    endpoints.fitnessHub.muscleGroupExercises(expanded)
-      .then((ex) => setExercises((prev) => ({ ...prev, [expanded]: ex })))
-      .catch(() => setExercises((prev) => ({ ...prev, [expanded]: [] })));
-  }, [expanded, exercises]);
 
   if (groups.length === 0) {
     return (
-      <section className="fh-row" id="muscles">
-        <div className="fh-section-title">Row 3 · Muscle-Group</div>
-        <div className="fh-empty">
-          <span className="fh-empty-icon" aria-hidden="true">💪</span>
-          <span className="fh-empty-title">No muscle groups</span>
-          <span>Seed the 12 muscle groups to see the anatomical grid.</span>
-        </div>
+      <section className="fh-row" id="muscles" aria-label="Muscle groups">
+        <SectionHeader title="Muscle groups" level={2} />
+        <EmptyState compact title="No muscle groups" description="Add a muscle group from Quick actions to browse exercises by target area." />
       </section>
     );
   }
 
   return (
-    <section className="fh-row" id="muscles">
-      <div className="fh-section-title">Row 3 · Muscle-Group</div>
-      <div className="fh-muscle-grid">
+    <section className="fh-row" id="muscles" aria-label="Muscle groups">
+      <SectionHeader title="Muscle groups" description="Select a group to see its exercises." level={2} />
+      <ul className="fh-muscle-grid">
         {groups.map((g) => {
-          const isOpen = expanded === g.id;
-          const list = exercises[g.id] ?? [];
+          const open = expanded === g.id;
+          const list = exerciseByGroup[g.id] ?? [];
           return (
-            <div
-              key={g.id}
-              className={`fh-muscle-card ${g.body_part.toLowerCase()}`}
-              onClick={() => setExpanded(isOpen ? null : g.id)}
-              role="button"
-              tabIndex={0}
-              aria-expanded={isOpen}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setExpanded(isOpen ? null : g.id);
-                }
-              }}
-            >
-              <div className="fh-muscle-svg-wrap" style={{ color: g.body_part === 'Lower' ? 'var(--fh-green)' : 'var(--fh-blue)' }}>
-                <MuscleDiagram muscle={g.name} />
-              </div>
-              <div className="fh-muscle-name">{g.name}</div>
-              <div className="fh-muscle-meta">
-                <span className={`fh-body-badge ${g.body_part.toLowerCase()}`}>{g.body_part}</span>
-                <span>Total Exercises: {g.exercise_count}</span>
-              </div>
-
-              {isOpen && (
+            <li key={g.id} className={`fh-muscle-card ${g.body_part.toLowerCase()}${open ? ' is-open' : ''}`}>
+              <button type="button" className="fh-muscle-toggle" aria-expanded={open} onClick={() => setExpanded(open ? null : g.id)}>
+                <span className="fh-muscle-svg-wrap" aria-hidden="true"><MuscleDiagram muscle={g.name} /></span>
+                <span className="fh-muscle-name">{g.name}</span>
+                <span className="fh-muscle-meta">
+                  <Badge tone={g.body_part === 'Lower' ? 'success' : 'info'} icon={false}>{g.body_part}</Badge>
+                  <span>Total Exercises: {g.exercise_count}</span>
+                </span>
+              </button>
+              {open && (
                 <div className="fh-muscle-expanded">
-                  <div className="fh-expand-title">Exercises</div>
                   {list.length === 0 ? (
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>No exercises yet.</div>
+                    <p className="fh-muted">No exercises yet.</p>
                   ) : (
                     <ul className="fh-expand-list">
                       {list.map((ex) => (
-                        <li key={ex.id}>
-                          <span>{ex.name}</span>
-                          <span className="fh-set-meta">{ex.sets}×{ex.reps} @ {ex.weight}kg</span>
-                        </li>
+                        <li key={ex.id}><span>{ex.name}</span><span className="fh-muted ds-tabular">{ex.sets}×{ex.reps} @ {ex.weight}kg</span></li>
                       ))}
                     </ul>
                   )}
                 </div>
               )}
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 };

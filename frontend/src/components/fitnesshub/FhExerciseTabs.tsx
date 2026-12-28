@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge, EmptyState, SectionHeader, Tabs } from '../../design/ui';
 import type { Exercise, MuscleGroupOverview } from '../../services/api';
 
 interface Props {
@@ -7,104 +8,66 @@ interface Props {
   exerciseByGroup: Record<number, Exercise[]>;
 }
 
-/** Row 5: Exercises (Phases 94-95, 97) — By Muscle group / All Exercises tabs. */
+/** Exercises: "By muscle group" or the flat "All exercises" list, each with its sets, reps and weight. */
 export const FhExerciseTabs = ({ groups, allExercises, exerciseByGroup }: Props) => {
-  const [tab, setTab] = useState<'by-muscle' | 'all'>('by-muscle');
+  const [view, setView] = useState<'by-muscle' | 'all'>('by-muscle');
 
   return (
-    <section className="fh-row" id="exercises">
-      <div className="fh-row-head">
-        <div>
-          <div className="fh-section-title">Row 5 · Exercises</div>
-          <div className="fh-tabs" role="tablist" aria-label="Exercise view">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'by-muscle'}
-              className={`fh-tab${tab === 'by-muscle' ? ' active' : ''}`}
-              onClick={() => setTab('by-muscle')}
-            >
-              By Muscle group
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'all'}
-              className={`fh-tab${tab === 'all' ? ' active' : ''}`}
-              onClick={() => setTab('all')}
-            >
-              All Exercises
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {tab === 'by-muscle' ? (
-        <div className="fh-exercise-grid">
-          {groups.length === 0 && (
-            <div className="fh-empty" style={{ gridColumn: '1 / -1' }}>
-              <span className="fh-empty-icon" aria-hidden="true">🏋️</span>
-              <span className="fh-empty-title">No muscle groups</span>
-              <span>Seed muscle groups to browse exercises by target area.</span>
-            </div>
-          )}
-          {groups.map((g) => {
-            const list = exerciseByGroup[g.id] ?? [];
-            return (
-              <div key={g.id} className="fh-exercise-card">
-                <div className="fh-exercise-head">
-                  <span className="fh-exercise-name">{g.name}</span>
-                  <span className={`fh-body-badge ${g.body_part.toLowerCase()}`}>{g.body_part}</span>
-                </div>
-                {list.length === 0 ? (
-                  <div className="fh-exercise-group">No exercises yet.</div>
-                ) : (
-                  <ul className="fh-set-list">
-                    {list.map((ex) => (
-                      <li key={ex.id}>
-                        <span className="fh-set-label">{ex.name}</span>
-                        <span className="fh-set-weight">
-                          {Array.from({ length: ex.sets }).map((_, si) => `Set ${si + 1}: ${ex.weight}kg`).join(' · ')}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </div>
+    <section className="fh-row" id="exercises" aria-label="Exercises">
+      <SectionHeader title="Exercises" level={2} />
+      <Tabs
+        label="Exercise view"
+        value={view}
+        onChange={(id) => setView(id as 'by-muscle' | 'all')}
+        items={[{ id: 'by-muscle', label: 'By muscle group' }, { id: 'all', label: 'All exercises' }]}
+      />
+      {view === 'by-muscle' ? (
+        groups.length === 0 ? (
+          <EmptyState compact title="No muscle groups" description="Add a muscle group to browse exercises by target area." />
+        ) : (
+          <ul className="fh-exercise-grid">
+            {groups.map((g) => {
+              const list = exerciseByGroup[g.id] ?? [];
+              return (
+                <li key={g.id} className="fh-exercise-card">
+                  <div className="fh-exercise-head">
+                    <h3 className="fh-exercise-name">{g.name}</h3>
+                    <Badge tone={g.body_part === 'Lower' ? 'success' : 'info'} icon={false}>{g.body_part}</Badge>
+                  </div>
+                  {list.length === 0 ? (
+                    <p className="fh-muted">No exercises yet.</p>
+                  ) : (
+                    <ul className="fh-set-list">
+                      {list.map((ex) => (
+                        <li key={ex.id}>
+                          <span className="fh-set-label">{ex.name}</span>
+                          <span className="fh-muted ds-tabular">{ex.sets} × {ex.reps} @ {ex.weight}kg</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : allExercises.length === 0 ? (
+        <EmptyState compact title="No exercises" description="Add exercises from Quick actions to populate this list." />
       ) : (
-        <div className="fh-exercise-grid">
-          {allExercises.length === 0 && (
-            <div className="fh-empty" style={{ gridColumn: '1 / -1' }}>
-              <span className="fh-empty-icon" aria-hidden="true">🏋️</span>
-              <span className="fh-empty-title">No exercises</span>
-              <span>Add exercises via Quick-Action to populate this grid.</span>
-            </div>
-          )}
+        <ul className="fh-exercise-grid">
           {allExercises.map((ex) => {
             const group = groups.find((g) => g.id === ex.muscle_group_id);
             return (
-              <div key={ex.id} className="fh-exercise-card">
+              <li key={ex.id} className="fh-exercise-card">
                 <div className="fh-exercise-head">
-                  <span className="fh-exercise-name">{ex.name}</span>
-                  {group && <span className="fh-exercise-group">{group.name}</span>}
+                  <h3 className="fh-exercise-name">{ex.name}</h3>
+                  {group && <Badge tone="neutral" icon={false}>{group.name}</Badge>}
                 </div>
-                <ul className="fh-set-list">
-                  {Array.from({ length: ex.sets }).map((_, si) => (
-                    <li key={si}>
-                      <span className="fh-set-label">Set {si + 1}</span>
-                      <span className="fh-set-weight">
-                        {ex.reps} reps @ {ex.weight}kg
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                <p className="fh-muted ds-tabular">{ex.sets} sets × {ex.reps} reps @ {ex.weight}kg</p>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </section>
   );

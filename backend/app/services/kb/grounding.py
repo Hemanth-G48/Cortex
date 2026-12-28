@@ -666,6 +666,15 @@ _ACHIEVEMENT_CLAIMS = (
     (re.compile(r"\bperfect (?:score|grade|marks?|attendance)\b", re.IGNORECASE), False),
     (re.compile(r"\bpercentile\b", re.IGNORECASE), False),
     (re.compile(r"\b(?:always|never)\b", re.IGNORECASE), True),
+    # Ranking and superlatives: "came second", "placed in the top", "ranked first", "best student".
+    (re.compile(r"\b(?:came|finished|placed|ranked)\s+(?:in\s+)?(?:the\s+)?"
+                r"(?:first|second|third|fourth|fifth|last|top|\d+(?:st|nd|rd|th))\b", re.IGNORECASE), True),
+    (re.compile(r"\b(?:best|top) student\b", re.IGNORECASE), True),
+    # Improvement and progress: "improved a lot", "much better", "progressed".
+    (re.compile(r"\bimproved (?:a lot|a great deal|greatly|significantly|much)\b|\bmuch better\b"
+                r"|\bprogress(?:ed|ing)\b", re.IGNORECASE), True),
+    # Certainty about an outcome: "certain to pass", "guaranteed to pass", "sure to pass".
+    (re.compile(r"\b(?:certain|guaranteed|sure) to (?:pass|succeed)\b", re.IGNORECASE), True),
 )
 _STUDENT_SUBJECT_RE = re.compile(r"\b(?:you|your|you're|you've|i|my|i'm|i've)\b", re.IGNORECASE)
 

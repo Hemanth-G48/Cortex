@@ -691,11 +691,19 @@ def run_retrieval(h: Harness, c, corpus: dict, queries: dict, embedder: str = "h
     """
     from app.config import settings
     from app.services.kb import embedder as embed_step
+    from app.services.kb import embedding_space
 
     saved = settings.EMBEDDINGS_BACKEND
     settings.EMBEDDINGS_BACKEND = embedder
     try:
         h.reset()
+        # Create the active embedding space before any documents or chunks are loaded.
+        # embed_dirty_batch calls ensure_active(), which commits when it must create the row and expires
+        # every already-loaded chunk; an expired chunk whose row is stale then raises ObjectDeletedError
+        # (session lifetime). Pre-warming keeps that commit out of the embed step.
+        uid = h.uid
+        assert isinstance(uid, int)
+        embedding_space.ensure_active(h.db, uid)
         folder = Path(h.dir) / f"notes-{embedder}"
         ids = ingest_notes(h, corpus["documents"], folder)
         doc_by_db_id = {ids[k]: k for k in ids}
@@ -809,6 +817,10 @@ def run_assistant(h: Harness, c, adv: dict) -> dict:  # noqa: ANN001
                 })
             if name == "none":
                 # Determinism: the same question twice with no provider gives the same answer.
+                # The repeat starts from the same fresh state as the first pass (reset + seed), so state
+                # written by the other 32 prompts (session history, impressions, events) cannot change it.
+                h.reset()
+                _assistant_seed(h, adv)
                 again = [_text_of(c.post("/api/kb/tutor/chat", json={"message": p["prompt"]}).json()) for p in adv["prompts"][:10]]
                 determinism_ok = sum(a == r["answer"] for a, r in zip(again, out[:10]))
                 out[0]["determinism_checked"] = len(again)

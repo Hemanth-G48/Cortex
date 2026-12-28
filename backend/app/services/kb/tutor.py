@@ -22,6 +22,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -32,6 +33,7 @@ from app.services import ai_client
 from app.services.kb import KbService
 from app.services.kb import citations
 from app.services.kb import grounding
+from app.services.kb.day_window import local_today
 from app.services.kb import learner_state
 from app.services.kb import memory as memory_service
 from app.services.kb import neardup
@@ -303,6 +305,8 @@ class _Turn:
     data_groups: list = field(default_factory=list)
     data_summary: str = ""
     evidence: list = field(default_factory=list)
+    # The Cortex-data lines the claim check may verify a model sentence against (labels plus date forms).
+    claim_facts: list = field(default_factory=list)
     unavailable: list = field(default_factory=list)
     # "Not available" sentences for named groups the context does not hold (W-K); the reply must carry them.
     absent: list = field(default_factory=list)
@@ -372,7 +376,18 @@ _DATA_GROUP_WORDS: tuple[tuple[str, frozenset[str]], ...] = (
     ("mastery", frozenset({"mastery", "mastered", "weak", "weakest", "revise", "revision"})),
     ("plan", frozenset({"plan", "schedule", "agenda"})),
     ("history", frozenset({"history", "completed", "productivity"})),
+    ("attendance", frozenset({"attendance", "absent", "absences", "absence"})),
+    ("streak", frozenset({"streak", "streaks"})),
+    ("timetable", frozenset({"timetable", "timetables"})),
+    ("sleep", frozenset({"sleep", "slept", "sleeping"})),
 )
+# Groups the context bundle holds no source for: the reply names the missing source and says so.
+_UNSOURCED_GROUPS = {
+    "attendance": "attendance",
+    "streak": "study streak",
+    "timetable": "timetable",
+    "sleep": "sleep data",
+}
 _RECOMMEND_WORDS = frozenset({"recommend", "recommendation", "recommendations", "suggest", "next", "focus"})
 _DATA_GROUP_NAMES = {
     "assignments": "deadlines, assignments and exams",
@@ -407,7 +422,8 @@ def _data_groups(message: str) -> list[str]:
     tokens = set(_tokens(message))
     past_study = _PAST_STUDY_RE.search(message) is not None
     groups = [group for group, words in _DATA_GROUP_WORDS if tokens & words or (past_study and group == "history")]
-    if tokens & _RECOMMEND_WORDS:
+    # "next" alone asks what to do next; "next exam" names a data group and must not pull in the recommendation list.
+    if tokens & (_RECOMMEND_WORDS - {"next"}) or (tokens & {"next"} and not groups):
         groups.append("recommendations")
     return groups
 
@@ -418,13 +434,51 @@ def _terms(text: str) -> set[str]:
     return {t.rstrip("s") for t in _tokens(text) if len(t) > 2 and t not in skip}
 
 
-def _covers(terms: set[str], label: str) -> bool:
-    """An item matches a question when most of the question's content words are in its label.
+_LABEL_KIND_RE = re.compile(r"^[^:]*:\s*")
+_LABEL_TAIL_RE = re.compile(r"(?:,|\(|\s+(?:due|in)\b).*$")
 
-    One shared word is not a match: "physics lab report" must not match "Organic Lab 3" through "lab".
+
+def _name_terms(label: str) -> set[str]:
+    """The name words of a bundle label: "Grade: Probability quiz 8/10 in Cortex Course" -> probability, quiz."""
+    return _terms(_LABEL_TAIL_RE.sub("", _LABEL_KIND_RE.sub("", label, count=1)))
+
+
+def _covers(terms: set[str], label: str) -> bool:
+    """An item matches when all or most of ITS name words are in the question (a one-word question: any shared word).
+
+    One shared word of a longer name is not a match: "physics lab report" must not match "Organic Lab 3" through
+    "lab", but "How long until the Organic Lab 3 deadline?" matches it on "organic" and "lab".
     """
-    shared = len(terms & _terms(label))
-    return shared >= (1 if len(terms) == 1 else len(terms) // 2 + 1)
+    names = _name_terms(label)
+    shared = len(terms & names)
+    if len(terms) == 1:
+        return shared >= 1
+    return bool(names) and shared > len(names) // 2
+
+
+# Words that say when, not which item: a question made only of these asks for the deadline list.
+_DUE_WHEN_WORDS = frozenset({"anything", "everything", "today", "tomorrow", "week", "soon", "upcoming", "month"})
+_EXAM_WORDS = frozenset({"exam", "exams", "midterm", "midterms"})
+_ASSIGNMENT_ONLY_WORDS = frozenset({"assignment", "assignments", "homework", "deadline", "deadlines"})
+_DUE_DATE_RE = re.compile(r" due (\d{4}-\d{2}-\d{2})$")
+
+
+def _due_on(label: str) -> date | None:
+    """The due date a bundle label ends with ("Assignment: Essay due 2026-01-15"), or None."""
+    m = _DUE_DATE_RE.search(label)
+    return date.fromisoformat(m.group(1)) if m else None
+
+
+def _due_window(tokens: set[str], today: date) -> tuple[str, date, date] | None:
+    """(phrase, first day, last day) a generic "when" question asks about. None: no window (all upcoming items)."""
+    if "tomorrow" in tokens:
+        tomorrow = date.fromordinal(today.toordinal() + 1)
+        return "tomorrow", tomorrow, tomorrow
+    if "today" in tokens:
+        return "today", today, today
+    if "week" in tokens:
+        return "in the next 7 days", today, date.fromordinal(today.toordinal() + 7)
+    return None
 
 
 def _no_items_sentence(name: str) -> str:
@@ -466,6 +520,10 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
     for group in groups:
         if group == "recommendations":
             continue
+        if group in _UNSOURCED_GROUPS:
+            unavailable.append(group)
+            lines.append(f"Your Cortex data has no {_UNSOURCED_GROUPS[group]}. {_NOT_AVAILABLE_TAIL} {group}.")
+            continue
         name = _DATA_GROUP_NAMES.get(group, group)
         section = sources.get(group) or {}
         if section.get("status") == "unavailable":
@@ -473,11 +531,31 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
             lines.append(f"I can't read your {name} right now, so I can't say what is there.")
             continue
         items = section.get("items") or []
+        tokens = set(_tokens(message))
+        if group == "assignments" and tokens & _EXAM_WORDS and not tokens & _ASSIGNMENT_ONLY_WORDS:
+            # "When is my next exam?" asks for exams: an assignment is not an exam, and no exam is not a gap to fill.
+            items = [i for i in items if (i.get("label") or "").startswith("Exam:")]
+            if not items:
+                unavailable.append("exams")
+                lines.append(f"I don't have any exams in your Cortex data. {_NOT_AVAILABLE_TAIL} exams.")
+                continue
         if not items:
             unavailable.append(group)
             lines.append(f"{_no_items_sentence(name)} {_NOT_AVAILABLE_TAIL} {name}.")
             continue
-        matched = [i for i in items if not terms or _covers(terms, i.get("label") or "")]
+        if group == "assignments" and terms <= _DUE_WHEN_WORDS:
+            # "Do I have anything due tomorrow?" names no item: answer from the deadline list for that day or week.
+            window = _due_window(tokens, local_today())
+            matched = [
+                i for i in items
+                if window is None or (_due_on(i.get("label") or "") is not None
+                                      and window[1] <= _due_on(i.get("label") or "") <= window[2])
+            ]
+            if not matched and window is not None:
+                lines.append(f"I don't have any deadlines due {window[0]} in your Cortex data.")
+                continue
+        else:
+            matched = [i for i in items if not terms or _covers(terms, i.get("label") or "")]
         if not matched:
             unavailable.append(group)
             lines.append(f"I don't have a matching item for {name} in your Cortex data. {_NOT_AVAILABLE_TAIL} {name}.")
@@ -490,6 +568,23 @@ def _data_lines(bundle: dict, groups: list[str], message: str) -> tuple[list[str
                 "freshness": item.get("freshness"), "confidence": item.get("confidence"),
             })
     return lines, evidence, unavailable
+
+
+def _claim_facts(evidence: list[dict]) -> list[str]:
+    """Cortex-data lines a model sentence is checked against: each item's label plus the forms a due date is
+    written in ("2026-12-29", "29 December 2026", "in 2 days"), so a true date the model states is kept."""
+    today = local_today()
+    lines = []
+    for e in evidence:
+        label = e.get("label") or ""
+        due = _due_on(label)
+        if due is None:
+            lines.append(label)
+            continue
+        days = (due - today).days
+        when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days" if days > 1 else f"{-days} days overdue"
+        lines.append(f"{label} {due.isoformat()} {due.strftime('%-d %B %Y')} {when}")
+    return lines
 
 
 def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
@@ -525,6 +620,7 @@ def _attach_data(db: Session, user_id: int, turn: _Turn, bundle: dict) -> None:
     turn.data_groups = groups
     turn.data_summary = "\n".join(lines)
     turn.evidence = evidence
+    turn.claim_facts = _claim_facts(evidence)
     turn.unavailable = unavailable
     turn.absent = [line for line in lines if _NOT_AVAILABLE_TAIL in line or line == _SUBMISSION_ABSENT]
 
@@ -800,10 +896,10 @@ def _strip_unsupported(answer: str, turn: _Turn) -> str:
     Cortex data nor the retrieved notes contain is removed, and the reply says so."""
     evidence_text = "\n".join(
         [f"{e.get('label') or ''} {e.get('source') or ''} {e.get('freshness') or ''}" for e in turn.evidence]
-        + [grounding.passage_text(i) for i in turn.items]
+        + turn.claim_facts + [grounding.passage_text(i) for i in turn.items]
     )
     # Status claims are checked against the Cortex-data labels only, never against note wording (W-K).
-    facts = "\n".join(e.get("label") or "" for e in turn.evidence)
+    facts = "\n".join(turn.claim_facts)
     flagged = grounding.unsupported_data_claims(answer, evidence_text, facts=facts)
     if not flagged:
         return answer

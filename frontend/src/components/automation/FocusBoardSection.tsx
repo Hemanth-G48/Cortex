@@ -3,6 +3,7 @@ import { Badge, Button, SectionHeader } from '../../design/ui';
 import { PageState } from '../../app/PageState';
 import type { UseRequestResult } from '../../data/useRequest';
 import type { FocusBoard } from '../../services/api';
+import { plural } from '../../utils/insights';
 import './automation.css';
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -51,7 +52,7 @@ export function FocusBoardSection({ request, startingId, onStart }: Props) {
                   {r.subject_readiness && (
                     <span className="au-row-meta">
                       Readiness {pct(r.subject_readiness.readiness)}
-                      {r.subject_readiness.exam_days_until != null && <> · exam in {r.subject_readiness.exam_days_until} days</>}
+                      {r.subject_readiness.exam_days_until != null && <> · exam in {plural(r.subject_readiness.exam_days_until, 'day')}</>}
                       {r.subject_readiness.at_risk && <> · at risk</>}
                     </span>
                   )}

@@ -11,6 +11,7 @@ import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import type { Habit } from '../services/api';
 import { useHabits } from '../components/habits/habitData';
+import { plural } from '../utils/insights';
 import '../components/habits/habits.css';
 
 const BTN = 'ds-btn ds-btn-secondary ds-btn-md';
@@ -119,7 +120,7 @@ const ReportDetail = ({ habitId }: { habitId: number }) => {
                   <section className="hb-panel">
                     <ChartContainer
                       title="30-Day Streak Graph"
-                      summary={`Streak length over the last ${graph.length} days; it is ${graph[graph.length - 1].streak_length} today.`}
+                      summary={`Streak length over the last ${plural(graph.length, 'day')}; it is ${graph[graph.length - 1].streak_length} today.`}
                       height={220}
                     >
                       <ResponsiveContainer width="100%" height="100%">
@@ -150,7 +151,7 @@ const ReportDetail = ({ habitId }: { habitId: number }) => {
                         </li>
                       ))}
                     </ul>
-                    <p className="hb-heat-legend">{logged} logged days in the last 30 · filled squares are days you logged it</p>
+                    <p className="hb-heat-legend">{plural(logged, 'logged day')} in the last 30 · filled squares are days you logged it</p>
                   </section>
                 )}
               </div>

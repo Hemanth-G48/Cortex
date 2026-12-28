@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { HeatmapDay } from '../../services/api';
-import { mondayKey, weekdayIndex } from '../../utils/insights';
+import { mondayKey, plural, weekdayIndex } from '../../utils/insights';
 import '../shared/insights.css';
 
 interface StudyHeatmapProps {
@@ -61,9 +61,9 @@ export const StudyHeatmap = ({ days, habitDays, noteDays }: StudyHeatmapProps) =
       </div>
       <div className="ig-heat-foot">
         <span>
-          {activeDays} active days · {totalMinutes} min total
-          {habitDays && habitDays.size > 0 ? ` · ${habitDays.size} habit-log days` : ''}
-          {noteDays && noteDays.size > 0 ? ` · ${noteDays.size} daily notes (today only)` : ''}
+          {plural(activeDays, 'active day')} · {totalMinutes} min total
+          {habitDays && habitDays.size > 0 ? ` · ${plural(habitDays.size, 'habit-log day')}` : ''}
+          {noteDays && noteDays.size > 0 ? ` · ${plural(noteDays.size, 'daily note')} (today only)` : ''}
         </span>
         <span className="ig-heat-legend">
           Less

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { WeeklyFocus } from '../../services/api';
-import { fmtMinutes, shortDate } from '../../utils/insights';
+import { fmtMinutes, plural, shortDate } from '../../utils/insights';
 import '../shared/insights.css';
 
 interface TimeTrackerBarsProps {
@@ -29,7 +29,7 @@ export const TimeTrackerBars = ({ data }: TimeTrackerBarsProps) => {
         ))}
       </div>
       <p className="ig-muted ig-small">
-        {total} minutes of focused work across {data.filter((d) => d.minutes > 0).length} active weeks
+        {total} minutes of focused work across {plural(data.filter((d) => d.minutes > 0).length, 'active week')}
       </p>
     </div>
   );

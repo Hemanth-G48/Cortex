@@ -17,16 +17,20 @@ export const ShortcutModal = ({ open, onClose }: Props) => (
     footer={<Button variant="primary" onClick={onClose}>Close</Button>}
   >
     <div className="sc">
-      <section aria-labelledby="sc-global">
-        <h3 id="sc-global" className="sc-head">Anywhere</h3>
-        <dl className="sc-list">
-          {GLOBAL_SHORTCUTS.map((b) => <Row key={b.keys} keys={showKeys(b.keys)} label={b.label} />)}
-        </dl>
-        <h3 className="sc-head">On a page</h3>
-        <dl className="sc-list">
-          {PAGE_SHORTCUTS.map((b) => <Row key={b.keys} keys={b.keys} label={b.label} />)}
-        </dl>
-      </section>
+      <div className="sc-top">
+        <section aria-labelledby="sc-global">
+          <h3 id="sc-global" className="sc-head">Anywhere</h3>
+          <dl className="sc-list">
+            {GLOBAL_SHORTCUTS.map((b) => <Row key={b.keys} keys={showKeys(b.keys)} label={b.label} />)}
+          </dl>
+        </section>
+        <section aria-labelledby="sc-page">
+          <h3 id="sc-page" className="sc-head">On a page</h3>
+          <dl className="sc-list">
+            {PAGE_SHORTCUTS.map((b) => <Row key={b.keys} keys={b.keys} label={b.label} />)}
+          </dl>
+        </section>
+      </div>
       <section aria-labelledby="sc-go">
         <h3 id="sc-go" className="sc-head">Go to: press <kbd>g</kbd>, then a letter</h3>
         <dl className="sc-list sc-go">

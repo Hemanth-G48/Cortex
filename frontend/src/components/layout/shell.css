@@ -68,8 +68,8 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  height: 1.5rem;
-  margin-top: var(--ds-space-1);
+  height: 1.375rem;
+  margin-top: 2px;
   padding: 0 var(--ds-space-2);
   border: 0;
   border-radius: var(--ds-radius-sm);
@@ -92,7 +92,7 @@
   display: flex;
   align-items: center;
   gap: var(--ds-space-2);
-  height: 1.75rem;
+  height: 1.625rem; /* 20 rows + 7 heads + brand fit 768px without scrolling */
   padding: 0 var(--ds-space-2);
   border-radius: var(--ds-radius-md);
   color: var(--ds-text-secondary);

@@ -137,7 +137,7 @@ export function Sidebar() {
       </div>
       {tip &&
         createPortal(
-          <div role="tooltip" className="shell-tip" style={{ top: tip.top, left: tip.left }}>
+          <div role="tooltip" className="ds-tooltip shell-tip" style={{ top: tip.top, left: tip.left }}>
             {tip.text}
           </div>,
           document.body,

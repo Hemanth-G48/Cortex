@@ -49,9 +49,12 @@ export function QuickCapture({ open, kind, onClose }: Props) {
     setTouched(false);
   }, [open, kind]);
 
+  // The Dialog focuses its first control (the tab); the title field is where typing starts.
   useEffect(() => {
-    if (open) titleRef.current?.focus();
-  }, [open, tab]);
+    if (!open) return;
+    const t = window.setTimeout(() => titleRef.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [open]);
 
   const reset = () => {
     setTitle('');

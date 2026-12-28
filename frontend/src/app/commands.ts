@@ -36,6 +36,8 @@ export interface Command {
   needsNetwork?: boolean;
   /** Only offered when the query is not empty (it acts on the query). */
   needsQuery?: boolean;
+  /** Takes the typed text as its input, so it is offered for ANY query (listed after the real matches). */
+  actsOnQuery?: boolean;
   run: (ctx: CommandCtx) => void;
 }
 
@@ -75,8 +77,8 @@ export function buildCommands(env: CommandEnv): Command[] {
     { id: 'new:task', title: 'New task', group: 'Create', icon: Plus, keywords: 'add todo capture', hint: showKeys('Ctrl+Shift+A'), run: () => emit('shell:capture', { kind: 'task' }) },
     { id: 'new:assignment', title: 'New assignment', group: 'Create', icon: Plus, keywords: 'add homework capture', run: () => emit('shell:capture', { kind: 'assignment' }) },
     { id: 'new:note', title: 'New note', group: 'Create', icon: Plus, keywords: 'add write capture', run: () => emit('shell:capture', { kind: 'note' }) },
-    { id: 'ai:ask', title: 'Ask the Assistant', group: 'Assistant', icon: Sparkles, keywords: 'ai chat question', hint: showKeys('Mod+J'), needsNetwork: true, run: ({ query }) => openAIChat(query || undefined) },
-    { id: 'search:vault', title: 'Search the vault for this text', group: 'Assistant', icon: Search, keywords: 'deep knowledge base notes', needsNetwork: true, needsQuery: true, run: ({ navigate, query }) => navigate(`/knowledge-base?tab=search&q=${encodeURIComponent(query)}`) },
+    { id: 'ai:ask', title: 'Ask the Assistant', group: 'Assistant', icon: Sparkles, keywords: 'ai chat question', hint: showKeys('Mod+J'), needsNetwork: true, actsOnQuery: true, run: ({ query }) => openAIChat(query || undefined) },
+    { id: 'search:vault', title: 'Search the vault for this text', group: 'Assistant', icon: Search, keywords: 'deep knowledge base notes', needsNetwork: true, needsQuery: true, actsOnQuery: true, run: ({ navigate, query }) => navigate(`/knowledge-base?tab=search&q=${encodeURIComponent(query)}`) },
     { id: 'theme:light', title: 'Theme: light', group: 'Appearance', icon: Sun, keywords: 'appearance mode', run: () => setThemePref('light') },
     { id: 'theme:dark', title: 'Theme: dark', group: 'Appearance', icon: Moon, keywords: 'appearance mode night', run: () => setThemePref('dark') },
     { id: 'theme:system', title: 'Theme: match system', group: 'Appearance', icon: Monitor, keywords: 'appearance mode auto', run: () => setThemePref('system') },
@@ -104,9 +106,9 @@ export function filterCommands(all: Command[], query: string, online: boolean): 
   const q = query.trim();
   return all
     .filter((c) => (online || !c.needsNetwork) && (!c.needsQuery || q))
-    .map((c) => ({ c, s: scoreCommand(c, q) }))
+    // A command that takes the typed text as input matches any query, but ranks below a real title match.
+    .map((c) => ({ c, s: scoreCommand(c, q) || (c.actsOnQuery && q ? 0.5 : 0) }))
     .filter((x) => x.s > 0)
-    // "Search the vault" / "Ask" act on the query: keep them after real matches, before nothing.
     .sort((a, b) => b.s - a.s)
     .map((x) => x.c);
 }

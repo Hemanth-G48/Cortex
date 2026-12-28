@@ -19,7 +19,7 @@ export interface GoBinding {
 
 export const GLOBAL_SHORTCUTS: Binding[] = [
   { keys: 'Mod+K', label: 'Command palette: jump to a page, search, run a command' },
-  { keys: 'Ctrl+Shift+K', label: 'Command palette (second binding, kept from the old shortcut)' },
+  { keys: 'Ctrl+Shift+K', label: 'Command palette (alternate binding)' },
   { keys: 'Mod+J', label: 'Open or close the Assistant' },
   { keys: 'Ctrl+Shift+A', label: 'Quick capture: task, assignment or note' },
 ];

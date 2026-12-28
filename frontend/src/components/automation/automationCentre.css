@@ -43,6 +43,12 @@
 .ac-verify-line { overflow-wrap: anywhere; }
 .ac-refusal { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); border: 1px solid var(--ds-danger-border); background: var(--ds-danger-subtle); color: var(--ds-text); border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); }
 .ac-steps { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
+.ac-step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
+.ac-step { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-3); background: var(--ds-surface-sunken); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); min-width: 0; }
+.ac-step-head { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; min-width: 0; }
+.ac-step-ord { font-size: var(--ds-text-xs); color: var(--ds-text-muted); font-variant-numeric: tabular-nums; }
+.ac-step-tool { color: var(--ds-text); }
+.ac-step-attempts { margin-left: auto; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 .ac-section-title { margin: 0; }
 .ac-detail-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--ds-space-1) var(--ds-space-3); margin: 0; font-size: var(--ds-text-sm); }
 .ac-detail-facts dt { color: var(--ds-text-muted); }

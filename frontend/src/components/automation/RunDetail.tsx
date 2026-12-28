@@ -7,16 +7,14 @@ import {
   EmptyState,
   SectionHeader,
   Skeleton,
-  Table,
   useConfirm,
-  type Column,
 } from '../../design/ui';
 import { PageState } from '../../app/PageState';
 import { useMutation } from '../../data/useMutation';
 import { useRequest } from '../../data/useRequest';
 import { useOnline } from '../../hooks/useOnline';
 import { endpoints } from '../../services/api';
-import type { RunOut, StepOut } from '../../services/api';
+import type { RunOut } from '../../services/api';
 import {
   formatDateTime,
   formatValue,
@@ -38,43 +36,6 @@ const ACTIONS: Record<RunAction, { call: (id: number) => Promise<RunOut>; done: 
 
 /** Statuses the backend state machine accepts for pause / resume / cancel / retry (§2.5, A-21). */
 const CAN_CANCEL: RunOut['status'][] = ['queued', 'running'];
-
-const STEP_COLUMNS: Column<StepOut>[] = [
-  { id: 'ordinal', header: '#', numeric: true, width: '3rem', cell: (s) => s.ordinal },
-  {
-    id: 'tool',
-    header: 'Tool',
-    cell: (s) => (
-      <span>
-        <span className="ac-mono">{s.tool}</span>
-        <span className="ac-cell-sub">L{s.level}</span>
-      </span>
-    ),
-  },
-  {
-    id: 'status',
-    header: 'Status',
-    cell: (s) => {
-      const st = stepStatus(s.status);
-      return <Badge tone={st.tone}>{st.label}</Badge>;
-    },
-  },
-  {
-    id: 'verify',
-    header: 'Verification',
-    cell: (s) =>
-      s.verified ? (
-        <div className="ac-verify">
-          <Badge tone={s.verified.ok ? 'success' : 'danger'}>{s.verified.ok ? 'Verified' : 'Verify failed'}</Badge>
-          <span className="ac-verify-line">Expected: {formatValue(s.verified.expected)}</span>
-          <span className="ac-verify-line">Observed: {formatValue(s.verified.observed)}</span>
-        </div>
-      ) : (
-        <span className="ac-muted">Not verified</span>
-      ),
-  },
-  { id: 'attempts', header: 'Attempts', numeric: true, cell: (s) => s.attempts },
-];
 
 const DetailSkeleton = (
   <div className="app-skeleton-stack">
@@ -273,18 +234,42 @@ export function RunDetail({ runId, onClose }: { runId: number | null; onClose: (
                   ) : (
                     <p className="ac-hint">No run controls are available for status {status.label}.</p>
                   )}
-                  <div className="ac-steps">
+                  <div className="ac-steps" role="region" aria-label={`Steps of run #${run.id}`}>
                     <SectionHeader level={3} title={`Steps (${run.steps.length})`} />
                     {run.steps.length === 0 ? (
                       <EmptyState compact title="No steps recorded yet" description="The template’s steps appear here once the run is planned." />
                     ) : (
-                      <Table<StepOut>
-                        caption={`Steps of run #${run.id}`}
-                        columns={STEP_COLUMNS}
-                        rows={run.steps}
-                        rowKey={(s) => s.id}
-                        density="compact"
-                      />
+                      <ol className="ac-step-list">
+                        {run.steps.map((s) => {
+                          const st = stepStatus(s.status);
+                          return (
+                            <li key={s.id} className="ac-step">
+                              <div className="ac-step-head">
+                                <span className="ac-step-ord">#{s.ordinal}</span>
+                                <span className="ac-mono ac-step-tool">{s.tool}</span>
+                                <Badge tone="info">L{s.level}</Badge>
+                                <Badge tone={st.tone}>{st.label}</Badge>
+                                <span className="ac-step-attempts">
+                                  {s.attempts} {s.attempts === 1 ? 'attempt' : 'attempts'}
+                                </span>
+                              </div>
+                              {s.verified ? (
+                                <div className="ac-verify">
+                                  <div>
+                                    <Badge tone={s.verified.ok ? 'success' : 'danger'}>
+                                      {s.verified.ok ? 'Verified' : 'Verify failed'}
+                                    </Badge>
+                                  </div>
+                                  <span className="ac-verify-line">Expected: {formatValue(s.verified.expected)}</span>
+                                  <span className="ac-verify-line">Observed: {formatValue(s.verified.observed)}</span>
+                                </div>
+                              ) : (
+                                <span className="ac-muted">Not verified</span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ol>
                     )}
                   </div>
                 </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Badge, Button, FilterBar, LoadingState, SearchInput, SectionHeader, Select, Skeleton, StatCard } from '../design/ui';
+import { Badge, Button, FilterBar, SearchInput, SectionHeader, Select, Skeleton, StatCard } from '../design/ui';
 import { Plus } from '../design/icons';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -16,7 +16,7 @@ type VaultCapture = { id: string; title: string };
 
 const TasksSkeleton = () => (
   <div className="tk-page" aria-busy="true">
-    <LoadingState label="Loading tasks…" compact />
+    <span role="status" className="ds-sr-only">Loading tasks…</span>
     <div className="tk-stats">{[0, 1, 2, 3].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="tk-panel tk-skeleton-rows">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height="1.25rem" width={`${92 - i * 9}%`} />)}</div>
   </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Badge, Button, LoadingState, Skeleton, StatCard } from '../design/ui';
+import { Badge, Button, Skeleton, StatCard } from '../design/ui';
 import { Plus } from '../design/icons';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -11,7 +11,7 @@ import '../components/taskmanager/tasks.css';
 
 const GoalsSkeleton = () => (
   <div className="tk-page" aria-busy="true">
-    <LoadingState label="Loading goals…" compact />
+    <span role="status" className="ds-sr-only">Loading goals…</span>
     <div className="tk-stats">{[0, 1, 2].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="pj-grid">{[0, 1, 2].map((i) => <div key={i} className="tk-panel tk-skeleton-rows"><Skeleton height="1.25rem" width="60%" /><Skeleton height="0.5rem" /></div>)}</div>
   </div>

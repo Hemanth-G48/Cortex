@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
-  Badge, Breadcrumb, CHART_COLORS, ChartContainer, EmptyState, LoadingState, SectionHeader, Skeleton, StatCard,
+  Badge, Breadcrumb, CHART_COLORS, ChartContainer, EmptyState, SectionHeader, Skeleton, StatCard,
   chartAxisProps, chartGridProps,
 } from '../design/ui';
 import { Page } from '../app/Page';
@@ -25,7 +25,7 @@ const TOOLTIP_STYLE = {
 
 const PickerSkeleton = () => (
   <div className="hb-page" aria-busy="true">
-    <LoadingState label="Loading habits…" compact />
+    <span role="status" className="ds-sr-only">Loading habits…</span>
     <div className="hb-report-grid">{[0, 1, 2].map((i) => <Skeleton key={i} height="7rem" />)}</div>
   </div>
 );
@@ -69,7 +69,7 @@ const crumbs = (name: string) => [{ label: 'Habits', to: '/habits' }, { label: '
 
 const DetailSkeleton = () => (
   <div className="hb-page" aria-busy="true">
-    <LoadingState label="Loading the habit report…" compact />
+    <span role="status" className="ds-sr-only">Loading the habit report…</span>
     <div className="hb-stats">{[0, 1, 2, 3].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="hb-panel"><Skeleton height="12rem" /></div>
   </div>

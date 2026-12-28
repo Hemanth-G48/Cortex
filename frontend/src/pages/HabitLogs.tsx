@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Button, Checkbox, DateInput, Dialog, Field, IconButton, Input, LoadingState, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm } from '../design/ui';
+import { Badge, Button, Checkbox, DateInput, Dialog, Field, IconButton, Input, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm } from '../design/ui';
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Trash2 } from '../design/icons';
 import { PageState } from '../app/PageState';
 import { useRequest } from '../data/useRequest';
@@ -20,7 +20,7 @@ const sortLogs = (l: HabitLog[]) =>
 
 const LogsSkeleton = () => (
   <div className="hb-page" aria-busy="true">
-    <LoadingState label="Loading habits…" compact />
+    <span role="status" className="ds-sr-only">Loading habits…</span>
     <div className="hb-panel hb-skeleton-rows">{[0, 1, 2].map((i) => <Skeleton key={i} height="2.5rem" />)}</div>
   </div>
 );

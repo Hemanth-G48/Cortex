@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, FilterBar, LoadingState, SearchInput, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
+import { Badge, Button, FilterBar, SearchInput, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
 import { Plus } from '../design/icons';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -14,7 +14,7 @@ import '../components/taskmanager/tasks.css';
 
 const ProjectsSkeleton = () => (
   <div className="tk-page" aria-busy="true">
-    <LoadingState label="Loading projects…" compact />
+    <span role="status" className="ds-sr-only">Loading projects…</span>
     <div className="tk-stats">{[0, 1, 2].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
     <div className="pj-grid">{[0, 1, 2].map((i) => <div key={i} className="tk-panel tk-skeleton-rows"><Skeleton height="1.25rem" width="60%" /><Skeleton height="0.875rem" /><Skeleton height="0.5rem" /></div>)}</div>
   </div>

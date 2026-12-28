@@ -16,9 +16,11 @@ vi.mock('../deeptutor/readSseStream', () => ({
 
 const mockRead = vi.mocked(readSseStream);
 
-function openChat() {
+// The panel loads on first open (it is not in the initial bundle), so opening is async.
+async function openChat() {
   render(<AIChat />);
   fireEvent.click(screen.getByLabelText('Open AI assistant'));
+  await screen.findByRole('complementary', { name: 'Assistant' });
 }
 
 describe('AIChat', () => {
@@ -36,23 +38,23 @@ describe('AIChat', () => {
     vi.restoreAllMocks();
   });
 
-  it('starts collapsed and opens on the FAB click', () => {
+  it('starts collapsed and opens on the FAB click', async () => {
     render(<AIChat />);
     expect(screen.getByLabelText('Open AI assistant')).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Open AI assistant'));
-    expect(screen.getByRole('heading', { name: 'Assistant' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Assistant' })).toBeInTheDocument();
     expect(screen.getByText(/Hi, I can answer questions/)).toBeInTheDocument();
   });
 
-  it('returns focus to the assistant button when the panel is closed', () => {
-    openChat();
+  it('returns focus to the assistant button when the panel is closed', async () => {
+    await openChat();
     fireEvent.click(screen.getByLabelText('Close AI assistant'));
     expect(screen.getByLabelText('Open AI assistant')).toHaveFocus();
   });
 
   it('sends a message and renders the AI reply', async () => {
-    openChat();
+    await openChat();
 
     const input = screen.getByPlaceholderText('Ask about your study life…');
     fireEvent.change(input, { target: { value: 'What are my deadlines?' } });
@@ -75,7 +77,7 @@ describe('AIChat', () => {
       // Stream stays open until the test emits `done` via emit.
     });
 
-    openChat();
+    await openChat();
     const input = screen.getByPlaceholderText('Ask about your study life…');
     fireEvent.change(input, { target: { value: 'What are my deadlines?' } });
     fireEvent.click(screen.getByLabelText('Send message'));
@@ -104,7 +106,7 @@ describe('AIChat', () => {
     mockRead.mockImplementation(async () => {
       throw new Error('provider exploded');
     });
-    openChat();
+    await openChat();
     const input = screen.getByPlaceholderText('Ask about your study life…');
     fireEvent.change(input, { target: { value: 'hello' } });
     fireEvent.click(screen.getByLabelText('Send message'));
@@ -114,13 +116,13 @@ describe('AIChat', () => {
   });
 
   it('sends a quick prompt chip', async () => {
-    openChat();
+    await openChat();
     fireEvent.click(screen.getByText('Help'));
     await waitFor(() => expect(screen.getByText(/3 pending assignments/)).toBeInTheDocument());
   });
 
   it('sends the last 6 history turns to the stream', async () => {
-    openChat();
+    await openChat();
     // Seed a long thread via localStorage then remount: simpler to just send
     // several messages and inspect the final request body.
     const input = screen.getByPlaceholderText('Ask about your study life…');
@@ -135,7 +137,7 @@ describe('AIChat', () => {
 
   it('clear button also deletes server-side chat memory', async () => {
     const delSpy = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, deleted: 3 } as never);
-    openChat();
+    await openChat();
 
     // Send one message so the thread has content and the clear button shows.
     const input = screen.getByPlaceholderText('Ask about your study life…');

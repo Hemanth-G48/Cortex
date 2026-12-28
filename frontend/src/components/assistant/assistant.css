@@ -20,6 +20,7 @@
 .asst-fab:hover { background: var(--ds-primary-hover); }
 .asst-fab:active { background: var(--ds-primary-active); }
 
+.asst-panel[hidden] { display: none; }
 .asst-panel {
   position: fixed;
   /* Sits above the Quick Capture button (3.5rem round, bottom-right) instead of covering it. */

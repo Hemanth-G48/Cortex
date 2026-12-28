@@ -20,7 +20,8 @@ describe('PERF-5 AIChat scrolling', () => {
 
     render(<AIChat />);
     fireEvent.click(screen.getByLabelText('Open AI assistant'));
-    fireEvent.change(screen.getByPlaceholderText('Ask about your study life…'), { target: { value: 'hi' } });
+    // The panel loads on first open.
+    fireEvent.change(await screen.findByPlaceholderText('Ask about your study life…'), { target: { value: 'hi' } });
     fireEvent.click(screen.getByLabelText('Send message'));
     await waitFor(() => expect(typeof emit).toBe('function'));
     const flush = () => act(() => { frames.splice(0).forEach((cb) => cb(0)); });

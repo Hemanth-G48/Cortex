@@ -8,9 +8,11 @@ import { readSseStream } from '../deeptutor/readSseStream';
 vi.mock('../deeptutor/readSseStream', () => ({ readSseStream: vi.fn() }));
 const mockRead = vi.mocked(readSseStream);
 
-const open = () => {
+// The panel loads on first open, so opening is async.
+const open = async () => {
   render(<AIChat />);
   fireEvent.click(screen.getByLabelText('Open AI assistant'));
+  await screen.findByRole('complementary', { name: 'Assistant' });
 };
 
 describe('Assistant panel semantics (F3)', () => {
@@ -19,54 +21,61 @@ describe('Assistant panel semantics (F3)', () => {
     localStorage.clear();
   });
 
-  it('is a non-modal region named Assistant, not a dialog, with focus in the composer on open', () => {
-    open();
+  it('is a non-modal region named Assistant, not a dialog, with focus in the composer on open', async () => {
+    await open();
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText('Ask about your study life…')).toHaveFocus();
   });
 
-  it('Escape closes it from inside and returns focus to the opening button', () => {
-    open();
+  it('closed, only the button is rendered: the panel is not loaded until first opened', () => {
+    render(<AIChat />);
+    expect(screen.getByLabelText('Open AI assistant')).toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Ask about your study life…')).not.toBeInTheDocument();
+  });
+
+  it('Escape closes it from inside and returns focus to the opening button', async () => {
+    await open();
     fireEvent.keyDown(screen.getByPlaceholderText('Ask about your study life…'), { key: 'Escape' });
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Open AI assistant')).toHaveFocus();
   });
 
-  it('Escape pressed outside the panel does not close it', () => {
-    open();
+  it('Escape pressed outside the panel does not close it', async () => {
+    await open();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
   });
 
-  it('Ctrl+J and Cmd+J toggle it, including while typing', () => {
-    open();
+  it('Ctrl+J and Cmd+J toggle it, including while typing', async () => {
+    await open();
     fireEvent.keyDown(screen.getByPlaceholderText('Ask about your study life…'), { key: 'j', ctrlKey: true });
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'j', metaKey: true });
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
   });
 
-  it('the shell toggle bus still opens and closes it', () => {
+  it('the shell toggle bus still opens and closes it', async () => {
     render(<AIChat />);
     act(() => toggleAIChat());
-    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
+    expect(await screen.findByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
     act(() => toggleAIChat());
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
   });
 
-  it('keeps the unsent draft when the panel is closed and reopened', () => {
-    open();
+  it('keeps the unsent draft when the panel is closed and reopened', async () => {
+    await open();
     fireEvent.change(screen.getByPlaceholderText('Ask about your study life…'), { target: { value: 'half a question' } });
     fireEvent.click(screen.getByLabelText('Close AI assistant'));
     fireEvent.click(screen.getByLabelText('Open AI assistant'));
     expect(screen.getByPlaceholderText('Ask about your study life…')).toHaveValue('half a question');
   });
 
-  it('openAIChat(prompt) opens the panel and prefills the composer without sending', () => {
+  it('openAIChat(prompt) opens the panel and prefills the composer without sending', async () => {
     render(<AIChat />);
     act(() => openAIChat('What is due this week?'));
-    expect(screen.getByPlaceholderText('Ask about your study life…')).toHaveValue('What is due this week?');
+    expect(await screen.findByPlaceholderText('Ask about your study life…')).toHaveValue('What is due this week?');
     expect(mockRead).not.toHaveBeenCalled();
     act(() => openAIChat());
     expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeInTheDocument();
@@ -77,7 +86,7 @@ describe('Assistant panel semantics (F3)', () => {
       opts.onEvent({ event: 'token', data: { text: 'Partial answer' } });
       await new Promise((_, reject) => opts.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
     });
-    open();
+    await open();
     fireEvent.change(screen.getByPlaceholderText('Ask about your study life…'), { target: { value: 'hi' } });
     fireEvent.click(screen.getByLabelText('Send message'));
     fireEvent.click(await screen.findByLabelText('Stop generating'));
@@ -88,7 +97,7 @@ describe('Assistant panel semantics (F3)', () => {
 
   it('a failed reply offers Retry, which re-sends the same question once without duplicating it', async () => {
     mockRead.mockRejectedValueOnce(new Error('boom'));
-    open();
+    await open();
     fireEvent.change(screen.getByPlaceholderText('Ask about your study life…'), { target: { value: 'What is due?' } });
     fireEvent.click(screen.getByLabelText('Send message'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't reach the assistant/i);
@@ -109,7 +118,7 @@ describe('Assistant panel semantics (F3)', () => {
     mockRead.mockImplementation(async (_u, _b, opts) => {
       opts.onEvent({ event: 'done', data: { message: 'Local reply', ai_used: false } });
     });
-    open();
+    await open();
     fireEvent.click(screen.getByText('Help'));
     expect(await screen.findByText('Local reply')).toBeInTheDocument();
     expect(screen.getByText(/Built-in answer from your data/)).toBeInTheDocument();

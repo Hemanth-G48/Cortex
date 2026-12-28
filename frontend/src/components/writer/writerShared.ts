@@ -1,3 +1,4 @@
+import type { KbDocument } from '../../services/api';
 import type {
   WriterEditPreset,
   WriterHunk,
@@ -34,6 +35,8 @@ export const FALLBACK_EDIT_PRESETS: WriterEditPreset[] = [
   { key: 'tone', label: 'Tone', description: 'Make the tone consistent and appropriate.' },
   { key: 'technical_precision', label: 'Technical precision', description: 'Use precise terminology and exact definitions.' },
 ];
+
+export const noteTitle = (doc: KbDocument): string => doc.title || doc.path_rel || `Note ${doc.id}`;
 
 export const DEFAULT_LENGTH: WriterLength = 'medium';
 

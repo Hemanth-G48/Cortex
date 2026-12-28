@@ -1,8 +1,8 @@
 import { Badge, Button, IconButton, type Tone } from '../../design/ui';
 import { Trash2 } from '../../design/icons';
 import type { Book, BookCategory } from '../../services/api';
+import { CATEGORY_LABEL } from './bookGapMeta';
 
-export const CATEGORY_LABEL: Record<BookCategory, string> = { reading: 'Reading', finished: 'Finished', want: 'Want to read' };
 const CATEGORY_TONE: Record<BookCategory, Tone> = { reading: 'info', finished: 'success', want: 'warning' };
 
 /** The one status change that makes sense from each shelf: finish what you read, start what you want, read a finished book again. */

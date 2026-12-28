@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { Writer } from '../pages/Writer';
+import { ApiError } from '../data/errors';
+import { readCss } from './cssTokens';
+import { renderSb } from './renderSecondBrain';
 import { endpoints } from '../services/api';
 import { writerApi } from '../services/api/endpoints/writer';
 import type {
@@ -188,10 +191,21 @@ const makeRevision = (overrides: Partial<WriterRevisionSummary> = {}): WriterRev
   ...overrides,
 });
 
+const httpError = (status: number, detail: string) =>
+  new ApiError({ kind: 'http', status, detail, method: 'POST', message: `API ${status}: ${detail}` });
+
+// Vitest turns CSS imports into an empty string, so the stylesheet is read directly.
+const WRITER_CSS = readCss('../components/writer/writer.css');
+const cssRule = (selector: string): string => {
+  const at = WRITER_CSS.indexOf(`${selector} {`);
+  if (at < 0) throw new Error(`No rule for ${selector} in writer.css`);
+  return WRITER_CSS.slice(at, WRITER_CSS.indexOf('}', at));
+};
+
 const openDraft = async (draft: WriterDraft = makeDraft()) => {
   api.list.mockResolvedValue([makeSummary()]);
   api.get.mockResolvedValue(draft);
-  render(<Writer />);
+  renderSb(<Writer />, 'writer');
   await waitFor(() => expect(screen.getByRole('button', { name: /Cell draft/ })).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: /Cell draft/ }));
   await waitFor(() => expect(screen.getByLabelText('Draft content')).toHaveValue(draft.content));
@@ -275,8 +289,9 @@ describe('Writer edit with a diff', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clarity' }));
     fireEvent.click(propose);
-    const busy = screen.getByRole('button', { name: 'Proposing edit…' });
-    expect(busy).toBeDisabled();
+    const busy = await screen.findByRole('button', { name: 'Proposing edit…' });
+    // A loading Button is aria-disabled (it keeps focus) rather than natively disabled.
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
     expect(busy).toHaveAttribute('aria-busy', 'true');
     await waitFor(() => expect(api.proposeEdit).toHaveBeenCalledTimes(1));
     expect(api.proposeEdit).toHaveBeenCalledWith(1, {
@@ -325,7 +340,7 @@ describe('Writer edit with a diff', () => {
         base_content_hash: 'hash-base',
       }),
     );
-    await waitFor(() => expect(screen.getByTestId('writer-notice')).toHaveTextContent('Saved.'));
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Propose edit' })).not.toBeDisabled();
   });
 
@@ -397,22 +412,25 @@ describe('Writer edit with a diff', () => {
     expect(added).toHaveTextContent('+ Beta helps.');
     expect(removed).toHaveAttribute('data-testid', 'removed-h0-warned0000');
     expect(added).toHaveAttribute('data-testid', 'added-h0-warned0000');
-    // Not colour alone: distinct backgrounds, borders, sign prefixes and labels.
-    expect(removed.style.borderLeft).toContain('var(--danger)');
-    expect(added.style.borderLeft).toContain('var(--success)');
-    expect(removed.style.background).not.toBe(added.style.background);
-    expect(removed.style.background.toLowerCase()).toContain('232');
-    expect(added.style.background).toContain('var(--success-muted)');
-    // 1366px-safe monospace blocks: pre-wrap + horizontal scroll inside the block.
-    const removedPre = removed.querySelector('pre') as HTMLElement;
-    const addedPre = added.querySelector('pre') as HTMLElement;
-    for (const pre of [removedPre, addedPre]) {
-      expect(pre.style.whiteSpace).toBe('pre-wrap');
-      expect(pre.style.overflowX).toBe('auto');
-      expect(['0', '0px']).toContain(pre.style.minWidth);
-    }
-    expect(removed.style.minWidth).toBe('0px');
-    expect(added.style.overflowX).toBe('auto');
+    // Not colour alone: signs and labels above, plus distinct tokens for background and left border.
+    // F2: the old test read inline styles; the same invariants now live in writer.css, so they are read from it.
+    const removedRule = cssRule('.wr-diff-removed');
+    const addedRule = cssRule('.wr-diff-added');
+    expect(removedRule).toContain('border-left');
+    expect(removedRule).toContain('var(--ds-danger)');
+    expect(addedRule).toContain('var(--ds-success)');
+    expect(removedRule).toContain('var(--ds-danger-subtle)');
+    expect(addedRule).toContain('var(--ds-success-subtle)');
+    // 1366px-safe monospace blocks: pre-wrap lines, shrinkable boxes, horizontal scroll inside the block.
+    const preRule = cssRule('.wr-diff pre, pre.wr-diff');
+    expect(preRule).toContain('white-space: pre-wrap');
+    expect(preRule).toContain('min-width: 0');
+    expect(cssRule('.wr-diff')).toContain('overflow-x: auto');
+    expect(cssRule('.wr-diff')).toContain('min-width: 0');
+    expect(removed.querySelector('pre')).not.toBeNull();
+    expect(added.querySelector('pre')).not.toBeNull();
+    expect(removed).not.toHaveAttribute('style');
+    expect(added).not.toHaveAttribute('style');
 
     // Hunk checkbox and warnings are visible.
     expect(screen.getByLabelText('Include change 1')).toBeChecked();
@@ -438,8 +456,8 @@ describe('Writer edit with a diff', () => {
     await proposePreset();
     await screen.findByTestId('writer-proposal');
     fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
-    const applying = screen.getByRole('button', { name: 'Applying…' });
-    expect(applying).toBeDisabled();
+    const applying = await screen.findByRole('button', { name: 'Applying…' });
+    expect(applying).toHaveAttribute('aria-disabled', 'true');
     expect(applying).toHaveAttribute('aria-busy', 'true');
     await waitFor(() => expect(api.acceptEdit).toHaveBeenCalledTimes(1));
     expect(api.acceptEdit).toHaveBeenCalledWith(1, 7, {
@@ -453,7 +471,7 @@ describe('Writer edit with a diff', () => {
       revision_id: 9,
     });
     await waitFor(() => expect(screen.getByLabelText('Draft content')).toHaveValue('Accepted all content'));
-    expect(screen.getByTestId('writer-notice')).toHaveTextContent('Accepted 2 of 2 changes and saved.');
+    expect(await screen.findByText('Accepted 2 of 2 changes and saved.')).toBeInTheDocument();
     expect(screen.queryByTestId('writer-proposal')).not.toBeInTheDocument();
   });
 
@@ -477,7 +495,7 @@ describe('Writer edit with a diff', () => {
       acknowledge_attribution_removal: false,
     });
     await waitFor(() => expect(screen.getByLabelText('Draft content')).toHaveValue('Accepted selected content'));
-    expect(screen.getByTestId('writer-notice')).toHaveTextContent('Accepted 1 of 2 changes and saved.');
+    expect(await screen.findByText('Accepted 1 of 2 changes and saved.')).toBeInTheDocument();
 
     // Reject all on a fresh proposal leaves content unchanged.
     api.proposeEdit.mockResolvedValueOnce(makeProposal());
@@ -487,7 +505,7 @@ describe('Writer edit with a diff', () => {
     await waitFor(() => expect(api.rejectEdit).toHaveBeenCalledWith(1, 7));
     await waitFor(() => expect(screen.queryByTestId('writer-proposal')).not.toBeInTheDocument());
     expect(screen.getByLabelText('Draft content')).toHaveValue('Accepted selected content');
-    expect(screen.getByTestId('writer-notice')).toHaveTextContent('Proposed edit rejected');
+    expect(await screen.findByText(/Proposed edit rejected/)).toBeInTheDocument();
 
     // Discard proposal is local only (no API call).
     api.proposeEdit.mockResolvedValueOnce(makeProposal());
@@ -496,6 +514,7 @@ describe('Writer edit with a diff', () => {
     const acceptCallsBefore = api.acceptEdit.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Discard proposal' }));
     expect(screen.queryByTestId('writer-proposal')).not.toBeInTheDocument();
+    expect(await screen.findByText('Proposal discarded.')).toBeInTheDocument();
     expect(screen.getByLabelText('Draft content')).toHaveValue('Accepted selected content');
     expect(api.acceptEdit.mock.calls.length).toBe(acceptCallsBefore);
     expect(original).not.toBe('Accepted selected content');
@@ -507,26 +526,19 @@ describe('Writer edit with a diff', () => {
     await proposePreset();
     await screen.findByTestId('writer-proposal');
 
-    api.acceptEdit.mockRejectedValueOnce(
-      new Error('API 500: The accepted edit could not be saved. The draft is unchanged, the proposal is still pending, and you can try again.'),
-    );
+    // A 500 detail is not shown to people (ApiError.userMessage); the toast says what failed and offers Retry.
+    api.acceptEdit.mockRejectedValueOnce(httpError(500, 'The accepted edit could not be saved. The draft is unchanged.'));
     fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('writer-error')).toHaveTextContent(
-        'The accepted edit could not be saved.',
-      ),
-    );
+    expect(await screen.findByText(/Could not apply the edit/)).toBeInTheDocument();
     expect(screen.getByTestId('writer-proposal')).toBeInTheDocument();
     expect(screen.getByLabelText('Draft content')).toHaveValue(original);
     expect(screen.getByRole('button', { name: 'Accept all' })).not.toBeDisabled();
 
     api.acceptEdit.mockRejectedValueOnce(
-      new Error('API 409: This draft changed since you loaded it. Reload the latest version and try again.'),
+      httpError(409, 'This draft changed since you loaded it. Reload the latest version and try again.'),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('writer-error')).toHaveTextContent('changed since you loaded'),
-    );
+    expect(await screen.findByText(/changed since you loaded/)).toBeInTheDocument();
     expect(screen.getByTestId('proposal-stale-warning')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept all' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Accept selected' })).toBeDisabled();
@@ -543,8 +555,9 @@ describe('Writer edit with a diff', () => {
     api.proposeEdit.mockResolvedValueOnce(makeProposal({ hunks: [hunk] }));
     api.acceptEdit
       .mockRejectedValueOnce(
-        new Error(
-          'API 409: Accepting these changes removes source attribution [note:11]. Set acknowledge_attribution_removal=true to confirm removing it. The draft was not changed.',
+        httpError(
+          409,
+          'Accepting these changes removes source attribution [note:11]. Set acknowledge_attribution_removal=true to confirm removing it. The draft was not changed.',
         ),
       )
       .mockResolvedValueOnce({
@@ -559,6 +572,8 @@ describe('Writer edit with a diff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accept all' }));
     await waitFor(() => expect(screen.getByTestId('attribution-warning')).toBeInTheDocument());
     expect(screen.getByTestId('attribution-warning')).toHaveTextContent('[note:11]');
+    // Asking for the acknowledgement is a prompt, not a failure: no error toast.
+    expect(screen.queryByText(/Could not apply the edit/)).not.toBeInTheDocument();
     const ackBox = screen.getByLabelText('I understand this removes source attribution');
     expect(ackBox).not.toBeChecked();
     const confirmButton = screen.getByRole('button', { name: 'Accept anyway' });
@@ -576,7 +591,7 @@ describe('Writer edit with a diff', () => {
     ]);
     await waitFor(() => expect(screen.getByLabelText('Draft content')).toHaveValue('Fact.'));
     expect(screen.queryByTestId('writer-proposal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('writer-notice')).toHaveTextContent('Accepted 1 of 1 changes and saved.');
+    expect(await screen.findByText('Accepted 1 of 1 changes and saved.')).toBeInTheDocument();
   });
 
   it('locks acceptance with a warning after local edits and marks the proposal stale after saving new content', async () => {
@@ -592,7 +607,7 @@ describe('Writer edit with a diff', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByTestId('writer-notice')).toHaveTextContent('Saved.'));
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
     expect(screen.getByTestId('proposal-stale-warning')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept all' })).toBeDisabled();
     expect(screen.getByLabelText('Draft content')).toHaveValue('Edited after proposal');
@@ -617,11 +632,7 @@ describe('Writer edit with a diff', () => {
     });
     await openDraft();
     await proposePreset();
-    await waitFor(() =>
-      expect(screen.getByTestId('writer-notice')).toHaveTextContent(
-        'The AI proposed no changes to this draft.',
-      ),
-    );
+    expect(await screen.findByText('The AI proposed no changes to this draft.')).toBeInTheDocument();
     expect(screen.queryByTestId('writer-proposal')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Draft content')).toHaveValue(makeDraft().content);
   });
@@ -640,14 +651,16 @@ describe('Writer edit with a diff', () => {
     expect(list).toHaveTextContent('initial');
     expect(screen.getByTestId('revision-5')).toHaveTextContent('42 chars');
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    // Restoring goes through the app's ConfirmDialog (no native window.confirm).
     fireEvent.click(screen.getByRole('button', { name: 'Restore revision 4' }));
-    expect(confirmSpy).toHaveBeenCalled();
+    expect(await screen.findByRole('dialog', { name: 'Restore this version?' })).toBeInTheDocument();
+    expect(api.restoreRevision).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore version' }));
     await waitFor(() =>
       expect(api.restoreRevision).toHaveBeenCalledWith(1, 4, { base_content_hash: 'hash-base' }),
     );
     await waitFor(() => expect(screen.getByLabelText('Draft content')).toHaveValue('Restored content'));
-    expect(screen.getByTestId('writer-notice')).toHaveTextContent('Version restored.');
+    expect(await screen.findByText('Version restored.')).toBeInTheDocument();
   });
 
   it('blocks restore while dirty and keeps content on restore failure', async () => {
@@ -663,14 +676,12 @@ describe('Writer edit with a diff', () => {
 
     // Revert the local edit, then exercise a failing restore.
     fireEvent.change(screen.getByLabelText('Draft content'), { target: { value: original } });
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
     api.restoreRevision.mockRejectedValueOnce(
-      new Error('API 500: The revision could not be restored. Your draft is unchanged; try again.'),
+      httpError(409, 'The revision could not be restored. Your draft is unchanged; try again.'),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Restore revision 5' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('writer-error')).toHaveTextContent('could not be restored'),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore version' }));
+    expect(await screen.findByText(/could not be restored/)).toBeInTheDocument();
     expect(screen.getByLabelText('Draft content')).toHaveValue(original);
   });
 });

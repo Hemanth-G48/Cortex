@@ -4,8 +4,7 @@ import { Button, Checkbox, Field, Input, SearchInput, Select, Skeleton, Tag, Tex
 import type { UseRequestResult } from '../../data/useRequest';
 import type { KbDocument } from '../../services/api';
 import type { WriterLength, WriterLengthOption, WriterPurposeOption } from '../../services/api/types/writer';
-
-export const noteTitle = (doc: KbDocument): string => doc.title || doc.path_rel || `Note ${doc.id}`;
+import { noteTitle } from './writerShared';
 
 interface ComposerProps {
   editing: boolean;

@@ -1,5 +1,7 @@
 import type { Tone } from '../../design/ui';
-import type { BookGapStatus } from '../../services/api';
+import type { BookCategory, BookGapStatus } from '../../services/api';
+
+export const CATEGORY_LABEL: Record<BookCategory, string> = { reading: 'Reading', finished: 'Finished', want: 'Want to read' };
 
 /** Words first, colour second: every status carries its sentence. */
 export const STATUS_META: Record<BookGapStatus, { label: string; tone: Tone }> = {

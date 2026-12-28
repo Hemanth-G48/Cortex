@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { Writer } from '../pages/Writer';
+import { renderSb } from './renderSecondBrain';
 import { endpoints } from '../services/api';
 import { writerApi } from '../services/api/endpoints/writer';
 import type { WriterDraft, WriterDraftSummary, WriterOptions } from '../services/api/types/writer';
@@ -137,21 +138,25 @@ describe('FN-27 Writer title guards navigation', () => {
   });
 
   it('p7_writer_title_dirty_guards_navigation', async () => {
-    render(<Writer />);
+    renderSb(<Writer />, 'writer');
     await waitFor(() => expect(screen.getByRole('button', { name: /Cell draft/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /Cell draft/ }));
     await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Cell draft'));
 
     // Only the title is edited: the content is unchanged, so it is still unsaved work.
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed draft' } });
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
+    // Both ways out of the open draft ask first, through the app's ConfirmDialog (no native window.confirm).
     fireEvent.click(screen.getByRole('button', { name: 'New draft' }));
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByLabelText('Title')).toHaveValue('Renamed draft');
 
     fireEvent.click(screen.getByRole('button', { name: /Other draft/ }));
-    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('dialog', { name: 'Discard unsaved changes?' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByLabelText('Title')).toHaveValue('Renamed draft');
     expect(api.get).toHaveBeenCalledTimes(1);
   });
@@ -173,14 +178,14 @@ describe('Writer drafts load state (phase 7, F-C)', () => {
     api.list
       .mockRejectedValueOnce(new Error('500'))
       .mockResolvedValueOnce([makeSummary()]);
-    render(<Writer />);
+    renderSb(<Writer />, 'writer');
 
     // A failed drafts list is an error with Retry, not "No drafts yet".
-    expect(await screen.findByText('Could not load your drafts.')).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't load your drafts/)).toBeInTheDocument();
     expect(screen.queryByText(/No drafts yet/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('button', { name: /Cell draft/ })).toBeInTheDocument();
-    expect(screen.queryByText('Could not load your drafts.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load your drafts/)).not.toBeInTheDocument();
   });
 });

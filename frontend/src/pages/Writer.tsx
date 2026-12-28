@@ -3,7 +3,7 @@ import { usePageActions } from '../app/pageContext';
 import { Button, useConfirm, useToast } from '../design/ui';
 import { Plus } from '../design/icons';
 import { invalidate } from '../data/cache';
-import { toApiError } from '../data/errors';
+import { toApiError, type ApiError } from '../data/errors';
 import { useMutation } from '../data/useMutation';
 import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
@@ -16,7 +16,7 @@ import type {
   WriterEditRequest,
   WriterLength,
 } from '../services/api/types/writer';
-import { Composer, noteTitle } from '../components/writer/Composer';
+import { Composer } from '../components/writer/Composer';
 import { DraftEditor } from '../components/writer/DraftEditor';
 import { DraftList } from '../components/writer/DraftList';
 import { ProposalDiff } from '../components/writer/ProposalDiff';
@@ -33,12 +33,17 @@ import {
   downloadMarkdown,
   isWriterLength,
   newRequestId,
+  noteTitle,
 } from '../components/writer/writerShared';
 import '../components/writer/writer.css';
 
 type AcceptOutcome =
   | { kind: 'applied'; result: WriterEditAcceptResult; total: number }
   | { kind: 'attribution'; detail: string; hunkIds: string[] };
+
+// AI-provider failures come back as 502/503 with an actionable detail ("The AI provider is unavailable: …")
+// that ApiError.userMessage hides for 5xx. Show it next to the form, where the retry is (CR-F2-6).
+const providerDetail = (e: ApiError): string | null => ((e.status === 502 || e.status === 503) && e.detail ? e.detail : null);
 
 const DISCARD = {
   title: 'Discard unsaved changes?',
@@ -313,6 +318,8 @@ export const Writer = () => {
     if (r.ok) {
       requestIdRef.current = null;
       applyDraft(r.data);
+    } else {
+      setError(providerDetail(r.error));
     }
     // On failure the form and selected notes stay; Retry reuses the same request id, so a draft the
     // server did save is returned instead of duplicated.
@@ -388,7 +395,10 @@ export const Writer = () => {
     setAttributionNeeded(false);
     setAttributionMessage(null);
     const r = await propose.mutate({ id: active.id, payload });
-    if (!r.ok) return;
+    if (!r.ok) {
+      setError(providerDetail(r.error));
+      return;
+    }
     if (!r.data.changed || r.data.id === null) {
       clearProposal();
       return;
@@ -412,6 +422,7 @@ export const Writer = () => {
     setAttributionMessage(null);
     const r = await accept.mutate({ draftId: active.id, proposalId: proposal.id, hunkIds, acknowledge, total: proposal.hunks.length });
     if (!r.ok) {
+      setError(providerDetail(r.error));
       // 409: the draft or the proposal moved on, so this proposal can no longer be applied.
       if (r.error.status === 409 && STALE_DETAIL.test(r.error.detail ?? '')) setProposalStale(true);
       return;

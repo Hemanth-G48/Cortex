@@ -13,9 +13,9 @@ interface VersionHistoryProps {
 
 /** Earlier versions of the open draft. Fetched only while the section is open. */
 export const VersionHistory = ({ open, onToggle, revisions, dirty, restoringId, onRestore }: VersionHistoryProps) => (
-  <section className="wr-section" aria-labelledby="wr-history-h">
+  <section className="wr-section">
     <div className="wr-head">
-      <h3 className="wr-h3" id="wr-history-h">Version history</h3>
+      <h3 className="wr-h3">Version history</h3>
       <Button size="sm" variant="ghost" aria-expanded={open} onClick={onToggle}>
         {open ? 'Hide history' : 'Show history'}
       </Button>

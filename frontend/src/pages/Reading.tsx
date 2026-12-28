@@ -5,7 +5,8 @@ import { PageState } from '../app/PageState';
 import { useMutation } from '../data/useMutation';
 import { Button, Dialog, Field, Input, Pagination, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
 import { Plus, RefreshCw } from '../design/icons';
-import { BookCard, CATEGORY_LABEL } from '../components/reading/BookCard';
+import { BookCard } from '../components/reading/BookCard';
+import { CATEGORY_LABEL } from '../components/reading/bookGapMeta';
 import { PDFReader } from '../components/reading/PDFReader';
 import { ReadingInsights } from '../components/reading/ReadingInsights';
 import { BOOK_MAX_MB, BOOK_PAGE_SIZE, BOOKS_KEY, pdfSizeError, uploadBookPdf, useBookInsights, useBooks, type BookFilter } from '../hooks/useReading';
@@ -43,7 +44,10 @@ export const Reading = () => {
   const setQuery = (patch: Record<string, string | null>) =>
     setParams((p) => {
       const n = new URLSearchParams(p);
-      for (const [k, v] of Object.entries(patch)) (v === null ? n.delete(k) : n.set(k, v));
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === null) n.delete(k);
+        else n.set(k, v);
+      }
       return n;
     });
 

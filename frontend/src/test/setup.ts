@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach } from 'vitest';
 import { resetRequestCache } from '../data/testing';
+import { resetPracticeSessions } from '../components/practice/sessionStore';
 
 // The request cache is module-level: without this a value cached by one test leaks into the next.
 beforeEach(() => {
   resetRequestCache();
+  resetPracticeSessions(); // CR-G2-3: a running Practice session lives in a module store
 });
 
 // sigma's bundle reads WebGL enum constants off these globals at module scope;

@@ -76,7 +76,7 @@ describe('Quiz page with ?id (reading quiz)', () => {
     fireEvent.click(
       screen.getByRole('radio', { name: /Convert it to chemical energy/ }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit quiz' }));
 
     await waitFor(() =>
       expect(endpoints.quizzes.attempt).toHaveBeenCalledWith(7, [0]),

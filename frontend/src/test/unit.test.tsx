@@ -94,15 +94,15 @@ describe('Unit page (SyllabusAI G9/G10)', () => {
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('4'));
-    fireEvent.click(screen.getByText('Next →'));
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Paris'));
-    fireEvent.click(screen.getByText('Submit Quiz'));
+    fireEvent.click(screen.getByText('Submit quiz'));
 
     await waitFor(() => expect(screen.getByText('You scored 2 / 2')).toBeInTheDocument());
     expect(screen.getByText('Excellent!')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     // G13 (Phase 85): passing quiz shows the XP award banner.
-    expect(screen.getByText('⚡ +25 XP earned for passing!')).toBeInTheDocument();
+    expect(screen.getByText('+25 XP earned for passing')).toBeInTheDocument();
   });
 
   it('generates a single-unit summary with the cached notice', async () => {

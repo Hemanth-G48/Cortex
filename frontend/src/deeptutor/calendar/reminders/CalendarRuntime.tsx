@@ -23,6 +23,8 @@ import { endpoints } from '../../../services/api'
 import { checkReminders, type DueWorkItem } from './engine'
 
 const CHECK_INTERVAL_MS = 30_000
+// Lists are refetched every 2 minutes (shell request budget, CR-C2-3); the clock check above stays local at 30 s.
+const REFETCH_MS = 120_000
 
 function browserNotify(title: string, body: string): void {
   try {
@@ -37,7 +39,7 @@ function browserNotify(title: string, body: string): void {
 export function CalendarRuntime() {
   const { toast } = useToast()
   // staleTime: a page that mounts a moment later (Calendar, Tasks) reuses the list instead of refetching it.
-  const opts = { pollMs: CHECK_INTERVAL_MS, staleTime: 15_000 }
+  const opts = { pollMs: REFETCH_MS, staleTime: 15_000 }
   const tasks = useRequest(['tasks'], () => endpoints.tasks.list(), opts)
   const assignments = useRequest(['assignments'], () => endpoints.assignments.list(), opts)
   const exams = useRequest(['exams'], () => endpoints.exams.list(), opts)

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Badge, Button, Checkbox, DateInput, Dialog, Field, IconButton, Input, LoadingState, SectionHeader, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
-import { ArrowDown, ArrowUp, Trash2 } from '../design/icons';
+import { Badge, Button, Checkbox, DateInput, Dialog, Field, IconButton, Input, LoadingState, SectionHeader, Select, Skeleton, StatCard, Table, useConfirm } from '../design/ui';
+import { ArrowDown, ArrowUp, GripVertical, Pencil, Trash2 } from '../design/icons';
 import { PageState } from '../app/PageState';
 import { useRequest } from '../data/useRequest';
 import { useMutation } from '../data/useMutation';
@@ -170,66 +170,52 @@ const LogsFor = ({ habitId, habitName, streak }: LogsForProps) => {
         >
           {() => (
             <>
-              <div className="ds-table-wrap">
-                <table className="ds-table ds-table-comfortable">
-                  <caption className="ds-sr-only">{`Log history for ${habitName}`}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col"><span className="ds-sr-only">Drag handle</span></th>
-                      <th scope="col">Date</th>
-                      <th scope="col">Count</th>
-                      <th scope="col">Completed</th>
-                      <th scope="col" className="hb-th-end">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((log) => {
+              <Table
+                caption={`Log history for ${habitName}`}
+                density="comfortable"
+                rows={list}
+                rowKey={(log) => log.id}
+                rowProps={(log) => ({
+                  className: `hb-logrow${dragId === log.id ? ' is-dragging' : ''}${overId === log.id && dragId !== log.id ? ' is-over' : ''}`,
+                  draggable: true,
+                  onDragStart: () => setDragId(log.id),
+                  onDragOver: (e) => { e.preventDefault(); setOverId(log.id); },
+                  onDragLeave: () => setOverId((cur) => (cur === log.id ? null : cur)),
+                  onDrop: (e) => { e.preventDefault(); drop(log); },
+                  onDragEnd: () => { setDragId(null); setOverId(null); },
+                })}
+                columns={[
+                  { id: 'handle', header: <span className="ds-sr-only">Drag handle</span>, width: '2rem', cell: () => <GripVertical className="hb-handle" size={14} aria-hidden="true" /> },
+                  { id: 'date', header: 'Date', cell: (log) => formatDate(log.date) },
+                  { id: 'count', header: 'Count', cell: (log) => log.count },
+                  { id: 'completed', header: 'Completed', cell: (log) => <Badge tone={log.completed ? 'success' : 'neutral'} icon={false}>{log.completed ? 'Completed' : 'Not completed'}</Badge> },
+                  {
+                    id: 'actions',
+                    header: 'Actions',
+                    align: 'end',
+                    cell: (log) => {
                       const day = byDay.get(log.date) ?? [];
                       const label = formatDate(log.date);
                       return (
-                        <tr
-                          key={log.id}
-                          className={`hb-logrow${dragId === log.id ? ' is-dragging' : ''}${overId === log.id && dragId !== log.id ? ' is-over' : ''}`}
-                          draggable
-                          onDragStart={() => setDragId(log.id)}
-                          onDragOver={(e) => { e.preventDefault(); setOverId(log.id); }}
-                          onDragLeave={() => setOverId((cur) => (cur === log.id ? null : cur))}
-                          onDrop={(e) => { e.preventDefault(); drop(log); }}
-                          onDragEnd={() => { setDragId(null); setOverId(null); }}
-                        >
-                          <td className="hb-handle" aria-hidden="true">⋮⋮</td>
-                          <td>{label}</td>
-                          <td>{log.count}</td>
-                          <td>
-                            <Badge tone={log.completed ? 'success' : 'neutral'} icon={false}>{log.completed ? 'Completed' : 'Not completed'}</Badge>
-                          </td>
-                          <td>
-                            <div className="hb-logactions">
-                              <IconButton aria-label={`Move up ${label} log`} disabled={day[0] === log || reorder.isPending} onClick={() => move(log, -1)}>
-                                <ArrowUp size={14} aria-hidden="true" />
-                              </IconButton>
-                              <IconButton aria-label={`Move down ${label} log`} disabled={day.at(-1) === log || reorder.isPending} onClick={() => move(log, 1)}>
-                                <ArrowDown size={14} aria-hidden="true" />
-                              </IconButton>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Edit log ${label}`}
-                                onClick={() => setEditing({ id: log.id, habit_id: log.habit_id, date: log.date, count: log.count, completed: log.completed })}
-                              >
-                                Edit
-                              </Button>
-                              <IconButton aria-label={`Delete log ${label}`} title="Delete log" onClick={() => void remove(log)}>
-                                <Trash2 size={14} aria-hidden="true" />
-                              </IconButton>
-                            </div>
-                          </td>
-                        </tr>
+                        <div className="hb-logactions">
+                          <IconButton aria-label={`Move up ${label} log`} disabled={day[0] === log || reorder.isPending} onClick={() => move(log, -1)}>
+                            <ArrowUp size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Move down ${label} log`} disabled={day.at(-1) === log || reorder.isPending} onClick={() => move(log, 1)}>
+                            <ArrowDown size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Edit log ${label}`} title="Edit log" onClick={() => setEditing({ id: log.id, habit_id: log.habit_id, date: log.date, count: log.count, completed: log.completed })}>
+                            <Pencil size={14} aria-hidden="true" />
+                          </IconButton>
+                          <IconButton aria-label={`Delete log ${label}`} title="Delete log" onClick={() => void remove(log)}>
+                            <Trash2 size={14} aria-hidden="true" />
+                          </IconButton>
+                        </div>
                       );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                    },
+                  },
+                ]}
+              />
               <p className="hb-hint">Drag a row, or use the arrows, to reorder entries within the same day.</p>
             </>
           )}

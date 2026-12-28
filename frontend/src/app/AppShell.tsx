@@ -14,6 +14,7 @@ import type { CaptureKind } from '../components/QuickCapture';
 import { InstallBanner } from '../components/InstallBanner';
 import { CalendarRuntime } from '../deeptutor/calendar/reminders/CalendarRuntime';
 import { isChunkLoadError } from '../utils/chunkErrors';
+import { ONBOARDING_PATH } from './nav';
 import { AppRoutes } from './routes';
 import { useRouteMeta } from './useRouteMeta';
 
@@ -40,6 +41,8 @@ export function AppShell() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const announcement = useRouteMeta();
+  // First-run enrolment is one focused page: no sidebar, top bar or floating chrome (CR-H1-2).
+  const bare = pathname === ONBOARDING_PATH;
 
   // Keys, the top bar, the palette and the menus all reach these overlays through the typed event bus.
   useKeyboardShortcuts();
@@ -47,12 +50,12 @@ export function AppShell() {
   useEffect(() => on('shell:capture', (d) => setCapture({ open: true, kind: d?.kind })), []);
 
   return (
-    <div className="app-shell">
+    <div className={bare ? 'app-shell is-bare' : 'app-shell'}>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <Sidebar />
+      {!bare && <Sidebar />}
       <div className="shell-col">
-        <TopBar />
-        <OfflineBanner />
+        {!bare && <TopBar />}
+        {!bare && <OfflineBanner />}
         <main id="main-content" tabIndex={-1} className="main-content shell-main">
           <ErrorBoundary resetKey={`${pathname}?${params.get('tab') ?? ''}`} fallback={routeCrashFallback}>
             <Suspense fallback={<PageLoader />}>
@@ -62,13 +65,13 @@ export function AppShell() {
         </main>
       </div>
       <div role="status" aria-live="polite" className="ds-sr-only" data-testid="route-announcer">{announcement}</div>
-      <AIChat />
-      <CommandPalette />
+      {!bare && <AIChat />}
+      {!bare && <CommandPalette />}
       <Suspense fallback={null}>
         {capture.open && <QuickCapture open kind={capture.kind} onClose={() => setCapture({ open: false })} />}
         {shortcutOpen && <ShortcutModal open onClose={() => setShortcutOpen(false)} />}
       </Suspense>
-      <InstallBanner />
+      {!bare && <InstallBanner />}
       <CalendarRuntime />
     </div>
   );

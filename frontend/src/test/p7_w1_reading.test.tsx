@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderSb } from './renderSecondBrain';
 import { Reading } from '../pages/Reading';
 import { bookApi } from '../services/api';
 
@@ -25,25 +26,53 @@ describe('FN-18 Reading status and upload', () => {
     vi.mocked(bookApi.list).mockResolvedValue({ items: books, total: 1, page: 1, page_size: 20 } as never);
   });
 
+  // F2: "Read" now opens the PDF (the old one only re-set the same category), so the status move is
+  // "Mark finished". A failed move is reported in an error toast with the server message and a Retry.
   it('p7_reading_status_failure_visible', async () => {
     vi.mocked(bookApi.update).mockRejectedValueOnce(new Error('500'));
-    render(<Reading />);
+    renderSb(<Reading />, 'reading');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Read' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark finished: The Pragmatic Programmer' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not update this book/);
+    expect(await screen.findByText(/Couldn't update the book/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('moves a book to another shelf and offers Undo', async () => {
+    vi.mocked(bookApi.update).mockResolvedValue({ ...books[0], category: 'finished' } as never);
+    renderSb(<Reading />, 'reading');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark finished: The Pragmatic Programmer' }));
+
+    await waitFor(() => expect(bookApi.update).toHaveBeenCalledWith(1, { category: 'finished' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(bookApi.update).toHaveBeenLastCalledWith(1, { category: 'reading' }));
+  });
+
+  it('removes a book only after confirmation and restores it on Undo', async () => {
+    renderSb(<Reading />, 'reading');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove The Pragmatic Programmer' }));
+    expect(bookApi.remove).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(bookApi.remove).toHaveBeenCalledWith(1));
+
+    vi.mocked(bookApi.create).mockResolvedValueOnce({ id: 11 } as never);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(bookApi.create).toHaveBeenCalledWith({ title: 'The Pragmatic Programmer', author: 'David Thomas', category: 'reading' }));
+    await waitFor(() => expect(bookApi.update).toHaveBeenCalledWith(11, { file_url: 'https://example.com/p.pdf', cover_url: null }));
   });
 
   // F-11: the bare file input in the upload modal had no accessible name.
   it('p7_h2_upload_file_input_has_accessible_name', async () => {
-    render(<Reading />);
-    fireEvent.click(await screen.findByRole('button', { name: /New Upload/ }));
+    renderSb(<Reading />, 'reading');
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload PDF' }));
     expect(screen.getByLabelText('PDF file to upload')).toBeTruthy();
   });
 
   it('p7_reading_upload_button_enabled_with_file', async () => {
-    render(<Reading />);
-    fireEvent.click(await screen.findByRole('button', { name: /New Upload/ }));
+    renderSb(<Reading />, 'reading');
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload PDF' }));
 
     const uploadBtn = screen.getByRole('button', { name: 'Upload' });
     expect(uploadBtn).toBeDisabled();

@@ -1,4 +1,5 @@
 import './performance.css';
+import { plural } from '../../utils/insights';
 
 interface StreakPoint {
   date: string;
@@ -30,7 +31,7 @@ const StreakLineGraph = ({ data }: { data: StreakPoint[] }) => {
   const area = `${path} L${W - pad},${H - pad} L${pad},${H - pad} Z`;
 
   return (
-    <svg className="bd-streak" width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Last month streak trend, peak ${max} days`} preserveAspectRatio="none">
+    <svg className="bd-streak" width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Last month streak trend, peak ${plural(max, 'day')}`} preserveAspectRatio="none">
       <path className="bd-streak-area" d={area} />
       <path className="bd-streak-line" d={path} />
     </svg>
@@ -52,7 +53,7 @@ export const PerformanceWidget = ({ date, overdueTasks, overdueLastWeek, streakG
     <div className="pw-muted">
       {overdueLastWeek == null
         ? 'Tasks overdue last week: not available'
-        : `You have ${overdueLastWeek} tasks overdue last week`}
+        : `You have ${plural(overdueLastWeek, 'task')} overdue last week`}
     </div>
     <StreakLineGraph data={streakGraph ?? []} />
   </div>

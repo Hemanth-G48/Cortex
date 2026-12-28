@@ -248,4 +248,16 @@ describe('DomainDetail (folder-derived domain page)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Web Security' })).toBeInTheDocument());
   });
+
+  it('renders the intended Domain not found ErrorState on a 404 without a Retry (FE-FIX-J item 4)', async () => {
+    const { ApiError } = await import('../data/errors');
+    vi.mocked(endpoints.kb.folders.get).mockRejectedValueOnce(new ApiError({ kind: 'http', status: 404, message: 'API 404: Not Found' }));
+
+    renderDomain('/courses/1/domain/1');
+    await waitFor(() => expect(screen.getByText("This domain doesn't exist")).toBeInTheDocument());
+    // The page handles the 404: documented not-found state, no retry, a way back to the course.
+    expect(screen.getByRole('heading', { level: 1, name: 'Domain not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Back to/ })).toBeInTheDocument();
+  });
 });

@@ -1,6 +1,7 @@
 // PDF export (99-phase plan, Phase 14 — ported from Shiori-v1 `utils/pdfExport.js`).
 // jspdf (~230 KB) is loaded on the first export, never with the page that has the button (E3).
 import type { jsPDF } from 'jspdf';
+import { plural } from './insights';
 
 const COLORS = {
   bg: [16, 20, 26],
@@ -103,7 +104,7 @@ export const exportStudyPlanToPDF = async (subject: string, examDate: string | n
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.text(appName, margin, H - 6);
-  doc.text(`${weeks.length} weeks`, W - margin, H - 6, { align: 'right' });
+  doc.text(plural(weeks.length, 'week'), W - margin, H - 6, { align: 'right' });
 
   doc.save(`slos-study-plan-${subject.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'plan'}.pdf`);
 };

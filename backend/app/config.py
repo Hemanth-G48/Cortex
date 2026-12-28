@@ -403,6 +403,14 @@ class Settings(BaseSettings):
     # A concept is a "known anchor" for explanations (Idea 73) above this strength.
     KB_MEMORY_ANCHOR_MIN: float = 0.4
 
+    # ── Phase 9 (Autonomous Student Life OS) ──
+    # Operator ceiling for automation tool levels (PHASE9 §2.3 step 3, A-6,
+    # decision 19). The effective level is capped by the tool's declared level,
+    # the owner's stored automation_rules.max_level, and this ceiling. Default 2
+    # (L3 needs ceiling 3). Read from settings on every call — never cached by
+    # the executor; env-overridable (AUTOMATION_MAX_LEVEL); no UI write route.
+    AUTOMATION_MAX_LEVEL: int = 2
+
     @property
     def kb_xp_rewards(self) -> dict[str, int]:
         """Sanitised capture-XP amounts — clamp to non-negative ints."""

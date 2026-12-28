@@ -45,6 +45,10 @@ GEN_KINDS = (
     # Background indexing (own cap, KB_BACKGROUND_GEN_LIMIT). Never counted against
     # the interactive cap; see BACKGROUND_KINDS.
     "index_concepts", "index_tags", "index_metadata",
+    # Phase 9 (Autonomous Student Life OS, P9-06): one optional model intent call
+    # for the NL path under the closed workflow enum (§2.8 step 2), off when no
+    # provider is available. Metered like every other interactive kind.
+    "workflow",
 )
 
 # Kinds written by background indexing. The interactive cap ignores them, and they

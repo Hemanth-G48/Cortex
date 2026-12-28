@@ -1,7 +1,6 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Modal } from '../../components/shared/Modal';
 import { Button } from './Button';
-import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from './confirmContext';
 import { cx } from './cx';
 
 export interface DialogProps {
@@ -106,45 +105,6 @@ export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Confirm', 
   />
 );
 
-interface Pending extends ConfirmOptions {
-  resolve: (ok: boolean) => void;
-}
-
-/** Provides useConfirm(). One dialog at a time; a second call while open resolves the first as cancelled. */
-export const ConfirmProvider = ({ children }: { children: ReactNode }) => {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const current = useRef<Pending | null>(null);
-
-  const confirm = useCallback<ConfirmFn>(
-    (options) =>
-      new Promise<boolean>((resolve) => {
-        current.current?.resolve(false);
-        const next = { ...options, resolve };
-        current.current = next;
-        setPending(next);
-      }),
-    [],
-  );
-
-  const settle = (ok: boolean) => {
-    current.current?.resolve(ok);
-    current.current = null;
-    setPending(null);
-  };
-
-  return (
-    <ConfirmContext.Provider value={confirm}>
-      {children}
-      <ConfirmDialog
-        open={pending !== null}
-        title={pending?.title ?? ''}
-        message={pending?.message}
-        confirmLabel={pending?.confirmLabel}
-        cancelLabel={pending?.cancelLabel}
-        tone={pending?.tone}
-        onConfirm={() => settle(true)}
-        onCancel={() => settle(false)}
-      />
-    </ConfirmContext.Provider>
-  );
-};
+// ConfirmProvider is its own module (ConfirmProvider.tsx) so main.tsx can mount it without
+// pulling the Dialog/Modal code into the first load; re-exported here for existing imports.
+export { ConfirmProvider } from './ConfirmProvider';

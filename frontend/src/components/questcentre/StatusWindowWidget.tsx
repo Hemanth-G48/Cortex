@@ -1,102 +1,85 @@
-import { useToast } from '../../hooks/useToast';
-import { endpoints } from '../../services/api';
+import { Badge, Checkbox } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { endpoints, kbCaptureXpApi } from '../../services/api';
 import type { StatusWindow } from '../../services/api';
+import { QcProgress } from '../shared/widgets/Progress';
+import { XP_KEYS, xpLevel } from './qcData';
+import './quest-centre.css';
 
 interface Props {
   statusWindow: StatusWindow | null;
   onXpRefresh?: () => void;
 }
 
-/**
- * Sidebar Status-Window (spec): wizard avatar card with greeting, level,
- * Total XP, "XP left to next level", and a today-task checklist.
- */
+/** Character summary: name, level, XP to the next level, and today's quests as a checklist. */
 export const StatusWindowWidget = ({ statusWindow, onXpRefresh }: Props) => {
-  const { toast } = useToast();
+  const complete = useMutation(
+    async (id: number) => {
+      const q = await endpoints.quests.complete(id);
+      // best-effort: also feed the Second Brain XP tracker (defect #79); the quest is already complete.
+      kbCaptureXpApi.award(q.xp_reward).catch(() => {});
+      return q;
+    },
+    { invalidate: [...XP_KEYS], success: (q) => `Quest complete: +${q.xp_reward} XP`, error: "Couldn't complete the quest" },
+  );
 
   if (!statusWindow || !statusWindow.character) {
     return (
-      <div className="qc-card qc-status-window">
-        <div className="qc-card-title">Status Window</div>
-        <div className="qc-empty-note">No character yet — seed the RPG module.</div>
-      </div>
+      <section className="qc-card" aria-label="Status window">
+        <h2 className="qc-card-title">Status window</h2>
+        <p className="qc-note">No character yet — seed the RPG module.</p>
+      </section>
     );
   }
 
   const { character, xp_to_next, today_tasks } = statusWindow;
+  const { into } = xpLevel(character.xp);
 
-  const toggleTask = async (id: number, done: boolean) => {
-    if (done) return; // only forward-complete to avoid re-awarding
-    try {
-      const q = await endpoints.quests.complete(id);
-      toast(`Quest Complete! +${q.xp_reward} XP`, 'success');
-      onXpRefresh?.();
-    } catch {
-      toast('Could not complete quest', 'error');
-    }
+  const toggle = async (id: number, done: boolean) => {
+    if (done) return; // forward-complete only, so XP is never awarded twice
+    const res = await complete.mutate(id);
+    if (res.ok) onXpRefresh?.();
   };
 
-  const avatarEmoji =
-    character.avatar_class === 'Wizard' ? '🧙' : character.avatar_class === 'Warrior' ? '⚔️' : '🧝';
-
   return (
-    <div className="qc-card qc-status-window">
-      <div className="qc-card-title qc-pixel-title">Status Window</div>
+    <section className="qc-card" aria-label="Status window">
+      <div className="qc-hero">
+        <div className="qc-hero-id">
+          <h2 className="qc-hero-name">{character.name}</h2>
+          <div className="qc-hero-sub">
+            <span>{character.class_name}</span>
+            <Badge tone="primary">Level {character.level}</Badge>
+            {character.current_streak > 0 && (
+              <Badge tone="warning">{character.current_streak} day streak</Badge>
+            )}
+          </div>
+        </div>
+        <div className="qc-xp-total">{character.xp.toLocaleString()}<span className="qc-muted"> XP total</span></div>
+      </div>
 
-      <div className="qc-sw-header">
-        <div className="qc-sw-avatar" aria-hidden="true">{avatarEmoji}</div>
-        <div>
-          <div className="qc-sw-name">{character.name}</div>
-          <div className="qc-sw-class">{character.class_name}</div>
-        </div>
-        <div className="qc-sw-level-badge" aria-label={`Level ${character.level}`}>
-          Lv {character.level}
-        </div>
+      <div className="qc-xp">
+        <QcProgress value={into} max={1000} label="XP to next level" showLabel={false} valueText={`${into} / 1000`} />
+        <div className="qc-xp-row"><span>{xp_to_next ?? 0} XP left to next level</span></div>
       </div>
 
       <div>
-        <div className="qc-xp-row">
-          <span>Total XP</span>
-          <span>{character.xp.toLocaleString()}</span>
-        </div>
-        <div className="qc-xp-bar" role="progressbar" aria-label="XP to next level" aria-valuenow={character.xp % 1000} aria-valuemin={0} aria-valuemax={1000}>
-          <div className="qc-xp-fill" style={{ width: `${(character.xp % 1000) / 10}%` }} />
-        </div>
-        <div className="qc-xp-row">
-          <span>{xp_to_next ?? 0} XP left to next level</span>
-          {character.current_streak > 0 && (
-            <span className="qc-sw-streak" aria-label={`${character.current_streak} day streak`}>
-              🔥 {character.current_streak}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <div className="qc-card-title" style={{ marginBottom: '0.35rem' }}>Today's Tasks</div>
+        <h3 className="qc-card-title">Today&apos;s tasks</h3>
         {today_tasks.length === 0 ? (
-          <div className="qc-empty-note">All caught up — no quests due today.</div>
+          <p className="qc-note">All caught up — no quests due today.</p>
         ) : (
-          <div className="qc-today-list">
+          <ul className="qc-today">
             {today_tasks.map((t) => {
               const done = t.status === 'Completed';
               return (
-                <label key={t.id} className={`qc-today-item${done ? ' done' : ''}`}>
-                  <input
-                    type="checkbox"
-                    className="qc-today-check"
-                    checked={done}
-                    onChange={() => void toggleTask(t.id, done)}
-                    aria-label={`Mark ${t.title} done`}
-                  />
-                  <span className="qc-today-text">{t.title}</span>
+                <li key={t.id} className={`qc-today-item${done ? ' is-done' : ''}`}>
+                  <Checkbox label={t.title} checked={done} disabled={complete.isPending} onChange={() => void toggle(t.id, done)} aria-label={`Mark ${t.title} done`} />
                   <span className="qc-today-xp">+{t.xp_reward} XP</span>
-                </label>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
-    </div>
+    </section>
   );
 };

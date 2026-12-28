@@ -1,85 +1,68 @@
-import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { courseThumbnail } from '../../utils/placeholders';
+import { Badge, IconButton, Menu } from '../../design/ui';
+import { Ellipsis } from '../../design/icons';
 import type { Course } from '../../services/api';
+import { isSecondBrain, plural, SOURCE_LABEL, sourceOf, statusTone } from './courseSource';
+import './courses.css';
 
-interface CourseCardProps {
+interface Props {
   course: Course;
+  onEdit: (course: Course) => void;
+  onDelete: (course: Course) => void;
 }
 
-/** Course card with SVG thumbnail and mouse‑track 3D tilt */
-export const CourseCard = ({ course }: CourseCardProps) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-
-  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = cardRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    setTilt({ rx: (y - 0.5) * -12, ry: (x - 0.5) * 12 });
-  };
-
-  const handleLeave = () => setTilt({ rx: 0, ry: 0 });
-
-  const isSecondBrain =
-    course.source_type === 'kb_tag' || course.source_type === 'kb_folder' || !!course.kb_tag_id;
-  const sourceLabel = course.source_type === 'classroom' ? 'Google Classroom' : isSecondBrain ? 'Second Brain' : 'Manual';
-
-  // For Second Brain subjects the meaningful number is the linked-note count
-  // (``total_assignments`` mirrors it for legacy UI, so fall back on it).
-  const kbNoteCount = course.kb_document_count ?? (isSecondBrain ? course.total_assignments : null);
+/** One course. The title is the link; its hit area covers the whole card, so the menu sits above it. */
+export const CourseCard = ({ course, onEdit, onDelete }: Props) => {
+  const sb = isSecondBrain(course);
+  // For Second Brain subjects the useful number is the linked-note count (`total_assignments` mirrors it for legacy rows).
+  const notes = course.kb_document_count ?? (sb ? course.total_assignments : null);
+  const accent = course.color ? ({ '--crs-accent': course.color } as React.CSSProperties) : undefined;
+  const hasWork = notes == null && course.total_assignments > 0;
+  const done = Math.min(100, Math.max(0, course.progress_percentage ?? 0));
 
   return (
-    <Link
-      to={`/courses/${course.id}`}
-      className="course-card-link"
-      style={{ textDecoration: 'none', color: 'inherit' }}
-    >
-      <div
-        ref={cardRef}
-        className="course-card"
-        onMouseMove={handleMove}
-        onMouseLeave={handleLeave}
-        style={{
-          transform: `perspective(600px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-        }}
-      >
-        <div className="course-card-thumb">
-          {/* Folder-derived subjects can carry an accent color from their
-              index.md frontmatter — rendered as a top strip on the card. */}
-          {course.color && (
-            <div className="course-card-accent" style={{ background: course.color }} />
-          )}
-          <img src={course.image_url ?? courseThumbnail(course.title)} alt={course.title} />
-        </div>
-        <div className="course-card-body">
-          <h3 className="course-card-title">
-            {course.color && <span className="course-color-dot" style={{ background: course.color }} />}
-            {course.title}
-          </h3>
-          {course.description && <p className="course-card-desc">{course.description}</p>}
-          <div className="course-card-stats">
-            {kbNoteCount != null ? (
-              <span>📄 {kbNoteCount} note{kbNoteCount === 1 ? '' : 's'}</span>
-            ) : (
-              <>
-                <span>Assignments: {course.current_assignment}/{course.total_assignments}</span>
-                <span>Exams: {course.next_exam ?? 0}/{course.total_exams}</span>
-              </>
-            )}
-          </div>
-          <div className="course-card-badges">
-            <span className={`badge badge-${course.status === 'Completed' ? 'success' : course.status === 'In progress' ? 'warning' : 'info'}`}>
-              {course.status}
-            </span>
-            <span className={`badge ${isSecondBrain ? 'badge-info' : course.source_type === 'classroom' ? 'badge-success' : 'badge-muted'}`}>
-              {sourceLabel}
-            </span>
-          </div>
-        </div>
+    <article className={`crs-card${course.color ? ' has-accent' : ''}`} style={accent}>
+      <div className="crs-card-top">
+        <h3 className="crs-card-title">
+          <Link to={`/courses/${course.id}`} className="crs-card-link">{course.title}</Link>
+        </h3>
+        <Badge tone={statusTone(course.status)}>{course.status}</Badge>
       </div>
-    </Link>
+      {course.description && <p className="crs-card-desc">{course.description}</p>}
+      <p className="crs-card-stats">
+        {notes != null ? (
+          <span>{plural(notes, 'note')}</span>
+        ) : (
+          <>
+            <span>Assignments {course.current_assignment}/{course.total_assignments}</span>
+            <span>Exams {course.next_exam ?? 0}/{course.total_exams}</span>
+          </>
+        )}
+      </p>
+      {hasWork && (
+        <div className="crs-card-progress">
+          <progress className="crs-progress" value={done} max={100} aria-label={`${course.title} assignment progress`} />
+          <span className="crs-progress-text">{Math.round(done)}% done</span>
+        </div>
+      )}
+      <div className="crs-card-foot">
+        <Badge variant="outline" icon={false}>{SOURCE_LABEL[sourceOf(course)]}</Badge>
+        <span className="crs-card-menu">
+          <Menu
+            label={`Actions for ${course.title}`}
+            placement="bottom-end"
+            trigger={(t) => (
+              <IconButton {...t} size="sm" aria-label={`More actions for ${course.title}`}>
+                <Ellipsis size={16} aria-hidden="true" />
+              </IconButton>
+            )}
+            items={[
+              { id: 'edit', label: 'Edit', onSelect: () => onEdit(course) },
+              { id: 'delete', label: 'Delete', danger: true, onSelect: () => onDelete(course) },
+            ]}
+          />
+        </span>
+      </div>
+    </article>
   );
 };

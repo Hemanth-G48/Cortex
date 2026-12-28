@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MasteryMap } from '../components/mastery/MasteryMap';
+import { MasteryMap } from '../components/shared/mastery/MasteryMap';
 import { endpoints } from '../services/api';
 
 // Assumed contract (see W4_TEST_PLAN.md): the overview payload of
@@ -127,6 +127,6 @@ describe('MasteryMap', () => {
     vi.mocked(endpoints.kb.mastery.overview).mockResolvedValue(overviewPayload as never);
     render(<MasteryMap subjectId={7} />);
     await screen.findAllByRole('button', { name: 'Defer' });
-    for (const b of screen.getAllByRole('button', { name: /^(Defer|Mark mastered)$/ })) expect(b).toHaveClass('btn');
+    for (const b of screen.getAllByRole('button', { name: /^(Defer|Mark mastered)$/ })) expect(b).toHaveClass('ds-btn');
   });
 });

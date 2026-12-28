@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Practice } from '../pages/Practice';
 import { endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 const question = (id: number, text: string, topicId = 7) => ({
   id,
@@ -58,6 +59,7 @@ vi.mock('../services/api', () => ({
 }));
 
 beforeEach(() => {
+    resetPracticeSessions();
   window.history.replaceState({}, '', '/');
   vi.clearAllMocks();
   vi.mocked(endpoints.subjects.list).mockResolvedValue({
@@ -84,7 +86,7 @@ beforeEach(() => {
 });
 
 const startSession = async () => {
-  fireEvent.click(screen.getByRole('tab', { name: /Adaptive/i }));
+  fireEvent.click(await screen.findByRole('tab', { name: /Adaptive/i }));
   const startBtn = await screen.findByRole('button', { name: /Start adaptive session/i });
   await waitFor(() => expect((startBtn as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(startBtn);

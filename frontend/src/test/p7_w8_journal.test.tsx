@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { Journal } from '../pages/Journal';
 import { endpoints, moodApi } from '../services/api';
 
@@ -21,9 +22,9 @@ describe('W8 accessibility: Journal mood chips', () => {
   });
 
   it('p7_mood_chip_has_accessible_name', async () => {
-    render(<Journal />);
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /New Entry/ })[0]).toBeInTheDocument());
-    fireEvent.click(screen.getAllByRole('button', { name: /New Entry/ })[0]);
+    renderInHub(<Journal />, { hub: 'life', tab: 'journal' });
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'New entry' })[0]).toBeInTheDocument());
+    fireEvent.click(screen.getAllByRole('button', { name: 'New entry' })[0]);
 
     // Emoji-only chips now have a name and expose their pressed state.
     const sad = screen.getByRole('button', { name: 'sad' });
@@ -39,11 +40,11 @@ describe('W8 accessibility: Journal mood chips', () => {
       .mockResolvedValueOnce([stale] as never)
       .mockResolvedValue([{ ...stale, tags: 'edited-elsewhere' }] as never);
     vi.mocked(endpoints.journal.update).mockResolvedValue({} as never);
-    render(<Journal />);
+    renderInHub(<Journal />, { hub: 'life', tab: 'journal' });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Edit/ }));
     fireEvent.change(screen.getByDisplayValue('old'), { target: { value: 'new' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
       expect(endpoints.journal.update).toHaveBeenCalledWith(4, expect.objectContaining({ content: 'new', tags: 'edited-elsewhere' })),
     );

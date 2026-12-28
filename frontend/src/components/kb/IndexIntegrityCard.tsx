@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { PageState } from '../../app/PageState';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { Button, Skeleton, useConfirm } from '../../design/ui';
 import { endpoints } from '../../services/api';
 import type { KbIntegrityReport } from '../../services/api/types/kb';
+import { Notice } from '../insights/Notice';
+import '../shared/insights.css';
 
 // Plain-language label for each check the backend reports.
 const CHECK_LABELS: Record<string, string> = {
@@ -24,111 +30,108 @@ const CHECK_LABELS: Record<string, string> = {
  * wrong from the notes themselves; it never deletes a note.
  */
 export const IndexIntegrityCard = () => {
-  const [report, setReport] = useState<KbIntegrityReport | null>(null);
-  const [busy, setBusy] = useState<'check' | 'repair' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const titleId = useId();
+  const confirm = useConfirm();
+  const [started, setStarted] = useState(false);
   const [repaired, setRepaired] = useState(false);
 
-  const check = async () => {
-    setBusy('check');
-    setError(null);
+  // On demand: nothing is requested until the first click. "Check again" reloads; a failure is an error with Retry.
+  const audit = useRequest<KbIntegrityReport>(['insights', 'integrity'], () => endpoints.kb.integrity.audit(), { enabled: started, retry: false });
+  const fix = useMutation(() => endpoints.kb.integrity.repair({ dryRun: false, rescanDuplicates: true }), {
+    error: "Couldn't repair the index",
+    success: (r) => (r.after?.ok ? 'Index repaired.' : 'Repair finished.'),
+  });
+
+  const check = () => {
     setRepaired(false);
-    try {
-      setReport(await endpoints.kb.integrity.audit());
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    if (started) audit.reload();
+    else setStarted(true);
   };
 
   const repair = async () => {
-    const ok = window.confirm(
-      'Repair the search index?\n\n' +
+    const ok = await confirm({
+      title: 'Repair the search index?',
+      message:
         'Affected notes are re-embedded and index rows that point at nothing are removed. ' +
         'No note is deleted. On a large vault this can take a few minutes.',
-    );
+      confirmLabel: 'Repair index',
+    });
     if (!ok) return;
-    setBusy('repair');
-    setError(null);
-    try {
-      const result = await endpoints.kb.integrity.repair({ dryRun: false, rescanDuplicates: true });
-      if (result.after) setReport(result.after);
+    const r = await fix.mutate();
+    if (r.ok) {
+      const after = r.data.after;
+      if (after) audit.mutate(() => after);
       setRepaired(true);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(null);
     }
   };
 
-  const problems = report
-    ? Object.entries(report.checks).filter(([, c]) => c.count > 0)
-    : [];
+  const report = audit.data;
+  const checking = started && audit.isFetching;
+  const problems = report ? Object.entries(report.checks).filter(([, c]) => c.count > 0) : [];
   // A model mismatch needs a full backfill, which repair does not do.
   const repairable = problems.some(([name]) => name !== 'mixed_model_vectors');
 
   return (
-    <section className="card" aria-labelledby="kb-integrity-title" style={{ padding: '1rem', marginBottom: '1rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <h3 id="kb-integrity-title" style={{ fontSize: '0.95rem', margin: 0 }}>Search index integrity</h3>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.2rem 0 0' }}>
-            Checks that the search index and knowledge graph still match your notes.
-          </p>
+    <section className="ig-card ig-panel" aria-labelledby={titleId}>
+      <div className="ig-card-head">
+        <div className="ig-grow">
+          <h3 id={titleId} className="ds-title-section">Search index integrity</h3>
+          <p className="ig-small ig-muted">Checks that the search index and knowledge graph still match your notes.</p>
         </div>
-        <button type="button" className="btn btn-sm btn-ghost" disabled={busy !== null} onClick={() => void check()}>
-          {busy === 'check' ? 'Checking…' : report ? 'Check again' : 'Check index'}
-        </button>
+        <Button loading={checking} disabled={fix.isPending} onClick={check}>
+          {report ? 'Check again' : 'Check index'}
+        </Button>
         {report && !report.ok && repairable && (
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy !== null} onClick={() => void repair()}>
-            {busy === 'repair' ? 'Repairing…' : 'Repair index'}
-          </button>
+          <Button variant="primary" loading={fix.isPending} disabled={checking} onClick={() => void repair()}>
+            Repair index
+          </Button>
         )}
       </div>
 
-      <div aria-live="polite">
-        {error && (
-          <p style={{ fontSize: '0.8rem', color: '#f87171', margin: '0.6rem 0 0' }}>
-            Couldn’t check the index: {error}
-          </p>
-        )}
-
-        {report && report.ok && (
-          <p style={{ fontSize: '0.8rem', color: '#22c55e', margin: '0.6rem 0 0' }}>
-            {repaired ? 'Repaired. ' : ''}
-            The index matches your notes: {report.totals.documents.toLocaleString()} notes,{' '}
-            {report.totals.embeddings.toLocaleString()} passages searchable.
-          </p>
-        )}
-
-        {report?.embedding_space && (
-          <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', margin: '0.4rem 0 0' }}>
-            Embedding model: {report.embedding_space.model} ({report.embedding_space.provider},{' '}
-            {report.embedding_space.dim} dimensions)
-          </p>
-        )}
-
-        {report && !report.ok && (
-          <>
-            <p style={{ fontSize: '0.8rem', margin: '0.6rem 0 0.35rem' }}>
-              {repaired ? 'Repair finished, but some problems remain:' : 'The index has drifted from your notes:'}
-            </p>
-            <ul style={{ fontSize: '0.8rem', margin: 0, paddingLeft: '1.1rem' }}>
-              {problems.map(([name, c]) => (
-                <li key={name}>
-                  {CHECK_LABELS[name] ?? name}: <strong>{c.count.toLocaleString()}</strong>
-                  {c.documents ? ` (${c.documents.toLocaleString()} notes)` : ''}
-                </li>
-              ))}
-            </ul>
-            {!repairable && (
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.4rem 0 0' }}>
-                This needs every note re-embedded with the current model. From the backend
-                folder run <code>python -m app.cli.kb backfill</code>.
-              </p>
+      <div aria-live="polite" className="ig-stack">
+        {fix.isPending && <p className="ig-small ig-muted">Repairing the index. On a large vault this can take a few minutes.</p>}
+        {started && (
+          <PageState
+            request={audit}
+            what="the index check"
+            isEmpty={() => false}
+            skeleton={<div className="ig-stack"><p className="ig-small ig-muted">Checking every passage. This can take a moment.</p><Skeleton height="1rem" /></div>}
+          >
+            {(r) => (
+              <>
+                {r.ok && (
+                  <Notice tone="success">
+                    {repaired ? 'Repaired. ' : ''}
+                    The index matches your notes: {r.totals.documents.toLocaleString()} notes,{' '}
+                    {r.totals.embeddings.toLocaleString()} passages searchable.
+                  </Notice>
+                )}
+                {r.embedding_space && (
+                  <p className="ig-small ig-muted">
+                    Embedding model: {r.embedding_space.model} ({r.embedding_space.provider}, {r.embedding_space.dim} dimensions)
+                  </p>
+                )}
+                {!r.ok && (
+                  <>
+                    <p className="ig-body">{repaired ? 'Repair finished, but some problems remain:' : 'The index has drifted from your notes:'}</p>
+                    <ul className="ig-list">
+                      {problems.map(([name, c]) => (
+                        <li key={name}>
+                          {CHECK_LABELS[name] ?? name}: <strong>{c.count.toLocaleString()}</strong>
+                          {c.documents ? ` (${c.documents.toLocaleString()} notes)` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                    {!repairable && (
+                      <p className="ig-small ig-muted">
+                        This needs every note re-embedded with the current model. From the backend folder run <code>python -m app.cli.kb backfill</code>.
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
             )}
-          </>
+          </PageState>
         )}
       </div>
     </section>

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { ToastProvider } from '../components/shared/Toast';
+import { screen, waitFor, within } from '@testing-library/react';
+import { renderInHub } from './renderInHub';
 import { FitnessHubDashboard } from '../pages/FitnessHubDashboard';
 
 const { mockEndpoints } = vi.hoisted(() => {
@@ -83,14 +82,8 @@ vi.mock('../services/api', () => ({
   endpoints: mockEndpoints,
 }));
 
-const renderPage = () =>
-  render(
-    <ToastProvider>
-      <MemoryRouter>
-        <FitnessHubDashboard />
-      </MemoryRouter>
-    </ToastProvider>,
-  );
+// The hub (not the tab) owns the h1 and the toast/confirm providers, so render inside Page at the hub URL.
+const renderPage = () => renderInHub(<FitnessHubDashboard />, { hub: 'life', tab: 'fitness' });
 
 describe('FitnessHubDashboard', () => {
   beforeEach(() => {
@@ -100,24 +93,24 @@ describe('FitnessHubDashboard', () => {
   it('renders the header, sidebar widgets and 5 rows', async () => {
     renderPage();
 
-    // Header
-    expect(await screen.findByRole('heading', { name: 'Fitness-Hub' })).toBeDefined();
+    // The page h1 now comes from the hub; the tab has headed sections instead of a Fitness-Hub banner.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Life' })).toBeDefined();
 
-    // Sidebar widgets
-    expect(await screen.findByText('Quick-Action')).toBeDefined();
-    expect(screen.getByText('Navigation')).toBeDefined();
-    expect(screen.getAllByText('Weight Goal').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('PR-Tracker').length).toBeGreaterThanOrEqual(1);
+    // Sidebar widgets (the hash-link Navigation card is gone: the hub tabs are the navigation)
+    expect(await screen.findByRole('heading', { name: 'Quick actions' })).toBeDefined();
+    expect(screen.queryByText('Navigation')).toBeNull();
+    expect(screen.getAllByText('Weight goal').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('PR tracker').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Membership').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Diet-Plan')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Diet plans' })).toBeDefined();
 
     // 5 rows
     await waitFor(() => {
-      expect(screen.getByText(/Weekly-Split/)).toBeDefined();
-      expect(screen.getByText(/Habit-Tracking/)).toBeDefined();
-      expect(screen.getByText(/Muscle-Group/)).toBeDefined();
-      expect(screen.getByText(/Expenses/)).toBeDefined();
-      expect(screen.getAllByText(/Exercises/).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('heading', { name: 'Weekly split' })).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Habit tracking' })).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Muscle groups' })).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Expenses' })).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Exercises' })).toBeDefined();
     });
   });
 
@@ -135,7 +128,7 @@ describe('FitnessHubDashboard', () => {
   it('highlights the active diet plan', async () => {
     renderPage();
 
-    const dietCard = await screen.findByText('Diet-Plan').then((el) => el.closest('.fh-card'));
+    const dietCard = await screen.findByRole('heading', { name: 'Diet plans' }).then((el) => el.closest('.fh-card'));
     expect(dietCard).toBeDefined();
     const diet = within(dietCard as HTMLElement);
     expect(diet.getByText('Diet')).toBeDefined();

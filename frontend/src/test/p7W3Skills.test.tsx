@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Skills } from '../pages/Skills';
+import { ApiError } from '../data/errors';
 import { endpoints } from '../services/api';
 import { expectModalContract } from './modalContract';
 
@@ -26,7 +27,7 @@ describe('Skills page load state (W3)', () => {
   });
 
   it('p7_skills_failed_load_not_empty', async () => {
-    vi.mocked(endpoints.kb.skills.profile).mockRejectedValue(new Error('Skills service down'));
+    vi.mocked(endpoints.kb.skills.profile).mockRejectedValue(new ApiError({ kind: 'http', status: 400, detail: 'Skills service down', message: 'API 400: Skills service down' }));
 
     renderPage();
 
@@ -44,7 +45,7 @@ describe('DS-1 Skills export dialog uses the shared Modal', () => {
 
     renderPage();
 
-    await expectModalContract(await screen.findByRole('button', { name: '⬇ Markdown' }), 'Skill portfolio (markdown)');
+    await expectModalContract(await screen.findByRole('button', { name: 'Export Markdown' }), 'Skill portfolio (markdown)');
   });
 });
 
@@ -57,7 +58,7 @@ describe('Skills export dialog focus return', () => {
 
     renderPage();
 
-    const trigger = await screen.findByRole('button', { name: '⬇ JSON' });
+    const trigger = await screen.findByRole('button', { name: 'Export JSON' });
     trigger.focus();
     fireEvent.click(trigger);
     await act(async () => resolveExport({ content: '{}' }));

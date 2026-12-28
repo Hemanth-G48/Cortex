@@ -1,208 +1,122 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Header } from '../components/layout/Header';
-import { endpoints, moodApi } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
-import { EmptyState } from '../components/shared/EmptyState';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { localIso } from '../utils/localDate';
+import { useMemo, useState } from 'react';
+import { Button, EmptyState, FilterBar, SearchInput, Select, Skeleton, Tag, useConfirm } from '../design/ui';
+import { Plus } from '../design/icons';
+import { PageState } from '../app/PageState';
+import { usePageActions } from '../app/pageContext';
+import { useMutation } from '../data/useMutation';
+import { endpoints } from '../services/api';
 import type { JournalEntry } from '../services/api';
+import { JournalEntryDialog } from '../components/lifeplanner/JournalEntryDialog';
+import { DEFAULT_MOODS, MOOD_EMOJI, useJournal, useMoodAnalytics } from '../components/lifeplanner/lifeData';
+import '../components/lifeplanner/life.css';
 
-// Mood chips are ordered/weighted by the user's actual mood distribution
-// from the backend (defect #41 fix). Fall back to a sensible default when
-// the mood subsystem is offline or empty.
-const DEFAULT_MOODS = ['happy', 'neutral', 'sad', 'anxious', 'excited'] as const;
+/** Entries shown at a time: a long journal renders in windows instead of all at once. */
+const WINDOW = 60;
 
-const moodEmoji: Record<string, string> = {
-  happy: '😊', neutral: '😐', sad: '😔', anxious: '😰', excited: '🎉',
-  focused: '🎯', relaxed: '😌', stressed: '😰',
-};
+const formatDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
 
+const JournalSkeleton = () => (
+  <div className="lf-entry-grid" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} height="9rem" />)}</div>
+);
+
+/** Journal tab of the Life hub: reflections with a mood and tags; write, edit, delete (with Undo). */
 export const Journal = () => {
-  const [entries, setEntries] = useState<JournalEntry[]>([]);
-  const [showForm, setShowForm] = useState(false);
-  const [content, setContent] = useState('');
-  const [mood, setMood] = useState('happy');
-  const [tags, setTags] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  // Defect #20 fix: editing support.
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editContent, setEditContent] = useState('');
+  const entries = useJournal();
+  const mood = useMoodAnalytics();
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState<JournalEntry | 'new' | null>(null);
+  const [query, setQuery] = useState('');
+  const [moodFilter, setMoodFilter] = useState('');
+  const [shown, setShown] = useState(WINDOW);
 
-  const [moods, setMoods] = useState<readonly string[]>(DEFAULT_MOODS);
+  usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setEditing('new')}>New entry</Button>);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    // NOTE: the old "related KB notes per entry" fetch was removed — it passed
-    // journal-entry ids to /api/kb/documents/:id/related, which can never
-    // match (JournalEntry has no KB-document reference; ids collide only by
-    // accident), so every call 404'd silently. Real cross-linking needs a
-    // JournalEntry → KbDocument relationship first (documented as a gap).
-    endpoints.journal.list()
-      .then(setEntries)
-      // Defect #19 fix: surface load failures.
-      .catch(() => setError('Could not load journal entries — is the backend running?'))
-      .finally(() => setLoading(false));
-    // Fetch the user's real mood distribution to order/weight the chips.
-    moodApi.analytics()
-      .then((res) => {
-        if (res.distribution && res.distribution.length) {
-          // Sort by count descending — most common moods float to the left.
-          const ranked = res.distribution
-            .filter((d) => d.count > 0)
-            .sort((x, y) => y.count - x.count)
-            .map((d) => d.mood);
-          if (ranked.length) setMoods(ranked);
-        }
-      })
-      .catch(() => setMoods(DEFAULT_MOODS));
-  }, []);
+  // Mood chips are ordered by the user's real mood distribution (defect #41); the defaults cover an empty or offline mood service.
+  const moods = useMemo<readonly string[]>(() => {
+    const ranked = (mood.data?.distribution ?? []).filter((d) => d.count > 0).sort((a, b) => b.count - a.count).map((d) => d.mood);
+    return ranked.length ? ranked : DEFAULT_MOODS;
+  }, [mood.data]);
 
-  useEffect(() => { load(); }, [load]);
+  const remove = useMutation((e: JournalEntry) => endpoints.journal.delete(e.id), {
+    invalidate: [['journal']],
+    success: (_r, e) => `Deleted the entry from ${formatDate(e.date)}`,
+    error: "Couldn't delete the entry",
+    undo: (_r, e) => endpoints.journal.create({ date: e.date, content: e.content, mood: e.mood, tags: e.tags }),
+  });
 
-  // Defect #19 fix: report save failures to the user.
-  const handleSubmit = async () => {
-    if (!content.trim()) return;
-    setSaveError(null);
-    try {
-      await endpoints.journal.create({
-        date: localIso(),
-        content, mood, tags,
-        user_id: 1,
-      });
-      setContent(''); setMood('happy'); setTags('');
-      setShowForm(false);
-      load();
-    } catch {
-      setSaveError('Could not save the entry — try again.');
-    }
+  const askDelete = async (e: JournalEntry) => {
+    const ok = await confirm({
+      title: 'Delete this journal entry?',
+      message: `The entry from ${formatDate(e.date)} is removed. You can undo right after.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (ok) void remove.mutate(e);
   };
 
-  const handleEdit = async () => {
-    if (editingId === null || !editContent.trim()) return;
-    setSaveError(null);
-    try {
-      // The API replaces the whole entry (date is required): refetch so the PUT carries the stored copy.
-      const fresh = (await endpoints.journal.list()).find((x) => x.id === editingId);
-      if (!fresh) throw new Error('entry not found');
-      await endpoints.journal.update(editingId, { ...fresh, content: editContent });
-      setEditingId(null);
-      load();
-    } catch {
-      setSaveError('Could not save the entry — try again.');
-    }
-  };
-
-  // Defect #84 fix: delete with confirmation.
-  const handleDelete = (id: number) => {
-    if (!confirmDelete('this journal entry')) return;
-    endpoints.journal.delete(id).then(load).catch(() => setError('Could not delete the entry'));
-  };
+  const newButton = <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setEditing('new')}>New entry</Button>;
 
   return (
-    <div>
-      <Header title="Journal & Reflection" />
-      <button
-        className="badge badge-info"
-        style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1rem', marginBottom: '1rem', fontSize: '0.9rem' }}
-        onClick={() => setShowForm(!showForm)}
+    <div className="lf-page">
+      <PageState
+        request={entries}
+        what="journal entries"
+        skeleton={<JournalSkeleton />}
+        empty={{ title: 'No journal entries yet', description: 'Write your first reflection to start tracking your moods and thoughts.', action: newButton }}
       >
-        {showForm ? '− Cancel' : '+ New Entry'}
-      </button>
-      {showForm && (
-        <div className="card" style={{ marginBottom: '1rem' }}>
-          <textarea
-            placeholder="What's on your mind?"
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            style={{ width: '100%', minHeight: '100px', background: 'var(--bg-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', color: 'var(--text-primary)', padding: '0.75rem', marginBottom: '0.75rem', resize: 'vertical' }}
-          />
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '0.75rem' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Mood:</span>
-            {moods.map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-label={m}
-                aria-pressed={mood === m}
-                onClick={() => setMood(m)}
-                style={{ background: mood === m ? 'var(--accent-muted)' : 'transparent', border: mood === m ? '1px solid var(--accent)' : '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.25rem 0.5rem', cursor: 'pointer', fontSize: '1rem' }}
-              >{moodEmoji[m]}</button>
-            ))}
-          </div>
-          <input
-            placeholder="Tags (comma-separated)"
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
-            style={{ width: '100%', background: 'var(--bg-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', color: 'var(--text-primary)', padding: '0.5rem 0.75rem', marginBottom: '0.75rem' }}
-          />
-          <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.5rem 1rem' }} onClick={() => void handleSubmit()}>Save Entry</button>
-          {saveError && <div style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '0.5rem' }}>⚠ {saveError}</div>}
-        </div>
-      )}
-      {error && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--danger)' }}>
-          <div style={{ color: 'var(--danger)', marginBottom: '0.5rem' }}>⚠ {error}</div>
-          <button type="button" className="btn btn-primary" onClick={load}>Retry</button>
-        </div>
-      )}
-      <div className="card-grid">
-        {loading ? (
-          // Defect #21 fix: skeletons while entries load.
-          <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
-        ) : entries.length === 0 ? (
-          <EmptyState
-            icon="📓"
-            title="No journal entries yet"
-            message="Write your first reflection to start tracking your moods and thoughts."
-            action={<button type="button" className="btn btn-primary" onClick={() => setShowForm(true)}>+ New Entry</button>}
-          />
-        ) : entries.map((e) => (
-          <div className="card" key={e.id}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{e.date}</span>
-              <span style={{ fontSize: '1.2rem' }}>{moodEmoji[e.mood ?? ''] ?? '😐'}</span>
-            </div>
-            {editingId === e.id ? (
-              <div>
-                <textarea
-                  value={editContent}
-                  onChange={(ev) => setEditContent(ev.target.value)}
-                  style={{ width: '100%', minHeight: '80px', background: 'var(--bg-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', color: 'var(--text-primary)', padding: '0.5rem', marginBottom: '0.5rem', resize: 'vertical' }}
-                />
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="badge badge-success" style={{ cursor: 'pointer', border: 'none', padding: '0.35rem 0.75rem' }} onClick={() => void handleEdit()}>Save</button>
-                  <button className="badge badge-info" style={{ cursor: 'pointer', border: 'none', padding: '0.35rem 0.75rem' }} onClick={() => setEditingId(null)}>Cancel</button>
+        {(list) => {
+          const q = query.trim().toLowerCase();
+          const filtered = list.filter((e) => (!moodFilter || e.mood === moodFilter) && (!q || `${e.content} ${e.tags ?? ''}`.toLowerCase().includes(q)));
+          const visible = filtered.slice(0, shown);
+          const active = (q ? 1 : 0) + (moodFilter ? 1 : 0);
+          return (
+            <>
+              <FilterBar
+                label="Filter journal entries"
+                search={<SearchInput aria-label="Search entries" placeholder="Search entries" value={query} onValueChange={(v) => { setQuery(v); setShown(WINDOW); }} />}
+                activeCount={active}
+                onClear={() => { setQuery(''); setMoodFilter(''); setShown(WINDOW); }}
+              >
+                <Select aria-label="Filter by mood" value={moodFilter} onChange={(e) => { setMoodFilter(e.target.value); setShown(WINDOW); }}>
+                  <option value="">All moods</option>
+                  {[...new Set(list.map((e) => e.mood).filter((m): m is string => !!m))].map((m) => <option key={m} value={m}>{m}</option>)}
+                </Select>
+              </FilterBar>
+              <p className="lf-muted" role="status" aria-live="polite">
+                {filtered.length === list.length ? `${list.length} ${list.length === 1 ? 'entry' : 'entries'}` : `${filtered.length} of ${list.length} entries`}
+              </p>
+              {filtered.length === 0 ? (
+                <EmptyState title="No entries match" description="Try a different search or mood." />
+              ) : (
+                <ul className="lf-entry-grid">
+                  {visible.map((e) => (
+                    <li key={e.id} className="lf-panel lf-entry">
+                      <div className="lf-entry-head">
+                        <span className="lf-muted">{formatDate(e.date)}</span>
+                        <span className="lf-entry-mood"><span aria-hidden="true">{MOOD_EMOJI[e.mood ?? ''] ?? '😐'}</span> {e.mood ?? 'No mood'}</span>
+                      </div>
+                      <p className="lf-entry-text">{e.content}</p>
+                      {e.tags && (
+                        <div className="lf-tags">{e.tags.split(',').map((t) => t.trim()).filter(Boolean).map((t, i) => <Tag key={`${t}-${i}`}>{t}</Tag>)}</div>
+                      )}
+                      <div className="lf-entry-actions">
+                        <Button size="sm" variant="ghost" aria-label={`Edit entry from ${formatDate(e.date)}`} onClick={() => setEditing(e)}>Edit</Button>
+                        <Button size="sm" variant="ghost" aria-label={`Delete entry from ${formatDate(e.date)}`} onClick={() => void askDelete(e)}>Delete</Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {filtered.length > shown && (
+                <div className="lf-more-row">
+                  <Button variant="secondary" onClick={() => setShown((n) => n + WINDOW)}>Show {Math.min(WINDOW, filtered.length - shown)} more ({filtered.length - shown} left)</Button>
                 </div>
-              </div>
-            ) : (
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-primary)', lineClamp: 5, WebkitLineClamp: 5, display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{e.content}</p>
-            )}
-            {e.tags && (
-              <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.25rem', flexWrap: 'wrap' }}>
-                {e.tags.split(',').map((t, i) => (
-                  <span key={i} className="badge badge-info" style={{ fontSize: '0.7rem' }}>{t.trim()}</span>
-                ))}
-              </div>
-            )}
-            {/* Defects #20/#84 fix: edit + delete actions. */}
-            {editingId !== e.id && (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-                <button
-                  onClick={() => { setEditingId(e.id); setEditContent(e.content); }}
-                  style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: '0.75rem' }}
-                >Edit</button>
-                <button
-                  onClick={() => handleDelete(e.id)}
-                  style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem' }}
-                >Delete</button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+              )}
+            </>
+          );
+        }}
+      </PageState>
+      {editing && <JournalEntryDialog entry={editing === 'new' ? null : editing} moods={moods} onClose={() => setEditing(null)} />}
     </div>
   );
 };

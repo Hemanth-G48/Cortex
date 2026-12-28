@@ -1,152 +1,138 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
+import { Badge, Button, FilterBar, SearchInput, Select, Skeleton, StatCard, useConfirm } from '../design/ui';
+import { Plus } from '../design/icons';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useRequest } from '../data/useRequest';
+import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
-import { confirmDelete } from '../utils/confirm';
-import { SkeletonCard } from '../components/shared/Skeleton';
-import { EmptyState } from '../components/shared/EmptyState';
-import { useInlineFormEscape } from '../hooks/useInlineFormEscape';
 import type { Project, ProjectSummary } from '../services/api';
+import { ProjectModal } from '../components/vault/ProjectModal';
+import { deadlineBadge, statusTone, STATUSES } from '../utils/taskUtils';
+import '../components/taskmanager/tasks.css';
 
+const ProjectsSkeleton = () => (
+  <div className="tk-page" aria-busy="true">
+    <span role="status" className="ds-sr-only">Loading projects…</span>
+    <div className="tk-stats">{[0, 1, 2].map((i) => <StatCard key={i} label="" value="" loading />)}</div>
+    <div className="pj-grid">{[0, 1, 2].map((i) => <div key={i} className="tk-panel tk-skeleton-rows"><Skeleton height="1.25rem" width="60%" /><Skeleton height="0.875rem" /><Skeleton height="0.5rem" /></div>)}</div>
+  </div>
+);
+
+/** Projects tab content: header-less ("New project" lives in the hub header). */
 export const Projects = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const newProjectRef = useRef<HTMLButtonElement>(null);
-  useInlineFormEscape(showForm, () => setShowForm(false), newProjectRef);
-  const [editing, setEditing] = useState<Project | null>(null);
-  const [form, setForm] = useState({ name: '', description: '', status: 'Not started', deadline: '' });
-  const [summaries, setSummaries] = useState<Record<string, ProjectSummary>>({});
+  const confirm = useConfirm();
+  const projects = useRequest(['projects'], () => endpoints.projects.list());
+  // Task counts come from the batch summary. On failure show no count, not 0.
+  const summaries = useRequest<Record<string, ProjectSummary>>(['projects', 'summaries'], () => endpoints.projects.summaries().catch(() => ({})));
+  const [dialog, setDialog] = useState<{ project: Project | null } | null>(null);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setError(null);
-    endpoints.projects.list()
-      .then(setProjects)
-      // Defect #28 fix: surface load failures.
-      .catch(() => setError('Could not load projects — is the backend running?'))
-      .finally(() => setLoading(false));
-    // Task counts come from the existing batch summary. On failure show no count, not 0.
-    endpoints.projects.summaries().then(setSummaries).catch(() => setSummaries({}));
-  }, []);
+  const openNew = () => setDialog({ project: null });
+  usePageActions(<Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={openNew}>New project</Button>);
 
-  useEffect(() => { load(); }, [load]);
-
-  const openCreate = () => {
-    setEditing(null);
-    setForm({ name: '', description: '', status: 'Not started', deadline: '' });
-    setShowForm(true);
+  const remove = useMutation((p: Project) => endpoints.projects.delete(p.id), {
+    invalidate: [['projects'], ['tasks']], success: 'Project deleted', error: "Couldn't delete the project",
+  });
+  const handleDelete = async (p: Project) => {
+    const ok = await confirm({ title: `Delete “${p.name}”?`, message: 'This permanently removes the project. It cannot be undone.', confirmLabel: 'Delete', tone: 'danger' });
+    if (ok) await remove.mutate(p);
   };
 
-  const openEdit = (p: Project) => {
-    setEditing(p);
-    setForm({
-      name: p.name,
-      description: p.description ?? '',
-      status: p.status ?? 'Not started',
-      deadline: p.deadline ?? '',
-    });
-    setShowForm(true);
-  };
-
-  // Defect #26 fix: create/edit/delete from this page.
-  const handleSave = async () => {
-    if (!form.name.trim()) return;
-    try {
-      const payload = {
-        name: form.name.trim(),
-        description: form.description || null,
-        status: form.status,
-        deadline: form.deadline || null,
-        user_id: 1,
-      };
-      if (editing) await endpoints.projects.update(editing.id, payload);
-      else await endpoints.projects.create(payload);
-      setShowForm(false);
-      load();
-    } catch {
-      setError('Could not save the project');
-    }
-  };
-
-  const handleDelete = (id: number) => {
-    if (!confirmDelete('this project')) return;
-    endpoints.projects.delete(id).then(load).catch(() => setError('Could not delete project'));
-  };
+  const q = search.trim().toLowerCase();
+  const activeFilters = (q ? 1 : 0) + (status !== 'all' ? 1 : 0);
+  const sums = useMemo(() => summaries.data ?? {}, [summaries.data]);
 
   return (
-    <div>
-      <Header title="Project Planner" />
-      <div style={{ marginBottom: '1rem' }}>
-        <button ref={newProjectRef} type="button" className="btn btn-primary" onClick={openCreate}>+ New Project</button>
-      </div>
-
-      {showForm && (
-        <div className="card" style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <h3 style={{ margin: 0 }}>{editing ? 'Edit Project' : 'New Project'}</h3>
-          <input aria-label="Project name" placeholder="Project name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <input aria-label="Project description" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select aria-label="Project status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} style={{ width: 'auto' }}>
-              <option>Not started</option>
-              <option>In progress</option>
-              <option>Completed</option>
-            </select>
-            <input type="date" aria-label="Project deadline" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} style={{ width: 180 }} />
-            <button type="button" className="btn btn-primary" onClick={() => void handleSave()} disabled={!form.name.trim()}>
-              {editing ? 'Save Changes' : 'Create'}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setShowForm(false)}>Cancel</button>
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--danger)' }}>
-          <div style={{ color: 'var(--danger)', marginBottom: '0.5rem' }}>⚠ {error}</div>
-          <button type="button" className="btn btn-primary" onClick={load}>Retry</button>
-        </div>
-      )}
-
-      <div className="stat-grid">
-        <div className="stat-tile"><div className="label">Total Projects</div><div className="value">{projects.length}</div></div>
-        <div className="stat-tile"><div className="label">Active</div><div className="value">{projects.filter((p) => p.status !== 'Completed').length}</div></div>
-      </div>
-      <div className="card-grid">
-        {loading ? (
-          // Defect #28 fix: skeletons while loading.
-          <><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
-        ) : projects.length === 0 ? (
-          <EmptyState
-            icon="📁"
-            title="No projects yet"
-            message="Create a project to start organizing your work."
-            action={<button type="button" className="btn btn-primary" onClick={openCreate}>+ New Project</button>}
-          />
-        ) : projects.map((p) => (
-          <div className="card" key={p.id}>
-            {/* Defect #27 fix: card links to project detail. */}
-            <Link to={`/vault?project=${p.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-              <h3 style={{ marginBottom: '0.25rem' }}>{p.name}</h3>
-            </Link>
-            {p.description && <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>{p.description}</p>}
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}>
-              <span className={`badge badge-${p.status === 'Completed' ? 'success' : p.status === 'In progress' ? 'warning' : 'info'}`}>{p.status}</span>
-              {p.deadline && <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Deadline: {p.deadline}</span>}
-            </div>
-            {summaries[p.id] && (
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-                {summaries[p.id].total_tasks - summaries[p.id].incomplete_tasks} of {summaries[p.id].total_tasks} tasks done
+    <div className="tk-page">
+      <PageState
+        request={projects}
+        what="projects"
+        skeleton={<ProjectsSkeleton />}
+        empty={{
+          title: 'No projects yet',
+          description: 'Create a project to group related tasks and track how far along they are.',
+          action: <Button variant="primary" onClick={openNew}>+ New Project</Button>,
+        }}
+      >
+        {(all) => {
+          const active = all.filter((p) => p.status !== 'Completed').length;
+          const visible = all.filter((p) => (status === 'all' || p.status === status) && (!q || p.name.toLowerCase().includes(q) || (p.description ?? '').toLowerCase().includes(q)));
+          return (
+            <>
+              <div className="tk-stats">
+                <StatCard label="Total projects" value={all.length} />
+                <StatCard label="Active" value={active} />
+                <StatCard label="Completed" value={all.length - active} />
               </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-              <button onClick={() => openEdit(p)} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: '0.75rem' }}>Edit</button>
-              <button onClick={() => handleDelete(p.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem' }}>Delete</button>
-            </div>
-          </div>
-        ))}
-      </div>
+
+              <FilterBar
+                label="Filter projects"
+                search={<SearchInput aria-label="Search projects" data-page-search placeholder="Search projects…" value={search} onValueChange={setSearch} />}
+                activeCount={activeFilters}
+                onClear={() => { setSearch(''); setStatus('all'); }}
+              >
+                <Select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                  <option value="all">All statuses</option>
+                  {STATUSES.map((s) => <option key={s}>{s}</option>)}
+                </Select>
+              </FilterBar>
+
+              {visible.length === 0 ? (
+                <p className="tk-panel tk-empty-filter tk-muted" role="status">No projects match these filters.</p>
+              ) : (
+                <ul className="pj-grid" aria-label="Projects">
+                  {visible.map((p) => {
+                    const s = sums[p.id];
+                    const done = s ? s.total_tasks - s.incomplete_tasks : 0;
+                    const pct = s && s.total_tasks > 0 ? Math.round((done / s.total_tasks) * 100) : 0;
+                    const dl = deadlineBadge(s?.deadline_status);
+                    return (
+                      <li key={p.id} className="tk-panel pj-card">
+                        <div className="pj-card-head">
+                          <h2 className="ds-title-card pj-name" id={`pj-name-${p.id}`}>
+                            {/* Defect #27: the card opens the project's task drill-down on the Board tab. */}
+                            <Link to={`/projects?tab=board&project=${p.id}`} className="pj-link">{p.name}</Link>
+                          </h2>
+                          <Badge tone={statusTone(p.status)} variant="outline">{p.status}</Badge>
+                        </div>
+                        {p.description && <p className="pj-desc">{p.description}</p>}
+                        <div className="pj-meta">
+                          {p.deadline && <span className="tk-due">Deadline {p.deadline}</span>}
+                          {dl && dl.text !== p.status && <Badge tone={dl.tone}>{dl.text}</Badge>}
+                        </div>
+                        {s && (
+                          <div className="pj-progress-wrap">
+                            <div
+                              className="tk-progress"
+                              role="progressbar"
+                              aria-label={`${p.name} task progress`}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                              aria-valuenow={pct}
+                            >
+                              <span className="tk-progress-fill" style={{ '--tk-pct': `${pct}%` } as React.CSSProperties} />
+                            </div>
+                            <span className="tk-muted">{done} of {s.total_tasks} tasks done</span>
+                          </div>
+                        )}
+                        <div className="pj-actions">
+                          <Button variant="ghost" size="sm" aria-describedby={`pj-name-${p.id}`} onClick={() => setDialog({ project: p })}>Edit</Button>
+                          <Button variant="ghost" size="sm" aria-describedby={`pj-name-${p.id}`} onClick={() => void handleDelete(p)}>Delete</Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          );
+        }}
+      </PageState>
+
+      {dialog && <ProjectModal project={dialog.project} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} />}
     </div>
   );
 };

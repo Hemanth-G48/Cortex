@@ -5,7 +5,7 @@
 // i18n stand-in instead of react-i18next.
 
 import { createElement, forwardRef, type CSSProperties, type HTMLAttributes } from 'react'
-import { CircleDot, type LucideIcon } from 'lucide-react'
+import { CircleDot, type LucideIcon } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'
 import { formatTime } from '../model/dates'
 import type { CalendarItem } from '../model/items'

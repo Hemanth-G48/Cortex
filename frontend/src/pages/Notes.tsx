@@ -1,66 +1,95 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { confirmDelete } from '../utils/confirm';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LeaveGuard } from '../app/LeaveGuard';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { Badge, Button, EmptyState, Field, Input, Select, SearchInput, TabPanel, Tabs, Textarea, useConfirm } from '../design/ui';
+import { Plus } from '../design/icons';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
 import { endpoints } from '../services/api';
-import type { Course, Note } from '../services/api';
+import type { Note } from '../services/api';
 import { localIso } from '../utils/localDate';
+import '../components/kb/secondBrain.css';
 
-/** Tiny markdown-ish renderer (headings, bold, italics, inline code, lists). */
+/**
+ * Tiny markdown-ish renderer (headings, bold, italics, inline code, lists).
+ * Every line is HTML-escaped BEFORE any tag is added, so note text can never inject markup.
+ */
 const renderMarkdown = (text: string) => {
-  const lines = text.split('\n');
+  const inline = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>');
   const out: string[] = [];
   let inList = false;
-  for (const raw of lines) {
+  const closeList = () => {
+    if (inList) out.push('</ul>');
+    inList = false;
+  };
+  for (const raw of text.split('\n')) {
     const line = raw.trimEnd();
-    const escape = (s: string) =>
-      s
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.+?)\*/g, '<em>$1</em>')
-        .replace(/`(.+?)`/g, '<code style="background:var(--bg-hover);padding:1px 4px;border-radius:4px;font-size:0.85em">$1</code>');
     if (/^#{1,3}\s/.test(line)) {
-      if (inList) {
-        out.push('</ul>');
-        inList = false;
-      }
+      closeList();
       const level = line.match(/^(#+)/)![1].length;
-      out.push(`<h${level} style="margin:0.75rem 0 0.35rem;font-size:${level === 1 ? 1.25 : level === 2 ? 1.1 : 0.95}rem">${escape(line.replace(/^#+\s/, ''))}</h${level}>`);
+      out.push(`<h${level}>${inline(line.replace(/^#+\s/, ''))}</h${level}>`);
     } else if (/^\s*[-*]\s/.test(line)) {
-      if (!inList) {
-        out.push('<ul style="padding-left:1.25rem;margin:0.35rem 0">');
-        inList = true;
-      }
-      out.push(`<li style="margin:0.2rem 0">${escape(line.replace(/^\s*[-*]\s/, ''))}</li>`);
+      if (!inList) out.push('<ul>');
+      inList = true;
+      out.push(`<li>${inline(line.replace(/^\s*[-*]\s/, ''))}</li>`);
     } else {
-      if (inList) {
-        out.push('</ul>');
-        inList = false;
-      }
-      if (line.trim() === '') out.push('<div style="height:0.5rem"></div>');
-      else out.push(`<p style="margin:0.25rem 0;line-height:1.6">${escape(line)}</p>`);
+      closeList();
+      if (line.trim() !== '') out.push(`<p>${inline(line)}</p>`);
     }
   }
-  if (inList) out.push('</ul>');
+  closeList();
   return out.join('\n');
 };
 
+type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
+
+const MODES = [
+  { id: 'edit', label: 'Edit' },
+  { id: 'preview', label: 'Preview' },
+];
+
+/**
+ * Quick notes (`/notes`). This is its own store, separate from the indexed documents in the Library tab.
+ * Edits stay in the editor until saved; switching notes or leaving the tab with unsaved edits asks first.
+ */
 export const Notes = () => {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const notes = useRequest(['notes', 'list'], () => endpoints.notes.list());
+  const courses = useRequest(['courses', 'list'], () => endpoints.courses.list());
+  const confirm = useConfirm();
+
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [courseId, setCourseId] = useState(0);
-  const [preview, setPreview] = useState(false);
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Switching or creating a note replaces the open editor; unsaved edits need an explicit OK.
-  const discardOk = () => !dirty || window.confirm('Discard unsaved changes to this note?');
+  // Payloads are written out at the call so the API contract audit can read the keys sent.
+  const create = useMutation(() => endpoints.notes.create({ title: 'Untitled', content: '', course_id: courses.data?.[0]?.id ?? 0, created_date: localIso(), pinned: false }), { invalidate: [['notes']], success: 'Note created', error: 'Could not create the note' });
+  const update = useMutation(
+    (v: { id: number; title: string; content: string; courseId: number; createdDate: string }) =>
+      endpoints.notes.update(v.id, { title: v.title, content: v.content, course_id: v.courseId, created_date: v.createdDate }),
+    { invalidate: [['notes']], error: 'Save failed' },
+  );
+  const pin = useMutation((n: Note) => endpoints.notes.pin(n.id), {
+    invalidate: [['notes']],
+    success: (_r, n) => (n.pinned ? `Unpinned “${n.title}”` : `Pinned “${n.title}”`),
+    error: 'Could not change the pin',
+  });
+  const remove = useMutation((n: Note) => endpoints.notes.delete(n.id), { invalidate: [['notes']], success: (_r, n) => `Deleted “${n.title}”`, error: 'Could not delete the note' });
+  const { mutate: createMutate } = create;
+  const { mutate: updateMutate } = update;
+  const { mutate: pinMutate } = pin;
+  const { mutate: removeMutate } = remove;
 
   const selectNote = useCallback((n: Note) => {
     setSelectedId(n.id);
@@ -68,243 +97,161 @@ export const Notes = () => {
     setContent(n.content ?? '');
     setCourseId(n.course_id);
     setDirty(false);
-    setPreview(false);
+    setMode('edit');
   }, []);
 
-  const refresh = useCallback(async () => {
-    try {
-      const [n, c] = await Promise.all([endpoints.notes.list(), endpoints.courses.list()]);
-      setNotes(n);
-      setCourses(c);
-      if (selectedId === null && n.length > 0) {
-        selectNote(n[0]);
-      } else if (selectedId !== null && !n.some((x) => x.id === selectedId)) {
-        setSelectedId(null);
-        setTitle('');
-        setContent('');
-        setCourseId(0);
-        setDirty(false);
-      }
-    } catch {
-      /* silent */
-    }
-  }, [selectedId, selectNote]);
-
+  // Open the first note once, when the list first arrives.
+  const opened = useRef(false);
   useEffect(() => {
-    void refresh();
-    // Initial load only — refresh() captures the initial (null) selection.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!opened.current && notes.data && notes.data.length > 0) {
+      opened.current = true;
+      selectNote(notes.data[0]);
+    }
+  }, [notes.data, selectNote]);
 
+
+  // Switching or creating a note replaces the open editor; unsaved edits need an explicit OK.
+  const discardOk = async () =>
+    !dirty ||
+    confirm({ title: 'Discard unsaved changes?', message: 'This note has edits that were not saved. They are lost if you continue.', confirmLabel: 'Discard changes', tone: 'danger' });
+
+  const list = useMemo(() => notes.data ?? [], [notes.data]);
+  const selected = list.find((n) => n.id === selectedId) ?? null;
   const filtered = useMemo(() => {
-    const q = search.toLowerCase();
-    return notes.filter((n) => n.title.toLowerCase().includes(q) || (n.content ?? '').toLowerCase().includes(q));
-  }, [notes, search]);
+    const q = search.trim().toLowerCase();
+    return q ? list.filter((n) => n.title.toLowerCase().includes(q) || (n.content ?? '').toLowerCase().includes(q)) : list;
+  }, [list, search]);
 
   const newNote = async () => {
-    if (!discardOk()) return;
-    try {
-      const created = await endpoints.notes.create({
-        title: 'Untitled',
-        content: '',
-        course_id: courses[0]?.id ?? 0,
-        created_date: localIso(),
-        pinned: false,
-      });
-      await refresh();
-      setSelectedId(created.id);
-      selectNote(created);
-    } catch {
-      /* silent */
+    if (!(await discardOk())) return;
+    const r = await createMutate();
+    if (r.ok) {
+      opened.current = true;
+      selectNote(r.data);
     }
   };
 
   const save = async () => {
-    if (selectedId === null) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await endpoints.notes.update(selectedId, {
-        title: title.trim() || 'Untitled',
-        content,
-        course_id: courseId,
-        created_date: notes.find((n) => n.id === selectedId)?.created_date ?? localIso(),
-      });
-      setDirty(false);
-      await refresh();
-    } catch {
-      // Edits stay in the editor so the user can retry without retyping.
-      setSaveError('Save failed. Your changes are still here; try again.');
-    }
-    setSaving(false);
+    if (!selected) return;
+    const r = await updateMutate({ id: selected.id, title: title.trim() || 'Untitled', content, courseId, createdDate: selected.created_date ?? localIso() });
+    // On failure the edits stay in the editor so the user can retry without retyping.
+    if (r.ok) setDirty(false);
   };
 
-  const togglePin = async () => {
-    if (selectedId === null) return;
-    try {
-      await endpoints.notes.pin(selectedId);
-      await refresh();
-    } catch {
-      /* silent */
-    }
+  const deleteNote = async () => {
+    if (!selected) return;
+    const ok = await confirm({ title: `Delete “${selected.title}”?`, message: 'The note is removed for good.', confirmLabel: 'Delete note', tone: 'danger' });
+    if (!ok || !(await removeMutate(selected)).ok) return;
+    setSelectedId(null);
+    setTitle('');
+    setContent('');
+    setCourseId(0);
+    setDirty(false);
   };
 
-  const remove = async () => {
-    if (selectedId === null) return;
-    if (!confirmDelete('this note')) return;
-    try {
-      await endpoints.notes.delete(selectedId);
-      setSelectedId(null);
-      setTitle('');
-      setContent('');
-      await refresh();
-    } catch {
-      /* silent */
-    }
-  };
+  usePageActions(
+    <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} loading={create.isPending} onClick={() => void newNote()}>New note</Button>,
+  );
 
-  const selected = notes.find((n) => n.id === selectedId) ?? null;
+  const saveState: SaveState = update.isPending ? 'saving' : update.error && dirty ? 'error' : dirty ? 'dirty' : 'saved';
+  const edit = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setDirty(true);
+  };
 
   return (
-    <div className="fade-in">
-      <Header title="Notes" />
-      <div style={{ display: 'flex', gap: '1rem', alignItems: 'stretch', minHeight: '60vh' }}>
-        {/* ── List pane ── */}
-        <div style={{ width: 260, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <input
-            aria-label="Search notes"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="🔍 Search notes…"
-            style={{ width: '100%' }}
-          />
-          <button type="button" className="btn btn-primary" onClick={() => void newNote()} style={{ justifyContent: 'center' }}>
-            ＋ New Note
-          </button>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', overflowY: 'auto', flex: 1 }}>
+    <>
+    <LeaveGuard when={dirty} />
+    <PageState
+      request={notes}
+      what="notes"
+      empty={{
+        title: 'No notes yet',
+        description: 'Quick notes open in an editor with a markdown preview. They are separate from the documents in the Library.',
+        action: <Button variant="primary" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => void newNote()}>New note</Button>,
+      }}
+    >
+      {() => (
+        <div className="sb-notes">
+          <div className="sb-notes-side">
+            <SearchInput aria-label="Search notes" placeholder="Search notes…" value={search} onValueChange={setSearch} />
             {filtered.length === 0 ? (
-              <div className="empty-state" style={{ padding: '1rem' }}>
-                <div className="empty-message">No notes found.</div>
-              </div>
+              <p className="sb-hint" role="status">No notes match “{search}”.</p>
             ) : (
-              filtered.map((n) => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => {
-                    if (n.id === selectedId || discardOk()) selectNote(n);
-                  }}
-                  style={{
-                    textAlign: 'left',
-                    padding: '0.6rem 0.75rem',
-                    borderRadius: 'var(--radius)',
-                    border: `1px solid ${selectedId === n.id ? 'var(--accent)' : 'var(--border)'}`,
-                    background: selectedId === n.id ? 'var(--accent-muted)' : 'var(--bg-card)',
-                    color: 'var(--text-primary)',
-                    cursor: 'pointer',
-                    transition: 'border-color 0.15s, background 0.15s',
-                  }}
-                >
-                  <div style={{ fontWeight: 600, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {n.pinned ? '📌 ' : ''}{n.title}
+              <ul className="sb-notes-list" aria-label="Notes">
+                {filtered.map((n) => (
+                  <li key={n.id}>
+                    <button
+                      type="button"
+                      className="sb-note-item"
+                      aria-current={n.id === selectedId ? 'true' : undefined}
+                      onClick={async () => {
+                        if (n.id === selectedId || (await discardOk())) selectNote(n);
+                      }}
+                    >
+                      <span className="sb-note-title">{n.pinned && <Badge tone="info" icon={false}>Pinned</Badge>} {n.title}</span>
+                      <span className="sb-note-snippet">{(n.content ?? '').slice(0, 60) || 'Empty note'}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="sb-panel sb-editor">
+            {selected === null ? (
+              <EmptyState title="Select a note or create one" description="Your notes open here with a markdown preview." />
+            ) : (
+              <>
+                <div className="sb-editor-bar">
+                  <div className="sb-grow">
+                    <Field label="Note title" hideLabel>
+                      <Input placeholder="Note title" value={title} onChange={(e) => edit(setTitle)(e.target.value)} />
+                    </Field>
                   </div>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {(n.content ?? '').slice(0, 60) || 'Empty note'}
-                  </div>
-                </button>
-              ))
+                  <Field label="Course" hideLabel>
+                    <Select value={courseId} onChange={(e) => edit(setCourseId)(Number(e.target.value))}>
+                      <option value={0}>No course</option>
+                      {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                    </Select>
+                  </Field>
+                </div>
+
+                <div className="sb-editor-bar">
+                  <Button size="sm" variant="ghost" aria-pressed={selected.pinned} loading={pin.isPending} onClick={() => void pinMutate(selected)}>{selected.pinned ? 'Unpin' : 'Pin'}</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void deleteNote()}>Delete</Button>
+                  <span className="sb-right sb-save-status" role="status" aria-live="polite">
+                    {saveState === 'saved' && 'All changes saved'}
+                    {saveState === 'dirty' && 'Unsaved changes'}
+                    {saveState === 'saving' && 'Saving…'}
+                  </span>
+                  <Button variant="primary" loading={update.isPending} disabled={!dirty} onClick={() => void save()}>Save</Button>
+                </div>
+                {saveState === 'error' && (
+                  <p role="alert" className="sb-error-text">Save failed. Your changes are still here; try again.</p>
+                )}
+
+                <Tabs label="Editor mode" items={MODES} value={mode} onChange={(id) => setMode(id as 'edit' | 'preview')}>
+                  <TabPanel id="edit" className="sb-tabpanel">
+                    <Textarea
+                      aria-label="Note content"
+                      className="sb-editor-text"
+                      rows={14}
+                      value={content}
+                      onChange={(e) => edit(setContent)(e.target.value)}
+                      placeholder="Write your note… supports **bold**, *italic*, `code`, # headings and - lists"
+                    />
+                  </TabPanel>
+                  <TabPanel id="preview" className="sb-tabpanel">
+                    {content.trim() ? <div className="sb-md" dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} /> : <p className="sb-hint">Nothing to preview yet.</p>}
+                  </TabPanel>
+                </Tabs>
+              </>
             )}
           </div>
         </div>
-
-        {/* ── Editor pane ── */}
-        <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
-          {selected === null ? (
-            <div className="empty-state" style={{ flex: 1 }}>
-              <div className="empty-icon">📓</div>
-              <div className="empty-title">Select a note or create one</div>
-              <div className="empty-message">Your notes open in a split-pane editor with markdown preview.</div>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <input
-                  aria-label="Note title"
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    setDirty(true);
-                  }}
-                  placeholder="Note title"
-                  style={{ flex: 1, fontWeight: 600, minWidth: 180 }}
-                />
-                <select
-                  aria-label="Course"
-                  value={courseId}
-                  onChange={(e) => {
-                    setCourseId(Number(e.target.value));
-                    setDirty(true);
-                  }}
-                  style={{ width: 'auto' }}
-                >
-                  <option value={0}>— No course —</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>{c.title}</option>
-                  ))}
-                </select>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', gap: '0.35rem' }}>
-                  {(['edit', 'preview'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={preview === (m === 'preview') ? { color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
-                      onClick={() => setPreview(m === 'preview')}
-                    >
-                      {m === 'edit' ? '✏️ Edit' : '👁 Preview'}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void togglePin()}>
-                    {selected.pinned ? '📌 Pinned' : '📌 Pin'}
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => void remove()}>
-                    🗑 Delete
-                  </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()} disabled={!dirty || saving}>
-                    {saving ? 'Saving…' : dirty ? '💾 Save' : 'Saved ✓'}
-                  </button>
-                </div>
-                {saveError && (
-                  <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.8rem', marginTop: '0.4rem' }}>
-                    {saveError}
-                  </div>
-                )}
-              </div>
-              {preview ? (
-                <div
-                  style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-primary)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '1rem', fontSize: '0.85rem' }}
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }}
-                />
-              ) : (
-                <textarea
-                  aria-label="Note content"
-                  value={content}
-                  onChange={(e) => {
-                    setContent(e.target.value);
-                    setDirty(true);
-                  }}
-                  placeholder="Write your note… supports **bold**, *italic*, `code`, # headings and - lists"
-                  style={{ flex: 1, resize: 'none', minHeight: 300 }}
-                />
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      )}
+    </PageState>
+    </>
   );
 };

@@ -1,0 +1,86 @@
+/* Gamified Habit Tracker tab (D3): design tokens only, light + dark. The legacy [data-theme='habit-tracker']
+   island and its --ht-* variables are no longer used (theme.css still defines them until Stage I deletes them). */
+
+.ht-root { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.ht-note { margin: 0; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-danger-border); border-radius: var(--ds-radius-md); background: var(--ds-danger-subtle); color: var(--ds-text); font-size: var(--ds-text-sm); }
+
+.ht-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--ds-space-4); align-items: start; }
+.ht-sidebar, .ht-main { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+@media (max-width: 64rem) { .ht-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.ht-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--ds-space-4); align-items: start; }
+
+/* Cards */
+.ht-card {
+  display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0;
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); padding: var(--ds-space-4);
+}
+.ht-card h2, .ht-card h3 { margin: 0; }
+.ht-sub { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: var(--ds-space-2) !important; }
+.ht-muted { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.ht-empty { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.ht-empty-block { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ds-space-2); padding: var(--ds-space-4) 0; }
+.ht-empty-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.ht-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+
+.ht-row-head { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.ht-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+
+/* Status window */
+.ht-sw-header { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
+.ht-sw-name { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.ht-xp { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.ht-xp-row { display: flex; justify-content: space-between; gap: var(--ds-space-3); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); font-variant-numeric: tabular-nums; }
+.ht-today-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.ht-today-item { display: flex; justify-content: space-between; gap: var(--ds-space-3); font-size: var(--ds-text-sm); color: var(--ds-text); }
+.ht-today-text { min-width: 0; overflow-wrap: anywhere; }
+.ht-today-xp { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ds-text-secondary); }
+.ht-today-net { padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-border); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+
+/* Rewards */
+.ht-rewards-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.ht-reward-item { display: flex; align-items: center; gap: var(--ds-space-3); }
+.ht-reward-thumb { width: var(--ds-space-10); height: var(--ds-space-10); object-fit: cover; border-radius: var(--ds-radius-md); flex: none; }
+.ht-reward-body { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; flex: 1; }
+.ht-reward-name { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-medium); color: var(--ds-text); overflow-wrap: anywhere; }
+
+/* Quick actions + life areas */
+.ht-qa-grid { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.ht-life-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ds-space-3); }
+.ht-life-card { display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-3); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface-sunken); }
+.ht-life-name { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.ht-life-status { font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+
+/* Habit cards */
+.ht-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--ds-space-3); }
+.ht-habit-card { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); min-width: 0; }
+.ht-habit-card.is-done { background: var(--ds-surface-sunken); }
+.ht-habit-head { display: flex; align-items: center; gap: var(--ds-space-3); min-width: 0; }
+.ht-habit-thumb { width: var(--ds-space-10); height: var(--ds-space-10); object-fit: cover; border-radius: var(--ds-radius-md); flex: none; }
+.ht-habit-name { font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.ht-habit-meta { display: flex; gap: var(--ds-space-4); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); }
+.ht-habit-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); flex-wrap: wrap; margin-top: auto; }
+
+/* Completed calendars */
+.ht-cal-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-4); }
+.ht-cal-nav { display: flex; align-items: center; gap: var(--ds-space-2); }
+.ht-cal-range { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); min-width: 8rem; text-align: center; font-variant-numeric: tabular-nums; }
+.ht-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-2); }
+.ht-cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--ds-space-1); }
+.ht-cal-dow { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); text-align: center; }
+.ht-cal-day { display: flex; flex-direction: column; gap: var(--ds-space-2); padding: var(--ds-space-2); min-height: 5rem; min-width: 0; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); background: var(--ds-surface); }
+.ht-cal-day.is-today { border-color: var(--ds-primary); box-shadow: inset 0 0 0 1px var(--ds-primary); }
+.ht-cal-day-head, .ht-cal-date { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-secondary); padding-bottom: var(--ds-space-1); border-bottom: 1px solid var(--ds-border); }
+.ht-cal-date { text-align: right; border-bottom: 0; }
+.ht-cal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.ht-cal-item { display: flex; align-items: center; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-2); min-width: 0; border-radius: var(--ds-radius-sm); background: var(--ds-surface-sunken); font-size: var(--ds-text-xs); color: var(--ds-text); }
+.ht-cal-item[draggable='true'] { cursor: grab; }
+.ht-cal-item.is-dragging { opacity: 0.4; }
+.ht-cal-item.is-over { box-shadow: 0 -2px 0 var(--ds-primary); }
+.ht-cal-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ht-cal-xp { font-variant-numeric: tabular-nums; color: var(--ds-text-secondary); }
+.ht-cal-item { position: relative; }
+/* Hidden until hover/focus but still in the tab order, so the arrow buttons work from the keyboard. */
+.ht-cal-move { position: absolute; right: var(--ds-space-1); display: inline-flex; opacity: 0; background: var(--ds-surface-sunken); }
+.ht-cal-item:hover .ht-cal-move, .ht-cal-item:focus-within .ht-cal-move { opacity: 1; }
+@media (max-width: 80rem) { .ht-cal-week { grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); } }

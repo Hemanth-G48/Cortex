@@ -39,12 +39,12 @@ describe('Subjects page load state (W3)', () => {
     renderPage();
 
     // A failed load must not be presented as an empty list.
-    expect(await screen.findByText('Could not load subjects')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load subjects")).toBeInTheDocument();
     expect(screen.queryByText('No subjects yet')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Biology')).toBeInTheDocument();
-    expect(screen.queryByText('Could not load subjects')).not.toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load subjects")).not.toBeInTheDocument();
   });
 
   it('still shows the empty state when the list genuinely has no items', async () => {

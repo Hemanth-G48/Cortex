@@ -1,212 +1,207 @@
 import { useRef, useState } from 'react';
+import { Badge, Button, Checkbox, Field, IconButton, Input, Select, cx, useConfirm } from '../../design/ui';
+import { Trash2 } from '../../design/icons';
+import { useMutation } from '../../data/useMutation';
+import { emit } from '../../data/events';
 import { endpoints } from '../../services/api';
 import type { Task } from '../../services/api';
-import { relativeDate, getPriorityColor } from '../../utils/formatters';
-import { confirmDelete } from '../../utils/confirm';
-import { setTaskDragData } from '../../deeptutor/calendar/taskDrag';
+import { relativeDate } from '../../utils/formatters';
+import { setTaskDragData } from '../../utils/taskDrag';
 import { useInlineFormEscape } from '../../hooks/useInlineFormEscape';
+import { useProfile } from '../../hooks/useProfile';
+import { PRIORITIES, dueState, isDone, priorityTone } from '../../utils/taskUtils';
+import './tasks.css';
 
 interface TaskListProps {
   tasks: Task[];
-  onRefresh: () => void;
+  /** Extra refresh for callers that do not read the shared ['tasks'] request (mutations already invalidate it). */
+  onRefresh?: () => void;
+  /** project id -> name, shown under the title. */
+  projectNames?: Record<number, string>;
+  /** Opens the full edit form (the page owns that dialog). Omit to hide the Edit action. */
+  onEdit?: (task: Task) => void;
+  /** Filters are active: an empty list says "no match" instead of "no tasks yet". */
+  filtered?: boolean;
 }
 
-/** Enhanced task list with inline add form and optimistic status toggle */
-export const TaskList = ({ tasks, onRefresh }: TaskListProps) => {
+/** Task list: quick add (inline), optimistic complete with Undo, edit, delete behind a confirmation. */
+export const TaskList = ({ tasks, onRefresh, projectNames, onEdit, filtered = false }: TaskListProps) => {
+  const { profile } = useProfile();
+  const confirm = useConfirm();
   const [showForm, setShowForm] = useState(false);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   useInlineFormEscape(showForm, () => setShowForm(false), addButtonRef);
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState('Medium');
   const [subject, setSubject] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  // Audit fix: a failed create used to be swallowed — clicking Save with the
-  // backend down did nothing at all. Surface the failure instead.
   const [error, setError] = useState('');
-  // PROD-4: warn, do not block. The first Save on a duplicate only shows the
-  // warning; the second Save creates the task. The form has no date input, so
-  // "same date" means no due date. default applied by the orchestrator, owner not yet decided
+  // PROD-4: warn, do not block. The first Save on a duplicate only shows the warning; the second Save
+  // creates the task. The quick form has no date input, so "same date" means no due date.
   const [duplicateWarned, setDuplicateWarned] = useState(false);
 
+  const create = useMutation((body: Partial<Task>) => endpoints.tasks.create({ title: body.title, priority_tag: body.priority_tag, subject_tag: body.subject_tag, status: body.status, user_id: body.user_id }), {
+    invalidate: [['tasks']], success: 'Task added', error: "Couldn't add the task",
+  });
+
+  const toggle = useMutation(
+    async ({ task, status }: { task: Task; status: string }) => {
+      const saved = await endpoints.tasks.update(task.id, { status });
+      if (status === 'Completed') {
+        // Completing a task is echoed into today's vault note. Best-effort: a vault without a
+        // reachable daily-life folder must not undo or block the completion.
+        endpoints.kb.dailyNotes.completeTask({ title: task.title, task_id: task.id, source: 'task-list' }).catch(() => {});
+      }
+      return saved;
+    },
+    {
+      invalidate: [['tasks']],
+      optimistic: {
+        key: ['tasks'],
+        update: (prev: Task[], v) => prev.map((t) => (t.id === v.task.id ? { ...t, status: v.status } : t)),
+      },
+      success: (_r, v) => (v.status === 'Completed' ? `Completed “${v.task.title}”` : `Reopened “${v.task.title}”`),
+      undo: (_r, v) => endpoints.tasks.update(v.task.id, { status: v.task.status }),
+      error: "Couldn't update the task",
+    },
+  );
+
+  const remove = useMutation((task: Task) => endpoints.tasks.delete(task.id), {
+    invalidate: [['tasks']], success: 'Task deleted', error: "Couldn't delete the task",
+  });
+
   const handleCreate = async () => {
-    if (!title.trim() || submitting) return;
+    if (!title.trim() || create.isPending) return;
     const key = title.trim().toLowerCase();
     const duplicate = tasks.some((t) => t.title.trim().toLowerCase() === key && !t.due_date);
     if (duplicate && !duplicateWarned) {
       setDuplicateWarned(true);
       return;
     }
-    setSubmitting(true);
     setError('');
-    try {
-      await endpoints.tasks.create({
-        title: title.trim(),
-        priority_tag: priority,
-        subject_tag: subject || undefined,
-        status: 'Not started',
-        user_id: 1,
-      });
-      setTitle('');
-      setPriority('Medium');
-      setSubject('');
-      setDuplicateWarned(false);
-      setShowForm(false);
-      onRefresh();
-    } catch {
-      setError('Could not save the task — is the backend running?');
+    const res = await create.mutate({
+      title: title.trim(),
+      priority_tag: priority,
+      subject_tag: subject || undefined,
+      status: 'Not started',
+      user_id: profile?.id ?? 1,
+    });
+    if (!res.ok) {
+      setError(res.error.userMessage);
+      return;
     }
-    setSubmitting(false);
+    setTitle('');
+    setPriority('Medium');
+    setSubject('');
+    setDuplicateWarned(false);
+    setShowForm(false);
+    emit('tasks:changed');
+    onRefresh?.();
   };
 
   const handleToggle = async (task: Task) => {
-    const newStatus = task.status === 'Completed' ? 'Not started' : 'Completed';
-    try {
-      await endpoints.tasks.update(task.id, { status: newStatus });
-      // Defect #66: completing a task is echoed into today's vault daily note
-      // (POST /api/kb/daily-notes/complete-task). Best-effort — a vault with no
-      // reachable daily-life folder must not block the toggle.
-      if (newStatus === 'Completed') {
-        endpoints.kb.dailyNotes
-          .completeTask({ title: task.title, task_id: task.id, source: 'task-list' })
-          .catch(() => {});
-      }
-      onRefresh();
-    } catch { /* ignore */ }
+    const res = await toggle.mutate({ task, status: isDone(task) ? 'Not started' : 'Completed' });
+    if (res.ok) {
+      emit('tasks:changed');
+      onRefresh?.();
+    }
   };
 
-  const active = tasks.filter((t) => t.status !== 'Completed');
-  const done = tasks.filter((t) => t.status === 'Completed');
+  const handleDelete = async (task: Task) => {
+    const ok = await confirm({ title: `Delete “${task.title}”?`, message: 'This permanently removes the task.', confirmLabel: 'Delete', tone: 'danger' });
+    if (!ok) return;
+    const res = await remove.mutate(task);
+    if (res.ok) {
+      emit('tasks:changed');
+      onRefresh?.();
+    }
+  };
+
+  const active = tasks.filter((t) => !isDone(t));
+  const done = tasks.filter(isDone);
+
+  const row = (t: Task) => {
+    const state = dueState(t);
+    const completed = isDone(t);
+    const sub = [t.project_id != null ? projectNames?.[t.project_id] : null, t.subject_tag].filter(Boolean).join(' · ');
+    return (
+      <li
+        key={t.id}
+        className={cx('tk-row', completed && 'is-done')}
+        draggable={!completed}
+        onDragStart={(event) => setTaskDragData(event.dataTransfer, { id: t.id, title: t.title })}
+        title={completed ? undefined : 'Drag onto the calendar grid to block time'}
+      >
+        <div className="tk-main">
+          <Checkbox checked={completed} onChange={() => void handleToggle(t)} label={<span className="tk-title">{t.title}</span>} />
+          {sub && <span className="tk-sub">{sub}</span>}
+        </div>
+        <div className="tk-meta">
+          {t.priority_tag && <Badge tone={priorityTone(t.priority_tag)} variant="outline" icon={false}>{t.priority_tag}</Badge>}
+          {t.due_date && (state === 'overdue'
+            ? <Badge tone="danger">Overdue · {relativeDate(t.due_date)}</Badge>
+            : <span className="tk-due" title={t.due_date}>{state === 'today' ? 'Due today' : `Due ${relativeDate(t.due_date)}`}</span>)}
+        </div>
+        <div className="tk-actions">
+          {onEdit && <Button variant="ghost" size="sm" aria-label={`Edit ${t.title}`} onClick={() => onEdit(t)}>Edit</Button>}
+          <IconButton size="sm" aria-label={`Delete ${t.title}`} onClick={() => void handleDelete(t)}>
+            <Trash2 size={14} aria-hidden="true" />
+          </IconButton>
+        </div>
+      </li>
+    );
+  };
 
   return (
-    <div className="enhanced-task-list">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{active.length} pending</span>
-        <button
-          ref={addButtonRef}
-          className="badge badge-info"
-          style={{ cursor: 'pointer', border: 'none', padding: '0.3rem 0.75rem' }}
-          onClick={() => setShowForm(!showForm)}
-        >
+    <div className="tk-panel tk-panel-flush enhanced-task-list">
+      <div className="tk-list-head">
+        <span className="tk-list-count" aria-live="polite">{active.length} pending</span>
+        <Button ref={addButtonRef} variant="secondary" size="sm" title="Quick add a task by title" onClick={() => setShowForm(!showForm)}>
           {showForm ? '− Cancel' : '+ Add'}
-        </button>
+        </Button>
       </div>
 
       {showForm && (
-        <div
-          className="task-add-form"
-          style={{ marginBottom: '1rem' }}
-        >
-          <input
-            placeholder="Task title…"
-            value={title}
-            onChange={(e) => { setTitle(e.target.value); setDuplicateWarned(false); if (error) setError(''); }}
-            onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-          />
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <select value={priority} onChange={(e) => setPriority(e.target.value)}>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
-            <input
-              placeholder="Subject tag"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              style={{ flex: 1 }}
-            />
-            <button
-              className="badge badge-success"
-              style={{ cursor: 'pointer', border: 'none', padding: '0.3rem 0.75rem' }}
-              onClick={handleCreate}
-            >
-              Save
-            </button>
+        <div className="tk-quickadd task-add-form">
+          <div className="tk-quickadd-row">
+            <Field label="Task title" hideLabel>
+              <Input
+                placeholder="Task title…"
+                value={title}
+                onChange={(e) => { setTitle(e.target.value); setDuplicateWarned(false); if (error) setError(''); }}
+                onKeyDown={(e) => e.key === 'Enter' && void handleCreate()}
+              />
+            </Field>
+            <Field label="Priority" hideLabel>
+              <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            </Field>
+            <Field label="Subject tag" hideLabel>
+              <Input placeholder="Subject tag" value={subject} onChange={(e) => setSubject(e.target.value)} />
+            </Field>
+            <Button variant="primary" onClick={() => void handleCreate()} loading={create.isPending}>Save</Button>
           </div>
-          {error && (
-            <div className="task-add-error" role="alert" style={{ fontSize: '0.72rem', color: 'var(--danger)', marginTop: '0.35rem' }}>
-              ⚠ {error}
-            </div>
-          )}
+          {error && <p className="tk-quickadd-msg is-error task-add-error" role="alert">{error}</p>}
           {duplicateWarned && !error && (
-            <div className="task-add-warning" role="alert" style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-              ⚠ A task with this title already exists. Click Save again to add it anyway.
-            </div>
+            <p className="tk-quickadd-msg task-add-warning" role="alert">A task with this title already exists. Click Save again to add it anyway.</p>
           )}
         </div>
       )}
 
-      <div className="task-list-items">
-        {active.map((t) => (
-          <TaskRow key={t.id} task={t} onToggle={handleToggle} onRefresh={onRefresh} />
-        ))}
-      </div>
+      {active.length > 0 && <ul className="tk-items task-list-items">{active.map(row)}</ul>}
 
       {done.length > 0 && (
-        <details className="task-done-section" style={{ marginTop: '0.75rem' }}>
-          <summary style={{ fontSize: '0.75rem', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem 0' }}>
-            Completed ({done.length})
-          </summary>
-          <div className="task-list-items">
-            {done.map((t) => (
-              <TaskRow key={t.id} task={t} onToggle={handleToggle} onRefresh={onRefresh} />
-            ))}
-          </div>
+        <details className="tk-done task-done-section">
+          <summary>Completed ({done.length})</summary>
+          <ul className="tk-items task-list-items">{done.map(row)}</ul>
         </details>
       )}
 
       {!tasks.length && (
-        <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          No tasks yet. Click "+ Add" to create one.
-        </div>
+        <p className="tk-empty-filter tk-muted">
+          {filtered ? 'No tasks match these filters.' : 'No tasks yet. Use “+ Add” above or “New task” to create one.'}
+        </p>
       )}
     </div>
   );
 };
-
-/* ── Single task row ── */
-
-interface TaskRowProps {
-  task: Task;
-  onToggle: (task: Task) => void;
-  onRefresh: () => void;
-}
-
-const TaskRow = ({ task, onToggle, onRefresh }: TaskRowProps) => (
-  <label
-    className="task-row"
-    draggable={task.status !== 'Completed'}
-    onDragStart={event => setTaskDragData(event.dataTransfer, { id: task.id, title: task.title })}
-    title={task.status !== 'Completed' ? 'Drag onto the calendar grid to block time' : undefined}
-    style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.4rem 0', cursor: 'pointer' }}
-  >
-    <input
-      type="checkbox"
-      checked={task.status === 'Completed'}
-      onChange={() => onToggle(task)}
-      className="todo-checkbox"
-    />
-    <span style={{
-      flex: 1,
-      fontSize: '0.875rem',
-      color: task.status === 'Completed' ? 'var(--text-muted)' : 'var(--text-primary)',
-      textDecoration: task.status === 'Completed' ? 'line-through' : 'none',
-    }}>
-      {task.title}
-    </span>
-    {task.priority_tag && (
-      <span style={{ fontSize: '0.6rem', fontWeight: 600, color: getPriorityColor(task.priority_tag) }}>
-        {task.priority_tag}
-      </span>
-    )}
-    {task.due_date && (
-      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-        {relativeDate(task.due_date)}
-      </span>
-    )}
-    <button
-      onClick={(e) => { e.preventDefault(); if (confirmDelete('this task')) endpoints.tasks.delete(task.id).then(onRefresh).catch(() => onRefresh()); }}
-      style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.75rem', opacity: 0.6 }}
-      title="Delete"
-    >✕</button>
-  </label>
-);

@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Quiz } from '../pages/Quiz';
 import { endpoints } from '../services/api';
+import { resetPracticeSessions } from '../components/shared/practice/sessionStore';
 
 const QUIZ = {
   id: 21,
@@ -33,6 +34,7 @@ vi.mock('../services/api', () => ({
 
 describe('Quiz page grounded flow', () => {
   beforeEach(() => {
+    resetPracticeSessions();
     vi.clearAllMocks();
     vi.mocked(endpoints.kb.documents.list).mockResolvedValue({
       items: [
@@ -76,11 +78,11 @@ describe('Quiz page grounded flow', () => {
         <Quiz />
       </MemoryRouter>,
     );
-    expect(screen.getByText('🧠 Quiz Generator')).toBeInTheDocument();
+    expect(screen.getByText('Quiz generator')).toBeInTheDocument();
 
     const select = await screen.findByLabelText('Choose a note or document');
     fireEvent.change(select, { target: { value: '5' } });
-    fireEvent.click(screen.getByText('✨ Start Quiz'));
+    fireEvent.click(screen.getByText('Start quiz'));
 
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
     expect(endpoints.kb.quizzes.generate).toHaveBeenCalledWith(5, 10, 'medium');
@@ -89,9 +91,9 @@ describe('Quiz page grounded flow', () => {
     expect(screen.getByText(/From note:/)).toHaveTextContent('Cell biology notes');
 
     fireEvent.click(screen.getByRole('radio', { name: /Option B: 4/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByRole('radio', { name: /Option C: Paris/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Quiz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit quiz' }));
 
     await waitFor(() =>
       expect(endpoints.quizzes.attempt).toHaveBeenCalledWith(21, [1, 2]),
@@ -113,7 +115,7 @@ describe('Quiz page grounded flow', () => {
 
     const select = await screen.findByLabelText('Choose a note or document');
     fireEvent.change(select, { target: { value: '5' } });
-    fireEvent.click(screen.getByText('✨ Start Quiz'));
+    fireEvent.click(screen.getByText('Start quiz'));
 
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
     expect(screen.queryByRole('alert')).toBeNull();
@@ -127,7 +129,7 @@ describe('Quiz page grounded flow', () => {
       </MemoryRouter>,
     );
     await screen.findByLabelText('Choose a note or document');
-    fireEvent.click(screen.getByText('✨ Start Quiz'));
+    fireEvent.click(screen.getByText('Start quiz'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Choose a note or document from your Second Brain',
@@ -149,7 +151,7 @@ describe('Quiz page grounded flow', () => {
     fireEvent.change(await screen.findByLabelText('Choose a note or document'), {
       target: { value: '5' },
     });
-    fireEvent.click(screen.getByText('✨ Start Quiz'));
+    fireEvent.click(screen.getByText('Start quiz'));
 
     expect(await screen.findByText(/Demo quiz/)).toBeInTheDocument();
     expect(screen.getByText('What is 2+2?')).toBeInTheDocument();
@@ -168,12 +170,12 @@ describe('Quiz page grounded flow', () => {
     fireEvent.change(await screen.findByLabelText('Choose a note or document'), {
       target: { value: '5' },
     });
-    fireEvent.click(screen.getByText('✨ Start Quiz'));
+    fireEvent.click(screen.getByText('Start quiz'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Quiz generation failed — no quiz was saved',
     );
     expect(screen.queryByText('What is 2+2?')).not.toBeInTheDocument();
-    expect(screen.getByText('🧠 Quiz Generator')).toBeInTheDocument();
+    expect(screen.getByText('Quiz generator')).toBeInTheDocument();
   });
 });

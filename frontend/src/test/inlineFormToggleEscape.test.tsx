@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { TaskList } from '../components/taskmanager/TaskList';
 import { Projects } from '../pages/Projects';
 import { Schedule } from '../pages/Schedule';
+import { renderE3 } from './e3Harness';
 
 vi.mock('../services/api', () => ({
   endpoints: {
@@ -17,8 +18,8 @@ vi.mock('../services/api', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
-    schedule: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), delete: vi.fn() },
-    courses: { list: vi.fn().mockResolvedValue([]) },
+    schedule: { list: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    courses: { list: vi.fn().mockResolvedValue([]), content: vi.fn() },
   },
 }));
 
@@ -43,16 +44,16 @@ describe('inline form Escape from the toggle: focus returns to the toggle that o
     expect(screen.getByRole('button', { name: '+ Add' })).toHaveFocus();
   });
 
-  it('Schedule "+ New Event": Escape from the toggle right after the click closes the form', async () => {
-    wrap(<Schedule />);
-    const toggle = (await screen.findAllByRole('button', { name: '+ New Event' }))[0];
+  // DOCUMENT CHANGE: the timetable form is now a Dialog opened from the hub header ("New event").
+  it('Schedule "New event": Escape right after the click closes the dialog and returns focus to the trigger', async () => {
+    renderE3(<Schedule />, { hub: 'courses', tab: 'timetable' });
+    const toggle = (await screen.findAllByRole('button', { name: 'New event' }))[0];
     toggle.focus();
     fireEvent.click(toggle);
-    expect(await screen.findByLabelText('Event title')).toBeInTheDocument();
-    expect(toggle).toHaveFocus();
-    fireEvent.keyDown(toggle, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByLabelText('Event title')).not.toBeInTheDocument());
-    expect((await screen.findAllByRole('button', { name: '+ New Event' }))[0]).toHaveFocus();
+    expect(await screen.findByLabelText(/Event title/)).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByLabelText(/Event title/)).not.toBeInTheDocument());
+    expect(screen.getAllByRole('button', { name: 'New event' })[0]).toHaveFocus();
   });
 
   it('Projects "+ New Project": Escape from inside the form closes it and returns focus to the trigger', async () => {
@@ -73,8 +74,8 @@ describe('inline form Escape from the toggle: focus returns to the toggle that o
     trigger.focus();
     fireEvent.click(trigger);
     await screen.findByLabelText('Project name');
-    expect(trigger).toHaveFocus();
-    fireEvent.keyDown(trigger, { key: 'Escape' });
+    // D2: the form is a Dialog now, so focus moves into it on open (the trigger keeps it only for inline forms).
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByLabelText('Project name')).not.toBeInTheDocument());
     expect((await screen.findAllByRole('button', { name: '+ New Project' }))[0]).toHaveFocus();
   });

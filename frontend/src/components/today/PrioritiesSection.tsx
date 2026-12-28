@@ -2,20 +2,17 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { endpoints, type IntelRecommendationItem } from '../../services/api';
 import { useRecommendations, errorMessage, readableTitle, routeForRecommendation } from '../../hooks/useIntel';
+import { Badge, Button } from '../../design/ui';
 import { SectionFrame } from './SectionFrame';
 
 // Callers: pages/Today.tsx (full view). The same list also feeds NextUpCard, Phase10Panel and
-// the Dashboard summary card through useRecommendations (R5, one source).
+// the Overview summary card through useRecommendations (R5, one source).
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const DOMAIN_LABEL: Record<string, string> = {
   study: 'Study', revisit: 'Revisit', read: 'Read', practice: 'Practice',
   deadline: 'Deadline', project: 'Project', workload: 'Workload',
 };
-
-const cardStyle = { border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.75rem', marginTop: '0.5rem' };
-const metaStyle = { fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'flex', gap: '0.6rem', flexWrap: 'wrap' as const, marginTop: '0.35rem' };
-const chip = { fontSize: '0.6rem', fontWeight: 700, textTransform: 'uppercase' as const, letterSpacing: '0.04em', padding: '0.1rem 0.45rem', borderRadius: 999 };
 
 export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
   const navigate = useNavigate();
@@ -50,8 +47,8 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
   return (
     <SectionFrame
       testId="today-priorities"
-      title="🎯 Today's priorities"
-      sub="Recommended actions · each shows why"
+      title="Today's priorities"
+      sub="Recommended actions, each with the reason it was picked"
       status={rec.status}
       hasData={rec.data !== null}
       isEmpty={items.length === 0}
@@ -63,68 +60,70 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
       onRetry={rec.reload}
       footer={
         <>
-          {error && <p role="alert" style={{ fontSize: '0.74rem', color: 'var(--danger)', margin: '0.4rem 0' }}>{error}</p>}
-          {notice && <p role="status" style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.4rem 0' }}>{notice}</p>}
+          {error && <p role="alert" className="md-note is-error">{error}</p>}
+          {notice && <p role="status" className="md-note">{notice}</p>}
           {rec.dismissed.length > 0 && (
-            <div style={{ marginTop: '0.6rem' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Dismissed, hidden until their evidence changes ({rec.dismissed.length})
-              </div>
-              {rec.dismissed.map((d) => (
-                <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', padding: '0.25rem 0' }}>
-                  <span style={{ flex: 1 }}>{readableTitle(d.title)}</span>
-                  <button type="button" className="btn btn-sm btn-ghost" aria-label={`Restore ${readableTitle(d.title)}`} onClick={() => void rec.restore(d.id)}>
-                    Restore
-                  </button>
-                </div>
-              ))}
+            <div>
+              <div className="md-label">Dismissed, hidden until their evidence changes ({rec.dismissed.length})</div>
+              <ul className="md-list">
+                {rec.dismissed.map((d) => (
+                  <li key={d.id} className="md-row">
+                    <span className="md-row-main">{readableTitle(d.title)}</span>
+                    <Button size="sm" variant="ghost" aria-label={`Restore ${readableTitle(d.title)}`} onClick={() => void rec.restore(d.id)}>
+                      Restore
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </>
       }
     >
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <ol className="md-list">
         {items.map((item) => (
-          <li key={item.id} data-testid={`rec-${item.id}`} style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <span style={{ ...chip, background: 'var(--accent-muted)', color: 'var(--accent-text)' }}>{DOMAIN_LABEL[item.domain] ?? item.domain}</span>
-              <strong style={{ fontSize: '0.8rem', flex: 1 }}>{readableTitle(item.title)}</strong>
-              <span style={{ ...chip, background: 'var(--info-muted)', color: 'var(--info)' }}>Priority {pct(item.priority)}</span>
+          <li key={item.id} data-testid={`rec-${item.id}`} className="md-item">
+            <div className="md-item-head">
+              <Badge tone="primary" icon={false}>{DOMAIN_LABEL[item.domain] ?? item.domain}</Badge>
+              <strong className="md-item-title">{readableTitle(item.title)}</strong>
+              <Badge tone="info" icon={false}>Priority {pct(item.priority)}</Badge>
             </div>
-            <div style={{ fontSize: '0.75rem', marginTop: '0.3rem' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Why: </span>{item.reason_text}
+            <div className="md-item-line">
+              <span className="md-meta">Why: </span>{item.reason_text}
             </div>
-            <ul style={{ listStyle: 'none', margin: '0.3rem 0 0', padding: 0, fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-              {item.evidence.map((ev) => (
-                <li key={ev.source}>
-                  Evidence: {ev.label}
-                  {ev.as_of ? ` · as of ${ev.as_of.slice(0, 10)}` : ''}
-                  {ev.freshness !== 'fresh' && <span style={{ marginLeft: 6, color: 'var(--warning)' }}>({ev.freshness})</span>}
-                </li>
-              ))}
-            </ul>
-            <div style={{ fontSize: '0.7rem', marginTop: '0.3rem' }}>
-              Expected benefit (estimate): {item.expected_benefit.text}
-            </div>
-            <div style={metaStyle}>
-              <span>≈ {item.estimated_minutes} min</span>
-              {item.deadline && <span>Deadline {item.deadline.slice(0, 10)}</span>}
-              <span>Confidence {pct(item.confidence)}</span>
-              <span>Expires {item.expires_at.slice(0, 10)}</span>
-            </div>
-            <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem' }}>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+            {/* Repeated evidence, estimate and confidence lines collapse by default; the reason stays visible. */}
+            <details className="md-more">
+              <summary className="md-more-toggle">Evidence and estimate</summary>
+              <ul className="md-ul">
+                {item.evidence.map((ev) => (
+                  <li key={ev.source}>
+                    Evidence: {ev.label}
+                    {ev.as_of ? ` · as of ${ev.as_of.slice(0, 10)}` : ''}
+                    {ev.freshness !== 'fresh' && <span className="md-stale"> ({ev.freshness})</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="md-meta">Expected benefit (estimate): {item.expected_benefit.text}</div>
+              <div className="md-item-meta">
+                <span>≈ {item.estimated_minutes} min</span>
+                {item.deadline && <span>Deadline {item.deadline.slice(0, 10)}</span>}
+                <span>Confidence {pct(item.confidence)}</span>
+                <span>Expires {item.expires_at.slice(0, 10)}</span>
+              </div>
+            </details>
+            <div className="md-item-actions">
+              <Button
+                size="sm"
+                variant="primary"
                 aria-label={`Start ${readableTitle(item.title)}`}
                 disabled={startingId === item.id}
                 onClick={() => void start(item)}
               >
                 {startingId === item.id ? 'Starting…' : 'Accept & start'}
-              </button>
-              <button type="button" className="btn btn-sm btn-ghost" aria-label={`Dismiss ${readableTitle(item.title)}`} onClick={() => dismiss(item)}>
+              </Button>
+              <Button size="sm" variant="ghost" aria-label={`Dismiss ${readableTitle(item.title)}`} onClick={() => dismiss(item)}>
                 Dismiss
-              </button>
+              </Button>
             </div>
           </li>
         ))}

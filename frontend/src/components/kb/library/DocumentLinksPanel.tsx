@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
+import { Badge, Button, Field, IconButton, Input, SectionHeader, Tag } from '../../../design/ui';
+import { X } from '../../../design/icons';
 import type { KbBacklink, KbCitation, KbConnectSuggestion, KbLinksResponse } from '../../../services/api';
 import type { KbLinkTarget } from '../../../hooks/kb/useKbDocumentDetail';
-
-const empty = { fontSize: '0.72rem', color: 'var(--text-secondary)' } as const;
-const subheading = { fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', margin: '0.35rem 0 0.2rem' } as const;
-const tinyButton = { padding: 0, minWidth: 0, fontSize: '0.62rem' } as const;
+import '../secondBrain.css';
 
 interface ConnectSuggestionsProps {
   items: KbConnectSuggestion[];
@@ -14,48 +13,29 @@ interface ConnectSuggestionsProps {
 
 export function ConnectSuggestions({ items, busy, onConfirm }: ConnectSuggestionsProps) {
   return (
-    <>
-      <h4 style={{ fontSize: '0.85rem', margin: '1rem 0 0.35rem' }}>🔌 Connect this note ({items.length})</h4>
+    <section className="sb-stack-tight" aria-label="Connect this note">
+      <SectionHeader level={3} title={`Connect this note (${items.length})`} />
       {items.length === 0 ? (
-        <p style={empty}>No connect suggestions — ingest related notes and they'll appear here to link.</p>
+        <p className="sb-hint">No connect suggestions yet. Ingest related notes and they will appear here to link.</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.5rem' }}>
+        <ul className="sb-list sb-panel sb-panel-flush">
           {items.map((c) => (
-            <div
-              key={c.document_id}
-              className="card"
-              style={{ padding: '0.55rem 0.8rem', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}
-            >
-              <div style={{ flex: 1, minWidth: 140 }}>
-                <div style={{ fontSize: '0.76rem', fontWeight: 600 }}>{c.title}</div>
-                <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)' }}>{c.reasons.join(' · ')}</div>
+            <li key={c.document_id} className="sb-item">
+              <div className="sb-item-main">
+                <strong>{c.title}</strong>
+                <span className="sb-meta">{c.reasons.join(' · ')}</span>
                 {c.shared_concepts.length > 0 && (
-                  <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
-                    {c.shared_concepts.slice(0, 3).map((sc) => (
-                      <span
-                        key={sc}
-                        style={{ fontSize: '0.62rem', background: '#10b98122', color: '#047857', padding: '0.05rem 0.4rem', borderRadius: 999 }}
-                      >
-                        {sc}
-                      </span>
-                    ))}
-                  </div>
+                  <span className="sb-badges">
+                    {c.shared_concepts.slice(0, 3).map((sc) => <Badge key={sc} tone="success" icon={false}>{sc}</Badge>)}
+                  </span>
                 )}
               </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={busy}
-                aria-label={`Link to ${c.title}`}
-                onClick={() => onConfirm(c.document_id)}
-              >
-                Link
-              </button>
-            </div>
+              <Button size="sm" variant="primary" disabled={busy} aria-label={`Link to ${c.title}`} onClick={() => onConfirm(c.document_id)}>Link</Button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </>
+    </section>
   );
 }
 
@@ -109,197 +89,116 @@ export function LinksPanel({ links, busy, onSearch, onCreate, onDeleteEdge, onOp
   };
 
   return (
-    <>
-      <h4 style={{ fontSize: '0.85rem', margin: '1rem 0 0.35rem' }}>🔗 Links & concepts</h4>
+    <section className="sb-stack-tight" aria-label="Links and concepts">
+      <SectionHeader level={3} title="Links & concepts" />
 
-      <div style={subheading}>CONCEPTS ({concepts.length})</div>
+      <h4 className="ds-title-card">Concepts ({concepts.length})</h4>
       {concepts.length === 0 ? (
-        <p style={empty}>No concepts linked to this note yet.</p>
+        <p className="sb-hint">No concepts linked to this note yet.</p>
       ) : (
-        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-          {concepts.map((c) => (
-            <span
-              key={c.concept_id}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.72rem',
-                background: '#10b98122',
-                color: '#047857',
-                padding: '0.15rem 0.55rem',
-                borderRadius: 999,
-              }}
-            >
-              {c.name}
-              <span style={{ opacity: 0.6, fontWeight: 400 }}>· {Math.round(c.weight * 100)}%</span>
-              {c.edge_id != null && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={tinyButton}
-                  title="Remove link"
-                  aria-label={`Remove link to concept ${c.name}`}
-                  onClick={() => onDeleteEdge(c.edge_id as number)}
-                >
-                  ✕
-                </button>
-              )}
-            </span>
-          ))}
+        <div className="sb-chip-row">
+          {concepts.map((c) =>
+            c.edge_id != null ? (
+              <Tag key={c.concept_id} onRemove={() => onDeleteEdge(c.edge_id as number)}>{`${c.name} · ${Math.round(c.weight * 100)}%`}</Tag>
+            ) : (
+              <Tag key={c.concept_id}>{`${c.name} · ${Math.round(c.weight * 100)}%`}</Tag>
+            ),
+          )}
         </div>
       )}
 
-      <div style={subheading}>LINKED NOTES ({related.length})</div>
+      <h4 className="ds-title-card">Linked notes ({related.length})</h4>
       {related.length === 0 ? (
-        <p style={empty}>No linked notes yet — add one below (auto edges can be removed too).</p>
+        <p className="sb-hint">No linked notes yet. Add one below (automatic links can be removed too).</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginBottom: '0.5rem' }}>
+        <ul className="sb-list">
           {related.map((r) => (
-            <div
-              key={`${r.id}-${r.relation}`}
-              style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem', alignItems: 'center' }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                {r.title || `#${r.id}`}
-              </span>
-              <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{r.relation}</span>
+            <li key={`${r.id}-${r.relation}`} className="sb-edge">
+              <span className="sb-grow">{r.title || `#${r.id}`}</span>
+              <Badge tone="neutral" icon={false}>{r.relation}</Badge>
               {r.edge_id != null && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  style={tinyButton}
-                  title="Remove link"
-                  aria-label={`Remove link to ${r.title || `document ${r.id}`}`}
-                  onClick={() => onDeleteEdge(r.edge_id as number)}
-                >
-                  ✕
-                </button>
+                <IconButton size="sm" aria-label={`Remove link to ${r.title || `document ${r.id}`}`} onClick={() => onDeleteEdge(r.edge_id as number)}>
+                  <X size={14} aria-hidden="true" />
+                </IconButton>
               )}
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      <div style={subheading}>LINKED FROM{linksStatus === 'ready' ? ` (${backlinksTotal})` : ''}</div>
+      <h4 className="ds-title-card">Linked from{linksStatus === 'ready' ? ` (${backlinksTotal})` : ''}</h4>
       {linksStatus === 'loading' ? (
-        <p style={empty} role="status">Loading backlinks…</p>
+        <p className="sb-hint" role="status">Loading backlinks…</p>
       ) : linksStatus === 'error' ? (
-        <p style={empty} role="alert">
-          Could not load links.{' '}
-          <button type="button" className="btn btn-sm btn-ghost" style={tinyButton} onClick={onRetryLinks}>
-            Retry
-          </button>
+        <p className="sb-error-text" role="alert">
+          Could not load links. <Button size="sm" variant="ghost" onClick={onRetryLinks}>Retry</Button>
         </p>
       ) : backlinks.length === 0 ? (
-        <p style={empty}>No other notes link to this one.</p>
+        <p className="sb-hint">No other notes link to this one.</p>
       ) : (
         <>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 0.5rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          <ul className="sb-list">
             {backlinks.map((b) => (
-              <li key={b.id} style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-ghost"
-                  style={{ ...tinyButton, border: 'none', fontSize: '0.72rem', textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}
-                  title={b.path ?? undefined}
-                  onClick={() => onOpenDocument(b.id)}
-                >
-                  {b.title || `#${b.id}`}
-                </button>
-                <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{b.relation}</span>
+              <li key={b.id} className="sb-edge">
+                <button type="button" className="sb-item-title sb-grow" title={b.path ?? undefined} onClick={() => onOpenDocument(b.id)}>{b.title || `#${b.id}`}</button>
+                <Badge tone="neutral" icon={false}>{b.relation}</Badge>
               </li>
             ))}
           </ul>
           {backlinks.length < backlinksTotal && (
-            <button type="button" className="btn btn-sm btn-ghost" disabled={moreBusy} onClick={onLoadMoreBacklinks}>
-              {moreBusy ? 'Loading…' : `Show more (${backlinksTotal - backlinks.length} left)`}
-            </button>
+            <div><Button size="sm" loading={moreBusy} onClick={onLoadMoreBacklinks}>{moreBusy ? 'Loading…' : `Show more (${backlinksTotal - backlinks.length} left)`}</Button></div>
           )}
         </>
       )}
 
-      <div style={{ marginTop: '0.5rem' }}>
-        <div role="group" aria-label="Link target type" style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.35rem' }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${kind === 'concept' ? 'btn-primary' : 'btn-ghost'}`}
-            aria-pressed={kind === 'concept'}
-            onClick={() => switchKind('concept')}
-          >
-            💡 Link to concept
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${kind === 'document' ? 'btn-primary' : 'btn-ghost'}`}
-            aria-pressed={kind === 'document'}
-            onClick={() => switchKind('document')}
-          >
-            📄 Link to note
-          </button>
+      <div className="sb-stack-tight">
+        <div role="group" aria-label="Link target type" className="sb-row">
+          <Button size="sm" variant={kind === 'concept' ? 'primary' : 'secondary'} aria-pressed={kind === 'concept'} onClick={() => switchKind('concept')}>Link to concept</Button>
+          <Button size="sm" variant={kind === 'document' ? 'primary' : 'secondary'} aria-pressed={kind === 'document'} onClick={() => switchKind('document')}>Link to note</Button>
         </div>
-        <input
-          className="form-input"
-          style={{ width: '100%', fontSize: '0.75rem' }}
-          placeholder={kind === 'concept' ? 'Type to search concepts…' : 'Type to search documents…'}
-          aria-label={kind === 'concept' ? 'Search concepts to link' : 'Search notes to link'}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            void lookup(kind, e.target.value);
-          }}
-        />
+        <Field label={kind === 'concept' ? 'Search concepts to link' : 'Search notes to link'} hideLabel>
+          <Input
+            placeholder={kind === 'concept' ? 'Type to search concepts…' : 'Type to search documents…'}
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); void lookup(kind, e.target.value); }}
+          />
+        </Field>
         {results.length > 0 && (
-          <div style={{ marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+          <ul className="sb-list sb-panel sb-panel-flush">
             {results.map((r) => (
-              <button
-                key={`${r.kind}-${r.id}`}
-                type="button"
-                disabled={busy}
-                className="btn btn-sm btn-ghost"
-                style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                onClick={() => void create(r)}
-              >
-                {r.kind === 'concept' ? '💡' : '📄'} {r.label}
-              </button>
+              <li key={`${r.kind}-${r.id}`}>
+                <button type="button" className="sb-note-item" disabled={busy} onClick={() => void create(r)}>{r.label}</button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
-    </>
+    </section>
   );
 }
 
 export function CitationsPanel({ citations, onExport }: { citations: KbCitation[]; onExport: () => void }) {
   return (
-    <>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '1.1rem 0 0.35rem' }}>
-        <h4 style={{ fontSize: '0.85rem', margin: 0 }}>📚 Citations ({citations.length})</h4>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onExport}>
-          Export BibTeX
-        </button>
-      </div>
+    <section className="sb-stack-tight" aria-label="Citations">
+      <SectionHeader level={3} title={`Citations (${citations.length})`} actions={<Button size="sm" onClick={onExport}>Export BibTeX</Button>} />
       {citations.length === 0 ? (
-        <p style={empty}>No citations found — they're parsed from PDF reference lists and @cite syntax on ingest.</p>
+        <p className="sb-hint">No citations found. They are parsed from PDF reference lists and @cite syntax on ingest.</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '0.5rem' }}>
+        <ul className="sb-stack-tight">
           {citations.map((c) => (
-            <div key={c.id} style={{ fontSize: '0.74rem', borderLeft: '3px solid var(--accent, #2563eb)', paddingLeft: '0.6rem' }}>
-              <span style={{ fontStyle: 'italic' }}>{c.title ?? c.raw_text ?? c.cite_key}</span>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                {c.authors?.length ? ` — ${c.authors.slice(0, 3).join(', ')}${c.authors.length > 3 ? ' et al.' : ''}` : ''}
-                {c.year ? ` (${c.year})` : ''}
-                {c.venue ? ` · ${c.venue}` : ''}
+            <li key={c.id} className="sb-chunk">
+              <span><em>{c.title ?? c.raw_text ?? c.cite_key}</em>
+                <span className="sb-secondary">
+                  {c.authors?.length ? ` · ${c.authors.slice(0, 3).join(', ')}${c.authors.length > 3 ? ' et al.' : ''}` : ''}
+                  {c.year ? ` (${c.year})` : ''}
+                  {c.venue ? ` · ${c.venue}` : ''}
+                </span>
               </span>
-              <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
-                [{c.cite_key}]
-                {c.doi ? ` · doi:${c.doi}` : ''}
-                {c.arxiv_id ? ` · arXiv:${c.arxiv_id}` : ''}
-              </div>
-            </div>
+              <span className="sb-meta">[{c.cite_key}]{c.doi ? ` · doi:${c.doi}` : ''}{c.arxiv_id ? ` · arXiv:${c.arxiv_id}` : ''}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </>
+    </section>
   );
 }

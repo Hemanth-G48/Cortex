@@ -1,28 +1,17 @@
 // Copyright 2025 Data Intelligence Lab, The University of Hong Kong
 // Licensed under the Apache License, Version 2.0 (see ../LICENSE).
 // Source: DeepTutor web/features/calendar/components/ItemDetails.tsx @ 1961fbe
-// Modified for Cortex: dropped TaskDetails/ReviewDetails/
-// AutomationDetails/FootprintDetails (task board, reviews, automations
-// and footprints do not exist in Cortex) and the task time-block row;
-// next/link removed; i18n stand-in; copied HeaderActionButton.
+// Modified for Cortex: dropped TaskDetails/ReviewDetails/AutomationDetails/
+// FootprintDetails (task board, reviews, automations and footprints do not exist
+// in Cortex) and the task time-block row; next/link removed; i18n stand-in. The
+// floating cards are now the design Drawer (event details) and Dialog (a day's list).
 
 'use client'
 
 import type { CSSProperties, ReactNode } from 'react'
-import {
-  Bell,
-  CalendarDays,
-  Copy,
-  MapPin,
-  Pencil,
-  Repeat,
-  Sparkles,
-  Text,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { Bell, CalendarDays, Copy, MapPin, Pencil, Repeat, Sparkles, Text, Trash2, Link2 } from '../../../design/icons'
+import { Badge, Button, Dialog, Drawer } from '../../../design/ui'
 import { useTranslation } from '../shared/useTranslation'
-import HeaderActionButton from '../shared/HeaderActionButton'
 import { formatDate, fromDateKey } from '../model/dates'
 import { describeReminder, describeWhen } from '../model/describe'
 import type { CalendarItem, EventItem } from '../model/items'
@@ -31,47 +20,23 @@ import type { CalendarEntry } from '../transport/api'
 import { calendarName } from './CalendarRail'
 import { itemTitle } from './ItemChip'
 
-function Row({ icon: Icon, children }: { icon: typeof Bell; children: ReactNode }) {
+function Row({ icon: Icon, label, children }: { icon: typeof Bell; label: string; children: ReactNode }) {
   return (
     <div className="dt-cal-detail-row">
-      <Icon aria-hidden size={15} strokeWidth={1.7} />
-      <div className="min-w-0 flex-1">{children}</div>
+      <Icon aria-hidden size={16} strokeWidth={1.7} />
+      <div>
+        <span className="dt-cal-detail-label">{label}</span>
+        {children}
+      </div>
     </div>
   )
 }
 
-function Head({
-  color,
-  title,
-  sub,
-  actions,
-}: {
-  color: string
-  title: string
-  sub?: ReactNode
-  actions: ReactNode
-}) {
-  return (
-    <>
-      <div className="dt-cal-detail-actions">{actions}</div>
-      <div className="dt-cal-detail-head">
-        <span
-          aria-hidden
-          className="dt-cal-detail-square"
-          style={{ '--ev': color } as CSSProperties}
-        />
-        <div className="min-w-0">
-          <h3 className="dt-cal-detail-title">{title}</h3>
-          {sub && <p className="dt-cal-detail-sub">{sub}</p>}
-        </div>
-      </div>
-    </>
-  )
-}
-
+/** Event details in a side drawer: when, where, notes, reminders, calendar, with Edit / Duplicate / Delete. */
 export function EventDetails({
   item,
   calendars,
+  busy,
   onEdit,
   onDuplicate,
   onDelete,
@@ -79,6 +44,7 @@ export function EventDetails({
 }: {
   item: EventItem
   calendars: CalendarEntry[]
+  busy: boolean
   onEdit: () => void
   onDuplicate: () => void
   onDelete: () => void
@@ -89,50 +55,69 @@ export function EventDetails({
   const { occurrence } = item
   const calendar = calendars.find(entry => entry.id === occurrence.calendar_id)
   return (
-    <div className="dt-cal-detail">
-      <Head
-        color={item.color}
-        title={itemTitle(item, t)}
-        sub={describeWhen(item.start, item.end, item.allDay, locale)}
-        actions={
-          <>
-            <HeaderActionButton icon={Pencil} label={t('Edit event')} onClick={onEdit} />
-            <HeaderActionButton icon={Copy} label={t('Duplicate')} onClick={onDuplicate} />
-            <HeaderActionButton icon={Trash2} label={t('Delete event')} onClick={onDelete} />
-            <HeaderActionButton icon={X} label={t('Close')} onClick={onClose} />
-          </>
-        }
-      />
-      {occurrence.rrule && (
-        <Row icon={Repeat}>{describeRule(occurrence.rrule, item.start, locale, t)}</Row>
-      )}
-      {occurrence.location && <Row icon={MapPin}>{occurrence.location}</Row>}
-      {occurrence.notes && (
-        <Row icon={Text}>
-          <p className="dt-cal-detail-notes">{occurrence.notes}</p>
-        </Row>
-      )}
-      {occurrence.reminders.length > 0 && (
-        <Row icon={Bell}>
-          {occurrence.reminders
-            .map(minutes => describeReminder(minutes, occurrence.all_day, locale, t))
-            .join(' · ')}
-        </Row>
-      )}
-      {calendar && (
-        <Row icon={CalendarDays}>
-          <span className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className="dt-cal-chip-dot"
-              style={{ '--ev': calendar.color } as CSSProperties}
-            />
-            {calendarName(calendar, t)}
-          </span>
-        </Row>
-      )}
-      {occurrence.source === 'dito' && <Row icon={Sparkles}>{t('Scheduled by Dito')}</Row>}
-    </div>
+    <Drawer
+      open
+      size="sm"
+      title={itemTitle(item, t)}
+      description={describeWhen(item.start, item.end, item.allDay, locale)}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="danger" aria-label={t('Delete event')} leadingIcon={<Trash2 size={16} aria-hidden />} onClick={onDelete} disabled={busy}>
+            {t('Delete')}
+          </Button>
+          <Button variant="secondary" leadingIcon={<Copy size={16} aria-hidden />} onClick={onDuplicate} disabled={busy}>
+            {t('Duplicate')}
+          </Button>
+          <Button variant="primary" aria-label={t('Edit event')} leadingIcon={<Pencil size={16} aria-hidden />} onClick={onEdit} disabled={busy}>
+            {t('Edit')}
+          </Button>
+        </>
+      }
+    >
+      <div className="dt-cal-detail" style={{ '--ev': item.color } as CSSProperties}>
+        {occurrence.rrule && (
+          <Row icon={Repeat} label={t('Repeats')}>
+            {describeRule(occurrence.rrule, item.start, locale, t)}
+          </Row>
+        )}
+        {occurrence.location && (
+          <Row icon={MapPin} label={t('Location')}>
+            {occurrence.location}
+          </Row>
+        )}
+        {occurrence.notes && (
+          <Row icon={Text} label={t('Notes')}>
+            <p className="dt-cal-detail-notes">{occurrence.notes}</p>
+          </Row>
+        )}
+        {occurrence.reminders.length > 0 && (
+          <Row icon={Bell} label={t('Reminders')}>
+            {occurrence.reminders.map(minutes => describeReminder(minutes, occurrence.all_day, locale, t)).join(' · ')}
+          </Row>
+        )}
+        {calendar && (
+          <Row icon={CalendarDays} label={t('Calendar')}>
+            <span className="dt-cal-detail-calendar">
+              <span aria-hidden className="dt-cal-chip-dot" />
+              {calendarName(calendar, t)}
+            </span>
+          </Row>
+        )}
+        {occurrence.task_id && (
+          <Row icon={Link2} label={t('Linked task')}>
+            <Badge tone="info" variant="subtle">
+              {t('Time block for a task')}
+            </Badge>
+          </Row>
+        )}
+        {occurrence.source === 'dito' && (
+          <Row icon={Sparkles} label={t('Source')}>
+            {t('Scheduled by Dito')}
+          </Row>
+        )}
+      </div>
+    </Drawer>
   )
 }
 
@@ -150,21 +135,20 @@ export function DayList({
   onClose: () => void
   renderChip: (item: CalendarItem, onClick: (element: HTMLElement) => void) => ReactNode
 }) {
-  const { t, i18n } = useTranslation()
+  const { i18n } = useTranslation()
   return (
-    <div className="dt-cal-detail">
-      <div className="dt-cal-detail-actions">
-        <HeaderActionButton icon={X} label={t('Close')} onClick={onClose} />
-      </div>
-      <p className="dt-cal-daylist-title">
-        {formatDate(day, i18n.language, { weekday: 'long', month: 'long', day: 'numeric' })}
-      </p>
+    <Dialog
+      open
+      size="sm"
+      title={formatDate(day, i18n.language, { weekday: 'long', month: 'long', day: 'numeric' })}
+      onClose={onClose}
+    >
       <div className="dt-cal-daylist">
         {items.map(item => (
           <div key={item.key}>{renderChip(item, element => onOpen(item, element))}</div>
         ))}
       </div>
-    </div>
+    </Dialog>
   )
 }
 

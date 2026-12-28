@@ -8,7 +8,7 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { CalendarSearch, CalendarX2, Repeat } from 'lucide-react'
+import { CalendarSearch, CalendarX2, Repeat } from '../../../design/icons'
 import { useTranslation } from '../shared/useTranslation'
 import {
   addDays,
@@ -29,6 +29,7 @@ import {
 } from '../model/items'
 import type { CalendarEntry, SearchHit } from '../transport/api'
 import { anchorOf, type Anchor } from './AnchoredPopover'
+import { DEFAULT_EVENT_COLOR } from '../model/palette'
 import { itemIcon, itemTitle } from './ItemChip'
 
 function timeLabel(
@@ -179,7 +180,7 @@ export function SearchResults({
               className="dt-cal-agenda-row"
               style={
                 {
-                  '--ev': hit.color ?? colors.get(hit.calendar_id) ?? '#2f6fde',
+                  '--ev': hit.color ?? colors.get(hit.calendar_id) ?? DEFAULT_EVENT_COLOR,
                 } as CSSProperties
               }
               onClick={event => onPick(hit, anchorOf(event.currentTarget)!)}
@@ -198,8 +199,7 @@ export function SearchResults({
                   aria-label={t('Repeats')}
                   size={12}
                   strokeWidth={1.8}
-                  className="shrink-0"
-                  style={{ color: 'var(--dt-cal-muted, var(--text-muted))' }}
+                  className="dt-cal-agenda-repeat"
                 />
               )}
             </button>

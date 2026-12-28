@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { StatusWindowWidget } from '../components/questcentre/StatusWindowWidget';
 import { PriorityWindow } from '../components/questcentre/PriorityWindow';
-import { PomodoroWidget } from '../components/questcentre/PomodoroWidget';
+import { PomodoroWidget } from '../components/shared/widgets/PomodoroWidget';
 import { WeeklyCalendar } from '../components/rpg/WeeklyCalendar';
 
 // The calendar fetches on mount; mock the API module so it stays silent.
@@ -38,9 +38,9 @@ describe('StatusWindowWidget', () => {
     );
 
     expect(screen.getByText('Alex')).toBeInTheDocument();
-    expect(screen.getByLabelText('Level 3')).toBeInTheDocument();
+    expect(screen.getByText('Level 3')).toBeInTheDocument();
     expect(screen.getByText('1,250')).toBeInTheDocument();
-    expect(screen.getByLabelText('3 day streak')).toBeInTheDocument();
+    expect(screen.getByText('3 day streak')).toBeInTheDocument();
     expect(screen.getByText('750 XP left to next level')).toBeInTheDocument();
   });
 

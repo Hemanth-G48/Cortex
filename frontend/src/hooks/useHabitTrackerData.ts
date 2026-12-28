@@ -1,109 +1,68 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo } from 'react';
+import { useRequest, type UseRequestResult } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import { toIso } from '../utils/vaultDates';
-import type {
-  Habit,
-  HabitCalendarDay,
-  HabitTrackerStatusWindow,
-  HabitTrackerSummary,
-  HabitTodayItem,
-  ProgressReport,
-} from '../services/api';
+import { useHabitsToday } from '../components/habits/habitData';
+import type { Habit, HabitCalendarDay, HabitTodayItem, HabitTrackerStatusWindow, HabitTrackerSummary, ProgressReport } from '../services/api';
 
-export interface HabitTrackerData {
-  statusWindow: HabitTrackerStatusWindow | null;
-  summary: HabitTrackerSummary | null;
-  progress: ProgressReport | null;
-  goodHabits: Habit[];
-  badHabits: Habit[];
-  todayItems: HabitTodayItem[];
-  /** Current-week calendar feeds the Overview tabs (Phases 73/81). */
-  goodCalendar: HabitCalendarDay[];
-  badCalendar: HabitCalendarDay[];
-}
-
-export interface HabitTrackerHook {
-  data: HabitTrackerData;
-  loading: boolean;
-  errors: string[];
-  refresh: () => Promise<void>;
-  setData: React.Dispatch<React.SetStateAction<HabitTrackerData>>;
-}
-
-const EMPTY: HabitTrackerData = {
-  statusWindow: null,
-  summary: null,
-  progress: null,
-  goodHabits: [],
-  badHabits: [],
-  todayItems: [],
-  goodCalendar: [],
-  badCalendar: [],
-};
+/** Mutations on this tab refresh all of these (one place, so a new widget cannot be forgotten). */
+export const HT_REFRESH = [['habits'], ['habit-tracker'], ['quest-centre']];
 
 /** Monday-first ISO range covering the current week. */
-const weekRange = (): { start: string; end: string } => {
-  const now = new Date();
-  const d = new Date(now);
+export const weekRange = (): { start: string; end: string } => {
+  const d = new Date();
   d.setHours(0, 0, 0, 0);
-  const diff = d.getDay() === 0 ? -6 : 1 - d.getDay();
-  d.setDate(d.getDate() + diff);
+  d.setDate(d.getDate() + (d.getDay() === 0 ? -6 : 1 - d.getDay()));
   const end = new Date(d);
   end.setDate(d.getDate() + 6);
   return { start: toIso(d), end: toIso(end) };
 };
 
+/** One calendar window. Same key => same single request for the page's feed and the calendar row. */
+export const useHabitCalendar = (type: 'good' | 'bad', start: string, end: string) =>
+  useRequest<HabitCalendarDay[]>(['habits', 'calendar', type, start, end], () => endpoints.habits.calendar(type, start, end), { staleTime: 10_000 });
+
+export interface HabitTrackerData {
+  statusWindow: UseRequestResult<HabitTrackerStatusWindow>;
+  summary: UseRequestResult<HabitTrackerSummary>;
+  progress: UseRequestResult<ProgressReport>;
+  goodHabits: UseRequestResult<Habit[]>;
+  badHabits: UseRequestResult<Habit[]>;
+  todayItems: UseRequestResult<HabitTodayItem[]>;
+  /** Current-week calendars feed the Overview tabs. */
+  goodWeek: UseRequestResult<HabitCalendarDay[]>;
+  badWeek: UseRequestResult<HabitCalendarDay[]>;
+  /** Every bad-habit log ever: one request that replaces one /habits/{id}/logs call per bad habit. */
+  badAllTime: UseRequestResult<HabitCalendarDay[]>;
+}
+
+const STALE = { staleTime: 10_000 };
+const ALL_TIME_START = '2000-01-01';
+
 /**
- * Fetch every Gamified Habit Tracker payload in parallel (Phase 61):
- * status-window + summary + progress bars + good/bad habits + Did-Today +
- * current-week calendars (for the overview tabs). Row 4/5 calendar widgets
- * fetch their own navigable ranges via HtCompletedCalendar.
+ * Everything the Gamified tab reads, as independent cached requests: a failing widget shows its own
+ * error and the rest keep working. Keys are shared with the Dashboard (`['habits','today']`) and the
+ * Quest Centre (`['quest-centre','progress']`), so those never refetch when you switch tab.
  */
-export const useHabitTrackerData = (): HabitTrackerHook => {
-  const [data, setData] = useState<HabitTrackerData>(EMPTY);
-  const [loading, setLoading] = useState(true);
-  const [errors, setErrors] = useState<string[]>([]);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    const errs: string[] = [];
-    const { start, end } = weekRange();
-    const [sw, sum, prog, good, bad, today, goodCal, badCal] = await Promise.allSettled([
-      endpoints.habitTracker.statusWindow(),
-      endpoints.habitTracker.summary(),
-      endpoints.questCentre.progress(),
-      endpoints.habits.good(),
-      endpoints.habits.bad(),
-      endpoints.habits.today(),
-      endpoints.habits.calendar('good', start, end),
-      endpoints.habits.calendar('bad', start, end),
-    ]);
-    const ok = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfilled' ? r.value : null);
-    if (sw.status === 'rejected') errs.push('status-window');
-    if (sum.status === 'rejected') errs.push('summary');
-    if (prog.status === 'rejected') errs.push('progress');
-    if (good.status === 'rejected') errs.push('good-habits');
-    if (bad.status === 'rejected') errs.push('bad-habits');
-    if (today.status === 'rejected') errs.push('today');
-    if (goodCal.status === 'rejected') errs.push('good-calendar');
-    if (badCal.status === 'rejected') errs.push('bad-calendar');
-    setData({
-      statusWindow: ok(sw),
-      summary: ok(sum),
-      progress: ok(prog),
-      goodHabits: ok(good) ?? [],
-      badHabits: ok(bad) ?? [],
-      todayItems: ok(today) ?? [],
-      goodCalendar: ok(goodCal) ?? [],
-      badCalendar: ok(badCal) ?? [],
-    });
-    setErrors(errs);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return { data, loading, errors, refresh, setData };
+export const useHabitTrackerData = (): HabitTrackerData & { failed: string[]; retryFailed: () => void } => {
+  const { start, end } = useMemo(weekRange, []);
+  const todayIso = toIso(new Date());
+  const data: HabitTrackerData = {
+    statusWindow: useRequest(['habit-tracker', 'status-window'], () => endpoints.habitTracker.statusWindow(), STALE),
+    summary: useRequest(['habit-tracker', 'summary'], () => endpoints.habitTracker.summary(), STALE),
+    progress: useRequest(['quest-centre', 'progress'], () => endpoints.questCentre.progress(), STALE),
+    goodHabits: useRequest(['habits', 'good'], () => endpoints.habits.good(), STALE),
+    badHabits: useRequest(['habits', 'bad'], () => endpoints.habits.bad(), STALE),
+    todayItems: useHabitsToday(),
+    goodWeek: useHabitCalendar('good', start, end),
+    badWeek: useHabitCalendar('bad', start, end),
+    badAllTime: useHabitCalendar('bad', ALL_TIME_START, todayIso),
+  };
+  const labels: [string, Pick<UseRequestResult<unknown>, 'status' | 'data' | 'reload'>][] = [
+    ['status window', data.statusWindow], ['summary', data.summary], ['progress', data.progress],
+    ['good habits', data.goodHabits], ['bad habits', data.badHabits], ['today', data.todayItems],
+  ];
+  const failed = labels.filter(([, r]) => r.status === 'error' && r.data === undefined).map(([n]) => n);
+  const retryFailed = () => labels.forEach(([, r]) => { if (r.status === 'error') r.reload(); });
+  return { ...data, failed, retryFailed };
 };

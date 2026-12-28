@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown } from '../../design/icons';
+import './settings-ui.css';
 
 interface ModelPickerProps {
   /** All available model ids (e.g. the full OmniRoute catalog). */
@@ -131,7 +133,7 @@ export default function ModelPicker({
       <div className="model-picker-field">
         <input
           id="ai-model"
-          className="model-picker-input"
+          className="model-picker-input ds-input ds-control-md"
           type="text"
           value={open ? query : value}
           placeholder={placeholder}
@@ -162,7 +164,7 @@ export default function ModelPicker({
           aria-label={open ? 'Close model list' : 'Open model list'}
           onClick={() => (open ? closeDropdown() : openDropdown())}
         >
-          ▾
+          <ChevronDown size={16} aria-hidden="true" />
         </button>
       </div>
       {open && (

@@ -1,0 +1,38 @@
+/* Habit widgets shared by the Dashboard and the Sidebar (D3): tokens only. Cell tones come from data-tone, never inline styles. */
+
+.hm-card { display: flex; flex-direction: column; gap: var(--ds-space-3); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); padding: var(--ds-space-4); min-width: 0; }
+.hm-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ds-space-2); }
+.hm-title { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.hm-muted { margin: 0; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.hm-heading { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
+.hm-badge { display: inline-flex; align-items: center; white-space: nowrap; padding: var(--ds-space-1) var(--ds-space-2); border-radius: var(--ds-radius-md); font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); background: var(--ds-primary-subtle); color: var(--ds-primary); }
+.hm-badge[data-tone='green'] { background: var(--ds-success-subtle); color: var(--ds-success); }
+.hm-badge[data-tone='orange'] { background: var(--ds-warning-subtle); color: var(--ds-warning); }
+.hm-badge[data-tone='red'] { background: var(--ds-danger-subtle); color: var(--ds-danger); }
+
+/* Tones: one custom property that the cells read. Beats theme.css's per-cell --heat-color default. */
+[data-tone] { --hm-tone: var(--ds-primary); }
+[data-tone='green'] { --hm-tone: var(--ds-success); }
+[data-tone='orange'] { --hm-tone: var(--ds-warning); }
+[data-tone='red'] { --hm-tone: var(--ds-danger); }
+[data-tone] .heat-cell { --heat-color: var(--hm-tone); }
+
+.heatmap-grid { grid-template-columns: repeat(7, var(--ds-space-5)); gap: var(--ds-space-1); }
+.heat-cell { width: var(--ds-space-5); height: var(--ds-space-5); }
+.heat-cell-empty { border-color: var(--ds-border-strong); }
+
+/* 4 weeks x 7 days: one week per row, columns are weekdays. 7*16px + gaps fits a 298px card. */
+.weekgrid { grid-template-columns: repeat(7, var(--ds-space-4)); grid-auto-flow: row; gap: var(--ds-space-1); }
+.week-cell { display: flex; align-items: center; justify-content: center; width: var(--ds-space-4); height: var(--ds-space-4); font-size: var(--ds-text-2xs); line-height: 1; border: 1px solid var(--ds-border-strong); color: var(--ds-text-muted); }
+.week-cell-done { background: var(--hm-tone, var(--ds-primary)); border-color: transparent; color: var(--ds-on-primary); }
+
+.hm-check { display: flex; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text); cursor: pointer; }
+.hm-check input { accent-color: var(--ds-primary); width: var(--ds-space-4); height: var(--ds-space-4); }
+
+.heatmap-carousel-arrow { border-color: var(--ds-border); background: var(--ds-surface); color: var(--ds-text); }
+.heatmap-carousel-arrow:hover { background: var(--ds-surface-hover); border-color: var(--ds-border-strong); }
+
+/* Sidebar statistics */
+.hm-stat-list { display: flex; flex-direction: column; gap: var(--ds-space-3); }
+.hm-stat { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); padding: var(--ds-space-3); }
+.hm-stat-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); }

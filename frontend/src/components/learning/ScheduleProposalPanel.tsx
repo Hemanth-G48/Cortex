@@ -1,11 +1,14 @@
 import { useState } from 'react';
+import { Button } from '../../design/ui';
 import { endpoints, type KbScheduleProposal, type LearningSchedule } from '../../services/api';
+import { isApiError } from '../../data/errors';
 
 /**
  * A regenerated study schedule waiting for the user (P6-INT-5, P6-21).
  *
- * Showing it calls nothing. Accept applies it through the accept endpoint;
- * reject drops the proposal and keeps the current schedule. A failure changes
+ * Showing it calls nothing. It lists what would change (added, moved, removed, unchanged), the missed
+ * tasks that would be placed again and the day-by-day layout with task titles. Accept applies it through
+ * the accept endpoint; reject drops the proposal and keeps the current schedule. A failure changes
  * nothing and is shown as an alert.
  */
 
@@ -22,6 +25,8 @@ export const ScheduleProposalPanel = ({ planId, proposal, onSchedule }: Schedule
   const [busy, setBusy] = useState<'accept' | 'reject' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { added, removed, moved, unchanged } = proposal.diff;
+  const addedIds = new Set(added);
+  const movedIds = new Set(moved.map((m) => m.task_id));
 
   const run = async (action: 'accept' | 'reject') => {
     setBusy(action);
@@ -32,42 +37,41 @@ export const ScheduleProposalPanel = ({ planId, proposal, onSchedule }: Schedule
         : await endpoints.kb.learningPlans.schedule.reject(planId);
       onSchedule(res.schedule);
     } catch (e) {
-      setError(e instanceof Error ? e.message : `Could not ${action} the proposed schedule.`);
+      setError(isApiError(e) ? e.userMessage : e instanceof Error ? e.message : `Could not ${action} the proposed schedule.`);
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <section
-      aria-labelledby="schedule-proposal-heading"
-      style={{ border: '1px solid var(--warning)', borderRadius: 8, padding: '0.7rem 0.85rem', marginBottom: '0.6rem' }}
-    >
-      <h4 id="schedule-proposal-heading" style={{ fontSize: '0.8rem', margin: 0 }}>Proposed schedule</h4>
-      <p style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', margin: '0.3rem 0' }}>
-        A new schedule was built from your roadmap. Nothing changes until you accept it. Reject keeps your current schedule.
-      </p>
-      <p style={{ fontSize: '0.74rem', margin: '0.2rem 0' }}>
-        {`${added.length} added · ${moved.length} moved · ${removed.length} removed · ${unchanged} unchanged`}
-      </p>
-      {proposal.missed.length > 0 && (
-        <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: '0.2rem 0' }}>
-          {`${plural(proposal.missed.length, 'missed task', 'missed tasks')} will be placed again`}
-        </p>
-      )}
-      <ul style={{ listStyle: 'none', padding: 0, margin: '0.4rem 0', fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+    <section className="lp-proposal" aria-labelledby="schedule-proposal-heading">
+      <h4 id="schedule-proposal-heading">Proposed schedule</h4>
+      <p>A new schedule was built from your roadmap. Nothing changes until you accept it. Reject keeps your current schedule.</p>
+      <p className="lp-diff">{`${added.length} added · ${moved.length} moved · ${removed.length} removed · ${unchanged} unchanged`}</p>
+      {proposal.missed.length > 0 && <p>{`${plural(proposal.missed.length, 'missed task', 'missed tasks')} will be placed again`}</p>}
+      <ul className="lp-proposal-days" aria-label="Proposed days">
         {proposal.days.map((d) => (
-          <li key={d.date}>{d.label ?? d.date}: {plural(d.tasks.length, 'task', 'tasks')}</li>
+          <li key={d.date}>
+            <span className="lp-proposal-day">{d.label ?? d.date}: {plural(d.tasks.length, 'task', 'tasks')}</span>
+            <ul className="lp-proposal-tasks">
+              {d.tasks.map((t) => (
+                <li key={t.task_id}>
+                  {t.title}
+                  {addedIds.has(t.task_id) ? ' (new)' : movedIds.has(t.task_id) ? ' (moved)' : ''}
+                </li>
+              ))}
+            </ul>
+          </li>
         ))}
       </ul>
-      {error && <p role="alert" style={{ fontSize: '0.74rem', color: 'var(--danger)', margin: '0.3rem 0' }}>{error}</p>}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void run('accept')}>
+      {error && <p role="alert" className="lp-error">{error}</p>}
+      <div className="lp-row">
+        <Button variant="primary" size="sm" loading={busy === 'accept'} disabled={busy !== null && busy !== 'accept'} onClick={() => void run('accept')}>
           {busy === 'accept' ? 'Accepting…' : 'Accept proposal'}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => void run('reject')}>
+        </Button>
+        <Button variant="ghost" size="sm" loading={busy === 'reject'} disabled={busy !== null && busy !== 'reject'} onClick={() => void run('reject')}>
           {busy === 'reject' ? 'Rejecting…' : 'Reject proposal'}
-        </button>
+        </Button>
       </div>
     </section>
   );

@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '../design/ui';
 import { HabitLogs } from '../pages/HabitLogs';
 import { endpoints } from '../services/api';
+
+const renderPage = () => render(<MemoryRouter><ConfirmProvider><HabitLogs /></ConfirmProvider></MemoryRouter>);
 
 const setup = () => {
   vi.spyOn(endpoints.habits, 'list').mockResolvedValue([{ id: 1, name: 'Run', color_theme: 'blue' }] as never);
@@ -20,18 +23,18 @@ describe('HabitLogs (P7 W6)', () => {
 
   it('p7_destructive_habit_actions_confirm', async () => {
     const del = setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<MemoryRouter><HabitLogs /></MemoryRouter>);
+    renderPage();
     fireEvent.click(await screen.findByTitle('Delete log'));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    // The app's own confirm dialog asks first; Cancel deletes nothing.
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(del).not.toHaveBeenCalled();
   });
 
   it('p7_destructive_habit_actions_confirm: deletes after the user confirms', async () => {
     const del = setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    render(<MemoryRouter><HabitLogs /></MemoryRouter>);
+    renderPage();
     fireEvent.click(await screen.findByTitle('Delete log'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete log' }));
     await waitFor(() => expect(del).toHaveBeenCalledWith(5));
   });
 });

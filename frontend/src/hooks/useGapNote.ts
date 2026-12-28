@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toApiError } from '../data/errors';
+import { inlineError } from '../utils/insights';
 import { endpoints } from '../services/api';
 
 /**
@@ -42,7 +44,7 @@ export const useGapNote = () => {
       });
       navigate(`/knowledge-base?doc=${res.document.id}`);
     } catch (e) {
-      setNoteError((e as Error).message);
+      setNoteError(inlineError(toApiError(e)));
     } finally {
       // Safe even when navigation unmounts the page: the state update is
       // batched and the component simply never re-renders.

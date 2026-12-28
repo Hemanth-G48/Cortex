@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CourseDetail } from '../pages/CourseDetail';
 import { endpoints } from '../services/api';
 import type { CourseContentResponse } from '../services/api';
 
 // Sigma draws to <canvas> (jsdom cannot) — stub the canvas out of this page test.
-vi.mock('../components/kb/KnowledgeGraphCanvas', () => ({
+vi.mock('../components/shared/KnowledgeGraphCanvas', () => ({
   KnowledgeGraphCanvas: () => <div data-testid="subject-graph">graph</div>,
 }));
 
@@ -226,9 +226,8 @@ describe('CourseDetail (Subject Details page)', () => {
     // Top-level folder (breadcrumb == name) and heading topics don't show one.
     expect(screen.queryByText('Memory / Memory')).not.toBeInTheDocument();
     // Heading topics keep the book icon, folders the folder icon.
-    const folderIcon = screen.getAllByText('📁');
-    expect(folderIcon.length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('📖').length).toBeGreaterThanOrEqual(1);
+    // Folder topics carry a "Folder" badge (two folder topics; the heading topic has none).
+    expect(screen.getAllByText('Folder')).toHaveLength(2);
   });
 
   it('renders the domains-first grid from the folder hierarchy before the flat lists', async () => {
@@ -254,7 +253,9 @@ describe('CourseDetail (Subject Details page)', () => {
     // Each card shows its folder document count + a gap-analysis entry point.
     expect(screen.getByText('4 docs')).toBeInTheDocument();
     expect(screen.getByText('3 docs')).toBeInTheDocument();
-    expect(screen.getAllByText('🕳️ Gap Analysis').length).toBeGreaterThanOrEqual(2);
+    // Each domain is a link to its own page (folder documents and gap analysis live there).
+    expect(screen.getByRole('link', { name: 'Web Security' })).toHaveAttribute('href', '/courses/1/domain/11');
+    expect(screen.getByRole('link', { name: 'Reverse Engineering' })).toHaveAttribute('href', '/courses/1/domain/12');
     // The heading tree is still below (not replaced).
     expect(screen.getByRole('heading', { name: /Topics & Subtopics/ })).toBeInTheDocument();
   });
@@ -264,12 +265,10 @@ describe('CourseDetail (Subject Details page)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
 
     expect(screen.getByText('Processes, memory and scheduling fundamentals.')).toBeInTheDocument();
-    expect(screen.getByText(/Description:/)).toBeInTheDocument();
-    expect(screen.getByText(/Accent:/)).toBeInTheDocument();
-    // The swatch is a child of the info-value row and carries the accent
-    // inline (jsdom serialises the hex as its rgb form in the attribute).
-    const swatch = screen.getByText('#8b5cf6').querySelector('.course-color-dot');
-    expect(swatch).toHaveAttribute('style', expect.stringContaining('rgb(139, 92, 246)'));
+    // Course information is a definition list: the term names the field, the swatch colour rides on the list (a CSS variable).
+    expect(screen.getByText('Accent', { selector: 'dt' })).toBeInTheDocument();
+    const info = screen.getByText('#8b5cf6', { selector: 'dd' }).closest('dl');
+    expect(info).toHaveAttribute('style', expect.stringContaining('#8b5cf6'));
   });
 
   it('renders the embedded subject knowledge graph', async () => {
@@ -333,21 +332,21 @@ describe('CourseDetail (Subject Details page)', () => {
     renderDetail();
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
 
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('gap-analysis-panel')).toBeInTheDocument());
 
     expect(endpoints.courses.gaps).toHaveBeenCalledWith(1);
     // Actionable engine: narrative, learn-next, strengths, gaps, path.
     expect(screen.getByText(/Your highest-priority missing concepts/)).toBeInTheDocument();
-    expect(screen.getByText(/Learn This Next/)).toBeInTheDocument();
-    expect(screen.getByText(/Your Strengths/)).toBeInTheDocument();
+    expect(screen.getByText(/Learn this next/)).toBeInTheDocument();
+    expect(screen.getByText(/Your strengths/)).toBeInTheDocument();
     expect(screen.getAllByText(/Processes & threads/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Knowledge Gaps/)).toBeInTheDocument();
-    expect(screen.getByText(/Recommended Learning Path/)).toBeInTheDocument();
+    expect(screen.getByText(/Knowledge gaps/)).toBeInTheDocument();
+    expect(screen.getByText(/Recommended learning path/)).toBeInTheDocument();
     expect(screen.getAllByText('Scheduling').length).toBeGreaterThan(0);
     // The gap's real Second Brain resource is linked (appears in the gap card
     // and in the Related Concepts section).
-    expect(screen.getAllByText('📄 Processes').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /Processes/ }).length).toBeGreaterThan(0);
   });
 
   it('shows a cached notice and recomputes only via the explicit Re-analyze action', async () => {
@@ -398,7 +397,7 @@ describe('CourseDetail (Subject Details page)', () => {
 
     renderDetail();
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('gap-analysis-panel')).toBeInTheDocument());
 
     // Cached notice references the saved timestamp; gaps endpoint called once.
@@ -454,11 +453,11 @@ describe('CourseDetail (Subject Details page)', () => {
 
     renderDetail();
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('gap-analysis-panel')).toBeInTheDocument());
 
     const notice = screen.getByTestId('gaps-cached-notice');
-    expect(notice.className).toContain('notice-warning');
+    expect(notice.className).toContain('is-warning');
     expect(screen.getByText(/3 new notes/)).toBeInTheDocument();
     expect(screen.getByText(/were added to this subject since/)).toBeInTheDocument();
   });
@@ -528,7 +527,7 @@ describe('CourseDetail (Subject Details page)', () => {
 
     renderDetail();
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('gap-analysis-panel')).toBeInTheDocument());
 
     // History hidden until toggled.
@@ -544,7 +543,7 @@ describe('CourseDetail (Subject Details page)', () => {
     expect(screen.queryByText(/\+\d+ new/)).not.toBeInTheDocument();
 
     // Toggle off hides it again.
-    fireEvent.click(screen.getByRole('button', { name: /Hide History/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Hide history/ }));
     expect(screen.queryByTestId('gap-history-view')).not.toBeInTheDocument();
   });
 
@@ -559,7 +558,7 @@ describe('CourseDetail (Subject Details page)', () => {
 
     renderDetail();
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: /Gap Analysis/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Gap analysis/ }));
     await waitFor(() => expect(screen.getByTestId('gap-analysis-panel')).toBeInTheDocument());
     expect(screen.getByText(/Topics with thin coverage/)).toBeInTheDocument();
   });
@@ -586,12 +585,30 @@ describe('CourseDetail (Subject Details page)', () => {
     vi.mocked(endpoints.courses.content).mockRejectedValueOnce(new Error('API 500: boom'));
 
     renderDetail();
-    await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
+    // The shared ErrorState replaces the raw "API 500" text; the failure still is not a blank page.
+    await waitFor(() => expect(screen.getByText("Couldn't load this course")).toBeInTheDocument());
     expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument();
 
     // Retry succeeds → the page renders normally.
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
+  });
+
+  it('keeps focus on the same h1 when the loading course record replaces the skeleton', async () => {
+    let resolve!: (v: CourseContentResponse) => void;
+    const pending = new Promise<CourseContentResponse>((r) => { resolve = r; });
+    vi.mocked(endpoints.courses.content).mockReturnValueOnce(pending);
+
+    renderDetail();
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Course' });
+    expect(screen.getByText(/Loading course details/)).toBeInTheDocument();
+    h1.focus();
+    expect(h1).toHaveFocus();
+
+    await act(async () => { resolve(content); await pending; });
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: content.course.title })).toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 1 })).toBe(h1);
+    expect(h1).toHaveFocus();
   });
 
   it('shows a graceful empty state when the subject has no documents', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { endpoints, type IntelRecommendationItem } from '../services/api';
-import { useSource } from './useDashboardData';
+import { useKeyedSource } from './useDashboardData';
 
 // Phase 8 (P8-08) intelligence reads. Each list has ONE hook: Today, the Dashboard
 // summary, NextUpCard and Phase10Panel all read the recommendation list through
@@ -12,7 +12,7 @@ const DOMAIN_ROUTE: Record<string, string> = {
   read: '/knowledge-base',
   deadline: '/assignments',
   workload: '/assignments',
-  project: '/vault',
+  project: '/projects?tab=board',
 };
 
 /** Where Accept/Start takes the user. Study-type items open the practice page for their topic. */
@@ -69,8 +69,8 @@ const fetchDismissed = () =>
   Promise.resolve().then(() => endpoints.intel.recommendationsDismissed()).then((r) => r.items);
 
 export function useRecommendations(limit = 5) {
-  const src = useSource(() => fetchRecommendations(limit));
-  const dismissedSrc = useSource(fetchDismissed);
+  const src = useKeyedSource(['recommendations', limit], () => fetchRecommendations(limit));
+  const dismissedSrc = useKeyedSource(['recommendations', 'dismissed'], fetchDismissed);
   const { reload } = src;
   const reloadDismissed = dismissedSrc.reload;
   // This page's own dismiss/restore, shown at once. The server list (persisted, so it survives a
@@ -121,5 +121,5 @@ export function useRecommendations(limit = 5) {
 }
 
 export function useRisk() {
-  return useSource(fetchRisk);
+  return useKeyedSource(['risk'], fetchRisk);
 }

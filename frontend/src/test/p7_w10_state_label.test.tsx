@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { StateLabel } from '../components/mastery/StateLabel';
-import { MasteryMap } from '../components/mastery/MasteryMap';
+import { StateLabel } from '../components/shared/mastery/StateLabel';
+import { MasteryMap } from '../components/shared/mastery/MasteryMap';
 import { Today } from '../pages/Today';
 import { endpoints } from '../services/api';
 

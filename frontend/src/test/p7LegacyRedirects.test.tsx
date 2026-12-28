@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
-import App from '../App';
+import App from '../app/App';
 
 // Legacy paths keep working after the nav regroup (INFORMATION_ARCHITECTURE.md §5, R3 and R4).
 // Default applied by the orchestrator, owner not yet decided (IA-D4).
@@ -15,9 +15,12 @@ describe('legacy route redirects', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/knowledge-base'));
   });
 
-  it('p7_legacy_paths_redirect: /habits/archive resolves to /archive-habits', async () => {
+  // C1: /archive-habits is now itself a redirect to the Habits hub, so /habits/archive points
+  // straight at the final target (no redirect chain): /habits?tab=archived.
+  it('p7_legacy_paths_redirect: /habits/archive resolves to /habits?tab=archived', async () => {
     window.history.replaceState({}, '', '/habits/archive');
     render(<App />);
-    await waitFor(() => expect(window.location.pathname).toBe('/archive-habits'));
+    await waitFor(() => expect(window.location.pathname).toBe('/habits'));
+    expect(window.location.search).toBe('?tab=archived');
   });
 });

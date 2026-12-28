@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { AIChat } from '../components/AIChat';
-import { readSseStream } from '../deeptutor/readSseStream';
+import { readSseStream } from '../utils/readSseStream';
 
-vi.mock('../deeptutor/readSseStream', () => ({ readSseStream: vi.fn() }));
+vi.mock('../utils/readSseStream', () => ({ readSseStream: vi.fn() }));
 
 describe('PERF-5 AIChat scrolling', () => {
   beforeEach(() => localStorage.clear());
@@ -20,7 +20,8 @@ describe('PERF-5 AIChat scrolling', () => {
 
     render(<AIChat />);
     fireEvent.click(screen.getByLabelText('Open AI assistant'));
-    fireEvent.change(screen.getByPlaceholderText('Ask about your study life…'), { target: { value: 'hi' } });
+    // The panel loads on first open.
+    fireEvent.change(await screen.findByPlaceholderText('Ask about your study life…'), { target: { value: 'hi' } });
     fireEvent.click(screen.getByLabelText('Send message'));
     await waitFor(() => expect(typeof emit).toBe('function'));
     const flush = () => act(() => { frames.splice(0).forEach((cb) => cb(0)); });

@@ -1,48 +1,36 @@
+import type { CSSProperties } from 'react';
 import type { WeeklyFocus } from '../../services/api';
+import { fmtMinutes, shortDate } from '../../utils/insights';
+import '../shared/insights.css';
 
 interface TimeTrackerBarsProps {
   data: WeeklyFocus[];
 }
 
 /**
- * Vertical bar chart of weekly focus minutes (port of Shiori's
- * TimeTrackerBars). Pure presentational; bars are pure CSS.
+ * Weekly focus minutes as vertical bars. Pure presentation; each bar's height is a data-driven custom
+ * property. The value is written above the bar when there is room, and always in the tooltip.
  */
 export const TimeTrackerBars = ({ data }: TimeTrackerBarsProps) => {
-  if (data.length === 0) {
-    return <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', padding: '1rem 0' }}>No focus data yet.</div>;
-  }
-
+  if (data.length === 0) return <p className="ig-muted ig-small">No focus data yet.</p>;
   const max = Math.max(...data.map((d) => d.minutes), 1);
   const total = data.reduce((s, d) => s + d.minutes, 0);
-
+  const step = Math.ceil(data.length / 10);
+  const showValues = data.length <= 14;
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.5rem', height: 140, padding: '0.25rem 0' }}>
+    <div className="ig-bars">
+      <div className="ig-bars-plot">
         {data.map((d, i) => (
-          <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem', height: '100%', justifyContent: 'flex-end' }}>
-            <span style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>{d.minutes > 0 ? `${d.minutes}m` : ''}</span>
-            <div
-              title={`${d.label}: ${d.minutes} min`}
-              style={{
-                width: '100%',
-                height: `${Math.max((d.minutes / max) * 100, 2)}%`,
-                background: 'linear-gradient(180deg, var(--info), var(--accent))',
-                borderRadius: '4px 4px 0 0',
-                minHeight: 3,
-                opacity: d.minutes > 0 ? 1 : 0.25,
-                transition: 'height 0.3s ease',
-              }}
-            />
-            <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
-              {new Date(d.label + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-            </span>
+          <div key={d.week ?? i} className="ig-bar-col" title={`Week of ${d.label}: ${d.minutes} min`}>
+            <span className="ig-bar-value ig-num">{showValues && d.minutes > 0 ? fmtMinutes(d.minutes) : ''}</span>
+            <span className={`ig-bar${d.minutes > 0 ? '' : ' is-zero'}`} style={{ '--ig-h': `${(d.minutes / max) * 100}%` } as CSSProperties} />
+            <span className="ig-bar-label">{i % step === 0 ? shortDate(d.label) : ''}</span>
           </div>
         ))}
       </div>
-      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+      <p className="ig-muted ig-small">
         {total} minutes of focused work across {data.filter((d) => d.minutes > 0).length} active weeks
-      </div>
+      </p>
     </div>
   );
 };

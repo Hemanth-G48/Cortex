@@ -84,30 +84,30 @@ describe('Unit page (SyllabusAI G9/G10)', () => {
     expect(await screen.findByText('Unit 1 — Arrays')).toBeInTheDocument();
     expect(screen.getByText('lecture-1.pdf')).toBeInTheDocument();
     expect(screen.getByText('PDF')).toBeInTheDocument();
-    expect(screen.getByText(/1 downloads/)).toBeInTheDocument();
+    expect(screen.getByText(/^1 download$/)).toBeInTheDocument();
   });
 
   it('runs the full quiz flow to a scored result', async () => {
     renderUnit();
-    fireEvent.click(await screen.findByText('🧠 Generate Quiz'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate quiz' }));
 
     await waitFor(() => expect(screen.getByText('What is 2+2?')).toBeInTheDocument());
 
     fireEvent.click(screen.getByText('4'));
-    fireEvent.click(screen.getByText('Next →'));
+    fireEvent.click(screen.getByText('Next'));
     fireEvent.click(screen.getByText('Paris'));
-    fireEvent.click(screen.getByText('Submit Quiz'));
+    fireEvent.click(screen.getByText('Submit quiz'));
 
     await waitFor(() => expect(screen.getByText('You scored 2 / 2')).toBeInTheDocument());
     expect(screen.getByText('Excellent!')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     // G13 (Phase 85): passing quiz shows the XP award banner.
-    expect(screen.getByText('⚡ +25 XP earned for passing!')).toBeInTheDocument();
+    expect(screen.getByText('+25 XP earned for passing')).toBeInTheDocument();
   });
 
   it('generates a single-unit summary with the cached notice', async () => {
     renderUnit();
-    fireEvent.click(await screen.findByText('✨ Generate Summary'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate summary' }));
 
     await waitFor(() => expect(screen.getByText('Unit summary.')).toBeInTheDocument());
     expect(screen.getByText('cached')).toBeInTheDocument();

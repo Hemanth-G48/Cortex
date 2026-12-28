@@ -57,6 +57,16 @@ describe('ScheduleProposalPanel (P6-INT-5)', () => {
     expect(onSchedule.mock.calls[0][0]).toMatchObject({ proposed: null });
   });
 
+  it('lists the days and tasks it would create, marking new and moved ones, before the user accepts', () => {
+    render(<ScheduleProposalPanel planId={3} proposal={proposal} onSchedule={vi.fn()} />);
+    const days = screen.getByRole('list', { name: 'Proposed days' });
+    expect(days).toHaveTextContent('Sat, Jan 2: 1 task');
+    expect(days).toHaveTextContent('Limits video (moved)');
+    expect(days).toHaveTextContent('Sun, Jan 3: 1 task');
+    expect(days).toHaveTextContent('Limits practice (new)');
+    expect(endpoints.kb.learningPlans.schedule.accept).not.toHaveBeenCalled();
+  });
+
   it('accept applies the proposal through the accept endpoint only', async () => {
     const onSchedule = vi.fn();
     vi.mocked(endpoints.kb.learningPlans.schedule.accept).mockResolvedValue({ schedule: accepted });

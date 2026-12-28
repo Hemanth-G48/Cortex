@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  endpoints,
-  type KbDocument,
-  type KbJob,
-  type KbSource,
-  type KbStats,
-} from '../../services/api';
-import { usePolling } from '../usePolling';
-import { attempt, errorMessage, type Flash } from './useNotice';
+import { useConfirm } from '../../design/ui';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { endpoints, type KbDocument, type KbJob } from '../../services/api';
 
 /** A line in the documents list: a stored document, or a search hit. */
 export type KbLibraryRow =
@@ -22,9 +17,15 @@ export type KbLibraryRow =
       snippet: string;
     };
 
-export const LIBRARY_PAGE_SIZE = 100;
+/** Rows per page of the document list (the API allows up to 100). */
+export const LIBRARY_PAGE_SIZE = 50;
+/** A search lists each document once, best matches first; it is not paged. */
+export const LIBRARY_SEARCH_LIMIT = 100;
 const JOB_POLL_MS = 1500;
 const BACKGROUND_REFRESH_MS = 60_000;
+
+/** Cache keys the library reads; a change anywhere in the library invalidates these. */
+const libraryKeys = [['kb', 'sources'], ['kb', 'stats'], ['kb', 'documents'], ['kb', 'jobs']];
 
 const isActive = (job: KbJob) => job.status === 'queued' || job.status === 'running';
 const stripMarks = (text: string) => text.replace(/<\/?mark>/g, '');
@@ -33,251 +34,165 @@ interface Filters {
   source: string;
   status: string;
   query: string;
+  page: number;
+}
+
+interface DocumentsResult {
+  rows: KbLibraryRow[];
+  total: number;
 }
 
 /**
- * Data for the Knowledge Base page: sources, stats, jobs and the document
- * list, with the page's only polling.
+ * Data for the Library tab: sources, totals, jobs and the document list.
  *
- * - While a job is queued or running, only the jobs endpoint is polled.
- * - When the last active job finishes, sources, stats and documents refresh once.
- * - A slow background refresh picks up changes made by the folder watcher. It
- *   pauses while the tab is hidden.
+ * - While a job is queued or running only the jobs endpoint is polled (1.5 s).
+ * - When the last active job finishes, sources, totals and documents refresh once.
+ * - A slow background refresh (60 s, paused while the tab is hidden) picks up changes made by the folder
+ *   watcher. A search is a snapshot: each search request is recorded in the search history, so it is never
+ *   repeated in the background.
  */
-export function useKbLibrary({ source, status, query }: Filters, flash: Flash) {
-  const [sources, setSources] = useState<KbSource[]>([]);
-  const [stats, setStats] = useState<KbStats | null>(null);
-  const [jobs, setJobs] = useState<KbJob[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function useKbLibrary({ source, status, query, page }: Filters) {
+  const confirm = useConfirm();
 
-  const [rows, setRows] = useState<KbLibraryRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [docsLoading, setDocsLoading] = useState(true);
-  const [docsError, setDocsError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const sources = useRequest(['kb', 'sources'], () => endpoints.kb.sources.list().then((r) => r.items), {
+    pollMs: BACKGROUND_REFRESH_MS,
+  });
+  const stats = useRequest(['kb', 'stats'], () => endpoints.kb.stats(), { pollMs: BACKGROUND_REFRESH_MS });
 
-  const refreshOverview = useCallback(async () => {
-    try {
-      const [s, j, st] = await Promise.all([
-        endpoints.kb.sources.list(),
-        attempt(() => endpoints.kb.jobs.list(), { items: [] as KbJob[], total: 0 }),
-        attempt<KbStats | null>(() => endpoints.kb.stats(), null),
-      ]);
-      setSources(s.items);
-      setJobs(j.items);
-      setStats(st);
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [fast, setFast] = useState(false);
+  // Same key and staleTime as the shell alert poll so the cache dedupes the jobs request.
+  const jobs = useRequest(['kb', 'jobs'], () => endpoints.kb.jobs.list().then((r) => r.items ?? []), {
+    pollMs: fast ? JOB_POLL_MS : BACKGROUND_REFRESH_MS,
+    staleTime: 30_000,
+  });
+  const hasActiveJob = (jobs.data ?? []).some(isActive);
+  useEffect(() => setFast(hasActiveJob), [hasActiveJob]);
 
-  const refreshJobs = useCallback(async () => {
-    try {
-      const res = await endpoints.kb.jobs.list();
-      setJobs(res.items);
-    } catch {
-      /* keep the last known jobs; the next tick retries */
-    }
-  }, []);
-
-  // Guards against an older request finishing after a newer one.
-  const docsSeq = useRef(0);
-
-  const refreshDocs = useCallback(
-    async (silent = false) => {
-      // Search results are a snapshot. Each search request is recorded in the
-      // search history, so background refreshes must not repeat it.
-      if (silent && query) return;
-      const seq = ++docsSeq.current;
-      if (!silent) setDocsLoading(true);
-      try {
-        let nextRows: KbLibraryRow[];
-        let nextTotal: number;
-        if (query) {
-          const res = await endpoints.kb.search.run(query, {
-            mode: 'hybrid',
-            page: 1,
-            page_size: LIBRARY_PAGE_SIZE,
-            ...(source ? { source_id: Number(source) } : {}),
+  const docs = useRequest<DocumentsResult>(
+    ['kb', 'documents', { source, status, query, page }],
+    async () => {
+      if (query) {
+        const res = await endpoints.kb.search.run(query, {
+          mode: 'hybrid',
+          page: 1,
+          page_size: LIBRARY_SEARCH_LIMIT,
+          ...(source ? { source_id: Number(source) } : {}),
+        });
+        // Search returns passages; the list shows each document once.
+        const seen = new Set<number>();
+        const rows: KbLibraryRow[] = [];
+        for (const item of res.items) {
+          if (seen.has(item.document_id)) continue;
+          seen.add(item.document_id);
+          rows.push({
+            kind: 'hit',
+            id: item.document_id,
+            title: item.title ?? item.source_path ?? `Document #${item.document_id}`,
+            docType: item.doc_type,
+            path: item.source_path ?? null,
+            sourceUrl: item.source_url ?? null,
+            snippet: stripMarks(item.snippet ?? ''),
           });
-          // Search returns passages; the list shows each document once.
-          const seen = new Set<number>();
-          nextRows = [];
-          for (const item of res.items) {
-            if (seen.has(item.document_id)) continue;
-            seen.add(item.document_id);
-            nextRows.push({
-              kind: 'hit',
-              id: item.document_id,
-              title: item.title ?? item.source_path ?? `Document #${item.document_id}`,
-              docType: item.doc_type,
-              path: item.source_path ?? null,
-              sourceUrl: item.source_url ?? null,
-              snippet: stripMarks(item.snippet ?? ''),
-            });
-          }
-          nextTotal = nextRows.length;
-        } else {
-          const res = await endpoints.kb.documents.list({
-            source_id: source ? Number(source) : undefined,
-            status: status || undefined,
-            page_size: LIBRARY_PAGE_SIZE,
-          });
-          nextRows = res.items.map((doc) => ({ kind: 'document', id: doc.id, doc }));
-          nextTotal = res.total ?? res.items.length;
         }
-        if (seq !== docsSeq.current) return;
-        setRows(nextRows);
-        setTotal(nextTotal);
-        setDocsError(null);
-      } catch (e) {
-        if (seq !== docsSeq.current) return;
-        // A failed background refresh keeps what is on screen.
-        if (!silent) {
-          setRows([]);
-          setTotal(0);
-          setDocsError(errorMessage(e));
-        }
-      } finally {
-        if (seq === docsSeq.current) setDocsLoading(false);
+        return { rows, total: rows.length };
       }
+      const res = await endpoints.kb.documents.list({
+        source_id: source ? Number(source) : undefined,
+        status: status || undefined,
+        page,
+        page_size: LIBRARY_PAGE_SIZE,
+      });
+      return { rows: res.items.map((doc): KbLibraryRow => ({ kind: 'document', id: doc.id, doc })), total: res.total ?? res.items.length };
     },
-    [source, status, query],
+    { pollMs: query ? undefined : BACKGROUND_REFRESH_MS },
   );
-
-  const refresh = useCallback(async () => {
-    await Promise.all([refreshOverview(), refreshDocs(true)]);
-  }, [refreshOverview, refreshDocs]);
-
-  useEffect(() => {
-    void refreshOverview();
-  }, [refreshOverview]);
-
-  useEffect(() => {
-    void refreshDocs();
-  }, [refreshDocs]);
-
-  const hasActiveJob = jobs.some(isActive);
-  usePolling(() => void refreshJobs(), JOB_POLL_MS, hasActiveJob);
 
   // A finished job has usually changed documents, counts and scan times.
   const wasActive = useRef(false);
+  const { reload: reloadSources } = sources;
+  const { reload: reloadStats } = stats;
+  const { reload: reloadDocs } = docs;
   useEffect(() => {
-    if (wasActive.current && !hasActiveJob) void refresh();
+    if (wasActive.current && !hasActiveJob) {
+      reloadSources();
+      reloadStats();
+      if (!query) reloadDocs();
+    }
     wasActive.current = hasActiveJob;
-  }, [hasActiveJob, refresh]);
+  }, [hasActiveJob, query, reloadSources, reloadStats, reloadDocs]);
 
-  usePolling(() => void refresh(), BACKGROUND_REFRESH_MS);
+  // ── Library-level actions (each toasts its own result) ──────────────
 
-  // ── Library-level actions ──────────────────────────────────────────────
+  const upload = useMutation((file: File) => endpoints.kb.documents.upload(file, source ? Number(source) : undefined), {
+    invalidate: libraryKeys,
+    success: (res) =>
+      res.deduped ? `Duplicate detected: linked to document #${res.duplicate_of_id} (deduplicated)` : 'Document uploaded and ingested',
+    error: 'Upload failed',
+  });
+  const importer = useMutation((arxivId: string) => endpoints.kb.papers.import(arxivId, source ? Number(source) : undefined), {
+    invalidate: libraryKeys,
+    success: (res) => (res.metadata_fetched ? `Imported “${res.document.title}”` : 'Paper added (arXiv offline, metadata skipped)'),
+    error: 'Import failed',
+  });
+  const backfill = useMutation(() => endpoints.kb.reindex.backfill(), {
+    invalidate: [['kb', 'jobs'], ['kb', 'sources']],
+    success: 'Full reindex queued. Progress shows under Recent jobs.',
+    error: 'Reindex failed',
+  });
+  const reindex = useMutation((id: number) => endpoints.kb.documents.reindex(id), {
+    invalidate: [['kb', 'jobs'], ['kb', 'sources']],
+    success: 'Reindex job queued',
+    error: 'Reindex failed',
+  });
+  const remove = useMutation((id: number) => endpoints.kb.documents.remove(id), {
+    invalidate: libraryKeys,
+    success: 'Document deleted',
+    error: 'Delete failed',
+  });
 
-  const uploadFile = useCallback(
-    async (file: File): Promise<boolean> => {
-      setBusy('upload');
-      try {
-        const res = await endpoints.kb.documents.upload(file, source ? Number(source) : undefined);
-        flash(
-          res.deduped
-            ? `Duplicate detected — linked to document #${res.duplicate_of_id} (deduplicated)`
-            : 'Document uploaded & ingested ✓',
-        );
-        await refresh();
-        return true;
-      } catch (e) {
-        flash(`Upload failed: ${errorMessage(e)}`);
-        return false;
-      } finally {
-        setBusy(null);
-      }
-    },
-    [source, flash, refresh],
-  );
+  const { mutate: uploadMutate } = upload;
+  const { mutate: importMutate } = importer;
+  const { mutate: backfillMutate } = backfill;
+  const { mutate: reindexMutate } = reindex;
+  const { mutate: removeMutate } = remove;
 
-  const importPaper = useCallback(
-    async (arxivId: string): Promise<boolean> => {
-      setBusy('paper');
-      try {
-        const res = await endpoints.kb.papers.import(arxivId, source ? Number(source) : undefined);
-        flash(
-          res.metadata_fetched
-            ? `Imported “${res.document.title}” ✓`
-            : 'Paper added (arXiv offline — metadata skipped)',
-        );
-        await refresh();
-        return true;
-      } catch (e) {
-        flash(`Import failed: ${errorMessage(e)}`);
-        return false;
-      } finally {
-        setBusy(null);
-      }
-    },
-    [source, flash, refresh],
-  );
+  const uploadFile = useCallback(async (file: File) => (await uploadMutate(file)).ok, [uploadMutate]);
+  const importPaper = useCallback(async (arxivId: string) => (await importMutate(arxivId)).ok, [importMutate]);
 
   const backfillAll = useCallback(async () => {
-    if (!window.confirm('Reindex ALL documents? This re-embeds and re-tags everything.')) return;
-    setBusy('backfill');
-    try {
-      await endpoints.kb.reindex.backfill();
-      flash('Full reindex queued');
-    } catch (e) {
-      flash(`Backfill failed: ${errorMessage(e)}`);
-    } finally {
-      setBusy(null);
-    }
-    await refreshOverview();
-  }, [flash, refreshOverview]);
+    const ok = await confirm({
+      title: 'Reindex every document?',
+      message: 'This re-embeds and re-tags everything. It runs in the background and can take a while.',
+      confirmLabel: 'Reindex all',
+    });
+    if (ok) await backfillMutate();
+  }, [confirm, backfillMutate]);
 
-  const reindexDocument = useCallback(
-    async (id: number) => {
-      try {
-        await endpoints.kb.documents.reindex(id);
-        flash('Reindex job queued');
-        await refreshOverview();
-      } catch (e) {
-        flash(`Reindex failed: ${errorMessage(e)}`);
-      }
-    },
-    [flash, refreshOverview],
-  );
+  const reindexDocument = useCallback((id: number) => void reindexMutate(id), [reindexMutate]);
 
-  /** Resolves to true when the document was deleted. */
+  /** Asks first. Resolves to true when the document was deleted. */
   const removeDocument = useCallback(
-    async (id: number): Promise<boolean> => {
-      try {
-        await endpoints.kb.documents.remove(id);
-        // Drop the row at once; search results are not refetched in the background.
-        setRows((prev) => prev.filter((row) => row.id !== id));
-        await refreshDocs(true);
-        return true;
-      } catch (e) {
-        flash(`Delete failed: ${errorMessage(e)}`);
-        return false;
-      }
+    async (id: number, name = 'this document'): Promise<boolean> => {
+      const ok = await confirm({
+        title: `Delete ${name}?`,
+        message: 'Its chunks, tags and versions are removed from the Second Brain. The source file on disk is not touched.',
+        confirmLabel: 'Delete document',
+        tone: 'danger',
+      });
+      return ok ? (await removeMutate(id)).ok : false;
     },
-    [flash, refreshDocs],
+    [confirm, removeMutate],
   );
 
   return {
     sources,
     stats,
     jobs,
-    loading,
-    error,
-    rows,
-    total,
-    docsLoading,
-    docsError,
+    docs,
     hasActiveJob,
-    busy,
-    refresh,
-    refreshOverview,
-    refreshDocs,
+    uploading: upload.isPending,
+    importing: importer.isPending,
+    reindexing: backfill.isPending,
     uploadFile,
     importPaper,
     backfillAll,

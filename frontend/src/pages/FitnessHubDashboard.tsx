@@ -1,153 +1,95 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { Button, Skeleton } from '../design/ui';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
 import { endpoints } from '../services/api';
-import { useFitnessHubData } from '../hooks/useFitnessHubData';
+import type { Expense } from '../services/api';
+import { FITNESS_KEYS, groupExercises, useFitnessHubData } from '../hooks/useFitnessHubData';
 import {
-  FhHeader,
-  FhQuickActions,
-  FhNavigation,
-  FhWeightGoal,
-  FhPRTracker,
-  FhMembership,
-  FhDietPlan,
-  FhCreateModal,
-  FhWeeklySplit,
-  FhHabitHeatmaps,
-  FhMuscleGroupGrid,
-  FhExpenseCards,
-  FhExerciseTabs,
+  FhStats, FhQuickActions, FhWeightGoal, FhPRTracker, FhMembership, FhDietPlan, FhCreateModal, FhWeeklySplit,
+  FhHabitHeatmaps, FhMuscleGroupGrid, FhExpenseCards, FhExerciseTabs,
 } from '../components/fitnesshub';
 import type { FhQuickActionKind } from '../components/fitnesshub/FhQuickActions';
+import { FitnessViewSwitch } from '../components/fitnesshub/FitnessViewSwitch';
+import '../components/fitnesshub/fitnessHub.css';
+
+// Every write invalidates the ['fitness'] cache prefix itself, so the dashboard refetches without the callbacks doing it too.
+const noop = () => undefined;
+
+const DashboardSkeleton = () => (
+  <div className="fh-layout" aria-busy="true">
+    <div className="fh-rail">{[0, 1, 2].map((i) => <Skeleton key={i} height="8rem" />)}</div>
+    <div className="fh-main">{[0, 1, 2].map((i) => <Skeleton key={i} height="12rem" />)}</div>
+  </div>
+);
 
 /**
- * Fitness Hub dashboard (spec): fixed-sidebar layout — minimal header, six
- * sidebar modules (Quick-Action / Navigation / Weight Goal / PR-Tracker /
- * Membership / Diet-Plan) and five main rows (Weekly-Split / Habit-Tracking
- * heatmaps / Muscle-Group 3D grid / Expenses / Exercises).
+ * Dashboard view of the Fitness tab (header-less): the summary strip, a rail of weight goal / PRs / diet / membership
+ * and five sections (weekly split, habit tracking, muscle groups, expenses, exercises). Only the summary gates the
+ * page; a failed workouts / expenses / exercises lookup shows a notice with Retry while everything else stays usable.
  */
 export const FitnessHubDashboard = () => {
-  const { data, loading, errors, refresh } = useFitnessHubData();
+  const { summary, workouts, expenses, exercises, board, vaultNotes, secondaryErrors, retrySecondary } = useFitnessHubData();
   const [modalKind, setModalKind] = useState<FhQuickActionKind | null>(null);
-  const appliedTheme = useRef(false);
 
-  useEffect(() => {
-    if (appliedTheme.current) return;
-    appliedTheme.current = true;
-    const root = document.getElementById('fitness-hub-root');
-    if (root) root.setAttribute('data-theme', 'fitness-hub');
-  }, []);
-
-  const handleChanged = () => {
-    void refresh();
-  };
-
-  const summary = data.summary;
-  const totalCalories = data.workouts.reduce((s, w) => s + (w.calories ?? 0), 0);
-  const activePlans = data.dietPlans.filter((p) => p.is_active).length;
+  const deleteExpense = useMutation((e: Expense) => endpoints.fitnessHub.deleteExpense(e.id), {
+    invalidate: FITNESS_KEYS,
+    success: (_r, e) => `Deleted “${e.title}”`,
+    error: "Couldn't delete the expense",
+    undo: (_r, e) => endpoints.fitnessHub.createExpense({ title: e.title, cost: e.cost, category: e.category, date: e.date }),
+  });
 
   return (
-    <div id="fitness-hub-root">
-      <FhHeader
-        workoutCount={data.workouts.length}
-        totalCalories={totalCalories}
-        activePlans={activePlans}
-        level={data.board?.characters.level ?? null}
-        totalXp={data.board?.characters.total_xp ?? null}
-      />
-
-      {errors.length > 0 && (
-        <div className="fh-card" style={{ marginBottom: '1rem', borderColor: 'var(--fh-red)' }}>
-          <span style={{ color: 'var(--fh-red)', fontSize: '0.78rem' }}>
-            Some widgets failed to load: {errors.join(', ')}
-          </span>
-        </div>
-      )}
-
-      <div className="fh-layout">
-        <aside className="fh-sidebar">
-          {loading && !data.summary ? (
+    <div className="fh-page">
+      <FitnessViewSwitch view="dashboard" />
+      <PageState request={summary} isEmpty={() => false} what="the fitness dashboard" skeleton={<DashboardSkeleton />}>
+        {(data) => {
+          const list = workouts.data ?? [];
+          const totalCalories = list.reduce((s, w) => s + (w.calories ?? 0), 0);
+          const notes = vaultNotes.data ?? [];
+          const groups = data.muscle_groups;
+          const allExercises = exercises.data ?? [];
+          return (
             <>
-              <div className="fh-skeleton fh-skeleton-sidebar" />
-              <div className="fh-skeleton fh-skeleton-sidebar" />
-              <div className="fh-skeleton fh-skeleton-sidebar" style={{ height: 120 }} />
+              <FhStats
+                workoutCount={list.length}
+                totalCalories={totalCalories}
+                activePlans={data.diet_plans.filter((p) => p.is_active).length}
+                level={board.data?.characters.level ?? null}
+                totalXp={board.data?.characters.total_xp ?? null}
+              />
+              {secondaryErrors.length > 0 && (
+                <div className="fh-notice" role="alert">
+                  <span>Some widgets failed to load: {secondaryErrors.join(', ')}.</span>
+                  <Button size="sm" variant="secondary" onClick={retrySecondary}>Retry</Button>
+                </div>
+              )}
+              <div className="fh-layout">
+                <aside className="fh-rail" aria-label="Fitness quick facts">
+                  <FhQuickActions onCreate={setModalKind} />
+                  <FhWeightGoal weightGoal={data.weight_goal} onEdit={() => setModalKind('weight-goal')} vaultNotes={notes.filter((n) => n.kind === 'weight')} />
+                  <FhPRTracker records={data.pr_tracker} vaultNotes={notes.filter((n) => n.kind === 'pr')} />
+                  <FhDietPlan plans={data.diet_plans} vaultNotes={notes.filter((n) => n.kind === 'diet')} />
+                  <FhMembership membership={data.membership} />
+                </aside>
+                <div className="fh-main">
+                  <FhWeeklySplit week1={data.weekly_split?.[1] ?? []} week2={data.weekly_split?.[2] ?? []} workouts={list} onWorkoutLogged={noop} />
+                  <FhHabitHeatmaps habits={data.spec_habits} onChanged={noop} />
+                  <FhMuscleGroupGrid groups={groups} exerciseByGroup={groupExercises(groups, allExercises)} />
+                  <FhExpenseCards
+                    expenses={expenses.data ?? []}
+                    summary={data.expenses_summary}
+                    onDelete={async (e) => { await deleteExpense.mutate(e); }}
+                  />
+                  <FhExerciseTabs groups={groups} allExercises={allExercises} exerciseByGroup={groupExercises(groups, allExercises)} />
+                </div>
+              </div>
             </>
-          ) : (
-            <>
-              <FhQuickActions onCreate={setModalKind} />
-              <FhNavigation />
-              <FhWeightGoal
-                weightGoal={summary?.weight_goal ?? null}
-                onEdit={() => setModalKind('weight-goal')}
-                vaultNotes={data.vaultNotes.filter((n) => n.kind === 'weight')}
-              />
-              <FhPRTracker
-                records={summary?.pr_tracker ?? []}
-                vaultNotes={data.vaultNotes.filter((n) => n.kind === 'pr')}
-              />
-              <FhMembership membership={summary?.membership ?? null} />
-              <FhDietPlan
-                plans={data.dietPlans}
-                vaultNotes={data.vaultNotes.filter((n) => n.kind === 'diet')}
-              />
-            </>
-          )}
-        </aside>
-
-        <div className="fh-main">
-          {/* ── Row 1: Weekly Split (Phases 73-79) ── */}
-          {loading && !data.summary ? (
-            <div className="fh-skeleton fh-skeleton-card" />
-          ) : (
-            <FhWeeklySplit
-              week1={summary?.weekly_split?.[1] ?? []}
-              week2={summary?.weekly_split?.[2] ?? []}
-              workouts={data.workouts}
-              onWorkoutLogged={handleChanged}
-            />
-          )}
-
-          {/* ── Row 2: Habit-Tracking heatmaps (Phases 80-86) ── */}
-          {loading && !data.summary ? (
-            <div className="fh-skeleton fh-skeleton-heat" />
-          ) : (
-            <FhHabitHeatmaps habits={summary?.spec_habits ?? []} onChanged={handleChanged} />
-          )}
-
-          {/* ── Row 3: Muscle-Group 3D grid (Phases 87-91) ── */}
-          {loading && !data.summary ? (
-            <div className="fh-skeleton fh-skeleton-card" />
-          ) : (
-            <FhMuscleGroupGrid groups={summary?.muscle_groups ?? []} />
-          )}
-
-          {/* ── Row 4: Expenses + donut (Phases 92-93, 96) ── */}
-          {loading && !data.summary ? (
-            <div className="fh-skeleton fh-skeleton-card" />
-          ) : (
-            <FhExpenseCards
-              expenses={data.expenses}
-              summary={summary?.expenses_summary ?? { total: 0, by_category: {} }}
-              onDelete={async (id) => {
-                await endpoints.fitnessHub.deleteExpense(id);
-                handleChanged();
-              }}
-            />
-          )}
-
-          {/* ── Row 5: Exercises (Phases 94-95, 97) ── */}
-          {loading && !data.summary ? (
-            <div className="fh-skeleton fh-skeleton-card" />
-          ) : (
-            <FhExerciseTabs
-              groups={summary?.muscle_groups ?? []}
-              allExercises={data.allExercises}
-              exerciseByGroup={data.exerciseByGroup}
-            />
-          )}
-        </div>
-      </div>
-
+          );
+        }}
+      </PageState>
       {modalKind && (
-        <FhCreateModal kind={modalKind} onClose={() => setModalKind(null)} onCreated={handleChanged} />
+        <FhCreateModal kind={modalKind} muscleGroups={summary.data?.muscle_groups ?? []} onClose={() => setModalKind(null)} onCreated={noop} />
       )}
     </div>
   );

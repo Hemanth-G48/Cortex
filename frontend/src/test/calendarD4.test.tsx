@@ -3,9 +3,10 @@
 // the keyboard "Schedule" path for tasks, no duplicate GETs, and the shell reminder runtime sharing cache keys.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent, waitFor, render, within } from '@testing-library/react';
+import { act, renderHook, screen, fireEvent, waitFor, render, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import CalendarPage from '../deeptutor/calendar/components/CalendarPage';
+import { useCalendars } from '../deeptutor/calendar/store/calendar-store';
 import { CalendarRuntime } from '../deeptutor/calendar/reminders/CalendarRuntime';
 import * as api from '../deeptutor/calendar/transport/api';
 import { ApiError } from '../data/errors';
@@ -178,6 +179,21 @@ describe('Calendar (FE-D4)', () => {
     expect(endpoints.exams.list).toHaveBeenCalledTimes(1);
     expect(api.listOccurrences).toHaveBeenCalledTimes(1);
     expect(api.listCalendars).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not poll the calendars list at idle (steady-state budget <= 4 req/min)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useCalendars());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(api.listCalendars).toHaveBeenCalledTimes(1);
+      expect(result.current.data?.[0]?.id).toBe('default-cal');
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+      expect(api.listCalendars).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the reminder runtime renders no overlay of its own (reminders are design toasts)', () => {

@@ -96,11 +96,17 @@
 
 /* Expenses: cards beside a 260px donut */
 .fh-expense-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--ds-space-4); align-items: start; }
-@media (max-width: 64rem) { .fh-expense-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Below an ultrawide screen the donut drops under the cards so four cards still have room for a title. */
+@media (max-width: 120rem) {
+  .fh-expense-layout { grid-template-columns: minmax(0, 1fr); }
+  .fh-donut-card { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; justify-self: start; gap: var(--ds-space-6); }
+  .fh-donut-legend { width: auto; min-width: 14rem; gap: var(--ds-space-2); }
+  .fh-legend-row { gap: var(--ds-space-6); }
+}
 .fh-expense-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-3); }
 @media (max-width: 80rem) { .fh-expense-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .fh-expense-card { position: relative; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-3); min-width: 0; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); }
-.fh-expense-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; padding-right: var(--ds-space-8); }
+.fh-expense-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: break-word; padding-right: var(--ds-space-8); }
 .fh-expense-cost { margin: 0; font-size: var(--ds-text-xl); font-weight: var(--ds-weight-semibold); color: var(--ds-text); }
 .fh-expense-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
 .fh-expense-delete { position: absolute; top: var(--ds-space-2); right: var(--ds-space-2); }

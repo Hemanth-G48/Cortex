@@ -52,22 +52,24 @@ export const FhExpenseCards = ({ expenses, summary, onDelete }: Props) => {
             ))}
           </ul>
         )}
-        <div className="fh-donut-card">
-          <div className="fh-donut" style={donut} role="img" aria-label={`Total spent $${total.toFixed(0)}`}>
-            <div className="fh-donut-label">
-              <span className="fh-donut-total ds-tabular">${total.toFixed(0)}</span>
-              <span className="fh-muted">total spent</span>
+        {expenses.length > 0 && (
+          <div className="fh-donut-card">
+            <div className="fh-donut" style={donut} role="img" aria-label={`Total spent $${total.toFixed(0)}`}>
+              <div className="fh-donut-label">
+                <span className="fh-donut-total ds-tabular">${total.toFixed(0)}</span>
+                <span className="fh-muted">total spent</span>
+              </div>
             </div>
+            <ul className="fh-donut-legend">
+              {CATEGORIES.map((c, i) => (
+                <li key={c} className="fh-legend-row">
+                  <span><span className={`fh-legend-dot dot-${i + 1}`} aria-hidden="true" />{c}</span>
+                  <span className="ds-tabular">{pct(by_category[c] ?? 0)}%</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="fh-donut-legend">
-            {CATEGORIES.map((c, i) => (
-              <li key={c} className="fh-legend-row">
-                <span><span className={`fh-legend-dot dot-${i + 1}`} aria-hidden="true" />{c}</span>
-                <span className="ds-tabular">{pct(by_category[c] ?? 0)}%</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        )}
       </div>
     </section>
   );

@@ -67,7 +67,7 @@ const SummaryRegion = ({ summary, onLog }: { summary: SleepSummary; onLog: () =>
               <XAxis dataKey="date" tickFormatter={shortDate} {...chartAxisProps} />
               <YAxis domain={[0, 'auto']} unit="h" {...chartAxisProps} />
               <Tooltip />
-              <ReferenceLine y={summary.target_hours} stroke="var(--ds-success)" strokeDasharray="4 4" label={`Target ${summary.target_hours}h`} />
+              <ReferenceLine y={summary.target_hours} stroke="var(--ds-success)" strokeDasharray="4 4" label={{ value: `Target ${summary.target_hours}h`, position: 'insideTopRight', fill: 'var(--ds-text-secondary)' }} />
               <Line type="monotone" dataKey="hours" stroke={CHART_COLORS[0]} strokeWidth={2} connectNulls={false} />
             </LineChart>
           </ResponsiveContainer>

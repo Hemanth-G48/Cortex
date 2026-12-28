@@ -51,7 +51,7 @@
 .lf-cal-grid { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
 .lf-cal-grid th { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-medium); color: var(--ds-text-muted); padding: var(--ds-space-1) 0; }
 .lf-cal-day { font-size: var(--ds-text-sm); color: var(--ds-text); padding: var(--ds-space-2) 0; border-radius: var(--ds-radius-md); position: relative; font-variant-numeric: tabular-nums; }
-.lf-cal-day.is-other { color: var(--ds-text-disabled); }
+.lf-cal-day.is-other { color: var(--ds-text-muted); }
 .lf-cal-day.is-today { background: var(--ds-primary); color: var(--ds-on-primary); font-weight: var(--ds-weight-semibold); }
 .lf-cal-day.has-note::after {
   content: ''; position: absolute; left: 50%; bottom: var(--ds-space-1); width: var(--ds-space-1); height: var(--ds-space-1);

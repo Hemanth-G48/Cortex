@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { LearningPlanner } from '../pages/LearningPlanner';
 import { endpoints } from '../services/api';
+import { ApiError } from '../data/errors';
+import { renderE3 } from './e3Harness';
 import type { LearningPlanDetail, LearningPlanSummary, LearningSchedule } from '../services/api';
 
 vi.mock('../services/api', () => {
@@ -270,12 +271,7 @@ const summary: LearningPlanSummary = {
   source: { platform: 'PortSwigger Web Security Academy', paths_discovered: 2, paths_crawled: 2, paths_failed: 0, resources_extracted: 4, resources_verified: 0, resources_failed: 1 },
 };
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <LearningPlanner />
-    </MemoryRouter>,
-  );
+const renderPage = () => renderE3(<LearningPlanner />, { hub: 'study-planner', tab: 'paths' });
 
 const fillForm = async (goal = 'Become proficient in Web Security') => {
   fireEvent.change(screen.getByPlaceholderText(/Complete all PortSwigger/), { target: { value: goal } });
@@ -467,7 +463,7 @@ describe('LearningPlanner', () => {
     await waitFor(() => expect(screen.getByText(/Personalized Roadmap/)).toBeInTheDocument());
 
     // Study Schedule section: no schedule yet → the create form (mode chips).
-    expect(screen.getByText('📅 Study Schedule')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Study Schedule' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Create study plan/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Create study plan/ }));
 
@@ -497,10 +493,11 @@ describe('LearningPlanner', () => {
     await waitFor(() => expect(screen.getByText(/New learning plan/)).toBeInTheDocument());
     await fillForm();
     fireEvent.click(screen.getByRole('button', { name: /Discover \+ roadmap/ }));
-    await waitFor(() => expect(screen.getByLabelText(/Mark Complete: What is SSRF/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByLabelText(/Mark Complete: What is SSRF/).length).toBeGreaterThan(0));
 
     // Toggling progress re-reads the schedule (read-only, no LLM) → stale flag.
-    fireEvent.click(screen.getByLabelText(/Mark Complete: What is SSRF/));
+    // (The schedule lists the task too, so the roadmap's checkbox is the first match.)
+    fireEvent.click(screen.getAllByLabelText(/Mark Complete: What is SSRF/)[0]);
     await waitFor(() => expect(endpoints.kb.learningPlans.schedule.get).toHaveBeenCalled());
     expect(screen.getByText(/Task progress changed since this schedule was built/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Regenerate/ })).toBeInTheDocument();
@@ -534,12 +531,19 @@ describe('LearningPlanner', () => {
   });
 
   it('shows an error when discovery fails', async () => {
-    vi.mocked(endpoints.kb.learningPlans.discover).mockRejectedValue(new Error('API 500: boom'));
-    renderPage();
+    // The server's own message reaches the user (a toast), never the raw "API 4xx: …" text.
+    vi.mocked(endpoints.kb.learningPlans.discover).mockRejectedValue(
+      new ApiError({ kind: 'http', status: 422, detail: 'That source URL is not reachable', method: 'POST', message: 'API 422: That source URL is not reachable' }),
+    );
+    const { toast } = renderPage();
     await waitFor(() => expect(screen.getByText(/New learning plan/)).toBeInTheDocument());
     await fillForm();
     fireEvent.click(screen.getByRole('button', { name: /Discover paths/ }));
-    await waitFor(() => expect(screen.getByText(/API 500: boom/)).toBeInTheDocument());
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [message, type] = toast.mock.calls[0] as [string, string];
+    expect(type).toBe('error');
+    expect(message).toContain('That source URL is not reachable');
+    expect(message).not.toMatch(/API 422/);
   });
 
   it('p7_form_fields_have_labels', async () => {
@@ -558,6 +562,6 @@ describe('LearningPlanner', () => {
     await waitFor(() => expect(screen.getByText(/New learning plan/)).toBeInTheDocument());
 
     // The saved-plan delete icon is named for its plan.
-    expect(screen.getByRole('button', { name: /^Delete plan / })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Delete plan / })).toBeInTheDocument();
   });
 });

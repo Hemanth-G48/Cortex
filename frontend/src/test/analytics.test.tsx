@@ -59,7 +59,7 @@ describe('Analytics page', () => {
   it('renders stat cards from the summary', async () => {
     render(<Analytics />);
     await waitFor(() => expect(screen.getByText('54h 10m')).toBeInTheDocument());
-    expect(screen.getByText(/This Week/)).toBeInTheDocument();
+    expect(screen.getByText('This week')).toBeInTheDocument();
     expect(screen.getByText('66.7%')).toBeInTheDocument();
     expect(screen.getByText('3.50')).toBeInTheDocument();
     expect(screen.getByText('Lv.5')).toBeInTheDocument();
@@ -68,8 +68,10 @@ describe('Analytics page', () => {
 
   it('renders weekly bars and the heatmap sections', async () => {
     render(<Analytics />);
-    await waitFor(() => expect(screen.getByText('📊 Weekly Focus')).toBeInTheDocument());
-    expect(screen.getByText('🔥 Focus Heatmap (last 52 weeks)')).toBeInTheDocument();
-    expect(screen.getByText('📈 Grade Trend')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText('Weekly focus')).toBeInTheDocument());
+    expect(screen.getByText('Focus heatmap')).toBeInTheDocument();
+    // The window is part of the chart's text alternative now, not the heading.
+    expect(screen.getByRole('img', { name: /Focus heatmap\. Daily focus minutes over the last 52 weeks/ })).toBeInTheDocument();
+    expect(screen.getByText(/Grade trend/)).toBeInTheDocument();
   });
 });

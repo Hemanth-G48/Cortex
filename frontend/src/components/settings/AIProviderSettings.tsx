@@ -1,29 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
-import { confirmDelete } from '../../utils/confirm';
+import { useState, type FormEvent } from 'react';
+import { PageState } from '../../app/PageState';
+import { toApiError } from '../../data/errors';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { Badge, Button, Checkbox, Dialog, Field, Input, Select, Skeleton, useConfirm } from '../../design/ui';
+import { CircleAlert, CircleCheck, Plus } from '../../design/icons';
 import { endpoints } from '../../services/api';
-import type {
-  AIProviderConfig,
-  AIProviderTestResult,
-  AIProviderType,
-} from '../../services/api';
+import type { AIProviderConfig, AIProviderTestResult, AIProviderType, AIProvidersResponse } from '../../services/api';
+import { SettingsSection } from './SettingsUi';
 
 /**
  * AI Provider Settings (local-first, single-user).
  *
- * Lets the user manage a registry of AI providers — Ollama / LM Studio /
- * custom OpenAI-compatible endpoints on their own machine, plus OpenAI,
- * Anthropic, Google and any custom URL — without touching source code.
- * API keys are stored server-side in a git-ignored JSON file and are
+ * Lets the user manage a registry of AI providers — Ollama / LM Studio / custom OpenAI-compatible
+ * endpoints on their own machine, plus OpenAI, Anthropic, Google and any custom URL — without
+ * touching source code. API keys are stored server-side in a git-ignored JSON file and are
  * write-only (the API never returns the raw key, only a preview).
  */
 
-const PROVIDER_TYPES: { value: AIProviderType; label: string; local: boolean }[] = [
-  { value: 'custom', label: 'Custom (OpenAI-compatible)', local: false },
-  { value: 'ollama', label: 'Ollama (local)', local: true },
-  { value: 'lmstudio', label: 'LM Studio (local)', local: true },
-  { value: 'openai', label: 'OpenAI', local: false },
-  { value: 'anthropic', label: 'Anthropic', local: false },
-  { value: 'google', label: 'Google Gemini', local: false },
+const PROVIDER_TYPES: { value: AIProviderType; label: string }[] = [
+  { value: 'custom', label: 'Custom (OpenAI-compatible)' },
+  { value: 'ollama', label: 'Ollama (local)' },
+  { value: 'lmstudio', label: 'LM Studio (local)' },
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'anthropic', label: 'Anthropic' },
+  { value: 'google', label: 'Google Gemini' },
 ];
 
 // Mirrors backend DEFAULT_BASE_URLS (prefill convenience only — always editable).
@@ -36,9 +37,7 @@ const DEFAULT_BASE_URLS: Record<AIProviderType, string> = {
   google: 'https://generativelanguage.googleapis.com',
 };
 
-function typeLabel(t: AIProviderType): string {
-  return PROVIDER_TYPES.find((p) => p.value === t)?.label ?? t;
-}
+const typeLabel = (t: AIProviderType): string => PROVIDER_TYPES.find((p) => p.value === t)?.label ?? t;
 
 interface DraftForm {
   name: string;
@@ -50,391 +49,200 @@ interface DraftForm {
   is_default: boolean;
 }
 
-const EMPTY_DRAFT: DraftForm = {
-  name: '',
-  provider_type: 'custom',
-  base_url: DEFAULT_BASE_URLS.custom,
-  api_key: '',
-  model: '',
-  enabled: true,
-  is_default: false,
-};
+const EMPTY_DRAFT: DraftForm = { name: '', provider_type: 'custom', base_url: DEFAULT_BASE_URLS.custom, api_key: '', model: '', enabled: true, is_default: false };
+
+const PROVIDERS_KEY = ['ai', 'providers'];
+// The model list, the active-provider badge and the override picker all follow the registry.
+const AFTER_CHANGE = [PROVIDERS_KEY, ['ai', 'health'], ['ai', 'models']];
+
+function ProviderDialog({ editing, onClose }: { editing: AIProviderConfig | null; onClose: () => void }) {
+  const [draft, setDraft] = useState<DraftForm>(() =>
+    editing
+      ? { name: editing.name, provider_type: editing.provider_type, base_url: editing.base_url, api_key: '', model: editing.model ?? '', enabled: editing.enabled, is_default: editing.is_default }
+      : EMPTY_DRAFT,
+  );
+  const [tried, setTried] = useState(false);
+  const save = useMutation(
+    (d: DraftForm) => {
+      const body = { name: d.name.trim(), provider_type: d.provider_type, base_url: d.base_url.trim(), api_key: d.api_key || null, model: d.model.trim() || null, enabled: d.enabled, is_default: d.is_default };
+      return editing ? endpoints.ai.providers.update(editing.id, body) : endpoints.ai.providers.create(body);
+    },
+    { invalidate: AFTER_CHANGE, success: (p) => `Provider “${p.name}” ${editing ? 'updated' : 'added'}`, error: "Couldn't save the provider" },
+  );
+
+  const nameError = tried && !draft.name.trim() ? 'Give this provider a name.' : undefined;
+  const urlError = tried && !draft.base_url.trim() ? 'Enter a base URL, for example http://localhost:11434/v1.' : undefined;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (!draft.name.trim() || !draft.base_url.trim()) return;
+    const res = await save.mutate(draft);
+    if (res.ok) onClose();
+  };
+  const changeType = (t: AIProviderType) =>
+    // Prefill the default base URL only when adding; never clobber an edit.
+    setDraft((d) => ({ ...d, provider_type: t, base_url: editing ? d.base_url : DEFAULT_BASE_URLS[t] }));
+  const models = editing?.models ?? [];
+
+  return (
+    <Dialog
+      open
+      title={editing ? `Edit ${editing.name}` : 'Add AI provider'}
+      description="Local servers (Ollama, LM Studio) need no key. Keys are stored on this machine and never sent back to the browser."
+      onClose={onClose}
+      busy={save.isPending}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button variant="primary" type="submit" form="ai-provider-form" loading={save.isPending}>Save provider</Button>
+        </>
+      }
+    >
+      <form id="ai-provider-form" className="st-form" onSubmit={(e) => void submit(e)} noValidate>
+        <Field label="Name" required error={nameError}>
+          <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="My local model" autoFocus />
+        </Field>
+        <Field label="Provider type">
+          <Select value={draft.provider_type} onChange={(e) => changeType(e.target.value as AIProviderType)}>
+            {PROVIDER_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="Base URL" required error={urlError}>
+          <Input value={draft.base_url} onChange={(e) => setDraft({ ...draft, base_url: e.target.value })} placeholder="http://localhost:11434/v1" spellCheck={false} />
+        </Field>
+        <Field label="API key" help={editing?.has_api_key ? `Stored key: ${editing.api_key_preview}. Leave blank to keep it.` : 'Optional for local servers.'}>
+          <Input type="password" value={draft.api_key} onChange={(e) => setDraft({ ...draft, api_key: e.target.value })} autoComplete="off" placeholder={editing ? 'Leave blank to keep the existing key' : 'sk-…'} />
+        </Field>
+        <Field label="Model">
+          <Input value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder={models[0] ?? 'e.g. llama3, gpt-4o, claude-sonnet'} list="ai-provider-models" spellCheck={false} />
+        </Field>
+        <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+        <div className="st-checks">
+          <Checkbox label="Enabled" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
+          <Checkbox label="Use as default" checked={draft.is_default} onChange={(e) => setDraft({ ...draft, is_default: e.target.checked })} />
+        </div>
+      </form>
+    </Dialog>
+  );
+}
 
 export default function AIProviderSettings() {
-  const [providers, setProviders] = useState<AIProviderConfig[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  // Add / edit form state. `editingId === null` → adding a new provider.
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DraftForm>(EMPTY_DRAFT);
-  const [saving, setSaving] = useState(false);
-
-  // Per-provider async action state.
+  const confirm = useConfirm();
+  const request = useRequest<AIProvidersResponse>(PROVIDERS_KEY, () => endpoints.ai.providers.list());
+  const [dialog, setDialog] = useState<{ editing: AIProviderConfig | null } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ id: string; result: AIProviderTestResult } | null>(null);
-  const [refreshingId, setRefreshingId] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    endpoints.ai.providers
-      .list()
-      .then((r) => {
-        setProviders(r.providers);
-        setError(null);
-      })
-      .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const setDefault = useMutation((id: string) => endpoints.ai.providers.setDefault(id), { invalidate: AFTER_CHANGE, success: 'Default provider updated', error: "Couldn't set the default provider" });
+  const toggle = useMutation((p: AIProviderConfig) => endpoints.ai.providers.update(p.id, { enabled: !p.enabled }), {
+    invalidate: AFTER_CHANGE,
+    success: (_r, p) => `${p.name} ${p.enabled ? 'disabled' : 'enabled'}`,
+    error: "Couldn't update the provider",
+  });
+  const refresh = useMutation((id: string) => endpoints.ai.providers.refreshModels(id), {
+    invalidate: AFTER_CHANGE,
+    success: (r) => (r.models?.length ? `Model list refreshed: ${r.models.length} models` : 'Refreshed, but the provider returned no models'),
+    error: "Couldn't fetch the model list",
+  });
+  const remove = useMutation((id: string) => endpoints.ai.providers.remove(id), { invalidate: AFTER_CHANGE, success: 'Provider removed', error: "Couldn't remove the provider" });
 
-  useEffect(load, [load]);
-
-  const flash = (msg: string) => {
-    setNotice(msg);
-    window.setTimeout(() => setNotice(null), 3500);
+  const run = async (id: string, fn: () => Promise<unknown>) => {
+    setBusyId(id);
+    await fn();
+    setBusyId(null);
   };
 
-  const startAdd = () => {
-    setEditingId(null);
-    setDraft(EMPTY_DRAFT);
-    setTestResult(null);
-  };
-
-  const startEdit = (p: AIProviderConfig) => {
-    setEditingId(p.id);
-    setDraft({
-      name: p.name,
-      provider_type: p.provider_type,
-      base_url: p.base_url,
-      api_key: '',
-      model: p.model ?? '',
-      enabled: p.enabled,
-      is_default: p.is_default,
-    });
-    setTestResult(null);
-  };
-
-  const changeType = (t: AIProviderType) => {
-    // Prefill the default base URL for the chosen type when the user is
-    // adding a provider (never clobber an edit they already made).
-    setDraft((d) => ({
-      ...d,
-      provider_type: t,
-      base_url: editingId === null ? DEFAULT_BASE_URLS[t] : d.base_url,
-    }));
-  };
-
-  const save = async () => {
-    if (!draft.name.trim()) {
-      setError('Give this provider a name.');
-      return;
-    }
-    if (!draft.base_url.trim()) {
-      setError('Enter a base URL (e.g. http://localhost:11434/v1).');
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      if (editingId === null) {
-        const created = await endpoints.ai.providers.create({
-          name: draft.name.trim(),
-          provider_type: draft.provider_type,
-          base_url: draft.base_url.trim(),
-          api_key: draft.api_key || null,
-          model: draft.model.trim() || null,
-          enabled: draft.enabled,
-          is_default: draft.is_default,
-        });
-        flash(`Provider "${created.name}" added.`);
-      } else {
-        const updated = await endpoints.ai.providers.update(editingId, {
-          name: draft.name.trim(),
-          provider_type: draft.provider_type,
-          base_url: draft.base_url.trim(),
-          api_key: draft.api_key || null,
-          model: draft.model.trim() || null,
-          enabled: draft.enabled,
-          is_default: draft.is_default,
-        });
-        flash(`Provider "${updated.name}" updated.`);
-      }
-      setEditingId(null);
-      setDraft(EMPTY_DRAFT);
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const testConnection = async (id: string) => {
-    setTestingId(id);
+  const test = async (p: AIProviderConfig) => {
+    setTestingId(p.id);
     setTestResult(null);
     try {
-      const result = await endpoints.ai.providers.test(id);
-      setTestResult({ id, result });
-      if (result.ok && result.models?.length) {
-        // Keep the model picker fresh after a successful test.
-        load();
-      }
+      const result = await endpoints.ai.providers.test(p.id);
+      setTestResult({ id: p.id, result });
+      // A successful test can discover models: keep the picker fresh.
+      if (result.ok && result.models?.length) request.reload();
     } catch (e) {
-      setTestResult({ id, result: { ok: false, message: (e as Error).message } });
+      setTestResult({ id: p.id, result: { ok: false, message: toApiError(e).userMessage } });
     } finally {
       setTestingId(null);
     }
   };
 
-  const refreshModels = async (id: string) => {
-    setRefreshingId(id);
-    setError(null);
-    try {
-      const updated = await endpoints.ai.providers.refreshModels(id);
-      if (updated.models?.length) {
-        flash(`Model list refreshed — ${updated.models.length} models available.`);
-      } else {
-        setError('Could not fetch models — the provider may not expose a /models endpoint.');
-      }
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRefreshingId(null);
-    }
+  const onRemove = async (p: AIProviderConfig) => {
+    const ok = await confirm({
+      title: `Remove “${p.name}”?`,
+      message: p.has_api_key ? 'Its stored API key is deleted too. This cannot be undone.' : 'The provider is removed from the registry. This cannot be undone.',
+      confirmLabel: 'Remove provider',
+      tone: 'danger',
+    });
+    if (ok) await run(p.id, () => remove.mutate(p.id));
   };
 
-  const setDefault = async (id: string) => {
-    setBusyId(id);
-    try {
-      await endpoints.ai.providers.setDefault(id);
-      flash('Default provider updated.');
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const toggleEnabled = async (p: AIProviderConfig) => {
-    setBusyId(p.id);
-    try {
-      await endpoints.ai.providers.update(p.id, { enabled: !p.enabled });
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const remove = async (p: AIProviderConfig) => {
-    if (!confirmDelete(`provider "${p.name}"`)) return;
-    setBusyId(p.id);
-    try {
-      await endpoints.ai.providers.remove(p.id);
-      flash(`Provider "${p.name}" removed.`);
-      if (editingId === p.id) setEditingId(null);
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const editingProvider = providers.find((p) => p.id === editingId);
-  const formModels = editingProvider?.models ?? [];
+  const count = request.data?.providers.length ?? 0;
+  const openAdd = () => setDialog({ editing: null });
 
   return (
-    <div className="panel">
-      <div className="panel-header">
-        <h2>
-          <span className="emoji">🧠</span> AI Providers
-        </h2>
-        <span className={`badge ${providers.length > 0 ? 'badge-success' : 'badge-muted'}`}>
-          {providers.length > 0 ? `${providers.length} configured` : 'None configured'}
-        </span>
-      </div>
-
-      <p className="panel-sub">
-        Point the app at any model — local (Ollama, LM Studio, a custom URL on your machine) or
-        cloud (OpenAI, Anthropic, Google). The active provider is used for every AI feature; the
-        model override below applies to this provider only. Keys are stored on this machine and
-        never sent back to the browser.
-      </p>
-
-      {error && <div className="notice notice-error">{error}</div>}
-      {notice && <div className="notice notice-info">{notice}</div>}
-
-      {loading ? (
-        <div className="muted">Loading providers…</div>
-      ) : providers.length === 0 ? (
-        <div className="notice notice-info">
-          No providers configured yet. Add one below — try{' '}
-          <strong>Ollama</strong> (defaults to <code>http://localhost:11434/v1</code>) or a custom
-          OpenAI-compatible endpoint.
-        </div>
-      ) : (
-        <div className="ai-provider-list">
-          {providers.map((p) => (
-            <div key={p.id} className={`ai-provider-card${p.is_default ? ' is-default' : ''}${p.enabled ? '' : ' is-disabled'}`}>
-              <div className="ai-provider-head">
-                <div>
-                  <strong>{p.name}</strong>{' '}
-                  <span className={`badge ${p.is_local ? 'badge-info' : 'badge-muted'}`}>
-                    {p.is_local ? 'Local' : 'Cloud'}
-                  </span>
-                  {p.is_default && <span className="badge badge-success">Default</span>}
-                  {!p.enabled && <span className="badge badge-warning">Disabled</span>}
+    <SettingsSection
+      title="AI providers"
+      description="Point Cortex at any model: local (Ollama, LM Studio, a custom URL on your machine) or cloud (OpenAI, Anthropic, Google). The default provider serves every AI feature."
+      badges={request.status === 'ready' ? <Badge tone={count > 0 ? 'success' : 'neutral'}>{count > 0 ? `${count} configured` : 'None configured'}</Badge> : undefined}
+      actions={count > 0 ? <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openAdd}>Add provider</Button> : undefined}
+    >
+      <PageState
+        request={request}
+        what="AI providers"
+        isEmpty={(d) => d.providers.length === 0}
+        skeleton={<div className="st-providers"><Skeleton height="5rem" /><Skeleton height="5rem" /></div>}
+        empty={{
+          title: 'No providers configured yet',
+          description: 'Add one to use a model other than the offline fallbacks: try Ollama (http://localhost:11434/v1) or any OpenAI-compatible endpoint.',
+          action: <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={openAdd}>Add provider</Button>,
+        }}
+      >
+        {(data) => (
+          <div className="st-providers">
+            {data.providers.map((p) => (
+              <article key={p.id} className={`st-provider${p.is_default ? ' is-default' : ''}`} aria-label={p.name}>
+                <div className="st-provider-head">
+                  <div className="st-provider-title">
+                    <h3 className="st-provider-name">{p.name}</h3>
+                    <Badge tone={p.is_local ? 'info' : 'neutral'}>{p.is_local ? 'Local' : 'Cloud'}</Badge>
+                    {p.is_default && <Badge tone="success">Default</Badge>}
+                    {!p.enabled && <Badge tone="warning">Disabled</Badge>}
+                  </div>
+                  <div className="st-provider-actions">
+                    <Button size="sm" variant="ghost" onClick={() => void run(p.id, () => setDefault.mutate(p.id))} disabled={busyId === p.id || p.is_default} title="Use this provider for all AI features">Set default</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void test(p)} loading={testingId === p.id} aria-label={`Test connection to ${p.name}`}>Test connection</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void run(p.id, () => refresh.mutate(p.id))} disabled={busyId === p.id} title="Fetch the current model list">Refresh models</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void run(p.id, () => toggle.mutate(p))} disabled={busyId === p.id}>{p.enabled ? 'Disable' : 'Enable'}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setDialog({ editing: p })} aria-label={`Edit ${p.name}`}>Edit</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void onRemove(p)} disabled={busyId === p.id} aria-label={`Remove ${p.name}`}>Remove</Button>
+                  </div>
                 </div>
-                <div className="ai-provider-actions">
-                  <button className="btn btn-sm" onClick={() => setDefault(p.id)} disabled={busyId === p.id || p.is_default} title="Use this provider for all AI features">
-                    ⭐ Default
-                  </button>
-                  <button className="btn btn-sm" onClick={() => testConnection(p.id)} disabled={testingId === p.id}>
-                    {testingId === p.id ? 'Testing…' : '🔌 Test'}
-                  </button>
-                  <button className="btn btn-sm" onClick={() => refreshModels(p.id)} disabled={refreshingId === p.id} title="Fetch the current model list">
-                    {refreshingId === p.id ? 'Refreshing…' : '↻ Models'}
-                  </button>
-                  <button className="btn btn-sm" onClick={() => toggleEnabled(p)} disabled={busyId === p.id}>
-                    {p.enabled ? 'Disable' : 'Enable'}
-                  </button>
-                  <button className="btn btn-sm" onClick={() => startEdit(p)}>✏️ Edit</button>
-                  <button className="btn btn-sm btn-danger-ghost" onClick={() => remove(p)} disabled={busyId === p.id}>
-                    🗑
-                  </button>
-                </div>
-              </div>
-              <div className="ai-provider-meta muted">
-                {typeLabel(p.provider_type)} · {p.base_url || 'no base URL'}
-                {p.model ? ` · model: ${p.model}` : ''}
-                {p.has_api_key ? ` · key: ${p.api_key_preview}` : ' · no API key'}
-              </div>
-              {testResult?.id === p.id && (
-                <div className={`notice ${testResult.result.ok ? 'notice-info' : 'notice-error'}`}>
-                  {testResult.result.ok ? '✅ ' : '❌ '}
-                  {testResult.result.message}
-                  {testResult.result.latency_ms != null ? ` (${testResult.result.latency_ms}ms)` : ''}
-                  {testResult.result.models && testResult.result.models.length > 0 ? (
-                    <span className="muted"> — {testResult.result.models.length} models: {testResult.result.models.slice(0, 4).join(', ')}{testResult.result.models.length > 4 ? '…' : ''}</span>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <hr className="ai-provider-divider" />
-
-      <h3 className="ai-provider-form-title">
-        {editingId === null ? '➕ Add provider' : `✏️ Edit provider`}
-      </h3>
-
-      <div className="ai-provider-form">
-        <div className="field-row">
-          <label htmlFor="ai-provider-name">Name</label>
-          <input
-            id="ai-provider-name"
-            type="text"
-            value={draft.name}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            placeholder="My Custom Model"
-          />
-        </div>
-
-        <div className="field-row">
-          <label htmlFor="ai-provider-type">Provider type</label>
-          <select
-            id="ai-provider-type"
-            value={draft.provider_type}
-            onChange={(e) => changeType(e.target.value as AIProviderType)}
-          >
-            {PROVIDER_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
+                <p className="st-provider-meta">
+                  {typeLabel(p.provider_type)} · {p.base_url || 'no base URL'}
+                  {p.model ? ` · model: ${p.model}` : ''}
+                  {p.has_api_key ? ` · key: ${p.api_key_preview}` : ' · no API key'}
+                </p>
+                {testResult?.id === p.id && (
+                  <div className={`st-result ${testResult.result.ok ? 'is-ok' : 'is-fail'}`} role="status">
+                    {testResult.result.ok ? <CircleCheck size={16} aria-hidden="true" /> : <CircleAlert size={16} aria-hidden="true" />}
+                    <span>
+                      <strong>{testResult.result.ok ? 'Connected.' : 'Connection failed.'}</strong> {testResult.result.message}
+                      {testResult.result.latency_ms != null ? ` (${testResult.result.latency_ms} ms)` : ''}
+                      {testResult.result.models && testResult.result.models.length > 0
+                        ? ` — ${testResult.result.models.length} models: ${testResult.result.models.slice(0, 4).join(', ')}${testResult.result.models.length > 4 ? '…' : ''}`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+              </article>
             ))}
-          </select>
-        </div>
-
-        <div className="field-row">
-          <label htmlFor="ai-provider-url">Base URL</label>
-          <input
-            id="ai-provider-url"
-            type="text"
-            value={draft.base_url}
-            onChange={(e) => setDraft({ ...draft, base_url: e.target.value })}
-            placeholder="http://localhost:11434/v1"
-            spellCheck={false}
-          />
-        </div>
-
-        <div className="field-row">
-          <label htmlFor="ai-provider-key">API key</label>
-          <input
-            id="ai-provider-key"
-            type="password"
-            value={draft.api_key}
-            onChange={(e) => setDraft({ ...draft, api_key: e.target.value })}
-            placeholder={editingId !== null ? 'Leave blank to keep the existing key' : 'Optional for local servers'}
-            autoComplete="off"
-          />
-          {editingProvider?.has_api_key && (
-            <span className="muted">stored: {editingProvider.api_key_preview}</span>
-          )}
-        </div>
-
-        <div className="field-row">
-          <label htmlFor="ai-provider-model">Model</label>
-          <input
-            id="ai-provider-model"
-            type="text"
-            value={draft.model}
-            onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-            placeholder={formModels[0] ?? 'e.g. llama3, qwen3, gpt-4o, claude-3-7-sonnet'}
-            list="ai-provider-models"
-            spellCheck={false}
-          />
-          <datalist id="ai-provider-models">
-            {formModels.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-        </div>
-
-        <div className="ai-provider-checks">
-          <label className="ai-provider-check">
-            <input
-              type="checkbox"
-              checked={draft.enabled}
-              onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-            />
-            Enabled
-          </label>
-          <label className="ai-provider-check">
-            <input
-              type="checkbox"
-              checked={draft.is_default}
-              onChange={(e) => setDraft({ ...draft, is_default: e.target.checked })}
-            />
-            Use as default model
-          </label>
-        </div>
-
-        <div className="ai-provider-form-actions">
-          <button className="btn btn-primary" onClick={() => void save()} disabled={saving}>
-            {saving ? 'Saving…' : '💾 Save provider'}
-          </button>
-          <button className="btn btn-ghost" onClick={startAdd} disabled={saving || editingId === null}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
+          </div>
+        )}
+      </PageState>
+      {dialog && <ProviderDialog editing={dialog.editing} onClose={() => setDialog(null)} />}
+    </SettingsSection>
   );
 }

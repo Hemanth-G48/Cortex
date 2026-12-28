@@ -1,0 +1,54 @@
+/* Study Planner: plans tab (E4). Tokens only. */
+.sp { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.sp-status { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-3); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.sp-layout { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); gap: var(--ds-space-6); align-items: start; }
+@media (max-width: 56rem) { .sp-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Plan list */
+.sp-rail { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
+.sp-rail-list { display: flex; flex-direction: column; gap: var(--ds-space-1); margin: 0; padding: 0; list-style: none; }
+.sp-plan { display: flex; flex-direction: column; gap: var(--ds-space-1); width: 100%; text-align: start; padding: var(--ds-space-2) var(--ds-space-3); font: inherit; color: var(--ds-text); background: transparent; border: 1px solid transparent; border-radius: var(--ds-radius-md); cursor: pointer; transition: background var(--ds-duration-fast) var(--ds-ease-standard); }
+.sp-plan:hover { background: var(--ds-surface-hover); }
+.sp-plan[aria-current='true'] { background: var(--ds-primary-subtle); border-color: var(--ds-primary); }
+.sp-plan-name { font-size: var(--ds-text-md); font-weight: var(--ds-weight-medium); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-2); }
+.sp-plan-meta { font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
+.sp-topline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-4); }
+.sp-related { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-1) var(--ds-space-3); margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.sp-related a, .sp-link { color: var(--ds-primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Plan detail */
+.sp-detail { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
+.sp-detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
+.sp-detail-title { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
+.sp-detail-title h2 { margin: 0; overflow-wrap: anywhere; }
+.sp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.sp-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-2); }
+.sp-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.sp-week { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); min-width: 0; }
+.sp-week-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-2); }
+.sp-week-topic { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); color: var(--ds-text); overflow-wrap: anywhere; }
+.sp-tasks { display: flex; flex-direction: column; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; }
+.sp-task { position: relative; padding-inline-start: var(--ds-space-4); font-size: var(--ds-text-sm); line-height: var(--ds-leading-snug); color: var(--ds-text-secondary); overflow-wrap: anywhere; }
+.sp-task::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.5em; width: 0.3125rem; height: 0.3125rem; border-radius: var(--ds-radius-full); background: var(--ds-primary); }
+.sp-empty-week { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-muted); }
+
+/* Sample preview (offline AI) */
+.sp-preview { display: flex; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-4); background: var(--ds-warning-subtle); border: 1px solid var(--ds-warning-border); border-radius: var(--ds-radius-lg); }
+.sp-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-2) var(--ds-space-3); }
+.sp-preview p { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text); }
+
+/* Editor */
+.sp-editor { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.sp-editor-head { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ds-space-3); }
+.sp-week-edit-head { display: flex; align-items: flex-end; gap: var(--ds-space-3); }
+.sp-week-edit-head .ds-field { flex: 1 1 auto; min-width: 0; }
+.sp-savebar { position: sticky; bottom: 0; z-index: var(--ds-z-sticky); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); padding: var(--ds-space-3) var(--ds-space-4); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-md); }
+.sp-savebar-note { margin-inline-end: auto; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+.sp-form { display: flex; flex-direction: column; gap: var(--ds-space-4); }
+.sp-form-note { margin: 0; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
+@media (max-width: 40rem) { .sp-editor-head { grid-template-columns: minmax(0, 1fr); } }
+
+/* The app's floating assistant and quick-capture buttons sit bottom-right; keep Save and Cancel clear of them. */
+@media (max-width: 1600px) {
+  .sp-savebar { padding-inline-end: 11rem; }
+}

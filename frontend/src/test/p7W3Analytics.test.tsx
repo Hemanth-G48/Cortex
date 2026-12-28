@@ -43,6 +43,7 @@ describe('Analytics page load state (W3)', () => {
     expect(await screen.findByText(/Habit calendar could not be loaded/)).toBeInTheDocument();
     // A failed heatmap must not be labelled as a "last 8 weeks" window.
     expect(screen.queryByText(/last 8 weeks/)).not.toBeInTheDocument();
-    expect(screen.getByText(/could not be loaded/, { selector: 'h2' })).toBeInTheDocument();
+    // The failed section is an error state with Retry, not an empty chart.
+    expect(screen.getByText("Couldn't load focus heatmap")).toBeInTheDocument();
   });
 });

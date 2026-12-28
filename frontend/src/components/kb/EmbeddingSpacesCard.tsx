@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { PageState } from '../../app/PageState';
+import { useMutation } from '../../data/useMutation';
+import { useRequest } from '../../data/useRequest';
+import { Badge, Button, Field, Input, Select, Skeleton, useConfirm, type Tone } from '../../design/ui';
 import { endpoints } from '../../services/api';
 import type { KbEmbeddingSpaceInfo, KbEmbeddingSpacesOverview } from '../../services/api/types/kb';
-import { usePolling } from '../../hooks/usePolling';
+import { inlineError } from '../insights/helpers';
+import { Meter } from '../insights/Meter';
+import { Notice } from '../insights/Notice';
+import '../insights/insights.css';
 
-const STATUS: Record<string, { label: string; color: string; meaning: string }> = {
-  active: { label: 'In use', color: '#10b981', meaning: 'Search and new notes use this model.' },
-  building: { label: 'Building', color: '#3b82f6', meaning: 'Being built beside the model in use. Search is not affected.' },
-  ready: { label: 'Ready', color: '#8b5cf6', meaning: 'Complete and checked. Can be switched to.' },
-  failed: { label: 'Stopped', color: '#f87171', meaning: 'The build stopped. It can be resumed.' },
-  retired: { label: 'Kept', color: '#6b7280', meaning: 'No longer in use. Its vectors are kept until you delete them.' },
-  purged: { label: 'Deleted', color: '#9ca3af', meaning: 'Its vectors were deleted.' },
+const STATUS: Record<string, { label: string; tone: Tone; meaning: string }> = {
+  active: { label: 'In use', tone: 'success', meaning: 'Search and new notes use this model.' },
+  building: { label: 'Building', tone: 'info', meaning: 'Being built beside the model in use. Search is not affected.' },
+  ready: { label: 'Ready', tone: 'primary', meaning: 'Complete and checked. Can be switched to.' },
+  failed: { label: 'Stopped', tone: 'danger', meaning: 'The build stopped. It can be resumed.' },
+  retired: { label: 'Kept', tone: 'neutral', meaning: 'No longer in use. Its vectors are kept until you delete them.' },
+  purged: { label: 'Deleted', tone: 'neutral', meaning: 'Its vectors were deleted.' },
 };
 
 const CHECK_LABELS: Record<string, string> = {
@@ -23,19 +30,20 @@ const CHECK_LABELS: Record<string, string> = {
   retrieval: 'search finds known passages',
 };
 
-const small = { fontSize: '0.75rem', color: 'var(--text-secondary)' } as const;
 const jobIsLive = (s: KbEmbeddingSpaceInfo) => s.job?.status === 'queued' || s.job?.status === 'running';
+
+interface Job { label: string; work: () => Promise<string> }
 
 interface RowProps {
   space: KbEmbeddingSpaceInfo;
   isRollbackTarget: boolean;
   busy: boolean;
-  act: (label: string, work: () => Promise<string>) => void;
+  act: (job: Job) => void;
 }
 
 function SpaceRow({ space: s, isRollbackTarget, busy, act }: RowProps) {
+  const confirm = useConfirm();
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
-  const confirmId = useId();
   const status = STATUS[s.status] ?? STATUS.retired;
   const live = jobIsLive(s);
   const complete = s.missing_chunks === 0;
@@ -45,160 +53,163 @@ function SpaceRow({ space: s, isRollbackTarget, busy, act }: RowProps) {
   const percent = s.job && s.job.total_items > 0 ? Math.round((s.job.processed_items / s.job.total_items) * 100) : 0;
 
   return (
-    <li className="card" style={{ padding: '0.7rem 0.9rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-      <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <span
-          title={status.meaning}
-          style={{
-            fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: status.color,
-            background: `${status.color}1a`, padding: '0.15rem 0.5rem', borderRadius: 999,
-          }}
-        >
-          {status.label}
-        </span>
-        <strong style={{ fontSize: '0.85rem', overflowWrap: 'anywhere' }}>{s.model}</strong>
-        <span style={small}>
+    <li className="ig-space">
+      <div className="ig-row">
+        <Badge tone={status.tone}>{status.label}</Badge>
+        <strong className="ig-wrap">{s.model}</strong>
+        <span className="ig-small ig-muted">
           {s.provider} · {s.dim} dimensions · {s.vector_count.toLocaleString()} vectors
           {s.missing_chunks !== null && s.missing_chunks > 0
             ? ` · ${s.missing_chunks.toLocaleString()} of ${s.chunk_total.toLocaleString()} passages still to do`
             : ''}
         </span>
       </div>
-      <div style={small}>{status.meaning}</div>
+      <p className="ig-small ig-muted">{status.meaning}</p>
 
       {live && s.job && (
-        <div>
-          <div
-            role="progressbar"
-            aria-label={`Building ${s.model}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            style={{ height: 6, borderRadius: 3, background: 'var(--muted, #e5e7eb)', overflow: 'hidden' }}
-          >
-            <div style={{ height: '100%', width: `${percent}%`, background: '#3b82f6', transition: 'width 0.4s' }} />
-          </div>
-          <div style={small}>
+        <div className="ig-stack">
+          <Meter value={percent} label={`Building ${s.model}`} tone="info" />
+          <span className="ig-small ig-muted">
             {s.job.processed_items.toLocaleString()} of {s.job.total_items.toLocaleString()} passages embedded
-          </div>
+          </span>
         </div>
       )}
 
       {s.last_error && s.status === 'failed' && (
-        <div role="alert" style={{ fontSize: '0.75rem', color: '#f87171' }}>
-          {s.last_error === 'cancelled' ? 'Cancelled.' : `Stopped: ${s.last_error}`}
-        </div>
+        <Notice tone="danger" role="alert">{s.last_error === 'cancelled' ? 'Cancelled.' : `Stopped: ${s.last_error}`}</Notice>
       )}
 
       {s.validation && (s.status === 'building' || s.status === 'ready') && (
-        <div style={{ fontSize: '0.75rem', color: s.validation.ok ? '#10b981' : '#f87171' }}>
+        <Notice tone={s.validation.ok ? 'success' : 'warning'}>
           {s.validation.ok
             ? `Checked ${new Date(s.validation.checked_at + 'Z').toLocaleString()}: all ${Object.keys(s.validation.checks).length} checks passed.`
             : `Check failed: ${failedChecks.join('; ')}. It cannot be switched to until this passes.`}
-        </div>
+        </Notice>
       )}
 
-      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+      <div className="ig-row">
         {s.status === 'building' && !live && complete && (
-          <button
-            type="button" className="btn btn-sm btn-primary" disabled={busy}
-            onClick={() => act(`Checking ${s.model}…`, async () => {
-              const report = await endpoints.kb.embeddingSpaces.validate(s.id);
-              return report.ok ? `${s.model} passed every check and is ready.` : `${s.model} failed its check. Nothing was changed.`;
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => act({
+              label: `Checking ${s.model}…`,
+              work: async () => {
+                const report = await endpoints.kb.embeddingSpaces.validate(s.id);
+                return report.ok ? `${s.model} passed every check and is ready.` : `${s.model} failed its check. Nothing was changed.`;
+              },
             })}
           >
             Check
-          </button>
+          </Button>
         )}
         {(s.status === 'failed' || (s.status === 'building' && !live && !complete)) && (
-          <button
-            type="button" className="btn btn-sm btn-primary" disabled={busy}
-            onClick={() => act(`Resuming ${s.model}…`, async () => {
-              await endpoints.kb.embeddingSpaces.resume(s.id);
-              return `Resumed building ${s.model}.`;
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => act({
+              label: `Resuming ${s.model}…`,
+              work: async () => {
+                await endpoints.kb.embeddingSpaces.resume(s.id);
+                return `Resumed building ${s.model}.`;
+              },
             })}
           >
             Resume
-          </button>
+          </Button>
         )}
         {s.status === 'ready' && (
-          <button
-            type="button" className="btn btn-sm btn-primary" disabled={busy}
-            onClick={() => {
-              if (!window.confirm(`Switch search to ${s.model}?\n\nThe current model's vectors are kept, and you can switch back.`)) return;
-              act(`Switching to ${s.model}…`, async () => {
-                await endpoints.kb.embeddingSpaces.activate(s.id);
-                return `Search now uses ${s.model}. The previous model is kept; you can switch back.`;
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={async () => {
+              if (!(await confirm({ title: `Switch search to ${s.model}?`, message: "The current model's vectors are kept, and you can switch back.", confirmLabel: 'Switch search' }))) return;
+              act({
+                label: `Switching to ${s.model}…`,
+                work: async () => {
+                  await endpoints.kb.embeddingSpaces.activate(s.id);
+                  return `Search now uses ${s.model}. The previous model is kept; you can switch back.`;
+                },
               });
             }}
           >
             Switch to this model
-          </button>
+          </Button>
         )}
         {(s.status === 'building' || s.status === 'ready') && (
-          <button
-            type="button" className="btn btn-sm btn-ghost" disabled={busy}
-            onClick={() => act(`Cancelling ${s.model}…`, async () => {
-              await endpoints.kb.embeddingSpaces.cancel(s.id);
-              return `Cancelled. The vectors built so far for ${s.model} are kept until you delete them.`;
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => act({
+              label: `Cancelling ${s.model}…`,
+              work: async () => {
+                await endpoints.kb.embeddingSpaces.cancel(s.id);
+                return `Cancelled. The vectors built so far for ${s.model} are kept until you delete them.`;
+              },
             })}
           >
             Cancel
-          </button>
+          </Button>
         )}
         {isRollbackTarget && (
-          <button
-            type="button" className="btn btn-sm btn-ghost" disabled={busy}
-            onClick={() => {
-              if (!window.confirm(`Switch search back to ${s.model}?\n\nThe model in use now is kept too.`)) return;
-              act(`Switching back to ${s.model}…`, async () => {
-                const r = await endpoints.kb.embeddingSpaces.rollback();
-                return `Search uses ${s.model} again. ${r.caught_up_passages} passage(s) written since were added to it.`;
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={async () => {
+              if (!(await confirm({ title: `Switch search back to ${s.model}?`, message: 'The model in use now is kept too.', confirmLabel: 'Switch back' }))) return;
+              act({
+                label: `Switching back to ${s.model}…`,
+                work: async () => {
+                  const r = await endpoints.kb.embeddingSpaces.rollback();
+                  return `Search uses ${s.model} again. ${r.caught_up_passages} passage(s) written since were added to it.`;
+                },
               });
             }}
           >
             Switch back to this model
-          </button>
+          </Button>
         )}
         {(s.status === 'retired' || s.status === 'failed') && s.vector_count > 0 && confirmKey === null && (
-          <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirmKey('')}>
-            Delete vectors…
-          </button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmKey('')}>Delete vectors…</Button>
         )}
       </div>
 
       {confirmKey !== null && (
         <form
-          style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}
+          className="ig-purge"
           onSubmit={(e) => {
             e.preventDefault();
             if (confirmKey !== s.space_key) return;
             setConfirmKey(null);
-            act(`Deleting the vectors of ${s.model}…`, async () => {
-              const r = await endpoints.kb.embeddingSpaces.purge(s.id, s.space_key);
-              return `Deleted ${(r.deleted ?? 0).toLocaleString()} vectors of ${s.model}. No note was changed.`;
+            act({
+              label: `Deleting the vectors of ${s.model}…`,
+              work: async () => {
+                const r = await endpoints.kb.embeddingSpaces.purge(s.id, s.space_key);
+                return `Deleted ${(r.deleted ?? 0).toLocaleString()} vectors of ${s.model}. No note was changed.`;
+              },
             });
           }}
         >
-          <label htmlFor={confirmId} style={{ fontSize: '0.75rem', flexBasis: '100%' }}>
-            This deletes {s.vector_count.toLocaleString()} vectors of {s.model} and nothing else
-            {isRollbackTarget ? '. You will no longer be able to switch back to it' : ''}. To confirm, type{' '}
-            <code>{s.space_key}</code>
-          </label>
-          <input
-            id={confirmId}
-            className="form-input"
-            style={{ flex: 1, minWidth: 220, fontSize: '0.75rem' }}
-            value={confirmKey}
-            onChange={(e) => setConfirmKey(e.target.value)}
-            autoComplete="off"
-          />
-          <button type="submit" className="btn btn-sm btn-ghost" disabled={busy || confirmKey !== s.space_key}>
-            Delete
-          </button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmKey(null)}>
-            Keep
-          </button>
+          <Field
+            label={
+              <>
+                This deletes {s.vector_count.toLocaleString()} vectors of {s.model} and nothing else
+                {isRollbackTarget ? '. You will no longer be able to switch back to it' : ''}. To confirm, type{' '}
+                <code>{s.space_key}</code>
+              </>
+            }
+          >
+            <Input value={confirmKey} onChange={(e) => setConfirmKey(e.target.value)} autoComplete="off" />
+          </Field>
+          <div className="ig-row">
+            <Button type="submit" size="sm" variant="danger" disabled={busy || confirmKey !== s.space_key}>Delete</Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmKey(null)}>Keep</Button>
+          </div>
         </form>
       )}
     </li>
@@ -213,140 +224,99 @@ function SpaceRow({ space: s, isRollbackTarget, busy, act }: RowProps) {
  * the switch can be undone.
  */
 export const EmbeddingSpacesCard = () => {
-  const [info, setInfo] = useState<KbEmbeddingSpacesOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [provider, setProvider] = useState('fastembed');
   const [model, setModel] = useState('');
-  const modelId = useId();
-  const providerId = useId();
+  const titleId = useId();
 
-  const load = useCallback(async () => {
-    try {
-      setInfo(await endpoints.kb.embeddingSpaces.list());
-      setError(null);
-    } catch (e) {
-      setError((e as Error).message || 'request failed');
-    }
-  }, []);
+  // The overview is polled every 2 s only while a build runs (visibility-aware), then it stops.
+  const [building, setBuilding] = useState(false);
+  const request = useRequest<KbEmbeddingSpacesOverview>(['insights', 'embedding-spaces'], async () => {
+    const overview = await endpoints.kb.embeddingSpaces.list();
+    setBuilding(overview.spaces.some(jobIsLive));
+    return overview;
+  }, { pollMs: building ? 2000 : undefined });
+  const info = request.data;
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const building = info?.spaces.some(jobIsLive) ?? false;
-  usePolling(() => void load(), 2000, building);
-
-  const act = (label: string, work: () => Promise<string>) => {
-    setBusy(true);
-    setMessage(label);
-    work()
-      .then((done) => setMessage(done))
-      .catch((e: Error) => setMessage(`Not done: ${e.message}`))
-      .finally(() => {
-        setBusy(false);
-        void load();
-      });
+  const job = useMutation(async ({ work }: Job) => work(), { error: "That didn't work" });
+  const act = (j: Job) => {
+    setMessage(j.label);
+    void job.mutate(j).then((r) => {
+      setMessage(r.ok ? r.data : `Not done: ${inlineError(r.error)}`);
+      request.reload();
+    });
   };
+  const busy = job.isPending;
 
   const activeSpace = info?.spaces.find((s) => s.status === 'active');
   const migrating = info?.spaces.some((s) => s.status === 'building' || s.status === 'ready') ?? false;
   const [, activeModel = '', activeDim = ''] = info ? (info.active.match(/^[^:]+:(.*):(\d+)$/) ?? []) : [];
 
   return (
-    <section className="card" aria-labelledby="kb-embedding-spaces-heading" style={{ padding: '1rem', marginBottom: '1rem' }}>
-      <h3 id="kb-embedding-spaces-heading" style={{ margin: 0, fontSize: '0.95rem' }}>
-        Embedding model
-      </h3>
-      {error && (
-        <p role="alert" style={{ fontSize: '0.8rem', color: '#f87171', margin: '0.5rem 0 0' }}>
-          Couldn’t load embedding models: {error}{' '}
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => void load()}>
-            Retry
-          </button>
-        </p>
-      )}
-      {info && (
-        <>
-          <p style={{ fontSize: '0.82rem', margin: '0.4rem 0 0.2rem' }}>
-            Search uses <strong>{activeModel || info.active}</strong>
-            {activeDim ? ` (${activeDim} dimensions` : ''}
-            {activeSpace ? `, ${activeSpace.vector_count.toLocaleString()} vectors)` : activeDim ? ')' : ''}.
-          </p>
-          {info.configured_differs && (
-            <p style={{ ...small, margin: '0 0 0.4rem' }}>
-              The settings name a different model ({info.configured}). It is not used until you
-              build it below and switch to it.
+    <section className="ig-card ig-panel" aria-labelledby={`${titleId}-title`}>
+      <h3 id={`${titleId}-title`} className="ds-title-section">Embedding model</h3>
+      <PageState request={request} what="embedding models" isEmpty={() => false} skeleton={<div className="ig-stack"><Skeleton height="1rem" /><Skeleton height="3rem" /></div>}>
+        {(o) => (
+          <>
+            <p className="ig-body">
+              Search uses <strong>{activeModel || o.active}</strong>
+              {activeDim ? ` (${activeDim} dimensions` : ''}
+              {activeSpace ? `, ${activeSpace.vector_count.toLocaleString()} vectors)` : activeDim ? ')' : ''}.
             </p>
-          )}
-
-          {info.spaces.length > 0 && (
-            <ul style={{ listStyle: 'none', margin: '0.6rem 0', padding: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {info.spaces.map((s) => (
-                <SpaceRow
-                  key={s.id}
-                  space={s}
-                  busy={busy}
-                  act={act}
-                  isRollbackTarget={s.status === 'retired' && s.space_key === info.rollback_to}
-                />
-              ))}
-            </ul>
-          )}
-
-          <form
-            style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'end', marginTop: '0.6rem' }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              act('Starting…', async () => {
-                const s = await endpoints.kb.embeddingSpaces.migrate(
-                  provider === 'fastembed' ? { provider, model: model.trim() } : { provider },
-                );
-                setModel('');
-                return `Building ${s.model} beside the model in use. Search is not affected.`;
-              });
-            }}
-          >
-            <div>
-              <label htmlFor={providerId} className="form-label">Build another model</label>
-              <select id={providerId} className="form-input" value={provider} onChange={(e) => setProvider(e.target.value)}>
-                <option value="fastembed">Local sentence model</option>
-                <option value="hash">Hash fallback (no model)</option>
-              </select>
-            </div>
-            {provider === 'fastembed' && (
-              <div style={{ flex: 1, minWidth: 240 }}>
-                <label htmlFor={modelId} className="form-label">Model name</label>
-                <input
-                  id={modelId}
-                  className="form-input"
-                  style={{ width: '100%' }}
-                  placeholder="sentence-transformers/all-MiniLM-L6-v2"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  required
-                />
-              </div>
+            {o.configured_differs && (
+              <p className="ig-small ig-muted">
+                The settings name a different model ({o.configured}). It is not used until you build it below and switch to it.
+              </p>
             )}
-            <button
-              type="submit"
-              className="btn btn-ghost"
-              disabled={busy || migrating || (provider === 'fastembed' && !model.trim())}
-              title={migrating ? 'Finish or cancel the model being built first' : undefined}
+
+            {o.spaces.length > 0 && (
+              <ul className="ig-spaces">
+                {o.spaces.map((s) => (
+                  <SpaceRow key={s.id} space={s} busy={busy} act={act} isRollbackTarget={s.status === 'retired' && s.space_key === o.rollback_to} />
+                ))}
+              </ul>
+            )}
+
+            <form
+              className="ig-toolbar"
+              onSubmit={(e) => {
+                e.preventDefault();
+                act({
+                  label: 'Starting…',
+                  work: async () => {
+                    const s = await endpoints.kb.embeddingSpaces.migrate(provider === 'fastembed' ? { provider, model: model.trim() } : { provider });
+                    setModel('');
+                    return `Building ${s.model} beside the model in use. Search is not affected.`;
+                  },
+                });
+              }}
             >
-              Start building
-            </button>
-          </form>
-          <p style={{ ...small, margin: '0.4rem 0 0' }}>
-            A new model is built beside the one in use, checked, and only then switched to. Nothing
-            is deleted unless you delete it.
-          </p>
-        </>
-      )}
-      <div role="status" aria-live="polite" style={{ fontSize: '0.8rem', marginTop: message ? '0.6rem' : 0 }}>
-        {message}
-      </div>
+              <Field label="Build another model">
+                <Select value={provider} onChange={(e) => setProvider(e.target.value)}>
+                  <option value="fastembed">Local sentence model</option>
+                  <option value="hash">Hash fallback (no model)</option>
+                </Select>
+              </Field>
+              {provider === 'fastembed' && (
+                <Field label="Model name" className="ig-grow">
+                  <Input placeholder="sentence-transformers/all-MiniLM-L6-v2" value={model} onChange={(e) => setModel(e.target.value)} required />
+                </Field>
+              )}
+              <Button
+                type="submit"
+                disabled={busy || migrating || (provider === 'fastembed' && !model.trim())}
+                title={migrating ? 'Finish or cancel the model being built first' : undefined}
+              >
+                Start building
+              </Button>
+            </form>
+            <p className="ig-small ig-muted">
+              A new model is built beside the one in use, checked, and only then switched to. Nothing is deleted unless you delete it.
+            </p>
+          </>
+        )}
+      </PageState>
+      <div role="status" aria-live="polite" className="ig-live">{message}</div>
     </section>
   );
 };

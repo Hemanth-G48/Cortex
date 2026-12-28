@@ -1300,15 +1300,18 @@ def dispatch_due_events(db: Session, user_id: int, *, now: datetime | None = Non
 
 
 def retry_event(
-    db: Session, user_id: int, event_id: int, *, now: datetime | None = None, dispatch: bool = True
+    db: Session, user_id: int, event_id: int, *, now: datetime | None = None, dispatch: bool = False
 ) -> AutomationEvent:
-    """Manual retry: re-arm a ``dead`` (or ``failed``) event and dispatch it once.
+    """Manual retry: re-arm a ``dead`` (or ``failed``) event for dispatch.
 
-    Resets status to ``new``, ``attempts`` to 0 and clears the backoff/error;
-    ``dispatch=True`` attempts the dispatch immediately through the same unit
-    (honouring the enabled-rule check), so a manual retry is immediate. Raises
-    ``LookupError`` when the event does not exist for the user and
-    ``ValueError`` when the row is a scan cursor or a status that is not
+    Guarded conditional update (``status IN ('dead','failed')`` → ``new``),
+    resets ``attempts`` to 0, clears the backoff and last error, and appends an
+    ``owner_route`` audit row (ids and the event type only). With the default
+    ``dispatch=False`` the row is ``new`` for the next scheduler tick to
+    dispatch (the P9-F route contract); ``dispatch=True`` also attempts one
+    dispatch immediately through the same unit, honouring the enabled-rule
+    check. Raises ``LookupError`` when the event does not exist for the user
+    and ``ValueError`` when the row is a scan cursor or a status that is not
     retryable (``new``, ``done``, ``processing``).
     """
     now = _naive_utc(now or utcnow())
@@ -1326,6 +1329,9 @@ def retry_event(
             raise ValueError("scan cursor rows cannot be retried")
         if event.status not in ("dead", "failed"):
             raise ValueError(f"event status {event.status!r} is not retryable")
+        prior_status = str(event.status)
+        event_type = str(event.event_type)
+        dedupe_key = str(event.dedupe_key)
         result = db.execute(
             update(AutomationEvent)
             .where(
@@ -1338,6 +1344,21 @@ def retry_event(
         )
         if int(result.rowcount or 0) != 1:
             raise ValueError("event status changed before retry")
+        audit.append(
+            db,
+            user_id=user_id,
+            actor="owner_route",
+            tool="event.retry",
+            decision="allowed",
+            outcome=None,
+            refs={
+                "event_id": int(event_id),
+                "event_type": event_type,
+                "dedupe_key": dedupe_key,
+                "status_before": prior_status,
+            },
+            now=now,
+        )
 
     _write_unit(db, fn)
     if dispatch:
@@ -1351,6 +1372,10 @@ def retry_event(
     if event is None:
         raise LookupError(f"automation event not found: {event_id}")
     return event
+
+
+#: Contract name P9-F probes first (``events.manual_retry``); same function.
+manual_retry = retry_event
 
 
 # ---------------------------------------------------------------------------
@@ -1479,6 +1504,7 @@ __all__ = [
     "emit_event",
     "get_cursor",
     "list_events",
+    "manual_retry",
     "matching_enabled_rules",
     "owner_local_day",
     "owner_local_now",

@@ -743,10 +743,19 @@ def test_backoff_schedule_dead_letter_and_manual_retry(h, monkeypatch):
     assert later["attempted"] == 0 and later["dead"] == 0
     assert _event_by_key(h, key).status == "dead"
 
-    # Manual retry re-arms the row and dispatches immediately once the failure is fixed.
+    # Manual retry re-arms the row to `new` (audited) for the next dispatch pass.
     monkeypatch.setattr(events, "build_dispatch_steps", original_build)
-    retried = events.retry_event(h.db, h.uid, event.id, now=NOW + timedelta(minutes=91))
-    assert retried.id == event.id
+    reset = events.retry_event(h.db, h.uid, event.id, now=NOW + timedelta(minutes=91))
+    assert reset.id == event.id and reset.status == "new" and reset.attempts == 0
+    assert reset.next_attempt_at is None and reset.last_error is None
+    assert _runs(h) == []
+    audits = h.db.query(ActionAudit).filter(ActionAudit.user_id == h.uid).all()
+    assert [(a.actor, a.tool, a.decision) for a in audits] == [("owner_route", "event.retry", "allowed")]
+    assert audit.verify_chain(h.db, h.uid)["ok"] is True
+    # the next dispatch pass picks the re-armed event up and completes the action
+    dispatched = events.dispatch_new_events(h.db, h.uid, now=NOW + timedelta(minutes=92))
+    assert dispatched["dispatched"] == 1 and dispatched["failed"] == 0
+    retried = _event_by_key(h, key)
     assert retried.status == "done" and retried.attempts == 1
     assert retried.next_attempt_at is None and retried.last_error is None
     run_rows = _runs(h)

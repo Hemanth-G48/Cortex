@@ -810,6 +810,26 @@ def test_gate6_pipeline_summary_verify_and_hallucinated_completion_rates():
     )
 
 
+def test_nl_start_run_matches_frozen_p9f_router_interface(db_session):
+    """P9-F calls nl.start_run(db, uid, workflow_key, params, request_text=...)."""
+    db = db_session
+    uid = _uid(db)
+    _seed_for_workflow(db, uid, "daily_startup")
+    run = nl.start_run(db, uid, "daily_startup", {}, request_text="Plan my day")
+    assert isinstance(run, WorkflowRun)
+    assert run.workflow_key == "daily_startup" and run.trigger == "user"
+    assert run.request_text == "Plan my day"
+    assert run.status == "awaiting_approval"
+    final = _drive_nl_run(db, uid, int(run.id))
+    assert final.status == "completed"
+    report = nl.report_for_run(db, int(run.id))
+    assert report is not None
+    assert report["all_mutating_verified"] is True
+    assert report["terminal"] is True
+    with pytest.raises(ValueError):
+        nl.start_run(db, uid, "bogus_workflow", {})
+
+
 def test_nl_pipeline_context_unavailable_is_not_empty(db_session, monkeypatch):
     """Step 3: an unreadable section stays unavailable and is distinct from empty."""
     db = db_session

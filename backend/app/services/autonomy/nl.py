@@ -786,6 +786,7 @@ def start_workflow_run(
     request_text: str | None = None,
     dispatch: bool = True,
     plan: CompiledPlan | None = None,
+    now=None,
 ) -> WorkflowRun:
     """Create a run from the fixed template and start it through the P9-C executor.
 
@@ -812,10 +813,39 @@ def start_workflow_run(
         request_text=text,
         params=compiled.params,
         plan=compiled.trace(),
+        now=now,
     )
     if dispatch:
         run = runs.start_run(db, int(run.id), user_id=user_id, dispatch=True)
     return run
+
+
+def start_run(
+    db,
+    user_id: int,
+    workflow_key: str,
+    params: dict[str, Any] | None = None,
+    *,
+    request_text: str | None = None,
+    now=None,
+):
+    """Frozen P9-E/P9-F run entry (orchestrator contract, 2026-12-28).
+
+    ``POST /api/automation/runs`` calls ``nl.start_run(db, user_id, workflow_key,
+    params, request_text=...)``: plan the fixed template with the params filled
+    in, create the run via ``runs.create_run`` and dispatch through the P9-C
+    executor. ``now`` is forwarded to ``runs.create_run``.
+    """
+    return start_workflow_run(
+        db,
+        user_id,
+        workflow_key,
+        params,
+        trigger="user",
+        request_text=request_text,
+        dispatch=True,
+        now=now,
+    )
 
 
 def start_replan_draft_run(
@@ -1014,6 +1044,7 @@ __all__ = [
     "report_for_run",
     "run_nl_pipeline",
     "start_replan_draft_run",
+    "start_run",
     "start_workflow_run",
     "validate_model_intent",
 ]

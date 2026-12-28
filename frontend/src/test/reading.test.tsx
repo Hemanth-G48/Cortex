@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { Reading } from '../pages/Reading';
+import { bookApi } from '../services/api';
 import { expectModalContract } from './modalContract';
+import { renderSb } from './renderSecondBrain';
 
 vi.mock('../services/api', () => {
   const books = [
@@ -52,38 +54,49 @@ describe('Reading page', () => {
   });
 
   it('renders book titles', async () => {
-    render(<Reading />);
+    renderSb(<Reading />, 'reading');
     await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
     expect(screen.getByText('Design Patterns')).toBeInTheDocument();
   });
 
-  it('renders the tab bar', async () => {
-    render(<Reading />);
+  // F2: the Reading tab's own tab bar became status filter buttons (aria-pressed) with counts from the insights.
+  it('renders the status filters', async () => {
+    renderSb(<Reading />, 'reading');
     await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Reading' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finished' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Want' })).toBeInTheDocument();
+    const filters = screen.getByRole('group', { name: 'Filter by status' });
+    expect(within(filters).getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(filters).getByRole('button', { name: /^Reading/ })).toBeInTheDocument();
+    expect(within(filters).getByRole('button', { name: /^Finished/ })).toBeInTheDocument();
+    expect(within(filters).getByRole('button', { name: /^Want to read/ })).toBeInTheDocument();
   });
 
+  // F2: the insights are a labelled region of stat cards, not an emoji-titled block.
   it('renders the insights section', async () => {
-    render(<Reading />);
-    await waitFor(() => expect(screen.getByText('📊 Reading Insights')).toBeInTheDocument());
-    expect(screen.getByText('Total')).toBeInTheDocument();
-    expect(screen.getByText('Completion')).toBeInTheDocument();
+    renderSb(<Reading />, 'reading');
+    const region = await screen.findByRole('region', { name: 'Reading insights' });
+    expect(within(region).getByText('Books')).toBeInTheDocument();
+    expect(within(region).getByText('Completion')).toBeInTheDocument();
+    expect(within(region).getByText('50%')).toBeInTheDocument();
+  });
+
+  it('fetches the shelf and the insights once each on mount', async () => {
+    renderSb(<Reading />, 'reading');
+    await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
+    expect(bookApi.list).toHaveBeenCalledTimes(1);
+    expect(bookApi.insights).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('DS-1 Reading dialogs use the shared Modal', () => {
   it('p7_reading_add_book_modal_contract', async () => {
-    render(<Reading />);
+    renderSb(<Reading />, 'reading');
     await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
-    await expectModalContract(screen.getByRole('button', { name: '＋ Add Book' }), 'Add Book');
+    await expectModalContract(screen.getByRole('button', { name: 'Add book' }), 'Add book');
   });
 
   it('p7_reading_upload_modal_contract', async () => {
-    render(<Reading />);
+    renderSb(<Reading />, 'reading');
     await waitFor(() => expect(screen.getByText('The Pragmatic Programmer')).toBeInTheDocument());
-    await expectModalContract(screen.getByRole('button', { name: '📤 New Upload' }), 'Upload PDF');
+    await expectModalContract(screen.getByRole('button', { name: 'Upload PDF' }), 'Upload PDF');
   });
 });

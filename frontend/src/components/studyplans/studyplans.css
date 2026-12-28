@@ -49,6 +49,6 @@
 @media (max-width: 40rem) { .sp-editor-head { grid-template-columns: minmax(0, 1fr); } }
 
 /* The app's floating assistant and quick-capture buttons sit bottom-right; keep Save and Cancel clear of them. */
-@media (max-width: 1500px) {
-  .sp-savebar { padding-inline-end: 7.5rem; }
+@media (max-width: 1600px) {
+  .sp-savebar { padding-inline-end: 11rem; }
 }

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Badge, Button } from '../../design/ui';
+import '../curriculum/curriculum.css';
 
 interface SummaryProps {
   title?: string;
@@ -7,54 +9,31 @@ interface SummaryProps {
   cached?: boolean;
 }
 
-/** Collapsible summary viewer: key points + content body (plan Phase 65). */
+/** Collapsible summary viewer: key points plus the content body. */
 export const Summary = ({ title = 'Summary', content, keyPoints = [], cached }: SummaryProps) => {
   const [open, setOpen] = useState(true);
 
   return (
-    <div className="card" style={{ borderColor: cached ? 'var(--info)' : 'var(--success)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '1.1rem' }} aria-hidden>✨</span>
-          <strong style={{ fontSize: '0.9rem' }}>{title}</strong>
-          {cached && <span className="badge badge-info">cached</span>}
+    <div className={`sj-summary${cached ? ' is-cached' : ''}`} role="region" aria-label={title}>
+      <div className="sj-panel-head">
+        <div className="sj-row">
+          <strong className="sj-subtitle">{title}</strong>
+          {cached && <Badge tone="info" icon={false}>cached</Badge>}
         </div>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? 'Collapse' : 'Expand'}
-        </button>
+        </Button>
       </div>
 
       {open && (
-        <div style={{ marginTop: '0.75rem', display: 'grid', gap: '0.75rem' }}>
+        <>
           {keyPoints.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'grid', gap: '0.35rem' }}>
-              {keyPoints.map((k, i) => (
-                <li key={i} style={{ fontSize: '0.85rem', color: 'var(--text-primary)', lineHeight: 1.5 }}>{k}</li>
-              ))}
+            <ul className="sj-summary-points">
+              {keyPoints.map((k, i) => <li key={i}>{k}</li>)}
             </ul>
           )}
-          {content && (
-            <div
-              style={{
-                fontSize: '0.85rem',
-                lineHeight: 1.65,
-                color: 'var(--text-secondary)',
-                whiteSpace: 'pre-wrap',
-                borderTop: '1px solid var(--border)',
-                paddingTop: '0.75rem',
-                maxHeight: 320,
-                overflowY: 'auto',
-              }}
-            >
-              {content}
-            </div>
-          )}
-        </div>
+          {content && <div className="sj-summary-body">{content}</div>}
+        </>
       )}
     </div>
   );

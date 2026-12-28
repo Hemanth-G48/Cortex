@@ -1,213 +1,175 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
-import { EmptyState } from '../components/shared/EmptyState';
-import { SkeletonCard } from '../components/shared/Skeleton';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { usePageActions } from '../app/pageContext';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, FilterBar, SearchInput, Select, SectionHeader, Skeleton, Table, type Column } from '../design/ui';
+import { Plus } from '../design/icons';
+import { ProfileStatusBadge } from '../components/subject/ProfileStatusBadge';
 import { endpoints } from '../services/api';
 import type { KbAutoSubjectPreview, SubjectProfile, SubjectProfileStatus } from '../services/api';
+import '../components/curriculum/curriculum.css';
 
-const statusColor: Record<string, string> = {
-  proposed: 'var(--warning)',
-  confirmed: 'var(--success)',
-  rejected: 'var(--danger)',
-};
+const STATUSES: SubjectProfileStatus[] = ['proposed', 'confirmed', 'rejected'];
+const STATUS_LABEL: Record<SubjectProfileStatus, string> = { proposed: 'Proposed', confirmed: 'Confirmed', rejected: 'Rejected' };
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const statusIcon: Record<string, string> = {
-  proposed: '⏳',
-  confirmed: '✅',
-  rejected: '🚫',
-};
-
-const STATUSES: (SubjectProfileStatus | '')[] = ['', 'proposed', 'confirmed', 'rejected'];
-
-/** Phase 5 subject list (Idea 43, phrase 26–28): semester facet + status. */
+/** My subjects tab (header-less: the hub's Page owns the h1). Syllabus profiles you imported, with semester and status filters in the URL. */
 export const Subjects = () => {
-  // ``all`` is the unfiltered master list — facets (semesters, status counts)
-  // are derived from it so they never collapse while a filter is active.
-  const [all, setAll] = useState<SubjectProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  // A failed list load is an error, not an empty list (W3 load-state pass).
-  const [loadError, setLoadError] = useState(false);
-  const [semester, setSemester] = useState('');
-  const [status, setStatus] = useState<SubjectProfileStatus | ''>('');
-  // Defect #27: subjects auto-detected from the vault (Second Brain docs) are
-  // overlaid as "Suggested from Vault" pills above the imported list.
-  const [vaultSuggestions, setVaultSuggestions] = useState<KbAutoSubjectPreview | null>(null);
-  const [detecting, setDetecting] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const semester = params.get('semester') ?? '';
+  const status = (STATUSES.find((s) => s === params.get('status')) ?? '') as SubjectProfileStatus | '';
+  const q = params.get('q') ?? '';
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setLoadError(false);
-    endpoints.subjects
-      .list()
-      .then((r) => setAll(r.items))
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
-    // Best-effort: a vault with no documents simply yields no suggestions.
-    endpoints.kb.autoSubjects
-      .preview()
-      .then(setVaultSuggestions)
-      .catch(() => setVaultSuggestions(null));
-  }, []);
+  // The unfiltered list is the source for the facets, so they never collapse while a filter is active.
+  const list = useRequest<{ items: SubjectProfile[]; total: number }>(['subjects'], () => endpoints.subjects.list());
+  // best-effort: a vault with no documents yields no suggestions, and a failure here must not hide the list.
+  const vault = useRequest<KbAutoSubjectPreview | null>(['kb', 'auto-subjects'], () => endpoints.kb.autoSubjects.preview());
+  const detect = useMutation(() => endpoints.kb.autoSubjects.detect(), {
+    invalidate: [['kb', 'auto-subjects']],
+    success: (r) => `Tagged ${plural(r.tagged, 'document')} from your vault`,
+    error: "Couldn't detect subjects",
+  });
 
-  const detectVaultSubjects = async () => {
-    setDetecting(true);
-    try {
-      await endpoints.kb.autoSubjects.detect();
-      load();
-    } finally {
-      setDetecting(false);
-    }
-  };
+  const setParam = (key: string, value: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  const clearFilters = () =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      ['q', 'semester', 'status'].forEach((k) => next.delete(k));
+      return next;
+    }, { replace: true });
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  // Client-side filtering so the facet chips stay stable under any filter.
-  const items = useMemo(
-    () =>
-      all.filter(
-        (i) =>
-          (!semester || i.semester === semester) &&
-          (!status || i.status === status),
-      ),
-    [all, semester, status],
+  usePageActions(
+    <Link className="ds-btn ds-btn-primary ds-btn-md" to="/subjects?tab=import">
+      <Plus size={16} aria-hidden="true" />
+      <span className="ds-btn-label">Import syllabus</span>
+    </Link>,
   );
 
-  const semesters = useMemo(() => {
-    const seen = new Set<string>();
-    for (const i of all) {
-      if (i.semester && !seen.has(i.semester)) seen.add(i.semester);
-    }
-    return Array.from(seen).sort((a, b) => a.localeCompare(b));
-  }, [all]);
-
+  const all = useMemo(() => list.data?.items ?? [], [list.data]);
+  const semesters = useMemo(() => [...new Set(all.map((i) => i.semester).filter((s): s is string => !!s))].sort((a, b) => a.localeCompare(b)), [all]);
   const counts = useMemo(() => {
-    const c: Record<string, number> = { proposed: 0, confirmed: 0, rejected: 0 };
+    const c: Record<SubjectProfileStatus, number> = { proposed: 0, confirmed: 0, rejected: 0 };
     for (const i of all) c[i.status] = (c[i.status] ?? 0) + 1;
     return c;
   }, [all]);
+  const needle = q.trim().toLowerCase();
+  const items = useMemo(
+    () => all.filter((i) => (!semester || i.semester === semester) && (!status || i.status === status) && (!needle || (i.parsed?.title ?? 'untitled subject').toLowerCase().includes(needle))),
+    [all, semester, status, needle],
+  );
+  const activeCount = [semester, status, q].filter(Boolean).length;
+
+  const columns: Column<SubjectProfile>[] = [
+    {
+      id: 'subject',
+      header: 'Subject',
+      cell: (p) => (
+        <div className="sj-subject-cell">
+          <Link className="sj-subject-link" to={`/subjects/profiles/${p.id}`}>{p.parsed?.title ?? 'Untitled Subject'}</Link>
+          <span className="sj-meta">
+            <span className="sj-meta-item">{plural(p.parsed?.units.length ?? 0, 'unit')}</span>
+            {p.curriculum_subject_id && <span className="sj-meta-item">{plural(p.topics_count, 'topic')}</span>}
+          </span>
+        </div>
+      ),
+    },
+    { id: 'semester', header: 'Semester', width: '16%', cell: (p) => (p.semester ? <span className="sj-secondary">{p.semester}</span> : <span className="sj-muted">Not set</span>) },
+    { id: 'credits', header: 'Credits', width: '90px', numeric: true, cell: (p) => (p.parsed?.credits != null ? p.parsed.credits : <span className="sj-muted">—</span>) },
+    { id: 'status', header: 'Status', width: '140px', cell: (p) => <ProfileStatusBadge status={p.status} /> },
+    {
+      id: 'actions',
+      header: <span className="ds-sr-only">Actions</span>,
+      headerLabel: 'Actions',
+      align: 'end',
+      width: '110px',
+      cell: (p) => (
+        <div className="sj-actions">
+          <Link
+            className={`ds-btn ${p.status === 'proposed' ? 'ds-btn-primary' : 'ds-btn-secondary'} ds-btn-sm`}
+            to={`/subjects/profiles/${p.id}`}
+            aria-label={`${p.status === 'proposed' ? 'Review' : 'Open'} ${p.parsed?.title ?? 'Untitled Subject'}`}
+          >
+            <span className="ds-btn-label">{p.status === 'proposed' ? 'Review' : 'Open'}</span>
+          </Link>
+        </div>
+      ),
+    },
+  ];
+
+  const suggestions = vault.data?.top_subjects ?? [];
 
   return (
-    <div className="fade-in" style={{ maxWidth: 900 }}>
-      <Header title="Subjects" />
-
-      {/* Actions */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1rem' }}>
-        <Link to="/import" className="btn btn-primary btn-sm">📥 Import Syllabus</Link>
-      </div>
-
-      {/* Semester + status facets */}
-      <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          Semester
-        </span>
-        <button
-          type="button"
-          className="badge"
-          style={{ cursor: 'pointer', border: 'none', background: semester === '' ? 'var(--accent)' : 'var(--bg-hover)', color: semester === '' ? '#0b0e14' : 'var(--text-secondary)', padding: '0.35rem 0.7rem' }}
-          onClick={() => setSemester('')}
-        >
-          All
-        </button>
-        {semesters.map((s) => (
-          <button
-            key={s}
-            type="button"
-            className="badge"
-            style={{ cursor: 'pointer', border: 'none', background: semester === s ? 'var(--accent)' : 'var(--bg-hover)', color: semester === s ? '#0b0e14' : 'var(--text-secondary)', padding: '0.35rem 0.7rem' }}
-            onClick={() => setSemester(s)}
-          >
-            🗓 {s}
-          </button>
-        ))}
-        <span style={{ width: 1, height: 22, background: 'var(--border)', margin: '0 0.4rem' }} />
-        {STATUSES.map((st) => (
-          <button
-            key={st || 'all'}
-            type="button"
-            className="badge"
-            style={{ cursor: 'pointer', border: 'none', background: status === st ? (st ? statusColor[st] : 'var(--accent)') : 'var(--bg-hover)', color: status === st ? '#0b0e14' : 'var(--text-secondary)', padding: '0.35rem 0.7rem', textTransform: 'capitalize' }}
-            onClick={() => setStatus(st)}
-          >
-            {st ? `${statusIcon[st]} ${st} (${counts[st] ?? 0})` : 'All'}
-          </button>
-        ))}
-      </div>
-
-      {/* Defect #27: vault-detected subjects — same pill styling as the
-          semester facets, populated from real document analysis. */}
-      {vaultSuggestions && vaultSuggestions.top_subjects.length > 0 && (
-        <div className="card" style={{ padding: '0.9rem 1rem', marginBottom: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Suggested from Vault
-          </span>
-          {vaultSuggestions.top_subjects.map(([name, count]) => (
-            <span
-              key={name}
-              className="badge"
-              style={{ background: 'var(--bg-hover)', color: 'var(--text-secondary)', padding: '0.35rem 0.7rem' }}
+    <div className="sj">
+      <PageState
+        request={list}
+        what="subjects"
+        isEmpty={(d) => d.items.length === 0}
+        skeleton={<div className="sj-stack"><Skeleton height="2.25rem" /><Skeleton height="3rem" /><Skeleton height="3rem" /></div>}
+        empty={{
+          title: 'No subjects yet',
+          description: 'Import a syllabus to create your first subject. You review what was parsed before anything is saved.',
+          action: <Link className="ds-btn ds-btn-primary ds-btn-md" to="/subjects?tab=import">Import a syllabus</Link>,
+        }}
+      >
+        {() => (
+          <>
+            <FilterBar
+              label="Filter subjects"
+              search={<SearchInput data-page-search aria-label="Search subjects" placeholder="Search subjects" value={q} onValueChange={(v) => setParam('q', v)} />}
+              activeCount={activeCount}
+              onClear={clearFilters}
             >
-              🔎 {name} ({count})
-            </span>
-          ))}
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{ marginLeft: 'auto' }}
-            disabled={detecting}
-            onClick={() => void detectVaultSubjects()}
-          >
-            {detecting ? 'Detecting…' : 'Detect & tag'}
-          </button>
-        </div>
-      )}
+              <Select aria-label="Semester" value={semester} onChange={(e) => setParam('semester', e.target.value)}>
+                <option value="">All semesters</option>
+                {semesters.map((s) => <option key={s} value={s}>{s}</option>)}
+              </Select>
+              <Select aria-label="Status" value={status} onChange={(e) => setParam('status', e.target.value)}>
+                <option value="">All statuses</option>
+                {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]} ({counts[s]})</option>)}
+              </Select>
+            </FilterBar>
+            <p className="sj-note" role="status">
+              {items.length === all.length ? plural(all.length, 'subject') : `${items.length} of ${plural(all.length, 'subject')}`}
+              {counts.proposed > 0 && ` · ${counts.proposed} waiting for your review`}
+            </p>
+            <Table
+              caption="Imported subjects"
+              columns={columns}
+              rows={items}
+              rowKey={(p) => p.id}
+              empty={
+                <div className="sj-stack">
+                  <p className="sj-note">No subjects match these filters.</p>
+                  <div><Button onClick={clearFilters}>Clear filters</Button></div>
+                </div>
+              }
+            />
+          </>
+        )}
+      </PageState>
 
-      {loading ? (
-        <SkeletonCard />
-      ) : loadError ? (
-        <EmptyState
-          icon="⚠️"
-          title="Could not load subjects"
-          message="The subject list failed to load. Nothing has been removed."
-          onRetry={load}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon="📘"
-          title="No subjects yet"
-          message="Import a syllabus to auto-create your first subject profile — you review it before anything is written."
-          action={<Link className="btn btn-primary" to="/import">Import a syllabus</Link>}
-        />
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {items.map((p) => (
-            <div key={p.id} className="card" style={{ padding: '1rem 1.15rem', display: 'flex', alignItems: 'center', gap: '1rem', transition: 'transform 0.15s ease, box-shadow 0.15s ease' }}
-              onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md, 0 6px 24px rgba(0,0,0,0.12))'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}
-            >
-              <div style={{ fontSize: '1.4rem' }}>{statusIcon[p.status]}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>{p.parsed?.title ?? 'Untitled Subject'}</span>
-                  <span className="badge" style={{ color: statusColor[p.status], background: `${statusColor[p.status]}22`, textTransform: 'capitalize' }}>{p.status}</span>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
-                  {p.semester && <span className="badge" style={{ color: 'var(--info)' }}>🗓 {p.semester}</span>}
-                  {p.parsed?.credits != null && <span>{p.parsed.credits} credits</span>}
-                  <span>{p.parsed?.units.length ?? 0} units</span>
-                  {p.curriculum_subject_id && <span>· {p.topics_count} topics</span>}
-                </div>
-              </div>
-              {p.status === 'proposed' ? (
-                <Link className="btn btn-sm" to={`/subjects/profiles/${p.id}`}>Review →</Link>
-              ) : (
-                <Link className="btn btn-sm" to={`/subjects/profiles/${p.id}`}>Open →</Link>
-              )}
-            </div>
-          ))}
-        </div>
+      {suggestions.length > 0 && (
+        <section className="sj-section" aria-label="Suggested from your vault">
+          <SectionHeader
+            level={2}
+            title="Suggested from your vault"
+            description="Subjects found in your Second Brain documents. Detect & tag saves them as tags on those documents."
+            actions={<Button loading={detect.isPending} onClick={() => void detect.mutate()}>Detect &amp; tag</Button>}
+          />
+          <div className="sj-suggest">
+            {suggestions.map(([name, count]) => (
+              <Badge key={name} icon={false} variant="outline">{`${name} (${count})`}</Badge>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

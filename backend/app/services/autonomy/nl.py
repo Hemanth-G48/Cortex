@@ -20,11 +20,16 @@ BEFORE the model call and ``record_generation(db, user_id, "workflow")`` is
 recorded AFTER the provider returns text (a bad answer still spent the call).
 The deterministic path touches neither the model nor the budget.
 
-The full run-dependent pipeline (context bundle, plan, permissions/approval,
-execution via ``policy.invoke_tool``, verify and report) is P9-E part 2 in
-``nl.py`` on this same branch. This module exposes the pieces it consumes:
-``match_deterministic``, ``classify_intent``, ``model_intent``,
-``validate_model_intent`` and the closed ``WORKFLOW_ENUM``.
+The full run-dependent pipeline (PHASE9 §2.8 steps 3-7) lives in this module on
+this same branch: ``build_context_snapshot`` (``context.build_bundle`` with
+provenance, freshness and per-section status; unavailable is not empty),
+``compile_plan`` (fixed template with typed params filled in; permission levels
+from the registry), ``start_workflow_run`` (``runs.create_run`` then the P9-C
+executor), ``report_for_run`` (each step completed/failed/skipped with evidence
+ids; no success without a read-back verify) and ``run_nl_pipeline`` (steps 1-7
+in order). Plans with L2 steps stop at ``awaiting_approval``; the approved
+stored ``inputs_json`` is what runs (A-3). ``run_nl_pipeline`` re-exports the
+part-1 pieces under the same names for callers.
 """
 
 from __future__ import annotations
@@ -37,13 +42,43 @@ from typing import Any, Callable
 
 from pydantic import ValidationError
 
+from app.models.kb.autonomy import ActionAudit, Approval, WorkflowRun, WorkflowStep
 from app.services import ai_client
-from app.services.autonomy.workflows import WORKFLOW_BY_KEY, WORKFLOWS, get_workflow
+from app.services.autonomy import executor, runs
+from app.services.autonomy.workflows import (
+    WORKFLOW_BY_KEY,
+    WORKFLOWS,
+    CompiledPlan,
+    WorkflowPlanError,
+    compile_plan as _compile_plan,
+    get_workflow,
+    replan_draft_steps as _replan_draft_steps,
+)
 from app.services.kb import budget as budget_service
+from app.services.kb import context as context_service
 from app.services.kb.day_window import local_today
 
 #: Budget kind for the optional model intent call (added to GEN_KINDS in P9-A).
 MODEL_INTENT_KIND = "workflow"
+
+#: Run statuses that end a run; ``interrupted`` is recoverable (user Resume).
+TERMINAL_RUN_STATUSES: tuple[str, ...] = (
+    "completed",
+    "completed_with_skips",
+    "failed",
+    "cancelled",
+)
+
+#: Report display labels (PHASE9 §2.8 step 7: completed/failed/skipped).
+_STEP_STATUS_LABELS = {
+    "done": "completed",
+    "failed": "failed",
+    "skipped": "skipped",
+    "pending": "pending",
+    "awaiting_approval": "awaiting_approval",
+    "running": "running",
+    "compensated": "compensated",
+}
 
 #: The closed enum of workflow keys the model may choose (frozen six workflows).
 WORKFLOW_ENUM: tuple[str, ...] = tuple(template.workflow_key for template in WORKFLOWS)
@@ -519,6 +554,443 @@ def classify_intent(
     )
 
 
+# ---------------------------------------------------------------------------
+# Step 3: context bundle for the owner (provenance, freshness, per-section status)
+# ---------------------------------------------------------------------------
+
+
+def build_context_snapshot(db, user_id: int) -> dict[str, Any]:
+    """Phase 8 ``context.build_bundle`` summarised with per-section status.
+
+    Every section keeps its own ``status`` verbatim: ``unavailable`` (the source
+    could not be read) is reported separately from ``empty`` (the source was
+    read and has no items). Nothing is coerced to an empty section, so a caller
+    can never mistake unavailable data for known-empty data.
+    """
+    bundle = context_service.build_bundle(db, user_id) or {}
+    raw_sections = bundle.get("sources")
+    sections: dict[str, dict[str, Any]] = {}
+    if isinstance(raw_sections, dict):
+        for name in sorted(raw_sections):
+            section = raw_sections.get(name)
+            section = section if isinstance(section, dict) else {}
+            status = section.get("status")
+            items = section.get("items")
+            item_count = len(items) if isinstance(items, list) else 0
+            sections[name] = {
+                "status": status,
+                "available": status != "unavailable",
+                "empty": status == "empty",
+                "item_count": item_count,
+                "as_of": section.get("as_of"),
+                "freshness": section.get("freshness"),
+                "source_refs": list(section.get("source_refs") or []),
+            }
+    return {
+        "active_subject": bundle.get("active_subject"),
+        "session_length_mins": bundle.get("session_length_mins"),
+        "sections": sections,
+        "section_count": len(sections),
+        "unavailable_sections": sorted(
+            name for name, info in sections.items() if info["status"] == "unavailable"
+        ),
+        "empty_sections": sorted(
+            name for name, info in sections.items() if info["status"] == "empty"
+        ),
+        "provenance": (
+            "context.build_bundle (Phase 8 P8-01): every section carries status, "
+            "as_of, freshness and source_refs"
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Step 4: plan = fixed template + typed params filled in (levels from registry)
+# ---------------------------------------------------------------------------
+
+
+def compile_plan(
+    db,
+    user_id: int,
+    workflow_key: str,
+    params: dict[str, Any] | None = None,
+) -> CompiledPlan:
+    """Compile the fixed workflow template with the typed params filled in."""
+    return _compile_plan(db, user_id, workflow_key, params)
+
+
+def compile_replan_draft(
+    db,
+    user_id: int,
+    params: dict[str, Any] | None = None,
+    *,
+    event_type: str = "assessment_completed",
+) -> CompiledPlan:
+    """Compile the Adaptive Study Planning re-plan as draft steps only (L1).
+
+    Re-plan triggers are the template's ``replan_events`` (``assessment_completed``).
+    The returned plan never contains an L2+ step (``plan.accept_study`` is
+    absent), so an event-driven re-plan can store a draft proposal but can
+    never apply a schedule by itself (PHASE9 §2.7).
+    """
+    template = WORKFLOW_BY_KEY["adaptive_study_planning"]
+    if event_type not in template.replan_events:
+        raise WorkflowPlanError(
+            "not_a_replan_event",
+            f"{event_type!r} is not a re-plan trigger for "
+            f"{template.workflow_key}; expected {list(template.replan_events)}",
+        )
+    full = _compile_plan(db, user_id, template.workflow_key, params)
+    draft: list[dict[str, Any]] = []
+    for step in full.steps:
+        if int(step["level"]) >= 2:
+            break
+        draft.append(step)
+    if not draft or any(int(step["level"]) >= 2 for step in draft):
+        raise WorkflowPlanError(
+            "replan_draft_invalid", "the re-plan draft must contain L0/L1 steps only"
+        )
+    return CompiledPlan(
+        workflow_key=full.workflow_key,
+        params=full.params,
+        steps=tuple(draft),
+        template_version_hash=full.template_version_hash,
+        template=full.template,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Steps 6-7: start through the P9-C executor, verify and report
+# ---------------------------------------------------------------------------
+
+
+def _parse_json_attr(raw: Any) -> Any:
+    if not isinstance(raw, str):
+        return raw
+    try:
+        return json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+
+
+def report_for_run(db, run_id: int, *, user_id: int | None = None) -> dict[str, Any] | None:
+    """The run report (§2.8 step 7): each step completed/failed/skipped + evidence ids.
+
+    Step labels map the step table status (``done`` reads ``completed``). Every
+    step carries its recorded read-back verify object and the ids of its
+    ``action_audit`` rows and bound approvals (ids/hashes only, never inputs).
+    ``all_mutating_verified`` is True only when every L1+ step is ``done`` with
+    a recorded ``verified.ok``; ``hallucinated_completion`` is True only if a
+    run claims ``completed`` without that — the executor's final rule makes it
+    impossible, and tests assert it stays False for every completed run.
+    """
+    run = runs.get_run(db, run_id, user_id=user_id)
+    if run is None:
+        return None
+    steps = (
+        db.query(WorkflowStep)
+        .filter(WorkflowStep.run_id == int(run.id))
+        .order_by(WorkflowStep.ordinal.asc(), WorkflowStep.id.asc())
+        .populate_existing()
+        .all()
+    )
+    audits = (
+        db.query(ActionAudit.id, ActionAudit.step_id)
+        .filter(ActionAudit.run_id == int(run.id))
+        .order_by(ActionAudit.seq.asc(), ActionAudit.id.asc())
+        .all()
+    )
+    audit_ids_by_step: dict[int, list[int]] = {}
+    for audit_id, step_id in audits:
+        if step_id is not None:
+            audit_ids_by_step.setdefault(int(step_id), []).append(int(audit_id))
+    approvals = (
+        db.query(Approval)
+        .filter(Approval.run_id == int(run.id))
+        .order_by(Approval.id.asc())
+        .populate_existing()
+        .all()
+    )
+    approval_ids_by_step: dict[int, list[int]] = {}
+    for approval in approvals:
+        approval_ids_by_step.setdefault(int(approval.step_id), []).append(int(approval.id))
+
+    step_reports: list[dict[str, Any]] = []
+    counts: dict[str, int] = {}
+    for step in steps:
+        verified = _parse_json_attr(step.verified_json)
+        verified = verified if isinstance(verified, dict) else None
+        label = _STEP_STATUS_LABELS.get(step.status, step.status)
+        counts[label] = counts.get(label, 0) + 1
+        step_reports.append(
+            {
+                "step_id": int(step.id),
+                "ordinal": int(step.ordinal),
+                "tool": step.tool,
+                "level": int(step.level or 0),
+                "status": label,
+                "step_status": step.status,
+                "attempts": int(step.attempts or 0),
+                "verified_ok": bool(verified and verified.get("ok")),
+                "verified": verified,
+                "evidence_ids": {
+                    "audit_ids": audit_ids_by_step.get(int(step.id), []),
+                    "approval_ids": approval_ids_by_step.get(int(step.id), []),
+                },
+            }
+        )
+    mutating = [item for item in step_reports if item["level"] >= 1]
+    verified_mutating = [
+        item for item in mutating if item["status"] == "completed" and item["verified_ok"]
+    ]
+    all_mutating_verified = len(verified_mutating) == len(mutating)
+    status = run.status
+    pending_approvals = [
+        {
+            "approval_id": int(approval.id),
+            "step_id": int(approval.step_id),
+            "tool": approval.tool,
+            "inputs_hash": approval.inputs_hash,
+            "status": approval.status,
+            "expires_at": int(approval.expires_at),
+        }
+        for approval in approvals
+        if approval.status == "pending"
+    ]
+    return {
+        "run_id": int(run.id),
+        "workflow_key": run.workflow_key,
+        "status": status,
+        "terminal": status in TERMINAL_RUN_STATUSES,
+        "error_code": run.error_code,
+        "progress": int(run.progress or 0),
+        "step_count": int(run.step_count or 0),
+        "tool_calls": int(run.tool_calls or 0),
+        "steps": step_reports,
+        "counts": counts,
+        "mutating_steps": len(mutating),
+        "verified_mutating_steps": len(verified_mutating),
+        "all_mutating_verified": all_mutating_verified,
+        "hallucinated_completion": status == "completed" and not all_mutating_verified,
+        "approvals_needed": pending_approvals,
+    }
+
+
+def start_workflow_run(
+    db,
+    user_id: int,
+    workflow_key: str,
+    params: dict[str, Any] | None = None,
+    *,
+    trigger: str = "user",
+    request_text: str | None = None,
+    dispatch: bool = True,
+    plan: CompiledPlan | None = None,
+) -> WorkflowRun:
+    """Create a run from the fixed template and start it through the P9-C executor.
+
+    The plan comes from ``compile_plan`` (template + params, concrete validated
+    inputs, registry levels). ``runs.create_run`` writes the run and its step
+    rows; ``runs.start_run`` dispatches to ``executor.dispatch_run`` (inline
+    under pytest/``KB_JOBS_SYNC``, the existing kb job executor otherwise). All
+    step execution stays inside the executor, which calls ``policy.invoke_tool``
+    only; no tool handler is referenced here.
+    """
+    compiled = plan or compile_plan(db, user_id, workflow_key, params)
+    text = request_text
+    if trigger == "user" and isinstance(text, str):
+        text = text[:2000] or None
+    if trigger != "user":
+        text = None
+    run = runs.create_run(
+        db,
+        user_id=user_id,
+        workflow_key=compiled.workflow_key,
+        steps=compiled.run_steps(),
+        template_version_hash=compiled.template_version_hash,
+        trigger=trigger,
+        request_text=text,
+        params=compiled.params,
+        plan=compiled.trace(),
+    )
+    if dispatch:
+        run = runs.start_run(db, int(run.id), user_id=user_id, dispatch=True)
+    return run
+
+
+def start_replan_draft_run(
+    db,
+    user_id: int,
+    params: dict[str, Any] | None = None,
+    *,
+    event_type: str = "assessment_completed",
+    dispatch: bool = True,
+) -> WorkflowRun:
+    """Start the event-triggered Adaptive Study Planning re-plan (draft only, L1).
+
+    ``trigger='event'`` (``request_text`` is NULL, P9-A rule). The compiled plan
+    stops before ``plan.accept_study``, so the re-plan never applies a schedule
+    by itself; it only records a draft/proposal that needs an explicit approval.
+    """
+    draft = compile_replan_draft(db, user_id, params, event_type=event_type)
+    return start_workflow_run(
+        db,
+        user_id,
+        draft.workflow_key,
+        draft.params,
+        trigger="event",
+        dispatch=dispatch,
+        plan=draft,
+    )
+
+
+def _intent_dict(intent: IntentResult | None) -> dict[str, Any] | None:
+    if intent is None:
+        return None
+    return {
+        "workflow_key": intent.workflow_key,
+        "params": dict(intent.params),
+        "source": intent.source,
+        "matched_rule": intent.matched_rule,
+    }
+
+
+def run_nl_pipeline(
+    db,
+    user_id: int,
+    text: str,
+    *,
+    allow_model: bool = True,
+    generator: Callable[[str], str | None] | None = None,
+    dispatch: bool = True,
+) -> dict[str, Any]:
+    """The full natural-language pipeline, PHASE9 §2.8 steps 1-7, in order.
+
+    1. Deterministic intent table (``classify_intent`` -> ``match_deterministic``):
+       a match makes no model call and meters nothing.
+    2. Optional model intent only on no table match, under the ``workflow``
+       budget kind, off when no provider is available; output validated against
+       the closed enum + the workflow's param schema; model output is data, never
+       a plan.
+    3. Context: ``context.build_bundle`` snapshot with provenance, freshness and
+       per-section status.
+    4. Plan: the fixed workflow template with params filled in; levels from the
+       registry (``compile_plan``).
+    5. Permissions/approval: the plan is created through the P9-C runs/executor
+       path; L2 steps stop the run at ``awaiting_approval`` (A-3: the approved
+       stored inputs are what run).
+    6. Execute: through ``policy.invoke_tool`` only (inside the executor).
+    7. Verify and report: ``report_for_run`` lists each step completed/failed/
+       skipped with evidence ids and read-back verify results; the run is
+       ``completed`` only when every mutating step verified.
+
+    Returns a JSON-serialisable dict. ``ok`` means an intent resolved and a run
+    was created; a rejected request (empty text, no match with no provider,
+    rejected model output, unplannable state) returns ``ok=False`` with a
+    structured ``error`` and writes no run.
+    """
+    raw_text = str(text or "").strip()
+    if not raw_text:
+        return {
+            "ok": False,
+            "intent": None,
+            "context": None,
+            "plan": None,
+            "run_id": None,
+            "status": None,
+            "report": None,
+            "approvals_needed": [],
+            "error": {"reason": "empty_request", "detail": "request text is empty"},
+        }
+    try:
+        intent = classify_intent(
+            db, user_id, raw_text, allow_model=allow_model, generator=generator
+        )
+    except IntentRejected as exc:
+        return {
+            "ok": False,
+            "intent": None,
+            "context": None,
+            "plan": None,
+            "run_id": None,
+            "status": None,
+            "report": None,
+            "approvals_needed": [],
+            "error": {
+                "reason": "intent_rejected",
+                "detail": exc.reason,
+                "message": str(exc),
+            },
+        }
+    if intent is None:
+        return {
+            "ok": False,
+            "intent": None,
+            "context": None,
+            "plan": None,
+            "run_id": None,
+            "status": None,
+            "report": None,
+            "approvals_needed": [],
+            "error": {
+                "reason": "no_matching_workflow",
+                "detail": "the deterministic intent table had no match and no model intent is available",
+            },
+        }
+
+    intent_payload = _intent_dict(intent)
+    context_snapshot = build_context_snapshot(db, user_id)
+
+    try:
+        plan = compile_plan(db, user_id, intent.workflow_key, intent.params)
+    except WorkflowPlanError as exc:
+        return {
+            "ok": False,
+            "intent": intent_payload,
+            "context": context_snapshot,
+            "plan": None,
+            "run_id": None,
+            "status": None,
+            "report": None,
+            "approvals_needed": [],
+            "error": {
+                "reason": "planning_failed",
+                "detail": exc.reason,
+                "message": str(exc),
+            },
+        }
+
+    run = start_workflow_run(
+        db,
+        user_id,
+        plan.workflow_key,
+        plan.params,
+        trigger="user",
+        request_text=raw_text,
+        dispatch=dispatch,
+        plan=plan,
+    )
+    report = report_for_run(db, int(run.id), user_id=user_id)
+    return {
+        "ok": True,
+        "intent": intent_payload,
+        "context": context_snapshot,
+        "plan": {
+            "workflow_key": plan.workflow_key,
+            "params": plan.params,
+            "template_version_hash": plan.template_version_hash,
+            "steps": plan.trace(),
+            "approval_tools": list(plan.approval_tools),
+            "has_approval_steps": plan.has_approval_steps,
+        },
+        "run_id": int(run.id),
+        "status": run.status,
+        "report": report,
+        "approvals_needed": report["approvals_needed"] if report else [],
+        "error": None,
+    }
+
+
 __all__ = [
     "DETERMINISTIC_RULES",
     "DeterministicRule",
@@ -528,12 +1000,20 @@ __all__ = [
     "MAX_REQUEST_CHARS",
     "MODEL_INTENT_KEYS",
     "MODEL_INTENT_KIND",
+    "TERMINAL_RUN_STATUSES",
     "WORKFLOW_ENUM",
+    "build_context_snapshot",
     "build_model_prompt",
     "classify_intent",
+    "compile_plan",
+    "compile_replan_draft",
     "match_deterministic",
     "model_intent",
     "normalize_text",
     "parse_model_intent_text",
+    "report_for_run",
+    "run_nl_pipeline",
+    "start_replan_draft_run",
+    "start_workflow_run",
     "validate_model_intent",
 ]

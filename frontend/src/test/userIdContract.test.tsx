@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Projects } from '../pages/Projects';
 import { HabitTracker } from '../pages/HabitTracker';
 import { Goals } from '../pages/Goals';
+import { renderInHub } from './renderInHub';
 import { endpoints } from '../services/api';
 
 // Payload shape for the write calls whose backend contract changed (user_id class and
@@ -52,8 +53,12 @@ describe('HabitTracker create payload', () => {
   });
 
   it('create sends user_id 1', async () => {
+    // The tab loads its own habit list and Overview now (shared cache), and "New Habit" lives in the hub header.
+    vi.spyOn(endpoints.habits, 'list').mockResolvedValue([] as never);
+    vi.spyOn(endpoints.habits, 'today').mockResolvedValue([] as never);
+    vi.spyOn(endpoints.kb.today, 'overview').mockResolvedValue(null as never);
     const create = vi.spyOn(endpoints.habits, 'create').mockResolvedValue({ id: 1 } as never);
-    render(<MemoryRouter><HabitTracker /></MemoryRouter>);
+    renderInHub(<HabitTracker />, { hub: 'habits' });
 
     fireEvent.click((await screen.findAllByRole('button', { name: /New Habit/ }))[0]);
     fireEvent.change(screen.getByPlaceholderText('Habit name'), { target: { value: 'Read' } });

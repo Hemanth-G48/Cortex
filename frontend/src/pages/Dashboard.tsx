@@ -355,10 +355,14 @@ export const Dashboard = () => {
           {/* Exam readiness (DASH-4, P6-INT-1): buckets only; a short notice when it cannot be shown */}
           {readiness.status === 'ok' && readiness.data && <ExamReadinessCard data={readiness.data} />}
           {readiness.status === 'error' && (
-            <p className="md-meta">Exam readiness unavailable. <Button size="sm" variant="ghost" aria-label="Retry exam readiness" onClick={readiness.reload}>Retry</Button></p>
+            <div className="md-card md-notice-card">
+              <p className="md-meta">Exam readiness unavailable. <Button size="sm" variant="ghost" aria-label="Retry exam readiness" onClick={readiness.reload}>Retry</Button></p>
+            </div>
           )}
           {readiness.status === 'empty' && (
-            <p className="md-meta">Exam readiness: not enough observed results yet.</p>
+            <div className="md-card md-notice-card">
+              <p className="md-meta">Exam readiness: not enough observed results yet.</p>
+            </div>
           )}
 
           {/* Daily loop (P6-INT-4): from the My Day payload already loaded here; no extra request */}
@@ -368,6 +372,7 @@ export const Dashboard = () => {
               excludeWeakTopicIds={(weekly.data?.weak_topics ?? []).map((w) => w.topic_id)}
             />
           )}
+          <EnrollmentBadge />
         </div>
 
         <div className="md-col">
@@ -377,7 +382,6 @@ export const Dashboard = () => {
             <RemindersList />
           </section>
           <TodayCaptures />
-          <EnrollmentBadge />
         </div>
       </div>
     </div>

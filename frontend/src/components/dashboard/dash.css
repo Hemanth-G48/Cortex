@@ -40,6 +40,8 @@
 .md-card:hover .md-card-controls, .md-card:focus-within .md-card-controls { opacity: 1; }
 .md-card-foot { margin-top: var(--ds-space-3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .md-card.is-accent { border-inline-start: 3px solid var(--ds-primary); }
+.md-notice-card { padding: var(--ds-space-3) var(--ds-space-4); }
+.md-notice-card > :last-child { margin-bottom: 0; }
 
 /* ── Lists and rows ── */
 .md-list { list-style: none; margin: 0; padding: 0; }

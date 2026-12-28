@@ -28,8 +28,8 @@ describe('nav map', () => {
     for (const r of appRoutes) expect(known.has(r.path), `${r.path} has no section`).toBe(true);
   });
 
-  it('has 59 tabs and views (55 buildable now, 4 planned), unique tab ids per hub, and 45 redirects', () => {
-    // nav-map.json says 57 in its prose; its own tab lists add up to 59 (4 of them planned, no panel yet).
+  it('has 59 tabs and views (57 buildable now, 2 planned), unique tab ids per hub, and 45 redirects', () => {
+    // nav-map.json says 57 in its prose; its own tab lists add up to 59 (2 of them still planned, no panel yet: Settings AI/Appearance; G3 built Automation jobs and agents).
     let n = 0;
     let planned = 0;
     for (const h of HUBS) {
@@ -38,7 +38,7 @@ describe('nav map', () => {
       planned += h.tabs.filter((t) => t.planned).length;
     }
     expect(n).toBe(59);
-    expect(planned).toBe(4);
+    expect(planned).toBe(2); // G3 cleared jobs + agents
     expect(REDIRECTS).toHaveLength(45);
   });
 

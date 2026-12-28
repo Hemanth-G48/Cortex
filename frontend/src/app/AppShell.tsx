@@ -55,7 +55,7 @@ export function AppShell() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       {!bare && <Sidebar />}
       <div className="shell-col">
-        {!bare && <TopBar />}
+        {!bare && <TopBar assistant={<AIChat />} />}
         {!bare && <OfflineBanner />}
         <main id="main-content" tabIndex={-1} className="main-content shell-main">
           <ErrorBoundary resetKey={`${pathname}?${params.get('tab') ?? ''}`} fallback={routeCrashFallback}>
@@ -66,7 +66,6 @@ export function AppShell() {
         </main>
       </div>
       <div role="status" aria-live="polite" className="ds-sr-only" data-testid="route-announcer">{announcement}</div>
-      {!bare && <AIChat />}
       {!bare && <CommandPalette />}
       <Suspense fallback={null}>
         {capture.open && <QuickCapture open kind={capture.kind} onClose={() => setCapture({ open: false })} />}

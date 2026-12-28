@@ -91,22 +91,26 @@ export const PrioritiesSection = ({ limit = 5 }: { limit?: number }) => {
             <div className="md-item-line">
               <span className="md-meta">Why: </span>{item.reason_text}
             </div>
-            <ul className="md-ul">
-              {item.evidence.map((ev) => (
-                <li key={ev.source}>
-                  Evidence: {ev.label}
-                  {ev.as_of ? ` · as of ${ev.as_of.slice(0, 10)}` : ''}
-                  {ev.freshness !== 'fresh' && <span className="md-stale"> ({ev.freshness})</span>}
-                </li>
-              ))}
-            </ul>
-            <div className="md-meta">Expected benefit (estimate): {item.expected_benefit.text}</div>
-            <div className="md-item-meta">
-              <span>≈ {item.estimated_minutes} min</span>
-              {item.deadline && <span>Deadline {item.deadline.slice(0, 10)}</span>}
-              <span>Confidence {pct(item.confidence)}</span>
-              <span>Expires {item.expires_at.slice(0, 10)}</span>
-            </div>
+            {/* Repeated evidence, estimate and confidence lines collapse by default; the reason stays visible. */}
+            <details className="md-more">
+              <summary className="md-more-toggle">Evidence and estimate</summary>
+              <ul className="md-ul">
+                {item.evidence.map((ev) => (
+                  <li key={ev.source}>
+                    Evidence: {ev.label}
+                    {ev.as_of ? ` · as of ${ev.as_of.slice(0, 10)}` : ''}
+                    {ev.freshness !== 'fresh' && <span className="md-stale"> ({ev.freshness})</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="md-meta">Expected benefit (estimate): {item.expected_benefit.text}</div>
+              <div className="md-item-meta">
+                <span>≈ {item.estimated_minutes} min</span>
+                {item.deadline && <span>Deadline {item.deadline.slice(0, 10)}</span>}
+                <span>Confidence {pct(item.confidence)}</span>
+                <span>Expires {item.expires_at.slice(0, 10)}</span>
+              </div>
+            </details>
             <div className="md-item-actions">
               <Button
                 size="sm"

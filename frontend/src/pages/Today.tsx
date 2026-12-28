@@ -378,6 +378,10 @@ export const Today = () => {
               </div>
             )}
           </section>
+
+          {/* ── Learning progress, weak topics and contextual insights (P8-05, P8-06) ── */}
+          <LearningProgressSection next={morning.next_actions} />
+          <InsightsSection />
         </div>
 
         <div className="md-col">
@@ -391,10 +395,7 @@ export const Today = () => {
             excludeDueTopicIds={morning.reviews_due.map((r) => r.topic_id)}
           />
 
-          {/* ── Learning progress, weak topics and contextual insights (P8-05, P8-06) ── */}
-          <LearningProgressSection next={morning.next_actions} />
           <LearningJournalCard today={data.date} />
-          <InsightsSection />
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { endpoints } from '../services/api';
-import { CommandPalette } from '../components/kb/CommandPalette';
+import { CommandPalette } from '../components/layout/CommandPalette';
 
 vi.mock('../services/api', () => {
   const groups = {

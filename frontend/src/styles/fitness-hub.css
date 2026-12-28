@@ -86,7 +86,6 @@
 }
 .fh-muscle-toggle:hover { background: var(--ds-surface-hover); }
 .fh-muscle-svg-wrap { display: block; width: 3.5rem; height: 4.5rem; color: var(--ds-info); }
-.fh-muscle-card.lower .fh-muscle-svg-wrap { color: var(--ds-success); }
 .fh-muscle-svg { width: 100%; height: 100%; }
 .fh-muscle-name { font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); text-align: center; }
 .fh-muscle-meta { display: flex; flex-direction: column; align-items: center; gap: var(--ds-space-1); font-size: var(--ds-text-xs); color: var(--ds-text-secondary); text-align: center; }

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SettingsModal } from '../components/pomodoro/SettingsModal';
 import { ProjectModal } from '../components/vault/ProjectModal';
-import { ScheduleBlockModal } from '../components/schedule/ScheduleBlockModal';
 import { FhCreateModal } from '../components/fitnesshub/FhCreateModals';
 import { FhWeeklySplit } from '../components/fitnesshub/FhWeeklySplit';
 
@@ -26,9 +25,6 @@ const cases: [string, string, (onClose: () => void) => void][] = [
   }],
   ['ProjectModal', 'Add New Project', (onClose) => {
     render(<ProjectModal onClose={onClose} onSaved={() => {}} />);
-  }],
-  ['ScheduleBlockModal', 'Add Block', (onClose) => {
-    render(<ScheduleBlockModal open initial={null} date="2026-12-25" onClose={onClose} onSave={() => {}} />);
   }],
   ['FhCreateModal', 'Add Exercise', (onClose) => {
     render(<FhCreateModal kind="exercise" onClose={onClose} onCreated={() => {}} />);

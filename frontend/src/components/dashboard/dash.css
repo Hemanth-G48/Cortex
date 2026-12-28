@@ -165,8 +165,6 @@ a.md-row:hover .md-row-main { color: var(--ds-primary); }
 .md-save-status { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 
 /* ── Progress bar (value set through a CSS variable: data-driven width) ── */
-.md-progress { height: var(--ds-space-2); border-radius: var(--ds-radius-full); background: var(--ds-surface-active); overflow: hidden; }
-.md-progress > span { display: block; height: 100%; width: var(--md-progress, 0%); background: var(--ds-primary); border-radius: inherit; }
 
 /* ── Mastery map rows ── */
 .md-mastery-actions { align-items: flex-end; margin-top: var(--ds-space-2); }

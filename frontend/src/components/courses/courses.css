@@ -199,4 +199,3 @@ div.crs-tt-event { cursor: default; }
 .crs-info dd { margin: 0; color: var(--ds-text); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-3); align-items: center; }
 .crs-swatch { display: inline-block; width: var(--ds-space-3); height: var(--ds-space-3); border-radius: var(--ds-radius-full); background: var(--crs-accent, var(--ds-border-strong)); border: 1px solid var(--ds-border); }
 .crs-graph { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); overflow: hidden; background: var(--ds-surface); min-width: 0; }
-.crs-pre { white-space: pre-wrap; }

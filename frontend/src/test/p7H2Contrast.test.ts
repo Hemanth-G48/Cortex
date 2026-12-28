@@ -3,30 +3,14 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error the app tsconfig has no Node types; this test only runs under Node.
 import { readFileSync } from 'node:fs';
 import { JOB_TONE, STATUS_TONE } from '../components/kb/library/format';
-import { contrast, designTokens, legacyTokens, readCss } from './cssTokens';
+import { contrast, designTokens, readCss, resolvedTokens } from './cssTokens';
 
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
-// Module-island blocks live in theme.css; the global tokens are light/dark through design/compat.css (Stage B).
-const themeCss = ['../styles/theme.css', '../themes/rpg-theme.css']
-  .map((f) => read(f))
-  .join('\n')
-  .replace(/\/\*[\s\S]*?\*\//g, '');
-
 type Tokens = Record<string, string>;
-const tokenBlocks = [...themeCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-  ([, sel, body]): [string, Tokens] => [
-    sel.split(';').pop()!.trim(),
-    Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])),
-  ],
-);
-const root = legacyTokens('dark');
-// Every theme: light, dark, and each dark module island over the dark root.
+// Stage I: the module islands and the legacy aliases are gone; the two themes are light and dark over --ds-* tokens.
 const themes: [string, Tokens][] = [
-  ['light', legacyTokens('light')],
-  ['dark', root],
-  ...tokenBlocks
-    .filter(([sel, t]) => /^\[data-theme='[\w-]+'\]$/.test(sel) && t['--text-primary'])
-    .map(([sel, t]): [string, Tokens] => [sel, { ...root, ...t }]),
+  ['light', resolvedTokens('light')],
+  ['dark', resolvedTokens('dark')],
 ];
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -55,12 +39,12 @@ const chipRatio = (t: Tokens, text: string, surface: string, tint?: string) => {
   return ratio(hex(resolve(text)), bg);
 };
 
-const SURFACES = ['var(--bg-primary)', 'var(--bg-card)', 'var(--bg-hover)'];
+const SURFACES = ['var(--ds-bg)', 'var(--ds-surface)', 'var(--ds-surface-hover)'];
 const src = (rel: string) => read(rel);
 
 describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () => {
-  it('finds every theme token set', () => {
-    expect(themes.length).toBeGreaterThanOrEqual(6);
+  it('finds both theme token sets', () => {
+    expect(themes.length).toBe(2);
   });
 
   // N-06: pending tag chips (DocumentTagsEditor) and the tag warnings (LibraryModals) used #b45309 (2.75:1).
@@ -69,7 +53,7 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/kb/library/LibraryModals.tsx')).not.toContain('#b45309');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-warning)', s, '#f59e0b22'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // N-01 residual: vault-search source chips (FTS, ...) used #047857 on the #10b98122 tint (2.59:1).
@@ -77,7 +61,7 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/kb/CitationResultCard.tsx')).not.toContain('#047857');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-success)', s, '#10b98122'), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // N-08: the "+ click to add" hint in empty week cells used #505050 on #1e1e1e (2.07:1).
@@ -85,7 +69,7 @@ describe('p7_h2 chip text on tinted fills (WCAG AA 4.5:1 in every theme)', () =>
     expect(src('../components/rpg/WeeklyCalendar.tsx')).not.toContain('#505050');
     for (const [name, t] of themes)
       for (const s of SURFACES)
-        expect(chipRatio(t, 'var(--text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
+        expect(chipRatio(t, 'var(--ds-text-muted)', s), `${name} ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
   // N-07: job and document-status badges (Badge tone="subtle") are text over an opaque tint. Stage B made every tone a theme token,

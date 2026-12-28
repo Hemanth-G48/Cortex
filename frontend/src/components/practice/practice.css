@@ -102,7 +102,6 @@
 .pr-candidate-actions { display: flex; gap: var(--ds-space-2); }
 .pr-answer { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 .pr-file { font: inherit; font-size: var(--ds-text-sm); color: var(--ds-text); }
-.pr-pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .pr-breakdown { grid-template-columns: 1fr auto; } .pr-breakdown .pr-bar { grid-column: 1 / -1; order: 3; } }
 .pr-bullets-block { display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .pr-bullets-block p { margin: 0; }

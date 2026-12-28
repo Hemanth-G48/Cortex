@@ -72,7 +72,6 @@
 .hb-logrow.is-dragging { opacity: 0.4; }
 .hb-logrow.is-over td { box-shadow: inset 0 2px 0 var(--ds-primary); }
 .hb-logrow[draggable='true'] { cursor: grab; }
-.hb-logstate { display: inline-flex; align-items: center; gap: var(--ds-space-1); }
 .hb-logactions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ds-space-1); white-space: nowrap; }
 .hb-hint { margin: 0; padding: var(--ds-space-2) var(--ds-space-4); border-top: 1px solid var(--ds-border); color: var(--ds-text-muted); font-size: var(--ds-text-xs); }
 

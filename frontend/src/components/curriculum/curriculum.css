@@ -7,11 +7,8 @@
 .sj-meta-item { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sj-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .sj-row-end { margin-inline-start: auto; }
-.sj-grow { flex: 1 1 auto; min-width: 0; }
-.sj-link { color: var(--ds-primary); text-decoration: underline; text-underline-offset: 2px; }
 .sj-note { font-size: var(--ds-text-sm); color: var(--ds-text-secondary); }
 .sj-stack { display: flex; flex-direction: column; gap: var(--ds-space-3); min-width: 0; }
-.sj-narrow { max-width: 62rem; }
 
 /* Panels: one surface, one border, no shadow (calm density). */
 .sj-panel {
@@ -34,7 +31,6 @@
 
 /* Vault suggestions */
 .sj-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
-.sj-suggest-label { font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-text-muted); text-transform: uppercase; letter-spacing: var(--ds-tracking-caps); margin-inline-end: var(--ds-space-1); }
 
 /* Catalogue: three columns that read left to right (institution, program, subjects) */
 .sj-cascade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-6); align-items: start; }
@@ -107,14 +103,13 @@ button.sj-card:hover { background: var(--ds-surface-hover); }
 .sj-material-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .sj-material-title { font-size: var(--ds-text-md); font-weight: var(--ds-weight-medium); color: var(--ds-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sj-upload { display: flex; flex-direction: column; gap: var(--ds-space-3); }
-.sj-pager { display: flex; justify-content: center; }
 
 /* Topics (syllabus profile workspace) */
 .sj-topic { display: flex; gap: var(--ds-space-4); align-items: flex-start; justify-content: space-between; padding: var(--ds-space-4); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); min-width: 0; }
 .sj-topic-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--ds-space-3); }
 .sj-topic-side { flex: none; display: flex; flex-direction: column; gap: var(--ds-space-2); align-items: stretch; width: 14rem; }
 .sj-topic-merge { display: flex; gap: var(--ds-space-2); align-items: center; }
-.sj-topic-merge .ds-select-wrap, .sj-topic-merge select { min-width: 0; flex: 1; }
+.sj-topic-merge select { min-width: 0; flex: 1; }
 .sj-outcomes { display: flex; flex-direction: column; gap: var(--ds-space-1); margin: 0; padding: 0; list-style: none; }
 .sj-outcome.is-done .ds-choice-label { color: var(--ds-text-muted); text-decoration: line-through; }
 .sj-add-outcome { display: flex; gap: var(--ds-space-2); align-items: flex-end; flex-wrap: wrap; }

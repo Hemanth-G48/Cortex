@@ -26,7 +26,6 @@
 .st-row-control > .ds-input, .st-row-control > .ds-select { width: 100%; max-width: 22rem; }
 .st-inline { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; }
 .st-muted { color: var(--ds-text-muted); font-size: var(--ds-text-sm); }
-.st-hint { color: var(--ds-text-muted); font-size: var(--ds-text-sm); line-height: var(--ds-leading-snug); max-width: 46rem; }
 .st-status { display: flex; align-items: center; gap: var(--ds-space-2); flex-wrap: wrap; font-size: var(--ds-text-xs); color: var(--ds-text-muted); }
 .st-status.is-pending { color: var(--ds-warning); }
 .st-status .st-unsaved { color: var(--ds-warning); font-weight: var(--ds-weight-medium); }

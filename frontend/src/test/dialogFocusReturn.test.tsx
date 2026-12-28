@@ -80,11 +80,11 @@ describe('dialog focus return', () => {
 
   it('ShortcutModal: Escape closes it and returns focus to the trigger', async () => {
     render(<Harness>{(close) => <ShortcutModal open onClose={close} />}</Harness>);
-    const { trigger, dialog } = openFromTrigger('⌨️ Keyboard Shortcuts');
+    const { trigger, dialog } = openFromTrigger('Keyboard shortcuts');
     await dialog;
     // Focus is inside the dialog when Escape is pressed (the close control).
     screen.getByRole('button', { name: 'Close' }).focus();
-    await closeWithEscape('⌨️ Keyboard Shortcuts');
+    await closeWithEscape('Keyboard shortcuts');
     expect(trigger).toHaveFocus();
   });
 

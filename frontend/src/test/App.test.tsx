@@ -8,9 +8,9 @@ describe('App', () => {
     expect(container.querySelector('.app-shell')).toBeInTheDocument();
   });
 
-  it('renders sidebar with Student OS logo', () => {
+  it('renders the sidebar with the Cortex brand', () => {
     render(<App />);
-    expect(screen.getByText('🎓 Student OS')).toBeInTheDocument();
+    expect(screen.getByText('Cortex')).toBeInTheDocument();
   });
 
   it('renders at least one navigation link', () => {

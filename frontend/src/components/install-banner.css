@@ -1,0 +1,20 @@
+/* Install prompt bar (C2). Tokens only. */
+.install-banner {
+  position: fixed;
+  bottom: var(--ds-space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--ds-z-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  max-width: min(26rem, 92vw);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background: var(--ds-surface-raised);
+  border: 1px solid var(--ds-primary);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-lg);
+}
+.install-banner-icon { flex-shrink: 0; color: var(--ds-primary); }
+.install-banner-text { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: var(--ds-text-sm); }
+.install-banner-text span { color: var(--ds-text-secondary); font-size: var(--ds-text-xs); }

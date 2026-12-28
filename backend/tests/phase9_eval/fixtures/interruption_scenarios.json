@@ -1,0 +1,13 @@
+{
+  "_note": "Gate 5 interruption matrix (P9-09): kill the worker after EVERY step index of EVERY workflow, recover on startup (expired lease), resume as the user and compare the resumed final state with the uninterrupted baseline. Two crash windows per step index: mid-step (step left running) and right after the step committed. Labels proposals pending owner confirmation (decision 13).",
+  "crash_points": ["step_running", "after_step"],
+  "workflow_variant": 0,
+  "workflows": [
+    "daily_startup",
+    "missed_task_recovery",
+    "adaptive_study_planning",
+    "exam_preparation",
+    "weekly_review",
+    "second_brain_research"
+  ]
+}

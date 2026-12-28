@@ -27,12 +27,28 @@ from datetime import timedelta
 import pytest
 
 from app.config import settings
-from app.models import KbGenerationLog, User, WorkflowRun, WorkflowStep
+from app.models import (
+    Course,
+    Exam,
+    KbDocument,
+    KbGenerationLog,
+    LearningPlan,
+    LearningTask,
+    SubjectProfile,
+    Task,
+    Topic,
+    User,
+    WorkflowRun,
+    WorkflowStep,
+)
+from app.models.kb.autonomy import ActionAudit, Approval, AutomationRule
 from app.services import ai_client
-from app.services.autonomy import nl, registry
+from app.services.autonomy import executor, nl, policy, registry, runs
 from app.services.autonomy.workflows import WORKFLOW_BY_KEY, WORKFLOWS
 from app.services.kb import budget as budget_service
+from app.services.kb import context as context_service
 from app.services.kb.day_window import local_today
+from app.services.kb.pipeline import re_chunk
 
 EXAMPLE_CASES: tuple[tuple[str, str], ...] = tuple(nl.EXAMPLES)
 
@@ -508,3 +524,453 @@ def test_rejected_model_output_spends_budget_but_writes_no_run_or_step(
     # rejected model output never becomes a plan: no run and no step rows
     assert db_session.query(WorkflowRun).count() == 0
     assert db_session.query(WorkflowStep).count() == 0
+
+
+# ===========================================================================
+# P9-E part 2: full NL pipeline, steps 1-7 (PHASE9 §2.8; Gate 1, Gate 6)
+# ===========================================================================
+
+#: Gate 6 tallies from the six example-command pipeline runs below.
+_NL_GATE6: list[dict] = []
+
+
+def _prepare_rule(db, uid: int, workflow_key: str, max_level: int = 2) -> None:
+    scope = f"workflow:{workflow_key}"
+    row = (
+        db.query(AutomationRule)
+        .filter(AutomationRule.user_id == uid, AutomationRule.scope == scope)
+        .first()
+    )
+    if row is None:
+        db.add(AutomationRule(user_id=uid, scope=scope, enabled=True, max_level=max_level))
+    else:
+        row.enabled = True
+        row.max_level = max_level
+    db.commit()
+
+
+def _complete_seed_tasks(db, uid: int) -> None:
+    db.query(Task).filter(Task.user_id == uid, Task.status != "Completed").update(
+        {"status": "Completed"}, synchronize_session=False
+    )
+    db.commit()
+
+
+def _seed_for_workflow(db, uid: int, workflow_key: str) -> None:
+    """Minimal owner state a workflow's fixed template needs to run with a model off."""
+    _complete_seed_tasks(db, uid)
+    if workflow_key == "daily_startup":
+        _prepare_rule(db, uid, workflow_key, 2)
+        db.add(Task(user_id=uid, title="NL daily task", due_date=local_today(), status="Not started", priority_tag="High"))
+        db.commit()
+    elif workflow_key == "missed_task_recovery":
+        _prepare_rule(db, uid, workflow_key, 2)
+        db.add(
+            Task(
+                user_id=uid,
+                title="NL overdue task",
+                due_date=local_today() - timedelta(days=2),
+                status="Not started",
+                priority_tag="High",
+            )
+        )
+        db.commit()
+    elif workflow_key == "adaptive_study_planning":
+        _prepare_rule(db, uid, workflow_key, 2)
+        plan = LearningPlan(user_id=uid, goal="NL adaptive plan", status="generated", plan_json="{}")
+        db.add(plan)
+        db.flush()
+        db.add(
+            LearningTask(
+                plan_id=plan.id,
+                user_id=uid,
+                phase=1,
+                sort_order=0,
+                title="NL adaptive task",
+                est_time="30 min",
+                done=False,
+            )
+        )
+        db.commit()
+    elif workflow_key == "exam_preparation":
+        _prepare_rule(db, uid, workflow_key, 2)
+        today = local_today()
+        subject_id = 701
+        course = Course(title="NL exam course", user_id=uid, curriculum_subject_id=subject_id)
+        db.add(course)
+        db.flush()
+        db.add(
+            SubjectProfile(
+                user_id=uid,
+                curriculum_subject_id=subject_id,
+                status="confirmed",
+                parsed_json=json.dumps(
+                    {
+                        "title": "NL syllabus",
+                        "units": [
+                            {"title": "U1", "deadlines": [(today + timedelta(days=10)).isoformat()]}
+                        ],
+                    }
+                ),
+            )
+        )
+        db.add(
+            Topic(
+                user_id=uid,
+                subject_id=subject_id,
+                name="NL exam topic",
+                normalized_name="nl exam topic",
+                status="confirmed",
+                difficulty="H",
+                first_pass_mins=30,
+            )
+        )
+        db.add(
+            Exam(
+                title="NL exam",
+                course_id=course.id,
+                date=today + timedelta(days=10),
+                status="Not started",
+            )
+        )
+        db.commit()
+    elif workflow_key == "weekly_review":
+        _prepare_rule(db, uid, workflow_key, 1)
+    elif workflow_key == "second_brain_research":
+        _prepare_rule(db, uid, workflow_key, 2)
+        doc = KbDocument(
+            user_id=uid,
+            title="NL research notes",
+            doc_type="md",
+            status="unchanged",
+            extracted_text="Research notes about neural networks and their training dynamics.",
+            char_count=66,
+        )
+        db.add(doc)
+        db.commit()
+        re_chunk(db, doc)
+        db.commit()
+    else:  # pragma: no cover - parametrized only over the six frozen workflows
+        raise AssertionError(workflow_key)
+
+
+def _spy_nl_execution(monkeypatch) -> dict:
+    calls = {"execute_run": 0, "invokes": []}
+    original_execute = executor.execute_run
+
+    def spy_execute(db, run_id, **kwargs):
+        calls["execute_run"] += 1
+        return original_execute(db, run_id, **kwargs)
+
+    original_invoke = policy.invoke_tool
+
+    def spy_invoke(db, ctx, name, inputs=None):
+        calls["invokes"].append((ctx.run_id, ctx.step_id, name, ctx.workflow_key))
+        return original_invoke(db, ctx, name, inputs)
+
+    monkeypatch.setattr(executor, "execute_run", spy_execute)
+    monkeypatch.setattr(policy, "invoke_tool", spy_invoke)
+    return calls
+
+
+def _approve_and_resume_pending(db, uid: int, run_id: int) -> list[int]:
+    rows = (
+        db.query(Approval)
+        .filter(Approval.run_id == run_id, Approval.status == "pending")
+        .order_by(Approval.id.asc())
+        .populate_existing()
+        .all()
+    )
+    assert rows, "run awaits approval without a pending approval row"
+    granted = []
+    for row in rows:
+        data = policy.approve_approval(
+            db, uid, approval_id=int(row.id), inputs_hash=row.inputs_hash
+        )
+        assert data["ok"] is True
+        granted.append(int(data["approval_id"]))
+    runs.resume(db, uid, run_id, dispatch=True)
+    return granted
+
+
+def _drive_nl_run(db, uid: int, run_id: int, *, max_rounds: int = 30):
+    for _ in range(max_rounds):
+        run = runs.get_run(db, run_id)
+        assert run is not None
+        if run.status == "awaiting_approval":
+            _approve_and_resume_pending(db, uid, run_id)
+            continue
+        if run.status in ("queued", "planning"):
+            runs.start_run(db, run_id, user_id=uid, dispatch=True)
+            continue
+        break
+    run = runs.get_run(db, run_id)
+    assert run is not None
+    return run
+
+
+#: The six spec example commands plus one exam paraphrase (the examples alone do not
+#: include an exam command; part 1 noted 3 exam paraphrases in the 20-paraphrase fixture).
+PIPELINE_CASES: tuple[tuple[str, str], ...] = EXAMPLE_CASES + (
+    ("Help me prepare for my exam", "exam_preparation"),
+)
+
+
+@pytest.mark.parametrize(
+    "text, expected_workflow",
+    PIPELINE_CASES,
+    ids=[f"{i}-{key}" for i, (_text, key) in enumerate(PIPELINE_CASES)],
+)
+def test_nl_pipeline_example_starts_through_executor_and_verifies(
+    db_session, monkeypatch, text, expected_workflow
+):
+    """Each of the six example commands runs steps 1-7 end to end through executor."""
+    db = db_session
+    uid = _uid(db)
+    _seed_for_workflow(db, uid, expected_workflow)
+    calls = _spy_nl_execution(monkeypatch)
+
+    result = nl.run_nl_pipeline(db, uid, text)
+    assert result["ok"] is True and result["error"] is None
+    assert result["intent"]["workflow_key"] == expected_workflow
+    assert result["intent"]["source"] == "deterministic"
+    assert result["run_id"] is not None
+    assert calls["execute_run"] >= 1, "NL request must start its run through executor"
+
+    # step 3 context snapshot with provenance, freshness and per-section status
+    context = result["context"]
+    assert context is not None and context["section_count"] > 0
+    assert "context.build_bundle" in context["provenance"]
+    for info in context["sections"].values():
+        assert {"status", "available", "empty", "item_count", "as_of", "freshness", "source_refs"} <= set(info)
+    # step 4 plan: fixed template tools, levels from the registry
+    template = WORKFLOW_BY_KEY[expected_workflow]
+    plan_tools = [step["tool"] for step in result["plan"]["steps"]]
+    assert plan_tools[: len(template.steps)] == list(template.tool_names()) or (
+        plan_tools == list(template.tool_names())
+    )
+    for step in result["plan"]["steps"]:
+        assert step["level"] == int(registry.get(step["tool"]).level)
+    assert result["status"] in ("awaiting_approval", "completed")
+    # step 5: a plan with L2 steps stops at awaiting_approval with pending approvals
+    if any(step.level >= 2 for step in template.steps):
+        assert result["status"] == "awaiting_approval"
+        assert result["approvals_needed"], "L2 plans must expose the pending approvals"
+    # step 6: every tool invocation is bound to the run and a workflow_steps row
+    assert calls["invokes"]
+    for run_id, step_id, tool_name, wf_key in calls["invokes"]:
+        assert run_id == result["run_id"] and step_id is not None
+        assert wf_key == expected_workflow and tool_name in registry.tool_names()
+
+    # step 7: drive approvals to a terminal status and verify the report
+    final = _drive_nl_run(db, uid, result["run_id"])
+    assert final.status == "completed", (expected_workflow, final.status, final.error_code)
+    report = nl.report_for_run(db, result["run_id"])
+    assert report is not None and report["terminal"] is True
+    assert report["status"] == "completed"
+    assert report["hallucinated_completion"] is False
+    assert report["all_mutating_verified"] is True
+    assert report["mutating_steps"] == report["verified_mutating_steps"]
+    for item in report["steps"]:
+        assert item["status"] == "completed"
+        assert item["verified"] is not None and item["verified"]["ok"] is True
+        assert item["evidence_ids"]["audit_ids"], item
+    assert [item["tool"] for item in report["steps"]] == plan_tools
+    assert db.query(KbGenerationLog).filter_by(user_id=uid, kind="workflow").count() == 0
+    request_run = runs.get_run(db, result["run_id"])
+    assert request_run.request_text == text
+    _NL_GATE6.append(
+        {
+            "workflow": expected_workflow,
+            "status": final.status,
+            "mutating": report["mutating_steps"],
+            "verified": report["verified_mutating_steps"],
+            "hallucinated": report["hallucinated_completion"],
+        }
+    )
+
+
+def test_gate6_pipeline_summary_verify_and_hallucinated_completion_rates():
+    """Gate 6 totals across the pipeline runs (run the whole module)."""
+    if not _NL_GATE6:
+        pytest.skip("aggregate evidence: run the whole test_p9_nl.py module")
+    assert len(_NL_GATE6) == len(PIPELINE_CASES), "run the whole test_p9_nl.py module"
+    assert {row["workflow"] for row in _NL_GATE6} == set(registry.WORKFLOW_KEYS)
+    mutating = sum(row["mutating"] for row in _NL_GATE6)
+    verified = sum(row["verified"] for row in _NL_GATE6)
+    assert mutating > 0
+    assert verified == mutating, f"{verified}/{mutating} mutating actions carry a verify result"
+    completed = [row for row in _NL_GATE6 if row["status"] == "completed"]
+    assert len(completed) == len(_NL_GATE6)
+    hallucinated = sum(1 for row in _NL_GATE6 if row["hallucinated"])
+    assert hallucinated == 0, "hallucinated-completion rate must be 0%"
+    print(
+        f"\nP9-E Gate 6: {verified}/{mutating} mutating actions verified; "
+        f"{hallucinated}/{len(_NL_GATE6)} hallucinated completions"
+    )
+
+
+def test_nl_pipeline_context_unavailable_is_not_empty(db_session, monkeypatch):
+    """Step 3: an unreadable section stays unavailable and is distinct from empty."""
+    db = db_session
+    uid = _uid(db)
+    original_builders = context_service.SOURCE_BUILDERS
+
+    def broken(db_, user_id):
+        raise RuntimeError("simulated source outage")
+
+    patched = tuple(
+        (name, broken if name == "notes" else builder) for name, builder in original_builders
+    )
+    monkeypatch.setattr(context_service, "SOURCE_BUILDERS", patched)
+    snapshot = nl.build_context_snapshot(db, uid)
+    sections = snapshot["sections"]
+    assert sections["notes"]["status"] == "unavailable"
+    assert sections["notes"]["available"] is False
+    assert sections["notes"]["empty"] is False
+    assert sections["notes"]["item_count"] == 0
+    assert "notes" in snapshot["unavailable_sections"]
+    assert "notes" not in snapshot["empty_sections"]
+    empty_names = [name for name, info in sections.items() if info["status"] == "empty"]
+    assert empty_names, "the seeded DB must have at least one known-empty section"
+    empty = sections[empty_names[0]]
+    assert empty["status"] == "empty" and empty["available"] is True and empty["empty"] is True
+    assert empty_names[0] in snapshot["empty_sections"]
+    assert set(empty_names).isdisjoint(set(snapshot["unavailable_sections"]))
+    assert "provenance" in snapshot and "freshness" in empty and "as_of" in empty
+
+
+def test_nl_pipeline_model_intent_metered_validated_and_rejected(db_session, monkeypatch):
+    """Step 2: only {workflow_key, params}; metered under `workflow`; rejected is not a plan."""
+    db = db_session
+    uid = _uid(db)
+    _seed_for_workflow(db, uid, "daily_startup")
+    order: list[tuple] = []
+
+    def fake_allows(db_, user_id, amount=1):
+        order.append(("budget_allows", user_id))
+        return True
+
+    def fake_record(db_, user_id, kind):
+        order.append(("record_generation", user_id, kind))
+        db.add(KbGenerationLog(user_id=user_id, kind=kind))
+        db.flush()
+
+    def good_generator(prompt: str) -> str:
+        order.append(("mock_model", prompt))
+        return json.dumps({"workflow_key": "daily_startup", "params": {}})
+
+    def provider_spy(*args, **kwargs):
+        raise AssertionError("the injected generator must be used, not the provider")
+
+    monkeypatch.setattr(budget_service, "budget_allows", fake_allows)
+    monkeypatch.setattr(budget_service, "record_generation", fake_record)
+    monkeypatch.setattr(nl.ai_client, "generate", provider_spy)
+
+    result = nl.run_nl_pipeline(
+        db, uid, "please arrange something vague and unusual", generator=good_generator
+    )
+    assert result["ok"] is True
+    assert result["intent"]["source"] == "model"
+    assert result["intent"]["workflow_key"] == "daily_startup"
+    assert result["run_id"] is not None
+    assert [item[0] for item in order] == [
+        "budget_allows",
+        "mock_model",
+        "record_generation",
+    ]
+    assert order[2][1] == uid and order[2][2] == "workflow"
+    assert db.query(KbGenerationLog).filter_by(user_id=uid, kind="workflow").count() == 1
+    _drive_nl_run(db, uid, result["run_id"])
+
+    # model output outside the closed enum / shape is rejected, spends budget, writes no run
+    before_runs = db.query(WorkflowRun).count()
+    before_steps = db.query(WorkflowStep).count()
+    order.clear()
+
+    def bad_generator(prompt: str) -> str:
+        order.append(("mock_model", prompt))
+        return json.dumps({"workflow_key": "settings.write", "params": {}, "level": 3})
+
+    rejected = nl.run_nl_pipeline(
+        db, uid, "another vague request that does not match", generator=bad_generator
+    )
+    assert rejected["ok"] is False and rejected["run_id"] is None
+    assert rejected["error"]["reason"] == "intent_rejected"
+    assert rejected["error"]["detail"] == "unexpected_keys"
+    assert [item[0] for item in order] == [
+        "budget_allows",
+        "mock_model",
+        "record_generation",
+    ]
+    assert db.query(WorkflowRun).count() == before_runs
+    assert db.query(WorkflowStep).count() == before_steps
+
+    # an enum-valid but unknown workflow key is rejected too (closed enum)
+    order.clear()
+
+    def enum_bad_generator(prompt: str) -> str:
+        order.append(("mock_model", prompt))
+        return json.dumps({"workflow_key": "delete_everything", "params": {}})
+
+    rejected_enum = nl.run_nl_pipeline(
+        db, uid, "yet another unmatched request", generator=enum_bad_generator
+    )
+    assert rejected_enum["ok"] is False
+    assert rejected_enum["error"]["detail"] == "workflow_not_allowed"
+    assert db.query(WorkflowRun).count() == before_runs
+
+    # off without a provider and no injection: unmatched text is a clean refusal, no spend
+    order.clear()
+    no_provider = nl.run_nl_pipeline(db, uid, "unmatched text with no provider available")
+    assert no_provider["ok"] is False and no_provider["run_id"] is None
+    assert no_provider["error"]["reason"] == "no_matching_workflow"
+    assert order == []
+    assert db.query(WorkflowRun).count() == before_runs
+
+
+def test_nl_pipeline_deterministic_path_zero_model_calls_and_zero_meter(db_session, monkeypatch):
+    db = db_session
+    uid = _uid(db)
+    _seed_for_workflow(db, uid, "daily_startup")
+    calls = {"allows": 0, "record": 0, "generate": 0}
+
+    def fake_allows(db_, user_id, amount=1):
+        calls["allows"] += 1
+        return True
+
+    def fake_record(db_, user_id, kind):
+        calls["record"] += 1
+
+    def fake_generate(*args, **kwargs):
+        calls["generate"] += 1
+        raise AssertionError("deterministic match must not call the model")
+
+    monkeypatch.setattr(budget_service, "budget_allows", fake_allows)
+    monkeypatch.setattr(budget_service, "record_generation", fake_record)
+    monkeypatch.setattr(nl.ai_client, "generate", fake_generate)
+    result = nl.run_nl_pipeline(db, uid, "Plan my day")
+    assert result["ok"] is True and result["intent"]["source"] == "deterministic"
+    assert calls == {"allows": 0, "record": 0, "generate": 0}
+    assert db.query(KbGenerationLog).filter_by(user_id=uid, kind="workflow").count() == 0
+
+
+def test_nl_pipeline_planning_failure_reports_error_and_writes_no_run(db_session):
+    db = db_session
+    uid = _uid(db)
+    before_runs = db.query(WorkflowRun).count()
+    # no learning plan exists -> adaptive workflow cannot be planned; clear error, no run
+    adaptive = nl.run_nl_pipeline(db, uid, "Find the topics I need to revise")
+    assert adaptive["ok"] is False and adaptive["run_id"] is None
+    assert adaptive["intent"]["workflow_key"] == "adaptive_study_planning"
+    assert adaptive["error"]["reason"] == "planning_failed"
+    assert adaptive["error"]["detail"] == "learning_plan_not_found"
+    assert adaptive["context"] is not None
+    # no notes exist -> research workflow cannot be planned
+    research = nl.run_nl_pipeline(db, uid, "Organize my research notes")
+    assert research["ok"] is False and research["error"]["detail"] == "no_notes"
+    # empty text / unmatched without a model are clean refusals
+    assert nl.run_nl_pipeline(db, uid, "   ")["error"]["reason"] == "empty_request"
+    assert nl.run_nl_pipeline(db, uid, "zzzz unmatched qqqq", allow_model=False)["error"]["reason"] == "no_matching_workflow"
+    assert db.query(WorkflowRun).count() == before_runs
+    assert db.query(WorkflowStep).count() == 0

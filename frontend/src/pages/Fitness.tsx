@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, IconButton, SectionHeader, Skeleton, StatCard, Table, type Column } from '../design/ui';
-import { Minus, Plus } from '../design/icons';
+import { Button, IconButton, SectionHeader, Skeleton, StatCard, Table, useConfirm, type Column } from '../design/ui';
+import { Minus, Plus, Trash2 } from '../design/icons';
 import { PageState } from '../app/PageState';
 import { usePageActions } from '../app/pageContext';
 import { useMutation } from '../data/useMutation';
@@ -11,11 +11,17 @@ import { FitnessViewSwitch } from '../components/fitnesshub/FitnessViewSwitch';
 import { LogWorkoutDialog, NewGoalDialog } from '../components/fitnesshub/WorkoutDialogs';
 import '../styles/fitness-hub.css';
 
-const columns: Column<Workout>[] = [
+const columnsFor = (onDelete: (w: Workout) => void): Column<Workout>[] => [
   { id: 'date', header: 'Date', cell: (w) => w.date },
   { id: 'type', header: 'Type', cell: (w) => w.type },
   { id: 'duration', header: 'Duration', numeric: true, cell: (w) => `${w.duration_minutes} min` },
   { id: 'calories', header: 'Calories', numeric: true, cell: (w) => w.calories ?? '—' },
+  {
+    id: 'actions',
+    header: <span className="ds-sr-only">Actions</span>,
+    align: 'end',
+    cell: (w) => <IconButton size="sm" aria-label={`Delete ${w.type} workout on ${w.date}`} onClick={() => onDelete(w)}><Trash2 size={14} /></IconButton>,
+  },
 ];
 
 const GoalCard = ({ goal, onStep }: { goal: FitnessGoal; onStep: (g: FitnessGoal, next: number) => void }) => {
@@ -41,6 +47,18 @@ export const Fitness = () => {
   const workouts = useWorkouts();
   const goals = useFitnessGoals();
   const [dialog, setDialog] = useState<'workout' | 'goal' | null>(null);
+  const confirm = useConfirm();
+  // The API has no workout update (CR-H2-3), so there is no Edit; delete is confirmed and can be undone by logging it again.
+  const remove = useMutation((w: Workout) => endpoints.fitness.deleteWorkout(w.id), {
+    invalidate: [['fitness']],
+    success: (_r, w) => `Deleted the ${w.type} workout`,
+    error: "Couldn't delete the workout",
+    undo: (_r, w) => endpoints.fitness.createWorkout({ date: w.date, type: w.type, duration_minutes: w.duration_minutes, calories: w.calories }),
+  });
+  const askDelete = async (w: Workout) => {
+    const ok = await confirm({ title: `Delete the ${w.type} workout?`, message: `The ${w.date} entry leaves your history and totals. You can undo right after.`, confirmLabel: 'Delete', tone: 'danger' });
+    if (ok) void remove.mutate(w);
+  };
 
   usePageActions(
     <>
@@ -97,7 +115,7 @@ export const Fitness = () => {
           isEmpty={(w) => w.length === 0}
           empty={{ title: 'No workouts yet', description: 'Log your first workout to start tracking.', action: <Button variant="primary" onClick={() => setDialog('workout')}>Log workout</Button> }}
         >
-          {(list) => <div className="fh-panel fh-flush"><Table caption="Workout history" columns={columns} rows={list} rowKey={(w) => w.id} /></div>}
+          {(list) => <div className="fh-panel fh-flush"><Table caption="Workout history" columns={columnsFor((w) => void askDelete(w))} rows={list} rowKey={(w) => w.id} /></div>}
         </PageState>
       </section>
       {dialog === 'workout' && <LogWorkoutDialog onClose={() => setDialog(null)} />}

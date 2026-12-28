@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { LeaveGuard } from '../../app/LeaveGuard';
 import { Button, SectionHeader } from '../../design/ui';
 import { TriangleAlert } from '../../design/icons';
 import './settings-ui.css';
@@ -58,18 +59,6 @@ export const Segmented = <T extends string>({ label, value, options, onChange, d
   </div>
 );
 
-/**
- * Warn before the tab or window is closed while a form holds unsaved edits.
- * shortcut: the app uses BrowserRouter (no data router), so in-app navigation cannot be blocked from a page; see CR-H1-1.
- */
-function useUnsavedGuard(dirty: boolean): void {
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-}
 
 /** Sticky save bar: only visible while there is something to save. The warning icon plus text carries the state, not colour alone. */
 export const SaveBar = ({ dirty, saving, onSave, onDiscard, saveLabel = 'Save changes', message = 'You have unsaved changes' }: {
@@ -80,10 +69,10 @@ export const SaveBar = ({ dirty, saving, onSave, onDiscard, saveLabel = 'Save ch
   saveLabel?: string;
   message?: string;
 }) => {
-  useUnsavedGuard(dirty);
   if (!dirty) return null;
   return (
     <div className="st-savebar" role="region" aria-label="Unsaved changes">
+      <LeaveGuard when />
       <span className="st-savebar-msg"><TriangleAlert size={16} aria-hidden="true" />{message}</span>
       <Button variant="ghost" onClick={onDiscard} disabled={saving}>Discard</Button>
       <Button variant="primary" loading={saving} onClick={onSave}>{saveLabel}</Button>

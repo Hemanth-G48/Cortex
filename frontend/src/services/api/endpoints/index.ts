@@ -369,6 +369,7 @@ export const endpoints = {
   fitness: {
     workouts: () => api.get<Workout[]>('/workouts'),
     createWorkout: (d: Partial<Workout>) => api.post<Workout>('/workouts', { ...d, user_id: 1 }),
+    deleteWorkout: (id: number) => api.del<{ ok: boolean }>(`/workouts/${id}`),
     // Per-day Weekly-Split actuals (defect #84).
     weekActuals: (weekStart?: string) =>
       api.get<WeekActualsResponse>(`/fitness/week-actuals${weekStart ? `?week_start=${weekStart}` : ''}`),

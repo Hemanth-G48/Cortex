@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { LeaveGuard } from '../app/LeaveGuard';
 import { Link } from 'react-router-dom';
 import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
@@ -57,14 +58,6 @@ export const StudyPlans = () => {
   const active = list.find((p) => p.id === selectedId) ?? recommendedPlan ?? list[0] ?? null;
   const dirty = !!(draft && active && isDirty(draft, active));
 
-  // A draft that would be lost on reload or tab close. (Switching plans asks through ConfirmDialog below;
-  // switching hub tabs cannot be intercepted with BrowserRouter: see CR-E4-1.)
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
 
   const generate = useMutation(
     async ({ subject, examDate }: GenerateValues): Promise<Generated> => {
@@ -156,6 +149,7 @@ export const StudyPlans = () => {
 
   return (
     <div className="sp">
+      <LeaveGuard when={dirty} />
       <div className="sp-topline">
         <p className="sp-status" role="status">
           {aiChecking

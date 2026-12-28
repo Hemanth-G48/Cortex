@@ -109,7 +109,7 @@ export const Breadcrumb = ({ items, className }: { items: BreadcrumbItem[]; clas
             </li>
             {!last && (
               <li aria-hidden="true" className="ds-breadcrumb-sep">
-                <ChevronRight size={12} />
+                <ChevronRight size={12} aria-hidden="true" />
               </li>
             )}
           </Fragment>

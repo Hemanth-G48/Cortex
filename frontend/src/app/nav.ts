@@ -190,8 +190,8 @@ export const HUBS: NavHub[] = [
     id: 'automation', path: '/workflows', label: 'Automation', section: 'automation', owner: 'G3',
     tabs: [
       { id: 'health', label: 'Data health', legacyPaths: [] },
-      { id: 'jobs', label: 'Auto-run jobs', legacyPaths: [], planned: true },
-      { id: 'agents', label: 'Agent runs', legacyPaths: [], planned: true },
+      { id: 'jobs', label: 'Auto-run jobs', legacyPaths: [] },
+      { id: 'agents', label: 'Agent runs', legacyPaths: [] },
     ],
   },
   {

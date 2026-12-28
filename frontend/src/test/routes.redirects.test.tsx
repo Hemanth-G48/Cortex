@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, matchRoutes, useLocation } from 'react-router-dom';
 import type { ContextType } from 'react';
-import { NavLinks } from '../components/widgets/NavLinks';
+import { Sidebar } from '../components/layout/Sidebar';
+import { buildCommands } from '../app/commands';
 import ProfileContext from '../context/ProfileContext';
 import { NotFound } from '../app/NotFound';
 import { RedirectToTab } from '../app/RedirectToTab';
@@ -74,20 +75,28 @@ describe('routes: old URLs keep working', () => {
     expect(hubRoots.length + details.length + redirected.length + 1).toBe(71); // + /complete-profile
   });
 
-  it('each of the 61 old sidebar links resolves', () => {
+  // The old sidebar listed 61 pages; the new one lists the 20 hubs and the palette reaches every tab. Every URL
+  // either of them can produce must land on a registered route (the 61 old paths are walked above).
+  it('every sidebar hub link and every palette command resolves', () => {
     const profile = { profile: { is_admin: true }, loading: false, refresh: async () => {} } as unknown as ContextType<typeof ProfileContext>;
     const { container, unmount } = render(
       <ProfileContext.Provider value={profile}>
-        <MemoryRouter><NavLinks /></MemoryRouter>
+        <MemoryRouter><Sidebar /></MemoryRouter>
       </ProfileContext.Provider>,
     );
-    const hrefs = Array.from(container.querySelectorAll<HTMLAnchorElement>('a.sidebar-link')).map((a) => a.getAttribute('href') ?? '');
+    const hrefs = Array.from(container.querySelectorAll<HTMLAnchorElement>('a.shell-sb-link')).map((a) => a.getAttribute('href') ?? '');
     unmount();
-    expect(hrefs).toHaveLength(61);
-    for (const href of hrefs) {
-      const redirect = REDIRECTS.find((r) => r.from === href);
-      const target = redirect ? walk(href).split('?')[0] : href;
-      expect(registered(target), `sidebar link ${href} leads nowhere`).toBe(true);
+    expect(hrefs).toHaveLength(HUBS.length);
+    const palette = buildCommands({ isAdmin: true, dev: true })
+      .filter((c) => c.id.startsWith('go:'))
+      .map((c) => c.hint ?? '');
+    expect(palette.length).toBeGreaterThan(HUBS.length);
+    for (const href of [...hrefs, ...palette]) {
+      const pathname = href.split('?')[0];
+      expect(registered(pathname), `link ${href} leads nowhere`).toBe(true);
+      const hub = HUBS.find((h) => h.path === pathname);
+      const tab = new URLSearchParams(href.split('?')[1] ?? '').get('tab');
+      if (hub && tab) expect(hub.tabs.some((t) => t.id === tab), `${href}: unknown tab`).toBe(true);
     }
   });
 

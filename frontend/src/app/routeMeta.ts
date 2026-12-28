@@ -26,3 +26,16 @@ export function titleParts(pathname: string, search: string): string[] {
 }
 
 export const documentTitle = (parts: string[]): string => [...parts, PRODUCT].join(' · ');
+
+/** The sidebar entry a location belongs to: a hub root (`exact`) or one of its detail pages (`/courses/3`). */
+export function activeHub(pathname: string): { hub: NavHub; exact: boolean } | null {
+  const hub = HUB_BY_PATH[pathname];
+  if (hub) return { hub, exact: true };
+  for (const d of DETAIL_ROUTES) {
+    if (matchPath({ path: d.path, end: true }, pathname)) {
+      const parent = HUB_BY_ID[d.hub];
+      return parent ? { hub: parent, exact: false } : null;
+    }
+  }
+  return null;
+}

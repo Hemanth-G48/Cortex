@@ -1,162 +1,180 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, DateInput, Dialog, Field, Input, Select, Tabs, Textarea, cx } from '../design/ui';
+import { emit } from '../data/events';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { useProfile } from '../hooks/useProfile';
 import { endpoints } from '../services/api';
-import type { Course } from '../services/api';
+import { localIso } from '../utils/localDate';
+import { PRIORITIES } from './taskmanager/taskUtils';
+import './quick-capture.css';
+
+export type CaptureKind = 'task' | 'assignment' | 'note';
 
 interface Props {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  kind?: CaptureKind;
+  onClose: () => void;
 }
 
-// Audit fix: the previous HIGH/MEDIUM/LOW row was decorative — the
-// Assignment model has no priority field, the selection was silently
-// discarded, and every choice mapped to the same hardcoded 'Not started'
-// status. It has been removed rather than pretending to configure something.
-// Priority remains where it is real: the Tasks list stores priority_tag.
+const KINDS = [
+  { id: 'task', label: 'Task' },
+  { id: 'assignment', label: 'Assignment' },
+  { id: 'note', label: 'Note' },
+];
 
-export const QuickCapture = ({ open, onOpenChange }: Props) => {
+/**
+ * Quick capture dialog (Ctrl+Shift+A, the top bar "New" button, the palette). One title field and the few
+ * fields the backend really requires per kind: a task needs only a title, an assignment needs an explicit due
+ * date (it used to default silently to today), a note needs a course.
+ */
+export function QuickCapture({ open, kind, onClose }: Props) {
+  const { profile } = useProfile();
+  const [tab, setTab] = useState<CaptureKind>('task');
   const [title, setTitle] = useState('');
-  const [courseId, setCourseId] = useState<number | ''>('');
-  const [dueDate, setDueDate] = useState('');
-  const [courses, setCourses] = useState<Course[]>([]);
-  // Defect #53: assignment-name suggestions come from the real curriculum
-  // (enrollment summary) + the vault's auto-detected subjects.
-  const [subjects, setSubjects] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-  // Audit fix: a failed save used to be swallowed (catch {} left the panel
-  // open with no feedback). Surface it instead.
-  const [error, setError] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [due, setDue] = useState('');
+  const [priority, setPriority] = useState('Medium');
+  const [courseId, setCourseId] = useState('');
+  const [content, setContent] = useState('');
+  const [touched, setTouched] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    endpoints.courses.list().then(setCourses).catch(() => {});
-    endpoints.enrollment
-      .summary()
-      .then((s) => setSubjects(s.subjects.map((sub) => sub.name)))
-      .catch(() => {});
-    endpoints.kb.autoSubjects
-      .preview()
-      .then((p) =>
-        setSubjects((cur) => [...new Set([...cur, ...p.top_subjects.map(([name]) => name)])]),
-      )
-      .catch(() => {});
-  }, []);
+  // Courses and name suggestions are only fetched while the dialog is open.
+  const courses = useRequest(['courses', 'list'], () => endpoints.courses.list(), { enabled: open, staleTime: 60_000 });
+  const subjects = useRequest(['enrollment', 'summary'], () => endpoints.enrollment.summary(), { enabled: open && tab === 'assignment', retry: false });
 
-  useEffect(() => {
-    if (open) {
-      const t = setTimeout(() => inputRef.current?.focus(), 80);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
-
-  // Escape must close the panel wherever focus is. A panel-scoped handler is
-  // not enough: clicking Submit disables the button mid-save, focus falls to
-  // <body>, and the keydown never passes through the panel. Window-level,
-  // same pattern as the command palette.
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onOpenChange(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onOpenChange]);
+    setTab(kind ?? 'task');
+    setTouched(false);
+  }, [open, kind]);
 
-  const handleSubmit = async () => {
-    if (!title.trim() || saving) return;
-    setSaving(true);
-    setError('');
-    try {
-      await endpoints.assignments.create({
-        title: title.trim(),
-        ...(courseId === '' ? {} : { course_id: courseId }),
-        due_date: dueDate || new Date().toISOString().slice(0, 10),
-        status: 'Not started',
-      });
-      setSaved(true);
-      setTimeout(() => {
-        setTitle('');
-        setCourseId('');
-        setDueDate('');
-        setSaved(false);
-        setSaving(false);
-        onOpenChange(false);
-      }, 800);
-    } catch {
-      // Audit fix: never fail silently — the panel stays open, the input
-      // keeps its text, and the error explains itself.
-      setError('Could not save — is the backend running?');
-      setSaving(false);
-    }
+  // The Dialog focuses its first control (the tab); the title field is where typing starts.
+  useEffect(() => {
+    if (!open) return;
+    const t = window.setTimeout(() => titleRef.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  const reset = () => {
+    setTitle('');
+    setDue('');
+    setContent('');
+    setCourseId('');
+    setTouched(false);
+  };
+  const done = () => {
+    reset();
+    onClose();
   };
 
-  const handleKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+  const createTask = useMutation(
+    () => endpoints.tasks.create({ title: title.trim(), priority_tag: priority, due_date: due || undefined, status: 'Not started', user_id: profile?.id }),
+    { invalidate: [['tasks']], success: 'Task added', error: 'Could not add the task' },
+  );
+  const createAssignment = useMutation(
+    () => endpoints.assignments.create({ title: title.trim(), due_date: due, status: 'Not started', ...(courseId ? { course_id: Number(courseId) } : {}) }),
+    { invalidate: [['assignments']], success: 'Assignment added', error: 'Could not add the assignment' },
+  );
+  const createNote = useMutation(
+    () => endpoints.notes.create({ title: title.trim(), content, course_id: Number(courseId), created_date: localIso(), pinned: false }),
+    { invalidate: [['notes']], success: 'Note saved', error: 'Could not save the note' },
+  );
+  const busy = createTask.isPending || createAssignment.isPending || createNote.isPending;
+
+  const missing =
+    !title.trim() ? 'Give it a title.'
+    : tab === 'assignment' && !due ? 'An assignment needs a due date.'
+    : tab === 'note' && !courseId ? 'Pick the course this note belongs to.'
+    : '';
+
+  const submit = async () => {
+    setTouched(true);
+    if (missing || busy) return;
+    const m = tab === 'task' ? createTask : tab === 'assignment' ? createAssignment : createNote;
+    const r = await m.mutate(undefined as never);
+    if (!r.ok) return; // the failure toast has Retry; the form keeps what was typed
+    if (tab === 'task') emit('tasks:changed');
+    done();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey && (e.target as HTMLElement).tagName !== 'TEXTAREA') {
       e.preventDefault();
-      void handleSubmit();
+      void submit();
     }
-    if (e.key === 'Escape') onOpenChange(false);
   };
+
+  const err = touched ? missing : '';
+  const noCourses = courses.status === 'ready' && (courses.data?.length ?? 0) === 0;
+  const verb = tab === 'task' ? 'Add task' : tab === 'assignment' ? 'Add assignment' : 'Save note';
 
   return (
-    <>
-      <button
-        className="fab"
-        onClick={() => onOpenChange(!open)}
-        title="Quick capture (Ctrl+Shift+A)"
-        aria-label="Quick capture"
-      >
-        <span className="fab-icon" style={{ transform: open ? 'rotate(45deg)' : 'none' }}>
-          +
-        </span>
-      </button>
-
-      {open && (
-        <div className="quick-capture">
-          <div className="quick-capture-header">
-            <span>⚡ QUICK CAPTURE</span>
-            <span className="muted">Ctrl+Shift+A</span>
-          </div>
-
-          <input
-            ref={inputRef}
-            value={title}
-            onChange={(e) => { setTitle(e.target.value); if (error) setError(''); }}
-            onKeyDown={handleKey}
-            aria-label="Assignment name"
-            placeholder="Assignment name…"
-            list="quick-capture-subjects"
-          />
-          {/* Defect #53: curriculum + vault-detected subject suggestions. */}
-          <datalist id="quick-capture-subjects">
-            {subjects.map((s) => (
-              <option key={s} value={s} />
-            ))}
+    <Dialog
+      open={open}
+      title="Quick capture"
+      description="Add something without leaving the page."
+      onClose={done}
+      busy={busy}
+      footer={
+        <>
+          <Button variant="ghost" onClick={done} disabled={busy}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={busy}>{verb}</Button>
+        </>
+      }
+    >
+      <div className="qc" onKeyDown={onKeyDown}>
+        <Tabs label="What to add" items={KINDS} value={tab} onChange={(id) => { setTab(id as CaptureKind); setTouched(false); }} />
+        <Field label={tab === 'task' ? 'Task' : tab === 'assignment' ? 'Assignment name' : 'Note title'} error={err && !title.trim() ? err : undefined} required>
+          <Input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} list="qc-subjects" autoComplete="off" />
+        </Field>
+        {tab === 'assignment' && (
+          <datalist id="qc-subjects">
+            {(subjects.data?.subjects ?? []).map((s) => <option key={s.name} value={s.name} />)}
           </datalist>
+        )}
 
-          <div className="quick-capture-row">
-            <select aria-label="Course" value={courseId} onChange={(e) => setCourseId(e.target.value ? Number(e.target.value) : '')}>
-              <option value="">Course…</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-            <input type="date" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        {tab !== 'note' && (
+          <div className="qc-row">
+            <Field label={tab === 'task' ? 'Due date (optional)' : 'Due date'} error={err && title.trim() && tab === 'assignment' && !due ? err : undefined} required={tab === 'assignment'}>
+              <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
+            </Field>
+            {tab === 'assignment' && (
+              <Button variant="secondary" size="sm" className="qc-today" onClick={() => setDue(localIso())}>Today</Button>
+            )}
+            {tab === 'task' && (
+              <Field label="Priority">
+                <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                  {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                </Select>
+              </Field>
+            )}
           </div>
+        )}
 
-          {error && (
-            <div className="quick-capture-error" role="alert" style={{ fontSize: '0.72rem', color: 'var(--danger, #ff4d6a)' }}>
-              ⚠ {error}
-            </div>
-          )}
+        {tab !== 'task' && (
+          <Field
+            label={tab === 'note' ? 'Course' : 'Course (optional)'}
+            required={tab === 'note'}
+            error={err && title.trim() && tab === 'note' && !courseId ? err : undefined}
+            help={noCourses && tab === 'note' ? 'No courses yet. Add one in Courses first.' : undefined}
+          >
+            <Select value={courseId} onChange={(e) => setCourseId(e.target.value)} disabled={courses.status === 'loading'}>
+              <option value="">{courses.status === 'loading' ? 'Loading courses…' : 'Choose a course'}</option>
+              {(courses.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </Select>
+          </Field>
+        )}
 
-          <button className="quick-capture-submit" onClick={() => void handleSubmit()} disabled={!title.trim() || saving}>
-            {saved ? '✓ SAVED!' : `+ ADD ASSIGNMENT${saving ? '…' : ''}`}
-          </button>
-        </div>
-      )}
-    </>
+        {tab === 'note' && (
+          <Field label="Note">
+            <Textarea rows={4} value={content} onChange={(e) => setContent(e.target.value)} />
+          </Field>
+        )}
+        {courses.status === 'error' && tab !== 'task' && (
+          <p className={cx('qc-warn')} role="alert">Courses could not be loaded. <Button variant="ghost" size="sm" onClick={courses.reload}>Retry</Button></p>
+        )}
+      </div>
+    </Dialog>
   );
-};
+}

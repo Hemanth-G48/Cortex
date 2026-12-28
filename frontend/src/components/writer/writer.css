@@ -32,6 +32,7 @@
 .wr-row { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--ds-space-3); }
 .wr-grow { flex: 1 1 16rem; min-width: 0; }
 .wr-purpose { flex: 0 1 14rem; min-width: 10rem; }
+.wr-settings { display: flex; flex-direction: column; gap: var(--ds-space-4); min-width: 0; }
 .wr-group { display: flex; flex-direction: column; gap: var(--ds-space-2); min-width: 0; }
 .wr-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
 .wr-words { margin-left: var(--ds-space-2); font-size: var(--ds-text-xs); opacity: 0.8; }

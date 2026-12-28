@@ -54,8 +54,8 @@ export const GapItemCard = ({ item, canOpenBook, busy, onOpen, onSelect, onSetSt
             <Button size="sm" variant="secondary" disabled={busy || item.my_status === 'LEARNING'} onClick={() => onSetStatus(item, 'learning')}>
               {item.my_status === 'LEARNING' ? 'Learning' : 'Learn'}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSetStatus(item, 'learned')}>Mark learned</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSetStatus(item, 'mastered')}>Mastered</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onSetStatus(item, 'learned')}>Mark learned</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onSetStatus(item, 'mastered')}>Mastered</Button>
           </>
         )}
       </div>

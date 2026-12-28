@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { Settings } from '../pages/Settings';
+import { AIPanel } from '../components/settings/AIPanel';
+import { DataPanel } from '../components/settings/DataPanel';
+import { ConfirmProvider } from '../design/ui';
+import { renderInHub } from './renderInHub';
 import { endpoints, profileApi } from '../services/api';
 
 const { user } = vi.hoisted(() => {
@@ -98,28 +103,38 @@ vi.mock('../services/api', () => {
   };
 });
 
+// Each tab is header-less content; the hub supplies Page, the title and the confirm provider.
+const inTab = (ui: ReactElement, tab: string) => renderInHub(<ConfirmProvider>{ui}</ConfirmProvider>, { hub: 'settings', tab });
+const renderGeneral = () => inTab(<Settings />, 'general');
+const renderAI = () => inTab(<AIPanel />, 'ai');
+const renderData = () => inTab(<DataPanel />, 'data');
+
 describe('Settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
   });
 
-  it('renders the profile and AI status', async () => {
-    render(<Settings />);
+  it('renders the profile on General and the AI status on the AI tab, under the hub heading', async () => {
+    renderGeneral();
     await waitFor(() => expect(screen.getAllByText('Alex').length).toBeGreaterThan(0));
-    expect(screen.getByText(/AI enabled/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('shows the AI status on the AI tab', async () => {
+    renderAI();
+    expect(await screen.findByText(/AI enabled/)).toBeInTheDocument();
   });
 
   it('lists the Google sync card with connect action when not connected', async () => {
-    render(<Settings />);
+    renderGeneral();
     await waitFor(() => expect(screen.getByText('Google Sync')).toBeInTheDocument());
     expect(screen.getByText('Not connected')).toBeInTheDocument();
     expect(screen.getByText(/Connect Google/)).toBeInTheDocument();
   });
 
   it('syncing Gmail/Calendar while disconnected shows not-connected, no invented data', async () => {
-    render(<Settings />);
+    renderGeneral();
     await waitFor(() => expect(screen.getByText('Google Sync')).toBeInTheDocument());
     // Disconnected (mock returns empty lists / count 0): syncing must say
     // "not connected" and must not invent messages/events.
@@ -133,7 +148,7 @@ describe('Settings', () => {
   });
 
   it('offers a searchable model dropdown from the backend', async () => {
-    render(<Settings />);
+    renderAI();
     await waitFor(() => expect(screen.getByLabelText(/Model override/)).toBeInTheDocument());
     const input = screen.getByLabelText(/Model override/) as HTMLInputElement;
 
@@ -161,20 +176,24 @@ describe('Settings', () => {
 
 describe('FN-03 Settings backup restore', () => {
   it('p7_settings_restore_requires_confirm', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { container } = render(<Settings />);
+    // Restore now asks through the design-system ConfirmDialog (no window.confirm).
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    const { container } = renderData();
     const input = container.querySelector('input[type="file"][accept=".zip,application/zip"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['zip'], 'vault-backup.zip', { type: 'application/zip' })] } });
 
     fireEvent.click(await screen.findByRole('button', { name: /Restore backup/ }));
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
-    expect(confirmSpy.mock.calls[0][0]).toContain('vault-backup.zip');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('vault-backup.zip');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Cancel/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(endpoints.kb.backup.restore).not.toHaveBeenCalled();
 
-    confirmSpy.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: /Restore backup/ }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Restore backup/ }));
     await waitFor(() => expect(endpoints.kb.backup.restore).toHaveBeenCalledTimes(1));
-    confirmSpy.mockRestore();
+    expect(nativeConfirm).not.toHaveBeenCalled();
+    nativeConfirm.mockRestore();
   });
 });
 
@@ -202,22 +221,22 @@ describe('Settings load state and export (phase 7, F-C)', () => {
     vi.mocked(endpoints.ai.models)
       .mockRejectedValueOnce(new Error('models down'))
       .mockResolvedValueOnce({ models: ['oc/gpt-4o-free'], enabled: true } as never);
-    render(<Settings />);
+    renderAI();
 
     // A failed model list must say so and offer Retry, not silently hide the picker.
-    expect(await screen.findByText('Could not load the AI model list.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load AI models")).toBeInTheDocument();
     expect(screen.queryByLabelText(/Model override/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry model list' }));
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     expect(await screen.findByLabelText(/Model override/)).toBeInTheDocument();
   });
 
   it('p7_settings_export_reports_dropped_sections', async () => {
     vi.mocked(endpoints.tasks.list).mockRejectedValueOnce(new Error('500'));
-    render(<Settings />);
+    renderData();
 
     fireEvent.click(screen.getByRole('button', { name: /Export JSON/ }));
-    expect(await screen.findByText(/Could not include in the export: tasks/)).toHaveClass('notice-error');
+    expect((await screen.findByText(/Could not include in the export: tasks/)).closest('.st-result')).toHaveClass('is-fail');
     expect(downloads).toHaveLength(1);
   });
 
@@ -226,7 +245,7 @@ describe('Settings load state and export (phase 7, F-C)', () => {
     vi.stubEnv('TZ', 'Asia/Calcutta');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-25T00:30:00+05:30'));
-    render(<Settings />);
+    renderData();
 
     fireEvent.click(screen.getByRole('button', { name: /Export JSON/ }));
     await waitFor(() => expect(downloads).toHaveLength(1));

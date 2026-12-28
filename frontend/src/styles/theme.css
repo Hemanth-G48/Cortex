@@ -310,10 +310,8 @@ input::placeholder, textarea::placeholder {
 
 .weekgrid {
   display: grid;
-  width: max-content;
-  /* Wider than a vault card column at 1366: scroll inside the card, not the page. */
+  width: 100%;
   max-width: 100%;
-  overflow-x: auto;
 }
 
 .week-cell {

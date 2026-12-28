@@ -21,7 +21,8 @@
 .heat-cell { width: var(--ds-space-5); height: var(--ds-space-5); }
 .heat-cell-empty { border-color: var(--ds-border-strong); }
 
-.weekgrid { grid-template-columns: repeat(4, var(--ds-space-4)); grid-auto-flow: column; gap: var(--ds-space-1); }
+/* 4 weeks x 7 days: one week per row, columns are weekdays. 7*16px + gaps fits a 298px card. */
+.weekgrid { grid-template-columns: repeat(7, var(--ds-space-4)); grid-auto-flow: row; gap: var(--ds-space-1); }
 .week-cell { display: flex; align-items: center; justify-content: center; width: var(--ds-space-4); height: var(--ds-space-4); font-size: var(--ds-text-2xs); line-height: 1; border: 1px solid var(--ds-border-strong); color: var(--ds-text-muted); }
 .week-cell-done { background: var(--hm-tone, var(--ds-primary)); border-color: transparent; color: var(--ds-on-primary); }
 

@@ -19,8 +19,10 @@ describe('grid tracks may shrink below content (F-06, F-07, F-08)', () => {
     expect(read('../styles/theme.css')).toMatch(/\.vault-grid\.vault-grid-fixed\s*\{[^}]*repeat\(var\(--vault-cols,\s*3\),\s*minmax\(0,\s*1fr\)\)/);
   });
 
-  it('caps the vault week grid at its card and scrolls it inside (F-06)', () => {
-    expect(read('../styles/theme.css')).toMatch(/\.weekgrid\s*\{[^}]*max-width:\s*100%[^}]*overflow-x:\s*auto/);
+  it('lays the vault week grid out as a 4-week x 7-day matrix that fits its card (I2-07)', () => {
+    expect(read('../components/vault/habit-cards.css')).toMatch(/\.weekgrid\s*\{[^}]*grid-template-columns:\s*repeat\(7,\s*var\(--ds-space-4\)\)[^}]*grid-auto-flow:\s*row/);
+    expect(read('../styles/theme.css')).toMatch(/\.weekgrid\s*\{[^}]*max-width:\s*100%/);
+    expect(read('../styles/theme.css')).not.toMatch(/\.weekgrid\s*\{[^}]*overflow-x:\s*auto/);
   });
 
   it('fitness-hub expense row uses minmax(0, 1fr) beside its 260px donut card (F-07)', () => {

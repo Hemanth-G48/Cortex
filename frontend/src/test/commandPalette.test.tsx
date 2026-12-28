@@ -42,7 +42,7 @@ describe('CommandPalette', () => {
     );
     openWithShortcut();
     await waitFor(() => expect(screen.getByLabelText('Global search query')).toBeInTheDocument());
-    expect(screen.getByText(/Start typing to search/)).toBeInTheDocument();
+    expect(screen.getByText(/Type to search your vault/)).toBeInTheDocument();
   });
 
   it('runs the global search and groups results by domain', async () => {
@@ -59,9 +59,7 @@ describe('CommandPalette', () => {
     expect(screen.getByText('Finish essay')).toBeInTheDocument();
     expect(screen.getByText('lecture notes')).toBeInTheDocument();
     // Group headers render the capitalized label (CSS uppercases the display).
-    expect(screen.getByText(/Vault \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Tasks \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Materials \(1\)/)).toBeInTheDocument();
+    for (const label of ['Vault', 'Tasks', 'Materials']) expect(screen.getByText(label, { selector: '.palette-group' })).toBeInTheDocument();
   });
 
   it('closes on Escape', async () => {

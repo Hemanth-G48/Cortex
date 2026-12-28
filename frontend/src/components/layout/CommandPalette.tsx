@@ -43,8 +43,8 @@ export const CommandPalette = () => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'k' || !(e.ctrlKey || e.metaKey)) return;
       if (e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('[data-shortcuts="off"]')) return;
+      // Dispatched on `window` by some callers, so the target is not always an element.
+      if (e.target instanceof Element && e.target.closest('[data-shortcuts="off"]')) return;
       // Another dialog owns the keyboard (the palette itself counts as owning it, so it toggles).
       const modal = document.querySelector('[aria-modal="true"]:not(.palette)');
       if (modal) return;

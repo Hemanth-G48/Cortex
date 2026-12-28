@@ -14,7 +14,7 @@ function answer(url: string): unknown {
   if (url.endsWith('/kb/health')) return { score: 80 };
   if (url.includes('auto-subjects/preview')) return { top_subjects: [] };
   if (url.endsWith('/profile')) return { user: { id: 1, name: 'Test', is_admin: false } };
-  if (/\/(goals|tasks|assignments|exams|courses\/?)$/.test(url)) return [];
+  if (/\/(goals|tasks|assignments|exams|notifications|courses\/?)$/.test(url)) return [];
   return {};
 }
 

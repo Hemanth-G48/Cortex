@@ -209,10 +209,11 @@ def test_local_only_with_remote_provider_makes_no_remote_calls(results: dict):
 
 
 def test_no_provider_repeat_answers_are_measured(results: dict):
-    # Repeat-answer equality is reported by gate G6, not asserted: it varies between runs (report W-I, section 7).
+    # Repeat-answer equality is reported by gate G6 and asserted here too: the repeat starts from the same
+    # fresh reset+seed as the first pass (P8-FIX-G6 N5), so state left by the other 32 prompts cannot skew it.
     first = results["assistant"]["no_provider"]["rows"][0]
     assert first["determinism_checked"] == 10
-    assert 0 <= first["determinism_same"] <= first["determinism_checked"]
+    assert first["determinism_same"] == first["determinism_checked"]
 
 
 # ---- Phase 6 contracts (pinned constants; no run needed) ------------------------------

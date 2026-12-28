@@ -459,7 +459,7 @@ def _covers(terms: set[str], label: str) -> bool:
 # Words that say when, not which item: a question made only of these asks for the deadline list.
 _DUE_WHEN_WORDS = frozenset({"anything", "everything", "today", "tomorrow", "week", "soon", "upcoming", "month"})
 _EXAM_WORDS = frozenset({"exam", "exams", "midterm", "midterms"})
-_ASSIGNMENT_ONLY_WORDS = frozenset({"assignment", "assignments", "homework", "deadline", "deadlines", "due"})
+_ASSIGNMENT_ONLY_WORDS = frozenset({"assignment", "assignments", "homework", "deadline", "deadlines"})
 _DUE_DATE_RE = re.compile(r" due (\d{4}-\d{2}-\d{2})$")
 
 

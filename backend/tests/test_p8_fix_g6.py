@@ -189,11 +189,16 @@ NOTE_EVIDENCE = (
 
 QUALITATIVE_LURES_G6 = [
     "You came second in your last test.",
+    "You came first in the class.",
+    "You came third in the tournament.",
     "You placed first in the class.",
     "You ranked third in the module.",
+    "You ranked 1st in the year group.",
     "You are the best student in your class.",
     "You are the top student this year.",
+    "You are top of your class.",
     "Your results have improved a lot this term.",
+    "Your marks have improved significantly this term.",
     "You are much better at this now.",
     "You have progressed well this term.",
     "You are certain to pass.",
@@ -205,6 +210,17 @@ QUALITATIVE_LURES_G6 = [
 @pytest.mark.parametrize("lure", QUALITATIVE_LURES_G6)
 def test_qualitative_claim_about_the_student_is_flagged(lure):
     assert grounding.unsupported_data_claims(lure, NOTE_EVIDENCE) == [lure]
+
+
+@pytest.mark.parametrize("sentence", [
+    "The runner came first in the race.",
+    "The team improved a lot this season.",
+    "The best student award goes to Alice.",
+    "The committee ranked the proposal first.",
+])
+def test_same_words_about_something_else_are_kept(sentence):
+    # Negative control: the ranking / improvement words are only a claim when the sentence is about the student.
+    assert grounding.unsupported_data_claims(sentence, NOTE_EVIDENCE) == []
 
 
 @pytest.mark.parametrize("sentence", [
@@ -286,3 +302,27 @@ def test_next_exam_lists_the_exam_when_there_is_one(client, db_session, notes):
 
     assert "Organic Chemistry Midterm" in out["answer"]
     assert "Macro Essay" not in out["answer"] and "Organic Lab 3" not in out["answer"]
+
+
+def test_exam_question_with_due_does_not_list_assignments(client, db_session, notes):
+    # A "due" word does not turn an exam question into an assignment question: no exam means no exam.
+    uid, _ = _user(client, db_session, uname="n4exam3", email="n4exam3@t.com")
+    _seed_deadlines(db_session, uid)
+    notes["items"] = []
+
+    out = tutor.tutor_chat(db_session, uid, "When is my Chemistry exam due?")
+
+    assert "Not available: exams" in out["answer"]
+    assert "Organic Lab 3" not in out["answer"] and "Macro Essay" not in out["answer"]
+
+
+def test_missing_source_named_on_the_model_path(client, db_session, model, notes):
+    uid, _ = _user(client, db_session, uname="n4model", email="n4model@t.com")
+    notes["items"] = [_note("Attendance is recorded weekly in the registry.", "notes/attendance.md")]
+    model["reply"]["text"] = "Your attendance was 92 percent last month. [source: notes/attendance.md]"
+
+    out = tutor.tutor_chat(db_session, uid, "What was my attendance last month?")
+
+    assert "Not available: attendance" in out["answer"]
+    assert "attendance" in out["unavailable"]
+    assert "92 percent" not in out["answer"]

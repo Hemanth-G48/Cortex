@@ -5,15 +5,15 @@
 // the app's request cache (data/useRequest): the calendar list and each view's
 // range are cached requests under the ['calendar', …] prefix, and every mutation
 // (data/useMutation) invalidates that prefix, so views refetch once and never
-// duplicate a request. The calendar list is polled while the tab is visible.
+// duplicate a request. The calendar list refetches on mount and after every
+// mutation; nothing polls in the background (15 s stopped: 4 req/min on /calendar
+// pushed the hub over the steady-state idle budget, Stage J plan 9.2-21).
 
 import { useRequest, type UseRequestResult } from '../../../data/useRequest'
 import { listCalendars, listOccurrences, type CalendarEntry, type Occurrence } from '../transport/api'
 
 /** Cache prefix every calendar mutation invalidates. */
 export const CALENDAR_KEY = ['calendar'] as const
-
-const CALENDARS_POLL_MS = 15_000
 
 export function useCalendars(): UseRequestResult<CalendarEntry[]> {
   return useRequest<CalendarEntry[]>(
@@ -22,7 +22,6 @@ export function useCalendars(): UseRequestResult<CalendarEntry[]> {
       listCalendars(signal).then(response =>
         [...response.calendars].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at)),
       ),
-    { pollMs: CALENDARS_POLL_MS },
   )
 }
 

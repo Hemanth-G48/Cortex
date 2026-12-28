@@ -1,425 +1,348 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Header } from '../components/layout/Header';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, Field, Input, LoadingState, Select, SectionHeader, Table, Tabs, Textarea, type Column } from '../design/ui';
+import { Clock } from '../design/icons';
+import { ProfileStatusBadge } from '../components/subject/ProfileStatusBadge';
 import { endpoints } from '../services/api';
 import type { AISyllabusAssignment, Course, SubjectProfile } from '../services/api';
+import '../components/curriculum/curriculum.css';
 
-const priColor = (p: string) =>
-  p === 'high' ? 'var(--danger)' : p === 'medium' ? 'var(--warning)' : 'var(--success)';
+type Mode = 'subject' | 'assignments';
+const MODES = [
+  { id: 'subject', label: 'Build a subject' },
+  { id: 'assignments', label: 'Assignments only' },
+];
+const MAX_MB = 10;
+const ACCEPT = ['.pdf', '.docx', '.txt', '.md'];
+const SKIP = 'skip';
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const priorityTone = (p: string) => (p === 'high' ? 'danger' : p === 'medium' ? 'warning' : 'success');
+const today = () => new Date().toISOString().slice(0, 10);
 
-const statusColor: Record<string, string> = {
-  proposed: 'var(--warning)',
-  confirmed: 'var(--success)',
-  rejected: 'var(--danger)',
-};
-
-/** Phase 5 (Idea 41–42): syllabus → parsed proposal → human review → confirm. */
+/** Import tab (header-less): syllabus text or file -> parsed proposal -> you review -> confirm. Nothing is saved before Confirm. */
 export const SyllabusImport = () => {
+  const [mode, setMode] = useState<Mode>('subject');
   const [text, setText] = useState('');
-  const [mode, setMode] = useState<'subject' | 'assignments'>('subject');
-  const [loading, setLoading] = useState(false);
   const [drag, setDrag] = useState(false);
   const [fileError, setFileError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const lastParse = useRef<(() => void) | null>(null);
 
-  // Phase 5 proposal state
+  // Proposal review state
   const [profile, setProfile] = useState<SubjectProfile | null>(null);
-  const [reviewName, setReviewName] = useState('');
-  const [reviewCode, setReviewCode] = useState('');
-  const [reviewCredits, setReviewCredits] = useState('');
-  const [confirming, setConfirming] = useState(false);
-  const [confirmError, setConfirmError] = useState('');
-  // Defect #74: pending vault links proposed after the subject is confirmed.
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [credits, setCredits] = useState('');
+  // Pending vault links proposed after the subject is confirmed.
   const [linkedCount, setLinkedCount] = useState<number | null>(null);
 
-  // Legacy assignment-extraction state
+  // Assignments-only flow
   const [extracted, setExtracted] = useState<AISyllabusAssignment[]>([]);
-  const [imported, setImported] = useState(false);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [fallbackCourse, setFallbackCourse] = useState('');
+  const courses = useRequest<Course[]>(['courses'], () => endpoints.courses.list(), { enabled: extracted.length > 0 });
 
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const resetProposal = () => {
+  const reset = () => {
     setProfile(null);
-    setReviewName('');
-    setReviewCode('');
-    setReviewCredits('');
-    setConfirmError('');
+    setName('');
+    setCode('');
+    setCredits('');
+    setLinkedCount(null);
   };
-
-  const extract = async () => {
-    if (!text.trim() || loading) return;
-    setLoading(true);
-    setFileError('');
-    try {
-      const res = await endpoints.subjects.import({ text });
-      setProfile(res.profile);
-      setReviewName(res.profile.parsed?.title ?? '');
-      setReviewCredits(res.profile.parsed?.credits ? String(res.profile.parsed.credits) : '');
-    } catch (e) {
-      setFileError(e instanceof Error ? e.message : 'Parsing failed — please try again.');
-    }
-    setLoading(false);
+  const loadProposal = (p: SubjectProfile, fallbackName: string) => {
+    setProfile(p);
+    setName(p.parsed?.title ?? fallbackName);
+    setCode('');
+    setCredits(p.parsed?.credits ? String(p.parsed.credits) : '');
+    setLinkedCount(null);
   };
+  const parsedToast = (r: { fallback: boolean }) => (r.fallback ? 'Parsed with the basic parser (AI is off or its budget is used). Check the details.' : 'Syllabus parsed. Review it before saving.');
 
-  const handleFile = (file: File | null) => {
-    if (!file) return;
-    setFileError('');
-    if (file.size > 10 * 1024 * 1024) {
-      setFileError('File too large (max 10 MB).');
-      return;
-    }
-    setLoading(true);
-    endpoints.subjects
-      .importFile(file)
-      .then((res) => {
-        setProfile(res.profile);
-        setReviewName(res.profile.parsed?.title ?? file.name.replace(/\.[^.]+$/, ''));
-        setReviewCredits(res.profile.parsed?.credits ? String(res.profile.parsed.credits) : '');
-      })
-      .catch((e) => setFileError(e instanceof Error ? e.message : 'Could not parse that file.'))
-      .finally(() => setLoading(false));
-  };
-
-  const confirmProposal = async () => {
-    if (!profile || confirming) return;
-    setConfirming(true);
-    setConfirmError('');
-    try {
-      const raw = reviewCredits.trim();
-      const parsed = Number(raw);
-      // Backend credits is an int field — coerce floats (e.g. "3.5") to whole numbers.
-      const credits = raw === '' || !Number.isFinite(parsed) ? null : Math.round(parsed);
-      const res = await endpoints.subjects.confirm(profile.id, {
-        name: reviewName.trim() || undefined,
-        code: reviewCode.trim() || undefined,
-        credits,
-      });
-      setProfile(res.profile);
-      // Defect #74: straight after confirming, match the extracted topics
-      // against the vault (POST /api/kb/links/auto) and surface how many links
-      // are awaiting review. Best-effort — confirmation already succeeded.
-      endpoints.kb.links
-        .auto()
-        .then((r) => setLinkedCount(r.queue.length))
-        .catch(() => setLinkedCount(null));
-    } catch (e) {
-      setConfirmError(e instanceof Error ? e.message : 'Could not confirm the subject.');
-    }
-    setConfirming(false);
-  };
-
-  const rejectProposal = async () => {
-    if (!profile) return;
-    try {
-      const res = await endpoints.subjects.reject(profile.id);
-      setProfile(res.profile);
-    } catch (e) {
-      setConfirmError(e instanceof Error ? e.message : 'Could not reject the subject.');
-    }
-  };
-
-  // ----- Legacy assignments-only flow (kept for existing users) -----
-  const loadCourses = () => {
-    endpoints.courses.list().then(setCourses).catch(() => {});
-  };
-
-  const extractAssignments = async () => {
-    if (!text.trim() || loading) return;
-    setLoading(true);
-    try {
-      const res = await endpoints.ai.syllabus(text);
-      setExtracted(res.assignments);
-      loadCourses();
-    } catch {
-      setExtracted([]);
-    }
-    setLoading(false);
-  };
-
-  const importAll = async () => {
-    if (extracted.length === 0) return;
-    const courseByName = new Map(courses.map((c) => [c.title.toLowerCase(), c]));
-    try {
+  const parseText = useMutation((t: string) => endpoints.subjects.import({ text: t }), {
+    success: parsedToast,
+    error: "Couldn't parse the syllabus",
+  });
+  const parseFile = useMutation((f: File) => endpoints.subjects.importFile(f), {
+    success: parsedToast,
+    error: "Couldn't parse that file",
+  });
+  const confirm = useMutation(
+    (v: { id: number; name?: string; code?: string; credits: number | null }) => endpoints.subjects.confirm(v.id, { name: v.name, code: v.code, credits: v.credits }),
+    { invalidate: [['subjects']], success: (r) => `Created “${r.profile.parsed?.title ?? 'the subject'}”`, error: "Couldn't create the subject" },
+  );
+  const reject = useMutation((id: number) => endpoints.subjects.reject(id), {
+    invalidate: [['subjects']],
+    success: 'Proposal rejected. Nothing was added to your curriculum.',
+    error: "Couldn't reject the proposal",
+  });
+  const extract = useMutation((t: string) => endpoints.ai.syllabus(t), {
+    success: (r) => (r.assignments.length ? `Found ${plural(r.assignments.length, 'assignment')}` : 'No assignments found in that text'),
+    error: "Couldn't extract assignments",
+  });
+  const addAll = useMutation(
+    async (v: { items: AISyllabusAssignment[]; courses: Course[]; fallback: string }) => {
+      const byName = new Map(v.courses.map((c) => [c.title.toLowerCase(), c]));
       const existing = await endpoints.assignments.list();
-      const existingTitles = new Set(existing.map((a) => a.title.toLowerCase()));
+      const seen = new Set(existing.map((a) => a.title.toLowerCase()));
       let added = 0;
-      for (const a of extracted) {
-        if (existingTitles.has(a.title.toLowerCase())) continue;
-        const course = courseByName.get((a.course || '').toLowerCase());
-        await endpoints.assignments.create({
-          title: a.title,
-          due_date: a.due_date || new Date().toISOString().slice(0, 10),
-          course_id: course?.id ?? courses[0]?.id ?? 0,
-          status: 'Not started',
-        });
-        existingTitles.add(a.title.toLowerCase());
+      for (const a of v.items) {
+        if (seen.has(a.title.toLowerCase())) continue;
+        const courseId = byName.get((a.course || '').toLowerCase())?.id ?? (v.fallback === SKIP ? undefined : Number(v.fallback));
+        if (!courseId) continue;
+        await endpoints.assignments.create({ title: a.title, due_date: a.due_date || today(), course_id: courseId, status: 'Not started' });
+        seen.add(a.title.toLowerCase());
         added += 1;
       }
-      setImported(true);
-      window.setTimeout(() => setImported(false), 3000);
-      if (added === 0) setFileError('Nothing new to import — all already exist.');
-    } catch {
-      setFileError('Import failed — please try again.');
+      return added;
+    },
+    {
+      invalidate: [['assignments']],
+      success: (added) => (added ? `Added ${plural(added, 'assignment')} to Assignments` : 'Nothing new to add: those assignments already exist or have no course'),
+      error: "Couldn't add the assignments",
+    },
+  );
+
+  const busy = parseText.isPending || parseFile.isPending || extract.isPending;
+  const parseError = parseText.error ?? parseFile.error ?? extract.error;
+
+  const runParse = async () => {
+    if (!text.trim() || busy) return;
+    setFileError('');
+    lastParse.current = () => void runParse();
+    if (mode === 'assignments') {
+      const r = await extract.mutate(text);
+      if (r.ok) setExtracted(r.data.assignments);
+      return;
     }
+    const r = await parseText.mutate(text);
+    if (r.ok) loadProposal(r.data.profile, '');
   };
 
-  const canExtract = !loading && text.trim().length > 0;
+  const handleFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setFileError('');
+    const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : '';
+    if (!ACCEPT.includes(ext)) return setFileError(`${ext || 'That file type'} isn't supported. Use ${ACCEPT.join(', ')}.`);
+    if (file.size > MAX_MB * 1024 * 1024) return setFileError(`That file is too large. The limit is ${MAX_MB} MB.`);
+    lastParse.current = () => void handleFile(file);
+    const r = await parseFile.mutate(file);
+    if (r.ok) loadProposal(r.data.profile, file.name.replace(/\.[^.]+$/, ''));
+  };
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDrag(false);
+    void handleFile(e.dataTransfer.files?.[0]);
+  };
+
+  const rawCredits = credits.trim();
+  const creditsNum = Number(rawCredits);
+  const creditsError = rawCredits !== '' && (!Number.isFinite(creditsNum) || creditsNum < 0 || creditsNum > 30) ? 'Enter credits between 0 and 30.' : undefined;
+  const canConfirm = !!name.trim() && !creditsError;
+
+  const onConfirm = async () => {
+    if (!profile || !canConfirm) return;
+    // The backend field is an integer: whole credits only.
+    const credit = rawCredits === '' ? null : Math.round(creditsNum);
+    const r = await confirm.mutate({ id: profile.id, name: name.trim(), code: code.trim() || undefined, credits: credit });
+    if (!r.ok) return;
+    setProfile(r.data.profile);
+    // best-effort: confirming already succeeded; the link pass only adds a count of pending vault links.
+    void Promise.resolve()
+      .then(() => endpoints.kb.links.auto())
+      .then((l) => setLinkedCount(l.queue.length))
+      .catch(() => setLinkedCount(null));
+  };
+  const onReject = async () => {
+    if (!profile) return;
+    const r = await reject.mutate(profile.id);
+    if (r.ok) setProfile(r.data.profile);
+  };
+
+  const courseList = courses.data ?? [];
+  // Unmatched assignments go to your first course unless you choose another or skip them.
+  const fallback = fallbackCourse || (courseList[0] ? String(courseList[0].id) : SKIP);
+  const matches = (a: AISyllabusAssignment) => courseList.some((c) => c.title.toLowerCase() === (a.course || '').toLowerCase());
+  const assignmentColumns: Column<AISyllabusAssignment>[] = [
+    { id: 'title', header: 'Assignment', cell: (a) => <span className="sj-subtitle">{a.title}</span> },
+    { id: 'course', header: 'Course', width: '24%', cell: (a) => (matches(a) ? a.course : <span className="sj-muted">{a.course ? `${a.course} (no match)` : 'No course'}</span>) },
+    { id: 'due', header: 'Due', width: '130px', cell: (a) => <span className="sj-meta-item">{a.due_date || 'No date'}</span> },
+    { id: 'priority', header: 'Priority', width: '110px', cell: (a) => <Badge tone={priorityTone(a.priority)}>{a.priority.charAt(0).toUpperCase() + a.priority.slice(1)}</Badge> },
+  ];
+
+  const canParse = !busy && text.trim().length > 0;
 
   return (
-    <div className="fade-in" style={{ maxWidth: 820 }}>
-      <Header title="Import Syllabus" />
+    <div className="sj-import">
+      <Tabs items={MODES} value={mode} onChange={(m) => setMode(m as Mode)} label="What to extract from the syllabus" />
+      <p className="sj-desc">
+        {mode === 'subject'
+          ? 'Parse a syllabus into a subject with its units and topics. You review the result and confirm before anything is saved.'
+          : 'Pull assignment deadlines out of a syllabus and add them to your Assignments list, without creating a subject.'}
+      </p>
 
-      {/* Mode switch */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
-        <button
-          type="button"
-          className="btn btn-sm"
-          style={mode === 'subject' ? { background: 'var(--accent)', color: '#0b0e14', border: 'none' } : {}}
-          onClick={() => { setMode('subject'); resetProposal(); }}
-        >
-          📘 Build Subject (Phase 5)
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
-          style={mode === 'assignments' ? { background: 'var(--accent)', color: '#0b0e14', border: 'none' } : {}}
-          onClick={() => setMode('assignments')}
-        >
-          📝 Extract Assignments (legacy)
-        </button>
-      </div>
-
-      {/* Drop zone */}
       <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
+        className={`sj-drop${drag ? ' is-over' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          handleFile(e.dataTransfer.files?.[0] ?? null);
-        }}
-        onClick={() => fileRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === 'Enter' && fileRef.current?.click()}
-        style={{
-          border: `2px dashed ${drag ? 'var(--info)' : 'var(--border)'}`,
-          borderRadius: 16,
-          padding: '2.25rem 1.5rem',
-          textAlign: 'center',
-          cursor: 'pointer',
-          marginBottom: '1rem',
-          transition: 'border-color 0.2s ease, background 0.2s ease',
-          background: drag ? 'var(--info-muted)' : 'transparent',
-        }}
+        onDrop={onDrop}
       >
-        <div style={{ fontSize: '2rem', marginBottom: '0.6rem' }}>📄</div>
-        <div style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.25rem' }}>Drop syllabus file here</div>
-        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>or click to browse · PDF, DOCX, TXT, MD</div>
+        <p className="sj-drop-title">Drop a syllabus file here</p>
+        <p className="sj-drop-hint">PDF, DOCX, TXT or MD, up to {MAX_MB} MB</p>
+        <Button disabled={busy || mode === 'assignments'} onClick={() => fileRef.current?.click()}>Choose file</Button>
+        {mode === 'assignments' && <p className="sj-drop-hint">Files are parsed into subjects only. For assignments, paste the text below.</p>}
         <input
           ref={fileRef}
+          className="sj-hidden-input"
           type="file"
-          accept=".pdf,.docx,.txt,.md"
-          onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
-          style={{ display: 'none' }}
+          accept={ACCEPT.join(',')}
+          aria-label="Syllabus file"
+          tabIndex={-1}
+          onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = ''; }}
         />
       </div>
 
-      <div style={{ textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>— or paste text —</div>
+      <div className="sj-or" aria-hidden="true">or paste text</div>
 
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label="Syllabus text"
-        placeholder="Paste your syllabus text here..."
-        rows={6}
-        style={{ width: '100%', resize: 'vertical', marginBottom: '1rem' }}
-      />
+      <Field label="Syllabus text">
+        <Textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your syllabus text here..." />
+      </Field>
 
-      {fileError && <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>{fileError}</p>}
+      {fileError && <p className="sj-error" role="alert">{fileError}</p>}
+      {parseError && !busy && (
+        <div className="sj-error" role="alert">
+          <span>{parseError.userMessage}{parseError.kind === 'timeout' && ' A slow parse may still have saved a proposal: check My subjects before you retry.'}</span>
+          <Button size="sm" onClick={() => lastParse.current?.()}>Retry</Button>
+        </div>
+      )}
+      {busy && (
+        <div className="sj-parse-status">
+          <LoadingState compact label={mode === 'subject' ? 'Parsing the syllabus. This can take up to a minute.' : 'Looking for assignments. This can take up to a minute.'} />
+        </div>
+      )}
 
-      <button
-        type="button"
-        className="btn btn-primary"
-        onClick={() => void (mode === 'subject' ? extract() : extractAssignments())}
-        disabled={!canExtract}
-        style={{ width: '100%', padding: '0.8rem', marginBottom: '1.5rem' }}
-      >
-        {loading ? 'Parsing…' : mode === 'subject' ? '✨ Parse Syllabus into a Subject' : '✨ Extract Assignments'}
-      </button>
+      <div>
+        <Button variant="primary" disabled={!canParse} loading={busy} onClick={() => void runParse()}>
+          {mode === 'subject' ? 'Parse syllabus' : 'Extract assignments'}
+        </Button>
+      </div>
 
-      {/* Phase 5: proposal preview + review step */}
-      {profile && mode === 'subject' && (
-        <div className="fade-in">
-          <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.9rem' }}>
-              <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
-                {profile.parsed?.title || reviewName || 'Untitled Subject'}
+      {mode === 'subject' && profile && (
+        <section className="sj-section" aria-label="Parsed proposal">
+          <div className="sj-panel">
+            <div className="sj-panel-head">
+              <div className="sj-stack">
+                <h2 className="sj-title">{profile.parsed?.title || name || 'Untitled Subject'}</h2>
+                <div className="sj-meta">
+                  {profile.semester && <span className="sj-meta-item">{profile.semester}</span>}
+                  {profile.parsed?.credits != null && <span className="sj-meta-item">{plural(profile.parsed.credits, 'credit')}</span>}
+                  <span className="sj-meta-item">{plural(profile.parsed?.units.length ?? 0, 'unit')}</span>
+                </div>
               </div>
-              <span
-                className="badge"
-                style={{
-                  color: statusColor[profile.status] ?? 'var(--text-secondary)',
-                  background: `${statusColor[profile.status] ?? 'var(--text-secondary)'}22`,
-                  textTransform: 'capitalize',
-                }}
-              >
-                {profile.status}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.9rem' }}>
-              {profile.semester && <span className="badge" style={{ color: 'var(--info)' }}>🗓 {profile.semester}</span>}
-              {profile.parsed?.credits != null && <span className="badge">{profile.parsed.credits} credits</span>}
-              <span className="badge">{profile.parsed?.units.length ?? 0} units</span>
+              <ProfileStatusBadge status={profile.status} />
             </div>
 
             {profile.status === 'proposed' && (
               <>
-                {/* Review form (phrase 9) */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
-                  <label style={{ fontSize: '0.75rem' }}>
-                    <span style={{ display: 'block', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Name</span>
-                    <input value={reviewName} onChange={(e) => setReviewName(e.target.value)} style={{ width: '100%' }} />
-                  </label>
-                  <label style={{ fontSize: '0.75rem' }}>
-                    <span style={{ display: 'block', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Code</span>
-                    <input value={reviewCode} onChange={(e) => setReviewCode(e.target.value)} placeholder="e.g. CS101" style={{ width: '100%' }} />
-                  </label>
-                  <label style={{ fontSize: '0.75rem' }}>
-                    <span style={{ display: 'block', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Credits</span>
-                    <input
-                      value={reviewCredits}
-                      onChange={(e) => setReviewCredits(e.target.value)}
-                      type="number"
-                      min={0}
-                      max={30}
-                      style={{ width: '100%' }}
-                    />
-                  </label>
+                <div className="sj-form-grid">
+                  <Field label="Name" required error={!name.trim() ? 'A subject needs a name.' : undefined}>
+                    <Input value={name} onChange={(e) => setName(e.target.value)} />
+                  </Field>
+                  <Field label="Code" help="Optional, for example CS101">
+                    <Input value={code} onChange={(e) => setCode(e.target.value)} />
+                  </Field>
+                  <Field label="Credits" error={creditsError}>
+                    <Input type="number" min={0} max={30} value={credits} onChange={(e) => setCredits(e.target.value)} />
+                  </Field>
                 </div>
-
-                {confirmError && (
-                  <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>{confirmError}</p>
-                )}
-
-                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={confirming || !reviewName.trim()}
-                    onClick={() => void confirmProposal()}
-                  >
-                    {confirming ? 'Confirming…' : '✅ Confirm & Create Subject'}
-                  </button>
-                  <button type="button" className="btn btn-sm" onClick={() => void rejectProposal()} disabled={confirming}>
-                    Reject
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={resetProposal}>
-                    Discard
-                  </button>
+                <div className="sj-row">
+                  <Button variant="primary" loading={confirm.isPending} disabled={!canConfirm || reject.isPending} onClick={() => void onConfirm()}>Confirm and create subject</Button>
+                  <Button disabled={confirm.isPending} loading={reject.isPending} onClick={() => void onReject()}>Reject</Button>
+                  <Button variant="ghost" disabled={confirm.isPending} onClick={reset}>Review later</Button>
                 </div>
+                <p className="sj-note">Review later keeps this proposal under My subjects, so you can confirm it any time.</p>
               </>
             )}
 
             {profile.status === 'confirmed' && (
               <>
-                {/* Defect #74: the auto-link pass ran against the vault. */}
                 {linkedCount !== null && (
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '0.75rem' }}>
-                    🔗 {linkedCount} vault link{linkedCount === 1 ? '' : 's'} proposed from this syllabus —
-                    review them in the Knowledge Base.
+                  <p className="sj-note" role="status">
+                    {plural(linkedCount, 'vault link')} proposed from this syllabus. Review them in the Second Brain.
                   </p>
                 )}
-                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                  <Link className="btn btn-primary btn-sm" to={`/subjects/profiles/${profile.id}`}>
-                    Open Subject Workspace →
-                  </Link>
-                  <Link className="btn btn-sm" to="/subjects">
-                    View All Subjects
-                  </Link>
+                <div className="sj-row">
+                  <Link className="ds-btn ds-btn-primary ds-btn-md" to={`/subjects/profiles/${profile.id}`}><span className="ds-btn-label">Open subject workspace</span></Link>
+                  <Link className="ds-btn ds-btn-secondary ds-btn-md" to="/subjects"><span className="ds-btn-label">View all subjects</span></Link>
                 </div>
               </>
             )}
 
             {profile.status === 'rejected' && (
-              <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm" onClick={resetProposal}>
-                  ↻ Try a different syllabus
-                </button>
-                <Link className="btn btn-ghost btn-sm" to="/subjects">
-                  View All Subjects
-                </Link>
+              <div className="sj-row">
+                <Button onClick={reset}>Try a different syllabus</Button>
+                <Link className="ds-btn ds-btn-ghost ds-btn-md" to="/subjects"><span className="ds-btn-label">View all subjects</span></Link>
               </div>
             )}
           </div>
 
-          {/* Parsed syllabus preview (phrase 20) */}
-          <div className="page-section">
-            <h2>Parsed Syllabus</h2>
-            {(profile.parsed?.units ?? []).length === 0 ? (
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>No units detected in this syllabus.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {profile.parsed?.units.map((unit, i) => (
-                  <div key={i} className="card" style={{ padding: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
-                      <span className="badge" style={{ background: 'var(--bg-hover)' }}>Unit {i + 1}</span>
-                      <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{unit.title}</span>
-                    </div>
-                    {unit.description && (
-                      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.6rem' }}>{unit.description}</p>
-                    )}
-                    {unit.topics.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                        {unit.topics.map((t, j) => (
-                          <span key={j} className="badge" style={{ color: 'var(--accent)', background: 'var(--accent)14' }}>
-                            {t.name}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {unit.deadlines.length > 0 && (
-                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
-                        ⏰ {unit.deadlines.join(' · ')}
-                      </div>
-                    )}
+          <SectionHeader level={2} title="Parsed syllabus" description="What was found in the text. Units and topics become editable after you confirm." />
+          {(profile.parsed?.units ?? []).length === 0 ? (
+            <p className="sj-note">No units were detected in this syllabus.</p>
+          ) : (
+            <div className="sj-units-grid">
+              {profile.parsed?.units.map((unit, i) => (
+                <div key={i} className="sj-unit">
+                  <div className="sj-unit-head">
+                    <Badge icon={false} variant="outline">{`Unit ${i + 1}`}</Badge>
+                    <span className="sj-subtitle">{unit.title}</span>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+                  {unit.description && <p className="sj-note">{unit.description}</p>}
+                  {unit.topics.length > 0 && (
+                    <div className="sj-tags">
+                      {unit.topics.map((t, j) => <Badge key={j} icon={false} tone="primary">{t.name}</Badge>)}
+                    </div>
+                  )}
+                  {unit.deadlines.length > 0 && (
+                    <p className="sj-meta"><Clock size={14} aria-hidden="true" /><span>{unit.deadlines.join(' · ')}</span></p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
-      {/* Legacy assignment results */}
-      {extracted.length > 0 && mode === 'assignments' && (
-        <div className="fade-in">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>Found {extracted.length} assignments</h2>
-            <button type="button" className="btn" style={{ background: 'var(--success)', color: '#0b0e14' }} onClick={() => void importAll()}>
-              {imported ? '✅ Imported!' : '＋ Add All to Assignments'}
-            </button>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {extracted.map((a, i) => (
-              <div key={i} className="card" style={{ padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '0.85rem', fontWeight: 600 }}>{a.title}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.15rem' }}>
-                    {a.course} · Due {a.due_date}
-                  </div>
-                </div>
-                <span className="badge" style={{ color: priColor(a.priority), background: `${priColor(a.priority)}22`, textTransform: 'capitalize' }}>
-                  {a.priority}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+      {mode === 'assignments' && extracted.length > 0 && (
+        <section className="sj-section" aria-label="Extracted assignments">
+          <SectionHeader
+            level={2}
+            title={`Found ${plural(extracted.length, 'assignment')}`}
+            description="Matched to your courses by name. Existing assignments with the same title are skipped."
+            actions={
+              <Button
+                variant="primary"
+                loading={addAll.isPending}
+                disabled={courseList.length === 0}
+                onClick={() => void addAll.mutate({ items: extracted, courses: courseList, fallback })}
+              >
+                Add all to Assignments
+              </Button>
+            }
+          />
+          {courses.status === 'ready' && courseList.length === 0 && (
+            <p className="sj-note">You have no courses yet, so assignments cannot be added. Add a course first.</p>
+          )}
+          {courseList.length > 0 && (
+            <Field label="Assignments with no matching course" help="Choose where to add them, or skip them.">
+              <Select value={fallback} onChange={(e) => setFallbackCourse(e.target.value)}>
+                {courseList.map((c) => <option key={c.id} value={c.id}>{`Add to ${c.title}`}</option>)}
+                <option value={SKIP}>Skip them</option>
+              </Select>
+            </Field>
+          )}
+          <Table caption="Extracted assignments" columns={assignmentColumns} rows={extracted} rowKey={(a) => `${a.title}-${a.due_date}`} />
+        </section>
       )}
     </div>
   );

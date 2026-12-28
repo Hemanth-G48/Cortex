@@ -3,6 +3,7 @@
 import { api, BASE, downloadAsFile, request } from '../core'
 import { toIso } from '../../../utils/vaultDates'
 import type { User } from '../types/user'
+import type { ApprovalDecision, ApprovalOut, ApprovalStatus, AuditOut, AutomationCeilingOut, EventOut, EventStatus, RuleIn, RuleOut, RunCreate, RunOut, RunStatus } from '../types/automation'
 import type { AIChatResponse, AIClientModels, AICompleteRequest, AICompleteResponse, AIFlashcardsResponse, AIGradeAnswerResponse, AIHealth, AIInsightsResponse, AIProviderConfig, AIProviderTestResult, AIProviderType, AIProvidersResponse, AIQuizResponse, AIStudyPlanResponse, AISyllabusResponse } from '../types/ai'
 import type { AnalyticsSummary, HeatmapDay, WeeklyFocus } from '../types/analytics'
 import type { AcademicResource, Course, CourseContentResponse, CourseDocument, CourseGapsResponse, CourseResyncResult, CourseSyncResult, CourseSyncStatus, KbDomainDetail, KbDomainGapsResponse, KbDomainListResponse } from '../types/course'
@@ -1359,6 +1360,45 @@ export const endpoints = {
       api.post<IntelPreferenceView>(`/users/me/preferences/inferences/${encodeURIComponent(key)}/reject`),
     // P8-06 assistant: the same route as kb.tutor.chat; the reply carries evidence, unavailable and fallback_reason.
     assistantChat: (body: Record<string, unknown>) => api.post<TutorChatResponse>('/kb/tutor/chat', body),
+  },
+  // ----- Phase 9 Automation Centre (P9-A frozen contracts; routes from P9-F §2.10) -----
+  automation: {
+    workflows: () => api.get<RuleOut[]>('/automation/workflows'),
+    ceiling: () => api.get<AutomationCeilingOut>('/automation/ceiling'),
+    rules: {
+      list: () => api.get<RuleOut[]>('/automation/rules'),
+      set: (scope: string, body: RuleIn) => api.put<RuleOut>(`/automation/rules/${encodeURIComponent(scope)}`, body),
+    },
+    runs: {
+      list: (status?: RunStatus) =>
+        api.get<RunOut[]>(`/automation/runs${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+      get: (id: number) => api.get<RunOut>(`/automation/runs/${id}`),
+      create: (body: RunCreate) => api.post<RunOut>('/automation/runs', body),
+      pause: (id: number) => api.post<RunOut>(`/automation/runs/${id}/pause`),
+      resume: (id: number) => api.post<RunOut>(`/automation/runs/${id}/resume`),
+      cancel: (id: number) => api.post<RunOut>(`/automation/runs/${id}/cancel`),
+      retry: (id: number) => api.post<RunOut>(`/automation/runs/${id}/retry`),
+    },
+    approvals: {
+      list: (status: ApprovalStatus = 'pending') =>
+        api.get<ApprovalOut[]>(`/automation/approvals?status=${encodeURIComponent(status)}`),
+      approve: (id: number, body: ApprovalDecision) => api.post<ApprovalOut>(`/automation/approvals/${id}/approve`, body),
+      reject: (id: number, body: ApprovalDecision) => api.post<ApprovalOut>(`/automation/approvals/${id}/reject`, body),
+    },
+    audit: {
+      list: (runId?: number | null, limit?: number) => {
+        const params = new URLSearchParams();
+        if (runId !== undefined && runId !== null) params.set('run_id', String(runId));
+        if (limit !== undefined) params.set('limit', String(limit));
+        const query = params.toString();
+        return api.get<AuditOut[]>(`/automation/audit${query ? `?${query}` : ''}`);
+      },
+    },
+    events: {
+      list: (status?: EventStatus) =>
+        api.get<EventOut[]>(`/automation/events${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+      retry: (id: number) => api.post<EventOut>(`/automation/events/${id}/retry`),
+    },
   },
 };
 

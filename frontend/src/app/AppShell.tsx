@@ -11,8 +11,6 @@ import { CrashFallback } from '../components/shared/CrashFallback';
 import { CommandPalette } from '../components/layout/CommandPalette';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import type { CaptureKind } from '../components/QuickCapture';
-import { InstallBanner } from '../components/InstallBanner';
-import { CalendarRuntime } from '../deeptutor/calendar/reminders/CalendarRuntime';
 import { isChunkLoadError } from '../utils/chunkErrors';
 import { ONBOARDING_PATH } from './nav';
 import { AppRoutes } from './routes';
@@ -21,6 +19,9 @@ import { useRouteMeta } from './useRouteMeta';
 // The two dialogs load the first time they are opened (design forms, Tabs and the key map stay out of the first load).
 const QuickCapture = lazy(() => import('../components/QuickCapture').then((m) => ({ default: m.QuickCapture })));
 const ShortcutModal = lazy(() => import('../components/ShortcutModal').then((m) => ({ default: m.ShortcutModal })));
+// Background helpers nothing paints on first load: the install prompt and the reminder clock load right after it.
+const InstallBanner = lazy(() => import('../components/InstallBanner').then((m) => ({ default: m.InstallBanner })));
+const CalendarRuntime = lazy(() => import('../deeptutor/calendar/reminders/CalendarRuntime').then((m) => ({ default: m.CalendarRuntime })));
 
 // Route-level crash fallback: catches a lazy chunk failing to load or a page render error.
 // React.lazy caches a rejected import, so Retry reloads for chunk failures and resets otherwise.
@@ -70,9 +71,9 @@ export function AppShell() {
       <Suspense fallback={null}>
         {capture.open && <QuickCapture open kind={capture.kind} onClose={() => setCapture({ open: false })} />}
         {shortcutOpen && <ShortcutModal open onClose={() => setShortcutOpen(false)} />}
+        {!bare && <InstallBanner />}
+        <CalendarRuntime />
       </Suspense>
-      {!bare && <InstallBanner />}
-      <CalendarRuntime />
     </div>
   );
 }

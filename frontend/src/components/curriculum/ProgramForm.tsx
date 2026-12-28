@@ -17,7 +17,7 @@ export const ProgramForm = ({ institutionId, onCreated }: ProgramFormProps) => {
   const [description, setDescription] = useState('');
   const [tried, setTried] = useState(false);
   const create = useMutation(
-    (d: { name: string; code: string; duration: number; description: string | null }) => endpoints.admin.createProgram(institutionId, d),
+    (d: { name: string; code: string; duration: number; description: string | null }) => endpoints.admin.createProgram(institutionId, { name: d.name, code: d.code, duration: d.duration, description: d.description }),
     { success: 'Program created', error: "Couldn't create the program" },
   );
 

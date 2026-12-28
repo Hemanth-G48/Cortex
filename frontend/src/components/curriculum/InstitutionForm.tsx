@@ -15,7 +15,7 @@ export const InstitutionForm = ({ onCreated }: InstitutionFormProps) => {
   const [description, setDescription] = useState('');
   const [tried, setTried] = useState(false);
   const create = useMutation(
-    (d: { name: string; short_name: string; description: string | null }) => endpoints.admin.createInstitution(d),
+    (d: { name: string; short_name: string; description: string | null }) => endpoints.admin.createInstitution({ name: d.name, short_name: d.short_name, description: d.description }),
     { success: (i) => `Institution “${i.name}” created`, error: "Couldn't create the institution" },
   );
 

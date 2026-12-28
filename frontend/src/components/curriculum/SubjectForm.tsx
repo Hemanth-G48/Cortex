@@ -18,7 +18,7 @@ export const SubjectForm = ({ programId, onCreated }: SubjectFormProps) => {
   const [description, setDescription] = useState('');
   const [tried, setTried] = useState(false);
   const create = useMutation(
-    (d: { name: string; code: string; semester: number | null; credits: number; description: string | null }) => endpoints.admin.createSubject(programId, d),
+    (d: { name: string; code: string; semester: number | null; credits: number; description: string | null }) => endpoints.admin.createSubject(programId, { name: d.name, code: d.code, semester: d.semester, credits: d.credits, description: d.description }),
     { success: 'Subject created', error: "Couldn't create the subject" },
   );
 

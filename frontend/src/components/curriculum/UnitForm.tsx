@@ -16,7 +16,7 @@ export const UnitForm = ({ subjectId, onCreated }: UnitFormProps) => {
   const [description, setDescription] = useState('');
   const [tried, setTried] = useState(false);
   const create = useMutation(
-    (d: { unit_number: number; name: string; description: string | null }) => endpoints.admin.createUnit(subjectId, d),
+    (d: { unit_number: number; name: string; description: string | null }) => endpoints.admin.createUnit(subjectId, { unit_number: d.unit_number, name: d.name, description: d.description }),
     { success: 'Unit created', error: "Couldn't create the unit" },
   );
 

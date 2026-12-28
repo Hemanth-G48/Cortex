@@ -37,7 +37,7 @@ export const CompleteProfile = () => {
   const programs = useRequest<Program[]>(['curriculum', 'programs', target], () => endpoints.curriculum.programs(target as number), { enabled: target != null, retry: false });
 
   const save = useMutation(
-    (d: { institution_id: number; program_id: number }) => endpoints.enrollment.update(d),
+    (d: { institution_id: number; program_id: number }) => endpoints.enrollment.update({ institution_id: d.institution_id, program_id: d.program_id }),
     { invalidate: [['enrollment']], success: 'Enrollment saved', error: "Couldn't save your enrollment" },
   );
 

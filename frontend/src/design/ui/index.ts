@@ -5,7 +5,8 @@ export { Input, DateInput, Textarea, Select, Checkbox, Radio, RadioGroup, Switch
 export { Badge, Tag, type BadgeProps, type TagProps, type Tone } from './Badge';
 export { Tooltip, type TooltipProps } from './Tooltip';
 export { Popover, Menu, type PopoverProps, type MenuProps, type MenuItemDef, type TriggerProps } from './Popover';
-export { Dialog, Drawer, ConfirmDialog, ConfirmProvider, type DialogProps, type DrawerProps, type ConfirmDialogProps } from './Dialog';
+export { Dialog, Drawer, ConfirmDialog, type DialogProps, type DrawerProps, type ConfirmDialogProps } from './Dialog';
+export { ConfirmProvider } from './ConfirmProvider';
 export { useConfirm, type ConfirmOptions, type ConfirmFn } from './confirmContext';
 export { Tabs, TabPanel, Breadcrumb, Pagination, type TabItem, type TabsProps, type BreadcrumbItem, type PaginationProps } from './Nav';
 export { Table, type Column, type TableProps, type SortState, type SortDirection } from './Table';

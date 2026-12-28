@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Page } from '../app/Page';
+import { usePageActions } from '../app/pageContext';
 import { PageState } from '../app/PageState';
 import { useDocumentTitle } from '../app/useRouteMeta';
 import { invalidate } from '../data/cache';
@@ -35,28 +36,34 @@ export const CourseDetail = () => {
   const content = useRequest<CourseContentResponse>(['course', courseId, 'content'], () => endpoints.courses.content(courseId), { enabled: valid });
   useDocumentTitle(content.data?.course.title);
 
-  if (content.status === 'loading' && valid) {
-    return (
-      <Page title="Course" breadcrumb={<Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: 'Course' }]} />}>
+  // One stable <Page> for every state: the h1 node created while loading is the same node
+  // route-change focus landed on, so the loaded record never drops focus back to body.
+  const missing = !valid || content.error?.status === 404;
+  const failed = !valid || content.status === 'error' || !content.data;
+  const loading = content.status === 'loading' && valid;
+  const loaded = !loading && !failed ? content.data : undefined;
+  const title = failed ? (missing ? 'Course not found' : 'Course') : loaded?.course.title ?? 'Course';
+  const breadcrumb = <Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: failed ? 'Course' : title }]} />;
+
+  return (
+    <Page title={title} description={loaded?.course.description ?? undefined} breadcrumb={breadcrumb}>
+      {loading ? (
         <div className="crs-detail" aria-busy="true"><LoadingState label="Loading course details…" compact /><Skeleton height="5rem" /><Skeleton height="12rem" /></div>
-      </Page>
-    );
-  }
-  if (!valid || content.status === 'error' || !content.data) {
-    const missing = content.error?.status === 404 || !valid;
-    return (
-      <Page title={missing ? 'Course not found' : 'Course'} breadcrumb={<Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: 'Course' }]} />}>
-        <ErrorState
-          title={missing ? "This course doesn't exist" : "Couldn't load this course"}
-          message={missing ? 'It may have been removed by a sync.' : content.error?.userMessage}
-          onRetry={missing ? undefined : content.reload}
-          retrying={content.isFetching}
-        />
-        <p><Button variant="ghost" onClick={() => navigate('/courses')}>Back to Courses</Button></p>
-      </Page>
-    );
-  }
-  return <CourseBody courseId={courseId} data={content.data} setData={(d) => content.mutate(() => d)} reload={content.reload} />;
+      ) : failed ? (
+        <>
+          <ErrorState
+            title={missing ? "This course doesn't exist" : "Couldn't load this course"}
+            message={missing ? 'It may have been removed by a sync.' : content.error?.userMessage}
+            onRetry={missing ? undefined : content.reload}
+            retrying={content.isFetching}
+          />
+          <p><Button variant="ghost" onClick={() => navigate('/courses')}>Back to Courses</Button></p>
+        </>
+      ) : loaded ? (
+        <CourseBody courseId={courseId} data={loaded} setData={(d) => content.mutate(() => d)} reload={content.reload} />
+      ) : null}
+    </Page>
+  );
 };
 
 interface BodyProps { courseId: number; data: CourseContentResponse; setData: (d: CourseContentResponse) => void; reload: () => void }
@@ -137,28 +144,24 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
   ];
   const accent = course.color ? ({ '--crs-accent': course.color } as CSSProperties) : undefined;
 
+  usePageActions(
+    <>
+      <Button aria-expanded={gapsOpen} onClick={() => setGapsOpen((o) => !o)} disabled={resync.isPending}>{gapsOpen ? 'Hide gap analysis' : 'Gap analysis'}</Button>
+      <Button variant="primary" leadingIcon={<RefreshCw size={16} />} onClick={() => void onResync()} loading={resync.isPending} disabled={reanalyze.isPending}>{resync.isPending ? 'Resyncing…' : 'Resync'}</Button>
+    </>,
+  );
+
   return (
     // A render failure in ANY section (graph, topic tree, ...) must never blank the whole page.
     <ErrorBoundary
       resetKey={course.id}
       fallback={(_e, reset) => (
-        <Page title={course.title} breadcrumb={<Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: course.title }]} />}>
+        <>
           <ErrorState title="Something went wrong" message="The course page hit an unexpected error while rendering." onRetry={reset} />
           <p><Button variant="ghost" onClick={() => navigate('/courses')}>Back to Courses</Button></p>
-        </Page>
+        </>
       )}
     >
-      <Page
-        title={course.title}
-        description={course.description ?? undefined}
-        breadcrumb={<Breadcrumb items={[{ label: 'Courses', to: '/courses' }, { label: course.title }]} />}
-        actions={
-          <>
-            <Button aria-expanded={gapsOpen} onClick={() => setGapsOpen((o) => !o)} disabled={resync.isPending}>{gapsOpen ? 'Hide gap analysis' : 'Gap analysis'}</Button>
-            <Button variant="primary" leadingIcon={<RefreshCw size={16} />} onClick={() => void onResync()} loading={resync.isPending} disabled={reanalyze.isPending}>{resync.isPending ? 'Resyncing…' : 'Resync'}</Button>
-          </>
-        }
-      >
         <div className="crs-detail">
           <div className="crs-facts">
             <Badge tone={statusTone(course.status)}>{course.status}</Badge>
@@ -326,7 +329,6 @@ const CourseBody = ({ courseId, data, setData }: BodyProps) => {
             </dl>
           </section>
         </div>
-      </Page>
     </ErrorBoundary>
   );
 };

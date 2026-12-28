@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { CourseDetail } from '../pages/CourseDetail';
 import { endpoints } from '../services/api';
@@ -592,6 +592,23 @@ describe('CourseDetail (Subject Details page)', () => {
     // Retry succeeds → the page renders normally.
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }));
     await waitFor(() => expect(screen.getByRole('heading', { name: /Second Brain/ })).toBeInTheDocument());
+  });
+
+  it('keeps focus on the same h1 when the loading course record replaces the skeleton', async () => {
+    let resolve!: (v: CourseContentResponse) => void;
+    const pending = new Promise<CourseContentResponse>((r) => { resolve = r; });
+    vi.mocked(endpoints.courses.content).mockReturnValueOnce(pending);
+
+    renderDetail();
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Course' });
+    expect(screen.getByText(/Loading course details/)).toBeInTheDocument();
+    h1.focus();
+    expect(h1).toHaveFocus();
+
+    await act(async () => { resolve(content); await pending; });
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: content.course.title })).toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 1 })).toBe(h1);
+    expect(h1).toHaveFocus();
   });
 
   it('shows a graceful empty state when the subject has no documents', async () => {

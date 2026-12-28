@@ -216,15 +216,17 @@ describe('Knowledge Base polling', () => {
     expect(api.documentsList).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes in the background once a minute', async () => {
+  it('does not poll in the background at idle (the shell owns the 60 s jobs poll)', async () => {
     vi.useFakeTimers();
     renderPage();
     await settle();
 
     await advance(60_000);
 
-    expect(api.sourcesList).toHaveBeenCalledTimes(2);
-    expect(api.documentsList).toHaveBeenCalledTimes(2);
+    expect(api.sourcesList).toHaveBeenCalledTimes(1);
+    expect(api.stats).toHaveBeenCalledTimes(1);
+    expect(api.documentsList).toHaveBeenCalledTimes(1);
+    expect(api.jobsList).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -344,7 +346,7 @@ describe('Knowledge Base search', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(180_000)));
 
     expect(api.searchRun).toHaveBeenCalledTimes(1);
-    expect(api.sourcesList.mock.calls.length).toBeGreaterThan(1); // the overview still refreshes
+    expect(api.sourcesList).toHaveBeenCalledTimes(1); // no background poll at idle either
   });
 
   it('says so when a search matches nothing, and clears back to the list', async () => {

@@ -23,7 +23,6 @@ export const LIBRARY_PAGE_SIZE = 50;
 /** A search lists each document once, best matches first; it is not paged. */
 export const LIBRARY_SEARCH_LIMIT = 100;
 const JOB_POLL_MS = 1500;
-const BACKGROUND_REFRESH_MS = 60_000;
 
 /** Cache keys the library reads; a change anywhere in the library invalidates these. */
 const libraryKeys = [['kb', 'sources'], ['kb', 'stats'], ['kb', 'documents'], ['kb', 'jobs']];
@@ -48,22 +47,23 @@ interface DocumentsResult {
  *
  * - While a job is queued or running only the jobs endpoint is polled (1.5 s).
  * - When the last active job finishes, sources, totals and documents refresh once.
- * - A slow background refresh (60 s, paused while the tab is hidden) picks up changes made by the folder
- *   watcher. A search is a snapshot: each search request is recorded in the search history, so it is never
- *   repeated in the background.
+ * - Nothing polls in the background at idle: the shell notification poll already refreshes
+ *   `kb/jobs` every 60 s (same cache key), and a 60 s tick for sources, totals, jobs and
+ *   documents here pushed `/knowledge-base` over the steady-state idle budget
+ *   (<= 4 requests/min, Stage J plan 9.2-21).  The lists refresh on mount, on every
+ *   library mutation and when a job finishes.  A search is a snapshot: each search request
+ *   is recorded in the search history, so it is never repeated in the background.
  */
 export function useKbLibrary({ source, status, query, page }: Filters) {
   const confirm = useConfirm();
 
-  const sources = useRequest(['kb', 'sources'], () => endpoints.kb.sources.list().then((r) => r.items), {
-    pollMs: BACKGROUND_REFRESH_MS,
-  });
-  const stats = useRequest(['kb', 'stats'], () => endpoints.kb.stats(), { pollMs: BACKGROUND_REFRESH_MS });
+  const sources = useRequest(['kb', 'sources'], () => endpoints.kb.sources.list().then((r) => r.items));
+  const stats = useRequest(['kb', 'stats'], () => endpoints.kb.stats());
 
   const [fast, setFast] = useState(false);
   // Same key and staleTime as the shell alert poll so the cache dedupes the jobs request.
   const jobs = useRequest(['kb', 'jobs'], () => endpoints.kb.jobs.list().then((r) => r.items ?? []), {
-    pollMs: fast ? JOB_POLL_MS : BACKGROUND_REFRESH_MS,
+    pollMs: fast ? JOB_POLL_MS : undefined,
     staleTime: 30_000,
   });
   const hasActiveJob = (jobs.data ?? []).some(isActive);
@@ -105,7 +105,6 @@ export function useKbLibrary({ source, status, query, page }: Filters) {
       });
       return { rows: res.items.map((doc): KbLibraryRow => ({ kind: 'document', id: doc.id, doc })), total: res.total ?? res.items.length };
     },
-    { pollMs: query ? undefined : BACKGROUND_REFRESH_MS },
   );
 
   // A finished job has usually changed documents, counts and scan times.

@@ -1,5 +1,6 @@
 // PDF export (99-phase plan, Phase 14 — ported from Shiori-v1 `utils/pdfExport.js`).
-import { jsPDF } from 'jspdf';
+// jspdf (~230 KB) is loaded on the first export, never with the page that has the button (E3).
+import type { jsPDF } from 'jspdf';
 
 const COLORS = {
   bg: [16, 20, 26],
@@ -31,8 +32,9 @@ export interface PDFStudyPlanWeek {
 }
 
 /** Render a week-by-week study plan as a dark-themed PDF. */
-export const exportStudyPlanToPDF = (subject: string, examDate: string | null, weeks: PDFStudyPlanWeek[], appName = 'Student Life OS') => {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+export const exportStudyPlanToPDF = async (subject: string, examDate: string | null, weeks: PDFStudyPlanWeek[], appName = 'Student Life OS') => {
+  const { jsPDF: JsPDF } = await import('jspdf');
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = 210;
   const H = 297;
   const margin = 14;
@@ -106,8 +108,9 @@ export const exportStudyPlanToPDF = (subject: string, examDate: string | null, w
   doc.save(`slos-study-plan-${subject.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'plan'}.pdf`);
 };
 
-export const exportAssignmentsToPDF = (assignments: PDFAssignment[], appName = 'Student Life OS') => {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+export const exportAssignmentsToPDF = async (assignments: PDFAssignment[], appName = 'Student Life OS') => {
+  const { jsPDF: JsPDF } = await import('jspdf');
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = 210;
   const H = 297;
   const margin = 14;

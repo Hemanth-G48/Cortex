@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { HabitReport } from '../pages/HabitReport';
 import { endpoints } from '../services/api';
@@ -24,7 +24,8 @@ const renderAt = () =>
     </MemoryRouter>,
   );
 
-const statValue = (label: string) => screen.getByText(label, { selector: '.label' }).nextElementSibling?.textContent;
+const statValue = (label: string) =>
+  screen.getByText(label, { selector: '.ds-stat-label' }).closest('.ds-stat')?.querySelector('.ds-stat-value')?.textContent;
 
 describe('FN-12 HabitReport', () => {
   beforeEach(() => {
@@ -32,19 +33,20 @@ describe('FN-12 HabitReport', () => {
   });
 
   it('p7_habit_report_failed_stats_show_unknown', async () => {
-    vi.mocked(endpoints.habits.stats).mockRejectedValueOnce(new Error('500'));
+    // GET requests retry once, so the failure persists until both attempts are done.
+    vi.mocked(endpoints.habits.stats).mockRejectedValue(new Error('500'));
     renderAt();
 
-    expect(await screen.findByText('Records this month', { selector: '.label' })).toBeInTheDocument();
-    expect(statValue('Records this month')).toBe('Not available');
+    expect(await screen.findByText('Records this month', { selector: '.ds-stat-label' })).toBeInTheDocument();
+    await waitFor(() => expect(statValue('Records this month')).toBe('Not available'), { timeout: 3000 });
     expect(statValue('Days missed')).toBe('Not available');
   });
 
   it('p7_habit_report_failed_habit_load_not_loading_forever', async () => {
-    vi.mocked(endpoints.habits.list).mockRejectedValueOnce(new Error('500'));
+    vi.mocked(endpoints.habits.list).mockRejectedValue(new Error('500'));
     renderAt();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not load this habit/);
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(/Couldn't load this habit/);
+    expect(screen.queryByText(/Loading/)).not.toBeInTheDocument();
   });
 });

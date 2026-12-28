@@ -1,477 +1,347 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/layout/Header';
-import { Modal } from '../components/shared/Modal';
-import { confirmDelete } from '../utils/confirm';
+import { useRef, useState } from 'react';
+import { PageState } from '../app/PageState';
+import { useMutation } from '../data/useMutation';
+import { useRequest } from '../data/useRequest';
+import { Badge, Button, Dialog, Field, IconButton, Input, Select, Skeleton, Textarea, useConfirm, useToast, type Tone } from '../design/ui';
+import { ChevronLeft, Plus, Trash2 } from '../design/icons';
+import { Notice } from '../components/practice/Notice';
+import { useSession } from '../components/practice/sessionStore';
+import { useDrillKeys } from '../components/practice/useDrillKeys';
+import { inlineError } from '../components/practice/helpers';
+import '../components/practice/practice.css';
 import { downloadAsFile, endpoints } from '../services/api';
 import { BASE } from '../services/api/core';
 import type { FlashcardDeck, Note } from '../services/api';
 
 const DIFFICULTIES = [
-  { key: 'easy', label: 'Easy', color: 'var(--success)' },
-  { key: 'basic', label: 'Basic', color: 'var(--info)' },
-  { key: 'medium', label: 'Medium', color: 'var(--warning)' },
-  { key: 'hard', label: 'Hard', color: 'var(--danger)' },
-  { key: 'olympic', label: 'Olympic', color: '#b07cff' },
+  { key: 'easy', label: 'Easy', tone: 'success' },
+  { key: 'basic', label: 'Basic', tone: 'info' },
+  { key: 'medium', label: 'Medium', tone: 'warning' },
+  { key: 'hard', label: 'Hard', tone: 'danger' },
+  { key: 'olympic', label: 'Olympic', tone: 'primary' },
 ] as const;
 
 const diffMeta = (key: string) => DIFFICULTIES.find((d) => d.key === key) ?? DIFFICULTIES[1];
+
+// FSRS grades (vendored py-fsrs): the API takes 0/2/3/5.
+const GRADES = [
+  { grade: 0, label: 'Again' },
+  { grade: 2, label: 'Hard' },
+  { grade: 3, label: 'Good' },
+  { grade: 5, label: 'Easy' },
+] as const;
+
+const GEN_LIMIT = 12;
 
 interface GradeResult {
   correct: boolean;
   explanation: string;
 }
 
-export const Flashcards = () => {
-  const [decks, setDecks] = useState<FlashcardDeck[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [studyDeck, setStudyDeck] = useState<FlashcardDeck | null>(null);
-  const [cardIndex, setCardIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [writtenMode, setWrittenMode] = useState(false);
-  const [writtenAnswer, setWrittenAnswer] = useState('');
-  const [grading, setGrading] = useState(false);
-  const [gradeResult, setGradeResult] = useState<GradeResult | null>(null);
+/** The deck being studied. Kept in the session store so a hub tab change does not lose your place. */
+interface Study {
+  deckId: number;
+  index: number;
+}
 
+const newDeckKey = ['flashcards', 'decks'] as const;
+
+/** Flashcards panel: FSRS spaced-repetition decks (study, written mode, AI generation, Anki export). Header-less hub tab. */
+export const Flashcards = () => {
+  const [study, setStudy] = useSession<Study>('practice-flashcards');
+  const [reviewedThisVisit, setReviewedThisVisit] = useState(0);
   const [showNewDeck, setShowNewDeck] = useState(false);
   const [deckName, setDeckName] = useState('');
-  const [showAddCard, setShowAddCard] = useState(false);
-  const [newFront, setNewFront] = useState('');
-  const [newBack, setNewBack] = useState('');
-  const [showGenerate, setShowGenerate] = useState(false);
-  const [genDifficulty, setGenDifficulty] = useState('basic');
-  const [genNoteId, setGenNoteId] = useState('');
-  const [genText, setGenText] = useState('');
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState('');
-
-  const [aiMode, setAiMode] = useState('Offline');
-  // Cards graded this visit (persisted FSRS reviews only).
-  const [reviewedThisVisit, setReviewedThisVisit] = useState(0);
-  const [gradeError, setGradeError] = useState<string | null>(null);
-  const [dueCounts, setDueCounts] = useState<Record<string, number>>({});
-  const [gradingBusy, setGradingBusy] = useState(false);
-  const [lastGraded, setLastGraded] = useState<string | null>(null);
   const [ankiError, setAnkiError] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const { toast } = useToast();
 
-  const refresh = useCallback(async () => {
-    try {
-      const d = await endpoints.flashcards.list();
-      setDecks(d);
-      const n = await endpoints.notes.list().catch(() => []);
-      setNotes(n);
-      const dc = await endpoints.flashcards.dueCounts().catch(() => ({ counts: {} }));
-      setDueCounts(dc.counts);
-    } catch {
-      /* silent */
-    }
-  }, []);
+  const decks = useRequest<FlashcardDeck[]>(newDeckKey, () => endpoints.flashcards.list());
+  // Due counts are a nicety: if they fail the deck list still works.
+  const due = useRequest(['flashcards', 'due-counts'], () => endpoints.flashcards.dueCounts(), { retry: false });
+  const dueCounts = due.data?.counts ?? {};
 
-  useEffect(() => {
-    void refresh();
-    endpoints.ai
-      .health()
-      .then((h) => setAiMode(h.available && h.model ? `AI · ${h.model}` : 'Offline'))
-      .catch(() => setAiMode('Offline'));
-    // PERF-2: no refetch on window focus; reload on mount and after changes only.
-  }, [refresh]);
+  const createDeck = useMutation(
+    (name: string) => endpoints.flashcards.create({ name }),
+    { invalidate: [[...newDeckKey]], success: 'Deck created', error: "Couldn't create the deck" },
+  );
+  const deleteDeck = useMutation(
+    (id: number) => endpoints.flashcards.delete(id),
+    { invalidate: [[...newDeckKey], ['flashcards', 'due-counts']], success: 'Deck deleted', error: "Couldn't delete the deck" },
+  );
 
-  const loadDeck = async (id: number) => {
-    try {
-      const deck = await endpoints.flashcards.get(id);
-      setStudyDeck(deck);
-      setCardIndex(0);
-      setFlipped(false);
-      setWrittenMode(false);
-      setWrittenAnswer('');
-      setGradeResult(null);
-    } catch {
-      /* silent */
-    }
-  };
-
-  const handleAddDeck = async () => {
+  const onCreate = async () => {
     if (!deckName.trim()) return;
-    try {
-      await endpoints.flashcards.create({ name: deckName.trim() });
+    const r = await createDeck.mutate(deckName.trim());
+    if (r.ok) {
       setDeckName('');
       setShowNewDeck(false);
-      void refresh();
-    } catch {
-      /* silent */
     }
   };
 
-  const handleDeleteDeck = async (id: number) => {
-    if (!confirmDelete('this deck and all its cards')) return;
-    try {
-      await endpoints.flashcards.delete(id);
-      void refresh();
-    } catch {
-      /* silent */
-    }
+  const onDelete = async (d: FlashcardDeck) => {
+    const ok = await confirm({
+      title: `Delete “${d.name}”?`,
+      message: `This deck and its ${d.card_count} card${d.card_count === 1 ? '' : 's'} will be permanently deleted. This can't be undone.`,
+      confirmLabel: 'Delete deck',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    const r = await deleteDeck.mutate(d.id);
+    if (r.ok && study?.deckId === d.id) setStudy(null);
   };
 
-  const handleExportAnki = async (deck: FlashcardDeck) => {
+  const onExport = async (deck: FlashcardDeck) => {
     setAnkiError(null);
     try {
-      await downloadAsFile(
-        `${BASE}/flashcard-decks/${deck.id}/export`,
-        `cortex-deck-${deck.id}.txt`,
-      );
+      await downloadAsFile(`${BASE}/flashcard-decks/${deck.id}/export`, `cortex-deck-${deck.id}.txt`);
+      toast('Deck exported for Anki', 'success');
     } catch (e) {
-      setAnkiError(
-        e instanceof Error ? e.message : 'Export to Anki failed — try again.',
-      );
+      setAnkiError(e instanceof Error ? e.message : 'Try again.');
     }
   };
 
-  const handleAddCard = async () => {
-    if (!newFront.trim() || !newBack.trim() || !studyDeck) return;
-    try {
-      await endpoints.flashcards.addCard(studyDeck.id, { front: newFront.trim(), back: newBack.trim(), difficulty: 'basic' });
-      setNewFront('');
-      setNewBack('');
-      setShowAddCard(false);
-      void loadDeck(studyDeck.id);
-    } catch {
-      /* silent */
+  if (study) {
+    return <StudyView study={study} setStudy={setStudy} onReviewed={() => setReviewedThisVisit((x) => x + 1)} />;
+  }
+
+  return (
+    <div className="pr">
+      <div className="pr-row">
+        <p className="pr-intro pr-grow">
+          Your decks, scheduled with spaced repetition (FSRS). Cards that AI proposes from your notes wait in the
+          Review queue tab until you approve them; approved ones land in a deck here.
+        </p>
+        <Button variant="primary" leadingIcon={<Plus size={16} />} onClick={() => setShowNewDeck(true)}>New deck</Button>
+      </div>
+      {reviewedThisVisit > 0 && (
+        <Notice tone="info" role="status">Cards reviewed this visit: <strong>{reviewedThisVisit}</strong></Notice>
+      )}
+      {ankiError && <Notice tone="danger" role="alert">Export to Anki failed: {ankiError}</Notice>}
+
+      <PageState
+        request={decks}
+        what="decks"
+        skeleton={<div className="pr-decks"><Skeleton height="7rem" /><Skeleton height="7rem" /></div>}
+        empty={{
+          title: 'No flashcard decks yet',
+          description: 'Create a deck, then generate cards from your notes with AI.',
+          action: <Button variant="primary" onClick={() => setShowNewDeck(true)}>Create first deck</Button>,
+        }}
+      >
+        {(data) => (
+          <div className="pr-decks">
+            {data.map((d) => (
+              <div key={d.id} className="pr-card pr-deck">
+                <div className="pr-card-head">
+                  <h2 className="pr-deck-name pr-grow">{d.name}</h2>
+                  {(dueCounts[d.id] ?? 0) > 0 && <Badge tone="info">{dueCounts[d.id]} due</Badge>}
+                </div>
+                <div className="pr-small">{d.card_count} cards</div>
+                <div className="pr-row">
+                  <Button variant="primary" size="sm" aria-label={`Study ${d.name}`} onClick={() => setStudy({ deckId: d.id, index: 0 })}>Study</Button>
+                  <Button variant="secondary" size="sm" disabled={d.card_count === 0} aria-label={`Export ${d.name} to Anki`} onClick={() => void onExport(d)}>Export to Anki</Button>
+                  <IconButton size="sm" className="pr-spacer" aria-label={`Delete ${d.name}`} onClick={() => void onDelete(d)}><Trash2 size={16} /></IconButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </PageState>
+
+      <Dialog
+        open={showNewDeck}
+        title="New Deck"
+        busy={createDeck.isPending}
+        onClose={() => setShowNewDeck(false)}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShowNewDeck(false)} disabled={createDeck.isPending}>Cancel</Button>
+            <Button variant="primary" onClick={() => void onCreate()} disabled={!deckName.trim() || createDeck.isPending}>{createDeck.isPending ? 'Creating…' : 'Create Deck'}</Button>
+          </>
+        }
+      >
+        <Field label="Deck name">
+          <Input
+            value={deckName}
+            onChange={(e) => setDeckName(e.target.value)}
+            aria-label="New deck name"
+            placeholder="e.g. Biology Chapter 3"
+            autoFocus
+            onKeyDown={(e) => e.key === 'Enter' && void onCreate()}
+          />
+        </Field>
+      </Dialog>
+    </div>
+  );
+};
+
+const StudyView = ({ study, setStudy, onReviewed }: { study: Study; setStudy: (s: Study | null) => void; onReviewed: () => void }) => {
+  const deckReq = useRequest<FlashcardDeck>(['flashcards', 'deck', study.deckId], () => endpoints.flashcards.get(study.deckId));
+  const health = useRequest(['practice', 'ai-health'], () => endpoints.ai.health(), { retry: false });
+  const aiMode = health.data?.available && health.data.model ? `AI · ${health.data.model}` : 'Offline';
+
+  const [flipped, setFlipped] = useState(false);
+  const [written, setWritten] = useState(false);
+  const [answer, setAnswer] = useState('');
+  const [grading, setGrading] = useState(false);
+  const [result, setResult] = useState<GradeResult | null>(null);
+  const [lastGraded, setLastGraded] = useState<string | null>(null);
+  const [gradeError, setGradeError] = useState<string | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [showGen, setShowGen] = useState(false);
+
+  const cards = deckReq.data?.cards ?? [];
+  const index = Math.min(study.index, Math.max(0, cards.length - 1));
+  const card = cards[index];
+
+  const resetCard = () => {
+    setFlipped(false);
+    setAnswer('');
+    setResult(null);
+  };
+  const go = (i: number) => {
+    setStudy({ ...study, index: Math.max(0, Math.min(cards.length - 1, i)) });
+    resetCard();
+  };
+
+  const reviewMut = useMutation(
+    (v: { cardId: number; grade: number }) => endpoints.flashcards.review(study.deckId, v.cardId, v.grade),
+    { invalidate: [['flashcards', 'due-counts']] },
+  );
+  const grade = async (g: (typeof GRADES)[number]) => {
+    if (!card || reviewMut.isPending) return;
+    setLastGraded(null);
+    const r = await reviewMut.mutate({ cardId: card.id, grade: g.grade });
+    if (r.ok) {
+      const days = r.data.schedule.interval_days;
+      setLastGraded(`${g.label}: next review ${days > 0 ? `in ${days}d` : 'today'}`);
+      // The graded card is rescheduled away, so move on (wrapping at the end).
+      setStudy({ ...study, index: (index + 1) % cards.length });
+      setFlipped(false);
+      onReviewed();
+      setGradeError(null);
+    } else {
+      setGradeError('Could not record this review. It was not saved; try again.');
     }
   };
 
-  const handleGenerate = async () => {
-    const source = (genText.trim() || notes.find((n) => String(n.id) === String(genNoteId))?.content || '').trim();
-    if (!source) {
-      setGenError('Paste some text or pick a note first.');
-      return;
-    }
-    if (!studyDeck) return;
-    // Offline output is a sample: never inserted into the user's deck (default applied by the orchestrator, owner not yet decided: D-P7-11).
-    if (aiMode === 'Offline') {
-      setGenError('AI is offline, so no cards were generated and no cards were added. Add cards by hand.');
-      return;
-    }
-    setGenerating(true);
-    setGenError('');
-    try {
-      const res = await endpoints.ai.flashcards({ content: source, difficulty: genDifficulty });
-      const cards = res.cards;
-      if (!Array.isArray(cards) || cards.length === 0) throw new Error('AI returned no usable cards');
-      for (const c of cards.slice(0, 12)) {
-        await endpoints.flashcards.addCard(studyDeck.id, { front: c.front, back: c.back, difficulty: genDifficulty });
-      }
-      setGenText('');
-      setGenNoteId('');
-      setShowGenerate(false);
-      void loadDeck(studyDeck.id);
-    } catch (e) {
-      setGenError(e instanceof Error ? e.message : 'Generation failed — try again');
-    }
-    setGenerating(false);
-  };
-
-  const submitWrittenAnswer = async () => {
-    if (!writtenAnswer.trim() || !studyDeck) return;
-    const card = studyDeck.cards[cardIndex];
-    if (!card) return;
+  const submitWritten = async () => {
+    if (!answer.trim() || !card) return;
     setGrading(true);
     try {
-      const res = await endpoints.ai.gradeAnswer({
-        question: card.front,
-        expected: card.back,
-        answer: writtenAnswer,
-      });
-      setGradeResult({ correct: res.correct, explanation: res.explanation });
-      if (res.correct) {
-        await endpoints.flashcards
-          .updateCard(studyDeck.id, card.id, { streak: card.streak + 1 })
-          .catch(() => undefined);
-      }
+      const res = await endpoints.ai.gradeAnswer({ question: card.front, expected: card.back, answer });
+      setResult({ correct: res.correct, explanation: res.explanation });
+      // Best-effort streak bump; the FSRS review above is what schedules the card.
+      if (res.correct) await endpoints.flashcards.updateCard(study.deckId, card.id, { streak: card.streak + 1 }).catch(() => undefined);
     } catch {
-      const correct = writtenAnswer.trim().toLowerCase() === (card.back || '').trim().toLowerCase();
-      setGradeResult({
-        correct,
-        explanation: correct ? 'Correct!' : `Couldn't grade automatically — compare with the answer yourself.`,
-      });
+      const correct = answer.trim().toLowerCase() === (card.back || '').trim().toLowerCase();
+      setResult({ correct, explanation: correct ? 'Correct!' : "Couldn't grade automatically. Compare with the answer yourself." });
     }
     setGrading(false);
   };
 
-  const nextCard = () => {
-    if (!studyDeck) return;
-    setCardIndex((i) => Math.min(studyDeck.cards.length - 1, i + 1));
-    setFlipped(false);
-    setWrittenAnswer('');
-    setGradeResult(null);
-  };
-  const prevCard = () => {
-    setCardIndex((i) => Math.max(0, i - 1));
-    setFlipped(false);
-    setWrittenAnswer('');
-    setGradeResult(null);
-  };
+  useDrillKeys({
+    enabled: !!card && !written,
+    onFlip: () => setFlipped((f) => !f),
+    onChoose: (i) => { if (flipped && i < GRADES.length) void grade(GRADES[i]); },
+  });
 
-  // ── FSRS grading (Idea 52 — vendored py-fsrs) ──
-  const gradeButtons = [
-    { grade: 0, label: 'Again', color: 'var(--danger)' },
-    { grade: 2, label: 'Hard', color: 'var(--warning)' },
-    { grade: 3, label: 'Good', color: 'var(--success)' },
-    { grade: 5, label: 'Easy', color: 'var(--info)' },
-  ] as const;
+  const dMeta = card ? diffMeta(card.difficulty) : null;
 
-  const handleGrade = async (grade: number) => {
-    if (!studyDeck) return;
-    const card = studyDeck.cards[cardIndex];
-    if (!card) return;
-    setGradingBusy(true);
-    setLastGraded(null);
-    try {
-      const res = await endpoints.flashcards.review(studyDeck.id, card.id, grade);
-      const label = gradeButtons.find((g) => g.grade === grade)?.label ?? '';
-      setLastGraded(
-        `${label} → next review ${res.schedule.interval_days > 0 ? `in ${res.schedule.interval_days}d` : 'today'}`,
-      );
-      // Wrap to the next card (the graded card is rescheduled away).
-      setCardIndex((i) => (i + 1) % studyDeck.cards.length);
-      setFlipped(false);
-      setReviewedThisVisit((x) => x + 1);
-      setGradeError(null);
-    } catch {
-      setGradeError('Could not record this review. It was not saved; try again.');
-    } finally {
-      setGradingBusy(false);
-      void refresh();
-    }
-  };
+  return (
+    <div className="pr pr-narrow">
+      <div className="pr-row">
+        <Button variant="ghost" size="sm" leadingIcon={<ChevronLeft size={16} />} onClick={() => setStudy(null)}>Back</Button>
+        <h2 className="pr-card-title">{deckReq.data?.name ?? 'Deck'}</h2>
+        <span className="pr-small">{cards.length ? `${index + 1} / ${cards.length}` : deckReq.status === 'ready' ? '0 cards' : ''}</span>
+        <span className="pr-spacer pr-row">
+          <Button variant="secondary" size="sm" leadingIcon={<Plus size={16} />} disabled={!deckReq.data} onClick={() => setShowAdd(true)}>Add card</Button>
+          <Button variant="secondary" size="sm" disabled={!deckReq.data} onClick={() => setShowGen(true)}>Generate</Button>
+        </span>
+      </div>
 
-  // ── Study mode ──
-  if (studyDeck) {
-    const cards = studyDeck.cards;
-    const card = cards[cardIndex];
-    const dMeta = card ? diffMeta(card.difficulty) : null;
-
-    return (
-      <div className="fade-in" style={{ maxWidth: 640 }}>
-        <Header title="Flashcards" />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStudyDeck(null)}>← Back</button>
-          <h2 style={{ fontSize: '1.1rem', fontWeight: 700 }}>{studyDeck.name}</h2>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            {cards.length ? `${cardIndex + 1} / ${cards.length}` : '0 cards'}
-          </span>
-          <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowAddCard(true)}>＋ Card</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowGenerate(true)} style={{ color: 'var(--info)' }}>
-              ✨ Generate
-            </button>
-          </span>
-        </div>
-
-        {cards.length === 0 ? (
-          <div className="card empty-state">
-            <div className="empty-icon">🃏</div>
-            <div className="empty-title">No cards in this deck yet</div>
-            <div className="empty-message">Generate cards from your notes with AI, or add them yourself.</div>
-            <div className="empty-action" style={{ display: 'flex', gap: '0.5rem' }}>
-              <button type="button" className="btn btn-primary" onClick={() => setShowGenerate(true)}>✨ Generate with AI</button>
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAddCard(true)}>＋ Add manually</button>
-            </div>
-          </div>
-        ) : (
+      <PageState
+        request={deckReq}
+        what="deck"
+        isEmpty={(d) => d.cards.length === 0}
+        skeleton={<Skeleton height="14rem" />}
+        empty={{
+          title: 'No cards in this deck yet',
+          description: 'Generate cards from your notes with AI, or add them yourself.',
+          action: (
+            <span className="pr-row">
+              <Button variant="primary" onClick={() => setShowGen(true)}>Generate with AI</Button>
+              <Button variant="secondary" onClick={() => setShowAdd(true)}>Add manually</Button>
+            </span>
+          ),
+        }}
+      >
+        {() => card && (
           <>
-            {/* Progress */}
-            <div style={{ height: 5, background: 'var(--bg-hover)', borderRadius: 3, overflow: 'hidden', marginBottom: '1rem' }}>
-              <div
-                style={{
-                  height: '100%',
-                  width: `${((cardIndex + 1) / cards.length) * 100}%`,
-                  background: 'var(--info)',
-                  borderRadius: 3,
-                  transition: 'width 0.3s ease',
-                }}
-              />
-            </div>
-
-            {/* Mode toggle */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              {dMeta ? (
-                <span className="badge" style={{ color: dMeta.color, background: `${dMeta.color}22` }}>{dMeta.label}</span>
-              ) : <span />}
-              <div style={{ display: 'flex', gap: '0.35rem' }}>
-                {[
-                  { key: false, label: 'Flip' },
-                  { key: true, label: 'Written' },
-                ].map((m) => (
-                  <button
-                    key={String(m.key)}
-                    type="button"
-                    onClick={() => {
-                      setWrittenMode(m.key);
-                      setFlipped(false);
-                      setWrittenAnswer('');
-                      setGradeResult(null);
-                    }}
-                    className="btn btn-ghost btn-sm"
-                    style={writtenMode === m.key ? { color: 'var(--info)', borderColor: 'var(--info)' } : undefined}
-                  >
+            <div className="pr-bar" aria-hidden="true"><span style={{ '--pr-w': `${((index + 1) / cards.length) * 100}%` } as React.CSSProperties} /></div>
+            <div className="pr-row">
+              {dMeta && <Badge tone={dMeta.tone as Tone}>{dMeta.label}</Badge>}
+              <span className="pr-spacer pr-row" role="group" aria-label="Study mode">
+                {[{ w: false, label: 'Flip' }, { w: true, label: 'Written' }].map((m) => (
+                  <Button key={m.label} variant={written === m.w ? 'secondary' : 'ghost'} size="sm" aria-pressed={written === m.w} onClick={() => { setWritten(m.w); resetCard(); }}>
                     {m.label}
-                  </button>
+                  </Button>
                 ))}
-              </div>
+              </span>
             </div>
 
-            {!writtenMode ? (
+            {!written ? (
               <>
-                {/* Card */}
-                <div
-                  onClick={() => setFlipped((f) => !f)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setFlipped((f) => !f)}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: `1px solid ${flipped ? 'var(--info)' : 'var(--border)'}`,
-                    borderRadius: 20,
-                    padding: '3rem 2rem',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    minHeight: 220,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'column',
-                    gap: '0.75rem',
-                    marginBottom: '1.5rem',
-                    transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-                    boxShadow: flipped ? '0 0 32px var(--info-muted)' : 'var(--shadow-md)',
-                    userSelect: 'none',
-                  }}
-                >
-                  <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', color: flipped ? 'var(--info)' : 'var(--text-muted)' }}>
-                    {flipped ? 'BACK' : 'FRONT'} — click to flip
-                  </div>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 600, color: flipped ? 'var(--info)' : 'var(--text-primary)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                    {flipped ? card.back : card.front}
-                  </div>
+                <button type="button" className={`pr-flash${flipped ? ' is-flipped' : ''}`} onClick={() => setFlipped((f) => !f)} aria-live="polite">
+                  <span className="pr-flash-side">{flipped ? 'Back' : 'Front'} · click to flip</span>
+                  <span className="pr-flash-text">{flipped ? card.back : card.front}</span>
+                </button>
+                <div className="pr-center">
+                  <Button variant="ghost" onClick={() => go(index - 1)} disabled={index === 0}>Prev</Button>
+                  <Button variant="ghost" onClick={() => setFlipped(false)}>Flip back</Button>
+                  <Button variant="primary" onClick={() => go(index + 1)} disabled={index === cards.length - 1}>Next</Button>
                 </div>
-
-                {/* Controls */}
-                <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn btn-ghost" onClick={prevCard} disabled={cardIndex === 0}>← Prev</button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setFlipped(false)}>↺ Flip Back</button>
-                  <button type="button" className="btn btn-primary" onClick={nextCard} disabled={cardIndex === cards.length - 1}>Next →</button>
-                </div>
-
                 {flipped && (
-                  <>
-                    <div
-                      style={{
-                        marginTop: '1.1rem',
-                        paddingTop: '1.1rem',
-                        borderTop: '1px dashed var(--border)',
-                        textAlign: 'center',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                        HOW WELL DID YOU KNOW IT?
-                      </div>
-                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                        {gradeButtons.map((g) => (
-                          <button
-                            key={g.label}
-                            type="button"
-                            className="btn btn-sm"
-                            disabled={gradingBusy}
-                            onClick={() => void handleGrade(g.grade)}
-                            style={{ color: g.color, borderColor: g.color, background: `${g.color}1a` }}
-                          >
-                            {g.label}
-                          </button>
-                        ))}
-                      </div>
-                      {lastGraded && (
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
-                          🧠 {lastGraded}
-                        </div>
-                      )}
-                      {gradeError && (
-                        <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.75rem', marginTop: '0.5rem' }}>
-                          {gradeError}
-                        </div>
-                      )}
+                  <div className="pr-attempts pr-rate-block">
+                    <p className="pr-block-title">How well did you know it?</p>
+                    <div className="pr-rate">
+                      {GRADES.map((g, i) => (
+                        <Button key={g.label} variant="secondary" size="sm" disabled={reviewMut.isPending} onClick={() => void grade(g)}>
+                          {g.label}
+                          <kbd className="pr-kbd" aria-hidden="true">{i + 1}</kbd>
+                        </Button>
+                      ))}
                     </div>
-                  </>
+                    {gradeError && <Notice tone="danger" role="alert">{gradeError}</Notice>}
+                  </div>
                 )}
+                {lastGraded && <p className="pr-small pr-center" role="status">{lastGraded}</p>}
+                {!flipped && <p className="pr-hint pr-center">Space flips the card. Once flipped, 1 to 4 rate it: Again, Hard, Good, Easy.</p>}
               </>
             ) : (
               <>
-                {/* Written question */}
-                <div
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 20,
-                    padding: '2.25rem 2rem',
-                    textAlign: 'center',
-                    minHeight: 160,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'column',
-                    gap: '1rem',
-                    marginBottom: '1.25rem',
-                  }}
-                >
-                  <div style={{ fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', color: 'var(--text-muted)' }}>QUESTION</div>
-                  <div style={{ fontSize: '1.05rem', fontWeight: 600, lineHeight: 1.5 }}>{card.front}</div>
+                <div className="pr-flash pr-flash-static">
+                  <span className="pr-flash-side">Question</span>
+                  <span className="pr-flash-text">{card.front}</span>
                 </div>
-
-                {!gradeResult ? (
+                {!result ? (
                   <>
-                    <textarea
-                      value={writtenAnswer}
-                      onChange={(e) => setWrittenAnswer(e.target.value)}
-                      placeholder="Type your answer…"
-                      rows={3}
-                      disabled={grading}
-                      style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }}
-                    />
-                    <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', marginBottom: '0.5rem' }}>
-                      <button type="button" className="btn btn-ghost" onClick={prevCard} disabled={cardIndex === 0}>← Prev</button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => void submitWrittenAnswer()}
-                        disabled={!writtenAnswer.trim() || grading}
-                      >
-                        {grading ? 'Grading…' : 'Submit Answer'}
-                      </button>
+                    <Textarea value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type your answer…" aria-label="Your answer" rows={3} disabled={grading} />
+                    <div className="pr-center">
+                      <Button variant="ghost" onClick={() => go(index - 1)} disabled={index === 0}>Prev</Button>
+                      <Button variant="primary" onClick={() => void submitWritten()} disabled={!answer.trim() || grading}>{grading ? 'Grading…' : 'Submit Answer'}</Button>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '0.75rem',
-                        alignItems: 'flex-start',
-                        background: gradeResult.correct ? 'var(--success-muted)' : 'var(--danger-muted)',
-                        border: `1px solid ${gradeResult.correct ? 'var(--success)' : 'var(--danger)'}`,
-                        borderRadius: 14,
-                        padding: '1rem 1.15rem',
-                        marginBottom: '1.15rem',
-                      }}
-                    >
-                      <span style={{ fontSize: '1.1rem' }}>{gradeResult.correct ? '✅' : '❌'}</span>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.85rem', color: gradeResult.correct ? 'var(--success)' : 'var(--danger)', marginBottom: '0.25rem' }}>
-                          {gradeResult.correct ? 'Correct!' : 'Not quite'}
-                        </div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>{gradeResult.explanation}</div>
-                      </div>
+                    <div className={`pr-result ${result.correct ? 'is-correct' : 'is-wrong'}`} role="status">
+                      <p className="pr-verdict">{result.correct ? 'Correct!' : 'Not quite'}</p>
+                      <p className="pr-small">{result.explanation}</p>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
-                      <button type="button" className="btn btn-ghost" onClick={prevCard} disabled={cardIndex === 0}>← Prev</button>
-                      <button type="button" className="btn btn-primary" onClick={nextCard} disabled={cardIndex === cards.length - 1}>Next →</button>
+                    <div className="pr-center">
+                      <Button variant="ghost" onClick={() => go(index - 1)} disabled={index === 0}>Prev</Button>
+                      <Button variant="primary" onClick={() => go(index + 1)} disabled={index === cards.length - 1}>Next</Button>
                     </div>
                   </>
                 )}
@@ -479,164 +349,144 @@ export const Flashcards = () => {
             )}
           </>
         )}
+      </PageState>
 
-        {/* Add card modal */}
-        {showAddCard && (
-          <Modal title="Add Card" onClose={() => setShowAddCard(false)}>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Front (question)</label>
-            <textarea value={newFront} onChange={(e) => setNewFront(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }} />
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.3rem' }}>Back (answer)</label>
-            <textarea value={newBack} onChange={(e) => setNewBack(e.target.value)} rows={2} style={{ width: '100%', resize: 'vertical', marginBottom: '1.25rem' }} />
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAddCard(false)}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleAddCard()}>Add Card</button>
-            </div>
-          </Modal>
-        )}
-
-        {/* Generate modal */}
-        {showGenerate && (
-          <Modal title="✨ Generate with AI" onClose={() => !generating && setShowGenerate(false)}>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-              {aiMode !== 'Offline' ? `Using ${aiMode} — paste notes or pick one below.` : 'AI is offline — cards cannot be generated right now.'}
-            </p>
-            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>Difficulty</label>
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-              {DIFFICULTIES.map((d) => (
-                <button
-                  key={d.key}
-                  type="button"
-                  onClick={() => setGenDifficulty(d.key)}
-                  className="btn btn-sm"
-                  style={
-                    genDifficulty === d.key
-                      ? { color: d.color, borderColor: d.color, background: `${d.color}22` }
-                      : undefined
-                  }
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            {notes.length > 0 && (
-              <>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>From a note (optional)</label>
-                <select value={genNoteId} onChange={(e) => setGenNoteId(e.target.value)} style={{ width: '100%', marginBottom: '0.75rem' }}>
-                  <option value="">— Paste text instead —</option>
-                  {notes.map((n) => (
-                    <option key={n.id} value={n.id}>{n.title || 'Untitled'}</option>
-                  ))}
-                </select>
-              </>
-            )}
-            {!genNoteId && (
-              <textarea
-                value={genText}
-                onChange={(e) => setGenText(e.target.value)}
-                placeholder="Paste study material to generate cards from…"
-                rows={5}
-                style={{ width: '100%', resize: 'vertical', marginBottom: '0.75rem' }}
-              />
-            )}
-            {genError && <p style={{ fontSize: '0.75rem', color: 'var(--danger)', marginBottom: '0.75rem' }}>{genError}</p>}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setShowGenerate(false)} disabled={generating}>Cancel</button>
-              <button type="button" className="btn btn-primary" onClick={() => void handleGenerate()} disabled={generating}>
-                {generating ? 'Generating…' : '✨ Generate 8 Cards'}
-              </button>
-            </div>
-          </Modal>
-        )}
-      </div>
-    );
-  }
-
-  // ── Deck list ──
-  return (
-    <div className="fade-in">
-      <Header title="Flashcards" />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.5rem' }}>
-        <button type="button" className="btn btn-primary" onClick={() => setShowNewDeck(true)}>＋ New Deck</button>
-      </div>
-      {reviewedThisVisit > 0 && (
-        <div className="card" style={{ marginBottom: '1rem', borderColor: 'var(--success)' }}>
-          🧠 Cards reviewed this visit: <strong style={{ color: 'var(--success)' }}>{reviewedThisVisit}</strong>
-        </div>
-      )}
-      {ankiError && (
-        <div role="alert" style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '1rem' }}>
-          Export to Anki failed: {ankiError}
-        </div>
-      )}
-
-      {decks.length === 0 ? (
-        <div className="card empty-state">
-          <div className="empty-icon">🃏</div>
-          <div className="empty-title">No flashcard decks yet</div>
-          <div className="empty-message">Create a deck, then generate cards from your notes with AI.</div>
-          <div className="empty-action">
-            <button type="button" className="btn btn-primary" onClick={() => setShowNewDeck(true)}>Create First Deck</button>
-          </div>
-        </div>
-      ) : (
-        <div className="card-grid">
-          {decks.map((d) => (
-            <div key={d.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{ fontSize: '1.5rem' }}>🃏</div>
-              <div style={{ fontWeight: 600, fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                {d.name}
-                {(dueCounts[d.id] ?? 0) > 0 && (
-                  <span className="badge" style={{ color: 'var(--info)', background: 'var(--info-muted)', fontSize: '0.62rem' }}>
-                    ⏳ {dueCounts[d.id]} due
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{d.card_count} cards</div>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => void loadDeck(d.id)}>
-                  Study
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={d.card_count === 0}
-                  aria-label={`Export ${d.name} to Anki`}
-                  onClick={() => void handleExportAnki(d)}
-                >
-                  Export to Anki
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  aria-label={`Delete ${d.name}`}
-                  style={{ color: 'var(--danger)' }}
-                  onClick={() => void handleDeleteDeck(d.id)}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* New deck modal */}
-      {showNewDeck && (
-        <Modal title="New Deck" onClose={() => setShowNewDeck(false)}>
-          <input
-            value={deckName}
-            onChange={(e) => setDeckName(e.target.value)}
-            aria-label="New deck name"
-            placeholder="e.g. Biology Chapter 3"
-            onKeyDown={(e) => e.key === 'Enter' && void handleAddDeck()}
-            style={{ width: '100%', marginBottom: '1.25rem' }}
-          />
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={() => setShowNewDeck(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => void handleAddDeck()}>Create Deck</button>
-          </div>
-        </Modal>
-      )}
+      <AddCardDialog open={showAdd} deckId={study.deckId} onClose={() => setShowAdd(false)} onDone={() => { setShowAdd(false); deckReq.reload(); }} />
+      <GenerateDialog open={showGen} deckId={study.deckId} aiMode={aiMode} onClose={() => setShowGen(false)} onDone={() => { setShowGen(false); deckReq.reload(); }} />
     </div>
   );
 };
+
+const AddCardDialog = ({ open, deckId, onClose, onDone }: { open: boolean; deckId: number; onClose: () => void; onDone: () => void }) => {
+  const [front, setFront] = useState('');
+  const [back, setBack] = useState('');
+  const add = useMutation(
+    (v: { front: string; back: string }) => endpoints.flashcards.addCard(deckId, { front: v.front, back: v.back, difficulty: 'basic' }),
+    { invalidate: [[...newDeckKey]], success: 'Card added', error: "Couldn't add the card" },
+  );
+  const submit = async () => {
+    if (!front.trim() || !back.trim()) return;
+    const r = await add.mutate({ front: front.trim(), back: back.trim() });
+    if (r.ok) {
+      setFront('');
+      setBack('');
+      onDone();
+    }
+  };
+  return (
+    <Dialog
+      open={open}
+      title="Add Card"
+      busy={add.isPending}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={add.isPending}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={!front.trim() || !back.trim() || add.isPending}>{add.isPending ? 'Adding…' : 'Add Card'}</Button>
+        </>
+      }
+    >
+      <Field label="Front (question)"><Textarea value={front} onChange={(e) => setFront(e.target.value)} rows={2} /></Field>
+      <Field label="Back (answer)"><Textarea value={back} onChange={(e) => setBack(e.target.value)} rows={2} /></Field>
+    </Dialog>
+  );
+};
+
+const GenerateDialog = ({ open, deckId, aiMode, onClose, onDone }: { open: boolean; deckId: number; aiMode: string; onClose: () => void; onDone: () => void }) => {
+  const [difficulty, setDifficulty] = useState('basic');
+  const [noteId, setNoteId] = useState('');
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  // The AI call cannot be aborted (the endpoint takes no signal), so "Stop waiting" discards its answer instead.
+  const run = useRef(0);
+
+  const notes = useRequest<Note[]>(['flashcards', 'notes'], () => endpoints.notes.list(), { enabled: open, retry: false });
+  const list = notes.data ?? [];
+
+  const gen = useMutation(
+    async (v: { source: string; difficulty: string; token: number }) => {
+      const res = await endpoints.ai.flashcards({ content: v.source, difficulty: v.difficulty });
+      if (run.current !== v.token) return 0;
+      const cards = res.cards;
+      if (!Array.isArray(cards) || cards.length === 0) throw new Error('AI returned no usable cards');
+      const batch = cards.slice(0, GEN_LIMIT);
+      for (const c of batch) await endpoints.flashcards.addCard(deckId, { front: c.front, back: c.back, difficulty: v.difficulty });
+      return batch.length;
+    },
+    { invalidate: [[...newDeckKey]], error: "Couldn't generate cards" },
+  );
+
+  const close = () => {
+    run.current += 1; // abandon any pending generation
+    setWaiting(false);
+    onClose();
+  };
+
+  const submit = async () => {
+    const source = (text.trim() || list.find((n) => String(n.id) === noteId)?.content || '').trim();
+    if (!source) {
+      setError('Paste some text or pick a note first.');
+      return;
+    }
+    // Offline output is a sample: never inserted into the user's deck (default applied by the orchestrator, owner not yet decided: D-P7-11).
+    if (aiMode === 'Offline') {
+      setError('AI is offline, so no cards were generated and no cards were added. Add cards by hand.');
+      return;
+    }
+    setError('');
+    setWaiting(true);
+    const token = ++run.current;
+    const r = await gen.mutate({ source, difficulty, token });
+    if (run.current !== token) return; // stopped waiting
+    setWaiting(false);
+    if (r.ok) {
+      setText('');
+      setNoteId('');
+      onDone();
+    } else {
+      setError(inlineError(r.error));
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      title="Generate with AI"
+      description={aiMode !== 'Offline' ? `Using ${aiMode}. Paste notes or pick one below.` : 'AI is offline, so cards cannot be generated right now.'}
+      onClose={close}
+      footer={
+        <>
+          <Button variant="ghost" onClick={close}>{waiting ? 'Stop waiting' : 'Cancel'}</Button>
+          <Button variant="primary" onClick={() => void submit()} disabled={waiting}>{waiting ? 'Generating…' : 'Generate 8 Cards'}</Button>
+        </>
+      }
+    >
+      <div className="pr-diff" role="group" aria-label="Difficulty">
+        {DIFFICULTIES.map((d) => (
+          <button key={d.key} type="button" className="pr-diff-chip" aria-pressed={difficulty === d.key} onClick={() => setDifficulty(d.key)}>{d.label}</button>
+        ))}
+      </div>
+      {list.length > 0 && (
+        <Field label="From a note (optional)">
+          <Select value={noteId} onChange={(e) => setNoteId(e.target.value)}>
+            <option value="">Paste text instead</option>
+            {list.map((n) => <option key={n.id} value={n.id}>{n.title || 'Untitled'}</option>)}
+          </Select>
+        </Field>
+      )}
+      {notes.status === 'error' && <p className="pr-small">Your notes did not load. You can still paste text.</p>}
+      {!noteId && (
+        <Field label="Study material">
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste study material to generate cards from…" rows={5} />
+        </Field>
+      )}
+      {waiting
+        ? <Notice tone="info" role="status">Generating can take up to a minute. Stop waiting discards the result and adds nothing.</Notice>
+        : <p className="pr-hint">AI generation can take up to a minute and uses your daily AI budget.</p>}
+      {error && <Notice tone="danger" role="alert">{error}</Notice>}
+    </Dialog>
+  );
+};
+
+export default Flashcards;

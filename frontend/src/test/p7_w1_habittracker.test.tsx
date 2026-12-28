@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { ConfirmProvider } from '../design/ui';
+import { renderInHub } from './renderInHub';
 import { HabitTracker } from '../pages/HabitTracker';
 import { endpoints } from '../services/api';
 
@@ -28,10 +29,11 @@ vi.mock('../services/api', () => ({
 }));
 
 const renderPage = () =>
-  render(
-    <MemoryRouter>
+  renderInHub(
+    <ConfirmProvider>
       <HabitTracker />
-    </MemoryRouter>,
+    </ConfirmProvider>,
+    { hub: 'habits' },
   );
 
 describe('FN-14 HabitTracker', () => {
@@ -43,26 +45,33 @@ describe('FN-14 HabitTracker', () => {
     vi.mocked(endpoints.habits.logToday).mockRejectedValueOnce(new Error('500'));
     renderPage();
     await screen.findByText('Gym');
-    fireEvent.click(screen.getAllByRole('button', { name: /Log Today/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Log today/ })[0]);
 
-    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.stringMatching(/Could not log/), 'error'));
+    // The mutation toast names the failure and offers Retry (third argument).
+    await waitFor(() => expect(h.toast).toHaveBeenCalledWith(expect.stringMatching(/Couldn't log the habit/), 'error', expect.anything()));
   });
 
   it('p7_top_streak_is_max_longest', async () => {
     renderPage();
     await screen.findByText('Gym');
-    const tile = screen.getByText('Top Streak', { selector: '.label' }).nextElementSibling;
+    const tile = screen.getByText('Top streak', { selector: '.ds-stat-label' }).closest('.ds-stat')?.querySelector('.ds-stat-value');
     expect(tile?.textContent).toBe('30d');
   });
 
   it('p7_habit_delete_requires_confirm', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage();
     await screen.findByText('Gym');
-    fireEvent.click(screen.getAllByRole('button', { name: '✕' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Gym' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
 
-    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    // The app's own confirm dialog asks first; declining deletes nothing, confirming deletes.
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(endpoints.habits.delete).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Gym' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(endpoints.habits.delete).toHaveBeenCalledWith(1));
   });
 });

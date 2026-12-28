@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { ConfirmProvider } from '../design/ui';
 import { ArchiveHabits } from '../pages/ArchiveHabits';
 import { endpoints } from '../services/api';
 
@@ -16,11 +17,11 @@ vi.mock('../hooks/useToast', () => ({
 }));
 
 const habit = {
-  id: 4, name: 'Stretching', description: null,
+  id: 4, name: 'Stretching', description: null, is_archived: true,
   archived_reason: 'Auto-archived from a note', archived_document_id: 9,
 };
 
-const renderPage = () => render(<MemoryRouter><ArchiveHabits /></MemoryRouter>);
+const renderPage = () => render(<MemoryRouter><ConfirmProvider><ArchiveHabits /></ConfirmProvider></MemoryRouter>);
 
 describe('ArchiveHabits link and delete (F1, PROD-8)', () => {
   beforeEach(() => {
@@ -40,18 +41,20 @@ describe('ArchiveHabits link and delete (F1, PROD-8)', () => {
   });
 
   it('p7_destructive_habit_actions_confirm: ArchiveHabits delete asks first and does nothing when declined', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Delete this habit?'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Stretching' }));
+    // The app's own confirm dialog asks first; Cancel deletes nothing.
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Delete .Stretching.\?/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(endpoints.habits.delete).not.toHaveBeenCalled();
   });
 
   it('p7_destructive_habit_actions_confirm: ArchiveHabits delete runs when confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(endpoints.habits.delete).mockResolvedValue({} as never);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Stretching' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(endpoints.habits.delete).toHaveBeenCalledWith(4));
   });
 });

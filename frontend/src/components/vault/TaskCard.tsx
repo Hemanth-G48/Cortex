@@ -1,11 +1,8 @@
+import { Badge, Button, cx } from '../../design/ui';
 import type { Task } from '../../services/api';
 import { EditIcon } from './EditIcon';
-
-const STATUS_COLOR: Record<string, string> = {
-  'Not started': 'var(--vault-text-muted)',
-  'In progress': 'var(--habit-orange)',
-  Completed: 'var(--success-teal)',
-};
+import { isDone, statusTone } from '../taskmanager/taskUtils';
+import '../taskmanager/tasks.css';
 
 interface TaskCardProps {
   task: Task;
@@ -13,42 +10,26 @@ interface TaskCardProps {
   projectName?: string;
   /** Mark this task completed. */
   onComplete: (taskId: number) => void;
-  /** Open the edit modal pre-filled for this task. */
+  /** Open the edit dialog pre-filled for this task. */
   onEdit?: (task: Task) => void;
 }
 
-/** Vault-style task card: title, status tag, project name, edit pencil, mark-complete button. */
+/** Board task row: title, project, status badge (text + tone), edit, mark-complete. */
 export const TaskCard = ({ task, projectName, onComplete, onEdit }: TaskCardProps) => {
-  const done = task.status === 'Completed';
+  const done = isDone(task);
   return (
-    <div className={`task-card${done ? ' done' : ''}`}>
-      <div style={{ minWidth: 0 }}>
-        <div className="task-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {task.title}
-        </div>
-        {projectName && (
-          <div className="vault-muted" style={{ marginTop: 2 }}>{projectName}</div>
-        )}
+    <li className={cx('bd-task', done && 'is-done')}>
+      <div className="bd-task-main">
+        <span className="bd-task-title">{task.title}</span>
+        {projectName && <span className="tk-muted">{projectName}</span>}
       </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-        {onEdit && <EditIcon onClick={() => onEdit(task)} title="Edit task" />}
-        <span
-          className="vault-muted"
-          style={{
-            border: '1px solid var(--vault-border)',
-            borderRadius: 6,
-            padding: '2px 8px',
-            fontSize: 12,
-            color: STATUS_COLOR[task.status] ?? 'var(--vault-text-muted)',
-          }}
-        >
-          {task.status}
-        </span>
-        <button className={`btn-complete${done ? ' done' : ''}`} onClick={() => onComplete(task.id)} disabled={done}>
+      <div className="bd-task-side">
+        <Badge tone={statusTone(task.status)} variant="outline">{task.status}</Badge>
+        {onEdit && <EditIcon onClick={() => onEdit(task)} title={`Edit ${task.title}`} />}
+        <Button variant={done ? 'ghost' : 'secondary'} size="sm" disabled={done} aria-label={done ? `${task.title} is done` : `Mark ${task.title} as completed`} onClick={() => onComplete(task.id)}>
           {done ? 'Done' : 'Mark as completed'}
-        </button>
+        </Button>
       </div>
-    </div>
+    </li>
   );
 };

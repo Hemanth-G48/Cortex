@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { Tutor } from '../pages/Tutor';
+import { screen, fireEvent } from '@testing-library/react';
+import { renderTutor } from './renderTutor';
 import { endpoints } from '../services/api';
 
 const CHAT_RESPONSE = {
@@ -46,11 +45,7 @@ describe('W8 accessibility: AI Tutor', () => {
 
   it('p7_tutor_answers_announced', async () => {
     vi.mocked(endpoints.kb.tutor.chat).mockResolvedValue(CHAT_RESPONSE as never);
-    render(
-      <MemoryRouter>
-        <Tutor />
-      </MemoryRouter>,
-    );
+    renderTutor();
 
     fireEvent.change(screen.getByPlaceholderText(/Explain linear regression/), { target: { value: 'Explain gradients' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -61,11 +56,7 @@ describe('W8 accessibility: AI Tutor', () => {
   });
 
   it('p7_toggles_expose_pressed_state', async () => {
-    render(
-      <MemoryRouter>
-        <Tutor />
-      </MemoryRouter>,
-    );
+    renderTutor();
 
     // The five mode buttons form a toggle group; the selected one is pressed.
     const modeButtons = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));

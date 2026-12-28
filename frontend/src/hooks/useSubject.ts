@@ -1,40 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useRequest, type UseRequestResult } from '../data/useRequest';
 import { endpoints } from '../services/api';
 import type { Subject, CurriculumUnit } from '../services/api';
 
 export interface SubjectUnit extends CurriculumUnit {
-  material_count: number;
+  /** Number of materials, or null when the count could not be loaded (shown as unavailable, never as 0). */
+  material_count: number | null;
 }
 
-/** Loads a subject plus its units, annotating each unit with a material count. */
-export const useSubject = (subjectId: number) => {
-  const [subject, setSubject] = useState<Subject | null>(null);
-  const [units, setUnits] = useState<SubjectUnit[] | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const s = await endpoints.curriculum.subject(subjectId);
-      setSubject(s);
+/**
+ * A curriculum subject and its units, each annotated with a material count.
+ * The catalogue units carry no count and there is no bulk endpoint, so it is one small request per unit
+ * (change request CR-E2-1 asks for `material_count` on the units list).
+ */
+export const useSubject = (subjectId: number): { subject: UseRequestResult<Subject>; units: UseRequestResult<SubjectUnit[]> } => {
+  const valid = Number.isFinite(subjectId);
+  const subject = useRequest<Subject>(['curriculum', 'subject', subjectId], () => endpoints.curriculum.subject(subjectId), { enabled: valid });
+  const units = useRequest<SubjectUnit[]>(
+    ['curriculum', 'subject-units', subjectId],
+    async () => {
       const rows = await endpoints.curriculum.units(subjectId);
-      // Annotate each unit with its material count (catalog units don't carry one).
       const counts = await Promise.all(
-        rows.map((u) => endpoints.materials.list(u.id, undefined, 1, 1).then((r) => r.total).catch(() => 0)),
+        // best-effort: a failed count shows "unavailable" for that unit; the units themselves still load.
+        rows.map((u) => endpoints.materials.list(u.id, undefined, 1, 1).then((r) => r.total).catch(() => null)),
       );
-      setUnits(rows.map((u, i) => ({ ...u, material_count: counts[i] })));
-    } catch {
-      setError('Could not load this subject.');
-    } finally {
-      setLoading(false);
-    }
-  }, [subjectId]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  return { subject, units, loading, error, refresh };
+      return rows.map((u, i) => ({ ...u, material_count: counts[i] }));
+    },
+    { enabled: valid },
+  );
+  return { subject, units };
 };

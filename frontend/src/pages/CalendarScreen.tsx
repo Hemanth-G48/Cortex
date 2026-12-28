@@ -1,11 +1,6 @@
 // Cortex page wrapper for the adapted DeepTutor calendar screen
-// (frontend/src/deeptutor/calendar/). The copied CalendarPage owns the
-// whole screen (toolbar, views, editor); this wrapper only gives it the
-// page-section shell Cortex routes expect.
+// (frontend/src/deeptutor/calendar/). The hub (pages/hubs/Calendar.tsx) renders the
+// Page header (title + New task / New event); CalendarPage is the header-less content.
 import CalendarPage from '../deeptutor/calendar/components/CalendarPage';
 
-export const CalendarScreen = () => (
-  <div className="page-section" style={{ height: '100%', minHeight: 0 }}>
-    <CalendarPage />
-  </div>
-);
+export const CalendarScreen = () => <CalendarPage />;

@@ -84,7 +84,7 @@ export function useAutomationRun() {
         `${job.description} It runs once, right now${job.enabled ? '' : ', even though it is off for background runs'}. ` +
         `${job.cap != null ? `It handles at most ${job.cap} item${job.cap === 1 ? '' : 's'}. ` : ''}` +
         `${job.budget_kind ? `It spends from the daily AI budget (${job.budget_kind}). ` : ''}` +
-        'Suggestions go to review queues; where the description above says it writes directly, that happens when it runs.'
+        'Suggestions go to review queues; direct writes are limited to what the description says.'
       ),
       confirmLabel: 'Run once',
     });
@@ -100,7 +100,7 @@ export function useAutomationRun() {
   const runAll = async (enabled: KbAutomationJob[]) => {
     const ok = await confirm({
       title: `Run ${enabled.length} enabled job${enabled.length === 1 ? '' : 's'} now?`,
-      message: `Runs once: ${enabled.map((j) => j.name).join(', ')}. Jobs that are off stay off. Suggestions go to review queues; where a job's description says it writes directly, that happens when it runs.`,
+      message: `Runs once: ${enabled.map((j) => j.name).join(', ')}. Jobs that are off stay off. Suggestions go to review queues; direct writes are limited to what each job's description says.`,
       confirmLabel: 'Run enabled jobs',
     });
     if (!ok) return null;

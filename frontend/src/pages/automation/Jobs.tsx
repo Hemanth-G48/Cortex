@@ -35,7 +35,9 @@ const JobCard = ({ job, last, running, disabled, onRun, onOpen }: CardProps) => 
       <p className="au-job-desc">{job.description}</p>
       <dl className="au-facts">
         <dt>Background runs</dt>
-        <dd>{job.enabled ? 'On' : 'Off'} <span className="au-muted">(server setting {job.toggle})</span></dd>
+        <dd>{job.enabled ? 'On' : 'Off'}</dd>
+        <dt>Server setting</dt>
+        <dd className="au-mono">{job.toggle}</dd>
         <dt>Item cap</dt>
         <dd className="au-num">{job.cap != null ? `${job.cap} per run` : 'No cap'}</dd>
         <dt>AI budget</dt>

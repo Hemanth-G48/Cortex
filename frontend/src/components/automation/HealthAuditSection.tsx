@@ -52,7 +52,7 @@ export function HealthAuditSection({ request, actions }: Props) {
               <div className="au-stats">
                 <StatCard
                   label="Health score"
-                  value={h.score != null ? `${h.score}/100` : 'Not scored'}
+                  value={h.score != null ? `${Math.round(h.score)}/100` : 'Not scored'}
                   hint={score ? <Badge tone={score.tone}>{score.word}</Badge> : undefined}
                 />
                 <StatCard label="Documents" value={h.document_count ?? '—'} />
@@ -117,7 +117,7 @@ export function HealthAuditSection({ request, actions }: Props) {
                   </div>
                 </div>
 
-                <div className="au-group">
+                <div className="au-group is-wide">
                   <SectionHeader level={3} title={`Near-duplicates (${audit.counts.duplicates ?? 0})`} />
                   <div className="au-panel">
                     {audit.sections.duplicates.length === 0 ? (
@@ -141,7 +141,7 @@ export function HealthAuditSection({ request, actions }: Props) {
                   </div>
                 </div>
 
-                <div className="au-group">
+                <div className="au-group is-wide">
                   <SectionHeader level={3} title={`Low-quality notes (${audit.counts.low_quality ?? 0})`} />
                   <div className="au-panel">
                     {audit.sections.low_quality.length === 0 ? (

@@ -40,7 +40,7 @@ describe('useRouteMeta', () => {
     expect(documentTitle(titleParts('/habits', '?tab=logs'))).toBe('Logs · Habits · Cortex');
     expect(documentTitle(titleParts('/courses', '?tab=courses'))).toBe('Courses · Cortex'); // tab label = hub label
     expect(documentTitle(titleParts('/courses/5', ''))).toBe('Course · Courses · Cortex');
-    expect(documentTitle(titleParts('/nope', ''))).toBe('Cortex');
+    expect(documentTitle(titleParts('/nope', ''))).toBe('Page not found · Cortex');
   });
 
   it('sets the document title on load and never leaves the static student-os-frontend', () => {

@@ -134,7 +134,7 @@ export function AuditHistory() {
       toolbar={
         <>
           <form className="ac-filter-row" role="search" aria-label="Audit filters" noValidate onSubmit={applyFilter}>
-            <Field label="Filter by run" help="Run id from the Runs tab." error={filterError ?? undefined}>
+            <Field label="Filter by run" error={filterError ?? undefined}>
               <Input
                 type="number"
                 min={1}

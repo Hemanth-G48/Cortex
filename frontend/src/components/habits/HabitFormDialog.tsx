@@ -1,41 +1,51 @@
 import { useState } from 'react';
 import { Button, Dialog, Field, Input, Select } from '../../design/ui';
+import type { Habit } from '../../services/api';
 import type { useHabitActions } from './habitData';
 import './habits.css';
 
 interface HabitFormDialogProps {
   create: ReturnType<typeof useHabitActions>['create'];
+  update: ReturnType<typeof useHabitActions>['update'];
+  /** Habit being edited (pre-fills the form); omit to create. */
+  habit?: Habit | null;
   onClose: () => void;
 }
 
-/** The Today tab's "New habit" form: a name, an optional note and how often it repeats. */
-export const HabitFormDialog = ({ create, onClose }: HabitFormDialogProps) => {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [frequency, setFrequency] = useState('daily');
+/** The one habit form (create and edit): name, optional note, how often it repeats and its target. */
+export const HabitFormDialog = ({ create, update, habit, onClose }: HabitFormDialogProps) => {
+  const [name, setName] = useState(habit?.name ?? '');
+  const [description, setDescription] = useState(habit?.description ?? '');
+  const [frequency, setFrequency] = useState(habit?.frequency ?? 'daily');
+  const [target, setTarget] = useState(String(habit?.target_count ?? 1));
   const [submitted, setSubmitted] = useState(false);
 
+  const save = habit ? update : create;
   const nameError = name.trim() ? undefined : 'Enter a name for the habit.';
+  const targetNumber = Number(target);
+  const targetError =
+    /^\d+$/.test(target.trim()) && Number.isInteger(targetNumber) && targetNumber >= 1 ? undefined : 'Enter a target of 1 or more.';
 
   const submit = async () => {
-    if (create.isPending) return;
+    if (save.isPending) return;
     setSubmitted(true);
-    if (nameError) return;
-    const res = await create.mutate({ name: name.trim(), description: description.trim() || null, frequency });
+    if (nameError || targetError) return;
+    const change = { name: name.trim(), description: description.trim() || null, frequency, target_count: targetNumber };
+    const res = habit ? await update.mutate({ habit, change }) : await create.mutate(change);
     if (res.ok) onClose();
   };
 
   return (
     <Dialog
       open
-      title="New habit"
-      description="Pick something small you can log every day or week."
+      title={habit ? 'Edit habit' : 'New habit'}
+      description={habit ? 'Update its name, how often it repeats or its target.' : 'Pick something small you can log every day or week.'}
       onClose={onClose}
-      busy={create.isPending}
+      busy={save.isPending}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={create.isPending}>Cancel</Button>
-          <Button variant="primary" onClick={() => void submit()} loading={create.isPending}>Create Habit</Button>
+          <Button variant="secondary" onClick={onClose} disabled={save.isPending}>Cancel</Button>
+          <Button variant="primary" onClick={() => void submit()} loading={save.isPending}>{habit ? 'Save changes' : 'Create Habit'}</Button>
         </>
       }
     >
@@ -51,6 +61,9 @@ export const HabitFormDialog = ({ create, onClose }: HabitFormDialogProps) => {
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
           </Select>
+        </Field>
+        <Field label="Target count" help="How many times each day or week. At least 1." error={submitted ? targetError : undefined}>
+          <Input type="number" min={1} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value)} />
         </Field>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </form>

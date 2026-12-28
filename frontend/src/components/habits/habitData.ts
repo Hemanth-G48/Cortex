@@ -39,10 +39,24 @@ export function useHabitActions() {
     undo: (log: HabitLog) => endpoints.habits.deleteLog(log.id),
   });
 
+  type HabitEdit = { name: string; description: string | null; frequency: string; target_count: number };
+
+  // PUT replaces the whole habit (HabitCreate defaults), so read a fresh copy first and merge the change (G-12).
+  const updateFresh = async (id: number, change: HabitEdit) => {
+    const fresh = (await endpoints.habits.list()).find((h) => h.id === id);
+    if (!fresh) throw new Error('That habit no longer exists.');
+    return endpoints.habits.update(id, { ...fresh, ...change });
+  };
+
   const create = useMutation(
-    (d: { name: string; description: string | null; frequency: string }) =>
-      endpoints.habits.create({ name: d.name, description: d.description, frequency: d.frequency, user_id: 1 }),
+    (d: { name: string; description: string | null; frequency: string; target_count: number }) =>
+      endpoints.habits.create({ name: d.name, description: d.description, frequency: d.frequency, target_count: d.target_count, user_id: 1 }),
     { invalidate: refresh, success: (h) => `Created habit “${h.name}”`, error: "Couldn't create the habit" },
+  );
+
+  const update = useMutation(
+    ({ habit, change }: { habit: Habit; change: HabitEdit }) => updateFresh(habit.id, change),
+    { invalidate: refresh, success: (h) => `Updated “${h.name}”`, error: "Couldn't update the habit" },
   );
 
   const archiveMutation = useMutation((habit: Habit) => endpoints.habits.archive(habit.id), {
@@ -96,9 +110,10 @@ export function useHabitActions() {
   return {
     logToday,
     create,
+    update,
     archive,
     restore,
     remove,
-    busy: logToday.isPending || archiveMutation.isPending || restoreMutation.isPending || removeMutation.isPending,
+    busy: logToday.isPending || update.isPending || archiveMutation.isPending || restoreMutation.isPending || removeMutation.isPending,
   };
 }
